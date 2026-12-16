@@ -277,9 +277,8 @@ func fire_skill(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 		"pen":
 			if target == null:
 				return false
-			var t := battlefield.spawn_trap("puddle", type_id, target.position, dmg * float(def["damage_mult"]),
+			battlefield.spawn_trap("puddle", type_id, target.position, dmg * float(def["damage_mult"]),
 				element if element != "" else "ink", bonus, float(def["radius"]), float(def["life"]), color, glow)
-			t.flood = true
 			Audio.play("blot")
 		"throw":
 			if target == null:

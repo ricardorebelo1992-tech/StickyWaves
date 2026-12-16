@@ -14,7 +14,6 @@ var radius := 26.0 ## How close a Scribble has to come to set it off / be in the
 var life := 8.0
 var color := Color.WHITE
 var glow := 0.5
-var flood := false ## An Ink Flood puddle: no bottle drawn, a wider spill.
 var _timer := 0.0
 var _seed := 0
 var _age := 0.0
