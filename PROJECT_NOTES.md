@@ -63,6 +63,10 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   (x1.0 to x2.2) and, for bows and staffs, range (x1.0 to x1.35). Weapon cards show damage,
   seconds per attack and range. Sims: active players beat the first boss in 5–8.5 min (3 of 4),
   idle walls at Line 7.
+- **Bottom bar (session 2):** sticky-note tab strip (`scripts/ui/sticky_tab.gd`): each tab is a
+  colored note with a doodle icon; the open one sticks up with an outline; a red "!" flags boss
+  loot waiting in the Pencil Case. It scrolls sideways when more tabs are added (add them to
+  `GameUI.TABS`). Tapping the open tab goes back to the Page.
 - **Tests:** `tests/smoke_test.gd`, `tests/economy_test.gd`, `tests/progression_test.gd`, all headless.
 
 ## Early-game balance (first pass done)
@@ -141,10 +145,8 @@ design them in `The_Last_Doodle_GDD.md` before building.
   that winds up (telegraphed) before it strikes, a shield Scribble that blocks arrows and orbs
   from the front (forcing the sword or a flank), maybe a bow Scribble. Draw the gear with
   `WeaponArt` in red ink.
-- **Bottom bar redesign:** the 4-button bar has no room for Store, Settings, Skins and is
-  plain. Proposal: a sideways-scrolling strip of sticky-note paper tabs (doodle icon + short
-  label) along the bottom edge, plus a gear icon in the top HUD for Settings. Alternative: a
-  zipped pencil-pouch button that fans out icons. Mock both up before choosing.
+- **Settings gear:** the chosen bottom-bar design puts Settings behind a gear in the top HUD;
+  add the gear together with the Settings menu.
 - **Optional player movement:** drag on the screen to move the Doodle around the page; when left
   alone it stands and fights on its own, so the game stays idle-friendly. Needs: enemies chasing
   a moving target, the ring and aiming following the Doodle, keeping it inside the page, and a

@@ -19,7 +19,7 @@ func _init(w: Dictionary = {}, caption := "") -> void:
 	box.add_theme_constant_override("separation", 0)
 	add_child(box)
 	_icon = WeaponIcon.new()
-	_icon.custom_minimum_size = Vector2(0, 84)
+	_icon.custom_minimum_size = Vector2(0, 64)
 	_icon.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(_icon)
 	_name = _label(24)
@@ -48,4 +48,4 @@ func _refresh(caption: String) -> void:
 	_name.add_theme_color_override("font_color", Balance.rarity_color(weapon["rarity"]).darkened(0.35))
 	_stats.text = "%d dmg · %.2fs" % [roundi(GameState.weapon_damage(weapon)), GameState.weapon_cooldown(weapon)]
 	if weapon["type"] != "sword":
-		_stats.text += " · %d range" % roundi(GameState.weapon_range(weapon))
+		_stats.text += "\n%d range" % roundi(GameState.weapon_range(weapon))

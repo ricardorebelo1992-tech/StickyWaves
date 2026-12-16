@@ -4,8 +4,15 @@ extends Control
 ## notebook screens (Margin, Pencil Case, Sketchbook). The fight keeps running
 ## behind every screen, since The Last Doodle is an idle game.
 
-const NAV_HEIGHT := 110.0
-const TABS := ["Page", "Margin", "Pencil Case", "Sketchbook"]
+const NAV_HEIGHT := 156.0
+## Tab name, icon, sticky-note color.
+const TABS := [
+	["Page", "page", Color("#fff3a6")],
+	["Margin", "sword", Color("#ffd1dc")],
+	["Pencil Case", "pencil", Color("#c9f0d2")],
+	["Sketchbook", "book", Color("#cfe3ff")],
+]
+const TILTS := [-0.03, 0.025, -0.015, 0.03, -0.025, 0.02, -0.02]
 
 var hud: Hud
 var _screens: Dictionary = {}
@@ -50,38 +57,51 @@ func _add_screen(screen: Control) -> Control:
 	return screen
 
 
+## The bottom strip: sticky notes stuck along the page's edge. It scrolls sideways,
+## so more tabs (Shop, Skins, ...) can be added without crowding.
 func _build_nav() -> void:
-	var bar := HBoxContainer.new()
-	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	bar.offset_top = -NAV_HEIGHT + 14
-	bar.offset_bottom = -14
-	bar.offset_left = 14
-	bar.offset_right = -14
-	bar.add_theme_constant_override("separation", 10)
-	add_child(bar)
-	var group := ButtonGroup.new()
-	group.allow_unpress = true # So tapping the open tab again can close it.
-	for tab: String in TABS:
-		var b := Button.new()
-		b.text = tab
-		b.toggle_mode = true
-		b.button_group = group
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.focus_mode = Control.FOCUS_NONE
-		b.pressed.connect(_show_screen.bind(tab))
-		b.button_pressed = tab == "Page"
-		bar.add_child(b)
-		_tab_buttons[tab] = b
+	var edge := ColorRect.new()
+	edge.color = Color(Ink.PAPER, 0.94)
+	edge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	edge.offset_top = -NAV_HEIGHT
+	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(edge)
+	var line := ColorRect.new()
+	line.color = Color(Ink.PLAYER, 0.45)
+	line.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	line.offset_top = -NAV_HEIGHT
+	line.offset_bottom = -NAV_HEIGHT + 2
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(line)
+
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	scroll.offset_top = -NAV_HEIGHT - StickyTab.LIFT + 4
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	scroll.scroll_deadzone = 12
+	add_child(scroll)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	scroll.add_child(row)
+	for i in TABS.size():
+		var tab: Array = TABS[i]
+		var note := StickyTab.new(tab[0], tab[1], tab[2], TILTS[i % TILTS.size()])
+		note.tapped.connect(_show_screen.bind(tab[0]))
+		note.active = tab[0] == "Page"
+		row.add_child(note)
+		_tab_buttons[tab[0]] = note
 
 
 ## Tapping the tab that is already open closes it and goes back to the Page.
 func _show_screen(tab: String) -> void:
-	if tab == _current_tab and tab != "Page":
-		tab = "Page"
-	if tab == "Page" or not (_tab_buttons[tab] as Button).button_pressed:
+	if tab == _current_tab:
 		tab = "Page"
 	_current_tab = tab
-	(_tab_buttons[tab] as Button).set_pressed_no_signal(true)
+	for key: String in _tab_buttons:
+		(_tab_buttons[key] as StickyTab).active = key == tab
 	for key: String in _screens:
 		(_screens[key] as Control).visible = key == tab
 
@@ -105,17 +125,14 @@ func _on_page_covered() -> void:
 		_turn_only = Callable()
 		return
 	GameState.new_page()
-	(_tab_buttons["Page"] as Button).button_pressed = true
+	_current_tab = ""
 	_show_screen("Page")
 	GameState.announce("Page %d. Line 1" % Sketchbook.pages)
 
 
 ## Flags the Pencil Case tab while boss loot is waiting there.
 func _update_badges() -> void:
-	var b: Button = _tab_buttons["Pencil Case"]
-	var waiting := not GameState.pending_loot.is_empty()
-	b.text = "Pencil Case!" if waiting else "Pencil Case"
-	b.add_theme_color_override("font_color", Ink.HIT if waiting else Ink.PLAYER)
+	(_tab_buttons["Pencil Case"] as StickyTab).badge = not GameState.pending_loot.is_empty()
 
 
 static func paper_box() -> StyleBoxFlat:
