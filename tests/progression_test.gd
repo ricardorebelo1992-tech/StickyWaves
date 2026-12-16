@@ -185,6 +185,67 @@ func _world_tests() -> void:
 		x.die(false)
 	_check(_gs.weapon_family(_gs.make_weapon("flamberge", "common")) == "blade" and _gs.weapon_element(_gs.make_weapon("flamberge", "common")) == "fire", "Crayon Flamberge is a fire blade")
 
+	print("Waves and new Scribbles:")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	var blob: Node2D = mk.call("blob", Vector2(250, -250))
+	blob.take_hit(99999.0, Vector2.LEFT)
+	var mids: Array = bf.enemies.filter(func(x: Node2D) -> bool: return x.type_id == "blob_m")
+	_check(mids.size() == 2, "a Big Blob splits into 2 Blobs")
+	for m in mids:
+		m.reveal = 1.0
+		m.take_hit(99999.0, Vector2.LEFT)
+	_check(bf.enemies.filter(func(x: Node2D) -> bool: return x.type_id == "blob_s").size() == 4, "and those split into 4 Bloblings")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	var car: Node2D = mk.call("car", Vector2(-250, -250))
+	car.take_hit(99999.0, Vector2.LEFT)
+	_check(bf.enemies.size() == 1 and bf.enemies[0].type_id == "basic", "a wrecked Scribble Car lets its driver climb out")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	var paper: Node2D = mk.call("paper", Vector2(0, 300))
+	var trap2 = bf.spawn_trap("mine", "mouse_trap", Vector2.ZERO, 30.0, "", {}, 30.0, 10.0, Color.WHITE, 0.5)
+	trap2.position = paper.position
+	trap2._process(0.05)
+	_check(not trap2.is_queued_for_deletion() and is_equal_approx(paper.hp, paper.max_hp), "Flying Paper floats over a mouse trap")
+	_check(paper.touches(paper.body_center(), 1.0) and paper.body_center().y < paper.position.y - paper.height * 0.6, "Flying Paper is hit up in the air, not at its shadow")
+	trap2.free()
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	var plain: Node2D = mk.call("tanky", Vector2(200, 300))
+	var hp_plain: float = plain.max_hp
+	var boss_one: Node2D = mk.call("tanky", Vector2(-200, 300))
+	boss_one.max_hp = hp_plain
+	boss_one.hp = hp_plain
+	boss_one.make_elite()
+	_check(boss_one.elite and boss_one.max_hp >= hp_plain * 3.9 and boss_one.height > plain.height, "an Elite is bigger and about 4x as tough")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	var keep_queue: Array[String] = bf._spawn_queue.duplicate()
+	bf._spawn_queue.clear()
+	for i in 10:
+		bf._spawn_queue.append("basic")
+	bf.wave_pattern = "ring"
+	_check(bf._spawn_burst() == 10 and bf.enemies.size() == 10, "a ring wave arrives 10 at once")
+	var angles := {}
+	for x in bf.enemies:
+		angles[int(round(rad_to_deg((x.position - bf.play_rect.get_center()).angle()) / 30.0))] = true
+	_check(angles.size() >= 7, "spread all around the page")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	for i in 6:
+		bf._spawn_queue.append("basic")
+	bf.wave_pattern = "swarm"
+	bf._wave_side = 3
+	bf._spawn_burst()
+	var xs: Array = bf.enemies.map(func(x: Node2D) -> float: return x.position.x)
+	_check(xs.max() - xs.min() < 160.0 and xs.max() < bf.play_rect.position.x + 200.0, "a swarm comes bunched up from one side")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	bf._spawn_queue = keep_queue
+	var cfgw: Dictionary = root.get_node("Balance").section("waves")
+	_check(float(cfgw["count_mult"]) >= 2.0, "Lines bring at least twice as many Scribbles")
+
 	print("Phase B weapons:")
 	var ring_script := load("res://scripts/combat/weapon_ring.gd")
 	var try_weapon := func(type_id: String, at: Vector2) -> Node2D:

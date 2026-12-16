@@ -44,6 +44,7 @@ var weapons: Array[Dictionary] = []
 var equipped: Array[Dictionary] = []
 ## Only for loading saves from before boss loot went straight to the Margin.
 var pending_loot: Array[Dictionary] = []
+var _shavings_frac := 0.0 ## The part of a shaving earned but not yet paid out.
 
 var _next_weapon_id := 1
 
@@ -109,7 +110,10 @@ func recalculate() -> void:
 
 ## Shavings from kills and cleared Lines, boosted by the Sketchbook.
 func earn_shavings(base: float) -> int:
-	var amount := int(round(base * shavings_mult * float(Balance.section("economy").get("shavings_scale", 1.0))))
+	# Fractions carry over, so lots of small kills still add up.
+	var exact := base * shavings_mult * float(Balance.section("economy").get("shavings_scale", 1.0)) + _shavings_frac
+	var amount := int(floor(exact))
+	_shavings_frac = exact - amount
 	add_shavings(amount)
 	return amount
 

@@ -258,6 +258,22 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   - Sketchbook: Lucky Packs → **Lucky Loot** (boss and Smudge drops lean rarer); Cheap Rerolls
     removed (old ranks refund their Ink). Old saves: waiting loot joins the weapons on load.
   - Loading a save never reuses weapon ids (`_next_weapon_id` ≥ every saved id + 1).
+- **Waves rework (`balance.json → waves`):**
+  - *Bigger waves:* `count_mult` 2.2× as many Scribbles per Line, each with `hp_mult` 0.5 HP,
+    `damage_mult` 0.6 damage and `shavings_mult` 0.45 shavings (bosses and Smudges unchanged).
+    At most `max_alive` 70 on the page; spawning waits while it's full. Shavings now keep their
+    fractions (`GameState._shavings_frac`) so many small kills still pay.
+  - *Patterns* (picked per Line, announced): **trickle** (one at a time, as before), **swarm**
+    (bursts of 6 bunched up from one edge), **rows** (5 spread along one edge), **ring** (10
+    evenly around the page, all closing in). `waves.patterns` has weight, first Line, burst.
+  - *Elites* (from Line 8, 35% of Lines): one Scribble with ×4 HP, ×1.5 damage, 1.35× size,
+    a gold halo and crown, an HP bar, and 4 escorts; ×5 shavings and a 50% weapon drop.
+  - *New Scribbles* (drawn in `enemy._draw_body`, `body` key): **Flying Paper** (Line 4, `flier`:
+    floats over mouse traps and glue, flutters), **Horse Scribble** (Line 7, fast, `zigzag`),
+    **Big Blob** (Line 9, splits into 2 Blobs, each into 2 Bloblings), **Scribble Rider** (Line
+    14, horse + rider; the rider "Falls off!" and fights on foot), **Scribble Car** (Line 16,
+    fast, rams hard, the driver "Climbs out!"). `split_text` shows over a split. Long bodies
+    (car, horse) have a horizontal hit capsule; Flying Paper is hit up in the air.
 - **World bosses:** each world's boss Line has its own boss (`worlds[].boss`; any enemy with
   `"boss": true` gets boss loot, Ink, the boss HP rules and its name in the announcements).
   Line 10 Eraser Spawn; Line 20 **The Compass** (`gear: compass`: stays back at 270 px, marks a

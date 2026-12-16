@@ -41,6 +41,11 @@ var max_armor := 0
 var armor_regen := 0.0 ## Old Sticky: seconds for a peeled note to grow back.
 var _armor_timer := 0.0
 var slam_radius := 0.0 ## The Compass: size of the circle it marks.
+var body := "" ## "" = a stick figure; "paper", "car", "horse", "rider" or "blob" for the odd ones.
+var flier := false ## Flying Paper: floats over traps and puddles.
+var zigzag := 0.0 ## Radians it swerves left and right of its path (horses, fluttering paper).
+var zigzag_rate := 3.0
+var elite := false ## A bigger, tougher, golden version that drops extra loot.
 
 # Element statuses (see balance.json → elements).
 var burn_time := 0.0 ## Fire: seconds of burning left.
@@ -98,18 +103,67 @@ func setup(id: String, line: int) -> void:
 	max_armor = armor_hits
 	armor_regen = float(def.get("armor_regen", 0.0))
 	slam_radius = float(def.get("slam_radius", 0.0))
+	body = String(def.get("body", ""))
+	flier = bool(def.get("flier", false))
+	zigzag = float(def.get("zigzag", 0.0))
+	zigzag_rate = float(def.get("zigzag_rate", 3.0))
+	if not is_special and not def.get("boss", false):
+		# Big waves: many more Scribbles, each one a bit weaker (see `waves` in balance.json).
+		var waves := Balance.section("waves")
+		max_hp *= float(waves.get("hp_mult", 1.0))
+		hp = max_hp
+		damage *= float(waves.get("damage_mult", 1.0))
 	hit_radius = height * 0.26
 	reveal = 0.0
 
 
+## Makes this Scribble an Elite: bigger, much tougher, golden, and it drops loot.
+func make_elite() -> void:
+	var cfg := Balance.section("waves")
+	elite = true
+	max_hp *= float(cfg.get("elite_hp", 4.0))
+	hp = max_hp
+	damage *= float(cfg.get("elite_damage", 1.5))
+	height *= 1.35
+	line_width *= 1.3
+	hit_radius = height * 0.26
+	shavings *= int(cfg.get("elite_shavings", 5))
+	knockback_taken *= 0.4
+
+
 ## The body as a capsule: a line from the hips' level down near the feet up to the head,
-## `body_width` thick. Matches the drawn figure much better than one circle.
+## `body_width` thick. Matches the drawn figure much better than one circle. Cars and
+## horses are long and low, blobs round, Flying Paper floats.
 func body_segment() -> PackedVector2Array:
+	match body:
+		"car", "horse", "rider":
+			return PackedVector2Array([position + Vector2(-height * 0.45, -height * 0.42), position + Vector2(height * 0.45, -height * 0.42)])
+		"blob", "paper":
+			var c := body_center()
+			return PackedVector2Array([c + Vector2(-1, 0), c + Vector2(1, 0)])
 	return PackedVector2Array([position + Vector2(0, -height * 0.12), position + Vector2(0, -height * 0.9)])
 
 
 func body_width() -> float:
+	match body:
+		"car", "horse", "rider":
+			return height * 0.22
+		"blob":
+			return height * 0.4
+		"paper":
+			return height * 0.3
 	return height * 0.17
+
+
+func body_center() -> Vector2:
+	match body:
+		"car", "horse", "rider":
+			return position + Vector2(0, -height * 0.42)
+		"blob":
+			return position + Vector2(0, -height * 0.42)
+		"paper":
+			return position + Vector2(0, -height * 0.85)
+	return position + Vector2(0, -height * 0.5)
 
 
 ## True if a circle of `radius` at `point` touches the body.
@@ -314,6 +368,9 @@ func _process(delta: float) -> void:
 			elif _grid_axis == 1 and ay < 8.0:
 				_grid_axis = 0
 			dir = Vector2(signf(to_player.x), 0.0) if _grid_axis == 0 else Vector2(0.0, signf(to_player.y))
+		if zigzag > 0.0 and dist > reach + 40.0:
+			# Horses and fluttering paper swerve from side to side on the way in.
+			dir = dir.rotated(sin(_time * zigzag_rate + figure_seed) * zigzag)
 		var vel := dir * speed * _speed_mult() * (0.3 if reveal < 1.0 else 1.0) + battlefield.separation(self)
 		position += vel * delta
 		move_speed = vel.length()
@@ -382,7 +439,14 @@ func _strike(in_reach: bool) -> void:
 
 
 func _draw() -> void:
-	super()
+	if elite and not dying and reveal > 0.0:
+		# A golden halo marks an Elite.
+		var pulse := 0.6 + 0.2 * sin(_time * 4.0)
+		Ink.glow_dot(self, body_center() - position, height * 0.55, Color("f2c230"), pulse * reveal)
+	if body == "":
+		super()
+	else:
+		_draw_body()
 	if not dying and reveal >= 1.0 and not portrait:
 		_draw_statuses()
 	if stuck > 0.0 and frozen <= 0.0 and not dying:
@@ -409,7 +473,15 @@ func _draw() -> void:
 		draw_line(seg[0] - position, seg[1] - position, Color(1, 0, 1, 0.25), w * 2.0)
 		draw_circle(seg[0] - position, w, Color(1, 0, 1, 0.25))
 		draw_circle(seg[1] - position, w, Color(1, 0, 1, 0.25))
-	if is_special and not dying and reveal >= 1.0 and not portrait:
+	if elite and not dying and reveal >= 1.0:
+		# A little gold crown on top.
+		var top := body_center() - position + Vector2(0, -height * (0.62 if body == "" else 0.45))
+		var cw := height * 0.14
+		var crown := PackedVector2Array([top + Vector2(-cw, 0), top + Vector2(-cw, -cw * 0.9), top + Vector2(-cw * 0.4, -cw * 0.4),
+			top + Vector2(0, -cw * 1.1), top + Vector2(cw * 0.4, -cw * 0.4), top + Vector2(cw, -cw * 0.9), top + Vector2(cw, 0)])
+		draw_colored_polygon(crown, Color("f2c230"))
+		draw_polyline(crown + PackedVector2Array([crown[0]]), Ink.PLAYER, 1.6, true)
+	if (is_special or elite) and not dying and reveal >= 1.0 and not portrait:
 		var bar := Rect2(-height * 0.4, -height * 1.32, height * 0.8, 9)
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(hp / max_hp, 0.0, 1.0), bar.size.y)), Color(ink_color, 0.6))
 		draw_rect(bar, Ink.PLAYER, false, 2.0)
@@ -455,6 +527,117 @@ func _draw_statuses() -> void:
 
 
 ## Draws the Duelist's sword or the shield-bearer's shield in red ink.
+## The non-stick-figure Scribbles, drawn in ink like everything else. Local space: the
+## node's origin is at the feet / wheels.
+func _draw_body() -> void:
+	if reveal <= 0.0:
+		return
+	var col := ink_color.lerp(Ink.HIT, hit_flash * 0.8)
+	col.a *= (1.0 - smoothstep(0.45, 1.0, death)) * clampf(reveal * 1.5, 0.0, 1.0)
+	var s := Ink.boil_seed(figure_seed)
+	var w := line_width
+	var t := _time
+	var grow := 0.6 + 0.4 * clampf(reveal, 0.0, 1.0)
+	# Shadow on the ground (smaller and fainter under a flier).
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.32))
+	var shadow_r := height * (0.16 if flier else (0.5 if body in ["car", "horse", "rider"] else 0.3))
+	draw_circle(Vector2.ZERO, shadow_r, Color(0.2, 0.2, 0.3, 0.12 * col.a))
+	var sx := 1.0 + 0.14 * hit_flash
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing * sx * grow, grow / sx))
+	var h := height
+	match body:
+		"paper":
+			# A sheet of notebook paper flapping through the air.
+			var y := -h * 0.85 + sin(t * 3.0 + figure_seed) * h * 0.06
+			var flap := sin(t * 9.0 + figure_seed) * 0.35
+			var hw := h * 0.28
+			var hh := h * 0.34
+			var tilt := sin(t * 2.0) * 0.25 + lunge * 0.4
+			var pts := PackedVector2Array([Vector2(-hw, -hh + hw * flap), Vector2(hw, -hh - hw * flap), Vector2(hw * 0.9, hh), Vector2(-hw * 0.9, hh)])
+			for i in pts.size():
+				pts[i] = pts[i].rotated(tilt) + Vector2(0, y)
+			draw_colored_polygon(pts, Color(1, 1, 0.97, 0.95 * col.a))
+			Ink.stroke(self, pts + PackedVector2Array([pts[0]]), col, w, s, 0.5)
+			for k in 3:
+				var ly := -hh * 0.35 + k * hh * 0.4
+				var a := (Vector2(-hw * 0.7, ly)).rotated(tilt) + Vector2(0, y)
+				var b := (Vector2(hw * 0.7, ly)).rotated(tilt) + Vector2(0, y)
+				draw_line(a, b, Color(0.55, 0.7, 0.9, 0.7 * col.a), 1.2)
+			var eye := Vector2(hw * 0.25, -hh * 0.45).rotated(tilt) + Vector2(0, y)
+			Ink.scribble_fill(self, eye, h * 0.06, col, 1.4, s + 3)
+			Ink.scribble_fill(self, eye + Vector2(-hw * 0.55, 0).rotated(tilt), h * 0.06, col, 1.4, s + 4)
+		"car":
+			# A scribbled little car with a Scribble at the wheel.
+			var bounce := absf(sin(_walk_phase * 2.0)) * h * 0.03
+			var base := -h * 0.16 - bounce
+			var shell := PackedVector2Array([Vector2(-h * 0.62, base), Vector2(h * 0.62, base), Vector2(h * 0.62, base - h * 0.24),
+				Vector2(h * 0.3, base - h * 0.28), Vector2(h * 0.14, base - h * 0.52), Vector2(-h * 0.34, base - h * 0.52),
+				Vector2(-h * 0.48, base - h * 0.26), Vector2(-h * 0.62, base - h * 0.24), Vector2(-h * 0.62, base)])
+			draw_colored_polygon(shell, Color(col, 0.35 * col.a))
+			Ink.stroke(self, shell, col, w, s, 0.6)
+			# The driver's scribbly head in the window.
+			var head := Vector2(-h * 0.08, base - h * 0.38)
+			Ink.circle(self, head, h * 0.09, col.darkened(0.3), w * 0.8, s + 5, 0.6)
+			Ink.scribble_fill(self, head, h * 0.06, col.darkened(0.3), 1.4, s + 6)
+			for k in 2:
+				var c := Vector2((-0.36 + 0.72 * k) * h, -h * 0.13)
+				draw_circle(c, h * 0.13, Color(0.15, 0.15, 0.2, col.a))
+				var spin := _walk_phase * 1.5
+				draw_line(c + Vector2.from_angle(spin) * h * 0.09, c - Vector2.from_angle(spin) * h * 0.09, Color(0.85, 0.85, 0.85, col.a), 2.0)
+			# Speed lines behind it.
+			if move_speed > 60.0:
+				for k in 3:
+					var yy := base - h * (0.08 + 0.14 * k)
+					draw_line(Vector2(-h * 0.75, yy), Vector2(-h * (0.95 + 0.1 * k), yy), Color(col, 0.4 * col.a), 2.0)
+		"horse", "rider":
+			# A scribble horse: a long body, a neck up to the head, four trotting legs and a tail.
+			var gallop := _walk_phase
+			var back := -h * 0.52 + sin(gallop * 2.0) * h * 0.03
+			var hip := Vector2(-h * 0.32, back)
+			var shoulder := Vector2(h * 0.28, back)
+			Ink.stroke(self, PackedVector2Array([hip, shoulder]), col, w * 1.6, s, 0.6)
+			var head := Vector2(h * 0.55, back - h * 0.3 + lunge * h * 0.1)
+			Ink.stroke(self, PackedVector2Array([shoulder, shoulder + Vector2(h * 0.12, -h * 0.2), head]), col, w * 1.2, s + 1, 0.5)
+			Ink.stroke(self, PackedVector2Array([head, head + Vector2(h * 0.16, h * 0.06)]), col, w * 1.6, s + 2, 0.4)
+			draw_circle(head + Vector2(h * 0.02, -h * 0.04), maxf(1.6, w * 0.5), Color(Ink.PLAYER, col.a))
+			for k in 4:
+				var root := hip if k < 2 else shoulder
+				var ph := gallop + k * PI * 0.5
+				var foot := root + Vector2(sin(ph) * h * 0.14, h * 0.5 + back * 0)
+				foot.y = -absf(cos(ph)) * h * 0.05
+				var knee := (root + foot) * 0.5 + Vector2(cos(ph) * h * 0.05, 0)
+				Ink.stroke(self, PackedVector2Array([root, knee, foot]), col, w, s + 3 + k, 0.4)
+			var tail := PackedVector2Array([hip, hip + Vector2(-h * 0.14, h * 0.05 + sin(t * 8.0) * h * 0.04), hip + Vector2(-h * 0.22, h * 0.18)])
+			Ink.stroke(self, tail, col, w, s + 8, 0.8)
+			if body == "rider":
+				# A Scribble on its back, holding the reins.
+				var seat := Vector2(-h * 0.02, back - h * 0.04)
+				var neck := seat + Vector2(h * 0.04, -h * 0.34)
+				var rider_col := Color(String(Balance.enemy(type_id).get("rider_color", "#b83a3a")))
+				rider_col.a = col.a
+				Ink.stroke(self, PackedVector2Array([seat, neck]), rider_col, w, s + 9, 0.5)
+				Ink.circle(self, neck + Vector2(0, -h * 0.1), h * 0.1, rider_col, w, s + 10, 0.6)
+				Ink.scribble_fill(self, neck + Vector2(0, -h * 0.1), h * 0.07, rider_col, 1.4, s + 11)
+				Ink.stroke(self, PackedVector2Array([neck + Vector2(0, h * 0.08), head + Vector2(-h * 0.05, h * 0.02)]), rider_col, w * 0.8, s + 12, 0.4)
+				Ink.stroke(self, PackedVector2Array([seat, seat + Vector2(h * 0.06, h * 0.2)]), rider_col, w, s + 13, 0.4)
+		"blob":
+			# A wobbly round blob of scribble that splits when it pops.
+			var r := h * 0.42
+			var squash := 1.0 + sin(t * 5.0 + figure_seed) * 0.06 + lunge * 0.15
+			var c := Vector2(0, -r / squash)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing * sx * grow * squash, grow / sx / squash))
+			draw_circle(c, r, Color(col, 0.3 * col.a))
+			Ink.circle(self, c, r, col, w, s, 2.0)
+			Ink.scribble_fill(self, c + Vector2(-r * 0.1, r * 0.15), r * 0.55, Color(col, 0.5 * col.a), maxf(1.2, w * 0.4), s + 1)
+			draw_circle(c + Vector2(r * 0.3, -r * 0.25), maxf(2.0, r * 0.12), Color(1, 1, 1, col.a))
+			draw_circle(c + Vector2(r * 0.32, -r * 0.24), maxf(1.2, r * 0.06), Color(Ink.PLAYER, col.a))
+			draw_circle(c + Vector2(-r * 0.05, -r * 0.25), maxf(2.0, r * 0.12), Color(1, 1, 1, col.a))
+			draw_circle(c + Vector2(-r * 0.03, -r * 0.24), maxf(1.2, r * 0.06), Color(Ink.PLAYER, col.a))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if dying:
+		_draw_cross_out(s)
+
+
 func _draw_gear() -> void:
 	if _arm_a.is_empty():
 		return

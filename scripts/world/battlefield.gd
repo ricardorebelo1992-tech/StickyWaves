@@ -36,6 +36,8 @@ const TURN_TIME := 1.5
 var _state_timer := 1.0
 var _spawn_queue: Array[String] = []
 var _spawn_timer := 0.0
+var wave_pattern := "trickle" ## How this Line's Scribbles arrive: trickle, swarm, rows or ring.
+var _wave_side := 0 ## Which edge a swarm or a row comes from (0 top, 1 right, 2 bottom, 3 left).
 var _shake := 0.0
 var _redrawn := false
 var base_position := Vector2.ZERO
@@ -183,9 +185,10 @@ func _process(delta: float) -> void:
 				_start_line()
 		State.SPAWNING:
 			_spawn_timer -= delta
-			if _spawn_timer <= 0.0 and not _spawn_queue.is_empty():
-				_spawn_enemy(_spawn_queue.pop_front())
-				_spawn_timer = _spawn_interval()
+			var max_alive := int(Balance.section("waves").get("max_alive", 70))
+			if _spawn_timer <= 0.0 and not _spawn_queue.is_empty() and enemies.size() < max_alive:
+				var burst := _spawn_burst()
+				_spawn_timer = _spawn_interval() * burst / float(Balance.section("waves").get("count_mult", 1.0))
 			if _spawn_queue.is_empty():
 				_state = State.FIGHTING
 		State.FIGHTING:
@@ -205,7 +208,9 @@ func _pause(seconds: float) -> void:
 func _start_line() -> void:
 	var cfg := Balance.section("lines")
 	var loot := Balance.section("loot")
+	var waves := Balance.section("waves")
 	var count := mini(int(cfg["enemies_base"]) + int(cfg["enemies_per_line"]) * (GameState.line - 1), int(cfg["enemies_max"]))
+	count = int(round(count * float(waves.get("count_mult", 1.0))))
 	var boss_line := is_boss_line(GameState.line)
 	if boss_line:
 		count = int(count * float(loot["boss_line_enemy_factor"]))
@@ -213,6 +218,7 @@ func _start_line() -> void:
 	for i in count:
 		_spawn_queue.append(_pick_enemy_type())
 	if boss_line:
+		wave_pattern = "trickle"
 		var boss_id := boss_for_line(GameState.line)
 		_spawn_queue.insert(mini(2, _spawn_queue.size()), boss_id)
 		GameState.announce("Line %d: %s is coming!" % [GameState.line, _boss_name(boss_id)])
@@ -222,7 +228,17 @@ func _start_line() -> void:
 		var smudge_chance := float(loot["miniboss_chance"]) + Sketchbook.bonus("smudge_rate") / 100.0
 		if GameState.line >= int(loot["miniboss_first_line"]) and randf() < smudge_chance:
 			_spawn_queue.insert(randi_range(1, _spawn_queue.size()), "smudge")
-		GameState.announce("Line %d" % GameState.line)
+		var elite := GameState.line >= int(waves.get("elite_first_line", 8)) and randf() < float(waves.get("elite_chance", 0.0))
+		if elite:
+			# An Elite leads part of the Line, arriving with an escort.
+			var leader := _pick_elite_type()
+			_spawn_queue.insert(randi_range(mini(3, _spawn_queue.size()), _spawn_queue.size()), "elite:" + leader)
+		_pick_wave_pattern()
+		var how := {"trickle": "", "swarm": ": a swarm from the %s!" % ["top", "right", "bottom", "left"][_wave_side],
+			"rows": ": here comes a line of them!", "ring": ": they're closing in from every side!"}
+		GameState.announce("Line %d%s" % [GameState.line, how[wave_pattern]])
+		if elite:
+			GameState.announce("An Elite is leading this Line!")
 	_spawn_timer = 0.0
 	_state = State.SPAWNING
 	enemies_left_changed.emit(_spawn_queue.size())
@@ -353,8 +369,108 @@ func _pick_enemy_type() -> String:
 	return pool[0]
 
 
+## Picks how this Line's Scribbles arrive (weights and first Lines in `waves.patterns`).
+func _pick_wave_pattern() -> void:
+	var patterns: Dictionary = Balance.section("waves").get("patterns", {})
+	var total := 0.0
+	var pool: Array[String] = []
+	for id: String in patterns:
+		if int(patterns[id]["first_line"]) <= GameState.line:
+			pool.append(id)
+			total += float(patterns[id]["weight"])
+	wave_pattern = "trickle"
+	var roll := randf() * total
+	for id in pool:
+		roll -= float(patterns[id]["weight"])
+		if roll <= 0.0:
+			wave_pattern = id
+			break
+	_wave_side = randi() % 4
+
+
+## An Elite is one of the tougher kinds that can show up on this Line.
+func _pick_elite_type() -> String:
+	for i in 8:
+		var id := _pick_enemy_type()
+		if Balance.enemy(id).get("splits_into", "") == "" and id not in ["fast", "crumbs", "paper"]:
+			return id
+	return "tanky" if GameState.line >= 6 else "basic"
+
+
+## Spawns the next group from the queue, laid out by this Line's pattern. Returns how many.
+func _spawn_burst() -> int:
+	var patterns: Dictionary = Balance.section("waves").get("patterns", {})
+	var size := int(patterns.get(wave_pattern, {}).get("burst", 1))
+	var batch: Array[String] = []
+	while batch.size() < size and not _spawn_queue.is_empty():
+		var next: String = _spawn_queue[0]
+		if next.begins_with("elite:") or next == "smudge" or Balance.enemy(next).get("boss", false):
+			if batch.is_empty():
+				batch.append(_spawn_queue.pop_front())
+			break # Bosses, Smudges and Elites make their own entrance.
+		batch.append(_spawn_queue.pop_front())
+	if batch.size() == 1 and (wave_pattern == "trickle" or batch[0].begins_with("elite:") or Balance.enemy(batch[0]).get("special", false)):
+		_spawn_enemy(batch[0])
+		return 1
+	var r := play_rect.grow(-30.0)
+	match wave_pattern:
+		"swarm":
+			# All from one spot on one edge, bunched up.
+			var spot := _edge_point(_wave_side, randf_range(0.2, 0.8))
+			for id in batch:
+				_spawn_at(id, spot + Vector2(randf_range(-60, 60), randf_range(-60, 60)))
+		"rows":
+			# A row spread evenly along one edge.
+			for i in batch.size():
+				_spawn_at(batch[i], _edge_point(_wave_side, (i + 0.5) / batch.size()))
+		"ring":
+			# Evenly around the page, all closing in at once.
+			var start := randf() * TAU
+			var center := r.get_center()
+			for i in batch.size():
+				var dir := Vector2.from_angle(start + TAU * i / batch.size())
+				_spawn_at(batch[i], _edge_toward(center, dir))
+		_:
+			for id in batch:
+				_spawn_enemy(id)
+	return batch.size()
+
+
+## A point on edge `side` (0 top, 1 right, 2 bottom, 3 left), `t` (0..1) of the way along it.
+func _edge_point(side: int, t: float) -> Vector2:
+	var r := play_rect.grow(-30.0)
+	match side:
+		0: return Vector2(lerpf(r.position.x, r.end.x, t), r.position.y)
+		1: return Vector2(r.end.x, lerpf(r.position.y, r.end.y, t))
+		2: return Vector2(lerpf(r.position.x, r.end.x, t), r.end.y)
+	return Vector2(r.position.x, lerpf(r.position.y, r.end.y, t))
+
+
+## Where a ray from `from` along `dir` leaves the page (just inside its edge).
+func _edge_toward(from: Vector2, dir: Vector2) -> Vector2:
+	var r := play_rect.grow(-30.0)
+	var tx := INF
+	var ty := INF
+	if absf(dir.x) > 0.001:
+		tx = ((r.end.x if dir.x > 0.0 else r.position.x) - from.x) / dir.x
+	if absf(dir.y) > 0.001:
+		ty = ((r.end.y if dir.y > 0.0 else r.position.y) - from.y) / dir.y
+	return from + dir * minf(tx, ty)
+
+
+func _spawn_at(type_id: String, pos: Vector2) -> void:
+	var r := play_rect.grow(-20.0)
+	pos = Vector2(clampf(pos.x, r.position.x, r.end.x), clampf(pos.y, r.position.y, r.end.y))
+	if pos.distance_to(player.position) < 200.0:
+		pos = player.position + (pos - player.position).normalized() * 200.0
+	_place_enemy(Enemy.new(), type_id, pos)
+
+
 ## Scribbles crawl in from just inside the edges of the page.
 func _spawn_enemy(type_id: String) -> void:
+	if type_id.begins_with("elite:"):
+		_spawn_elite(type_id.trim_prefix("elite:"))
+		return
 	var pos := _edge_spawn_point()
 	for attempt in 6:
 		if pos.distance_to(player.position) > 260.0:
@@ -364,6 +480,27 @@ func _spawn_enemy(type_id: String) -> void:
 	# Crumbs and the like arrive as a little group.
 	for i in int(Balance.enemy(type_id).get("group", 1)) - 1:
 		_place_enemy(Enemy.new(), type_id, pos + Vector2(randf_range(-45, 45), randf_range(-45, 45)))
+
+
+## An Elite and its escort, all from one spot on the edge.
+func _spawn_elite(type_id: String) -> void:
+	var pos := _edge_spawn_point()
+	for attempt in 6:
+		if pos.distance_to(player.position) > 300.0:
+			break
+		pos = _edge_spawn_point()
+	var e := Enemy.new()
+	_place_enemy(e, type_id, pos)
+	e.make_elite()
+	shake(4.0)
+	for i in int(Balance.section("waves").get("elite_escorts", 0)):
+		if _spawn_queue.is_empty():
+			break
+		var id: String = _spawn_queue[0]
+		if id.begins_with("elite:") or Balance.enemy(id).get("special", false):
+			break
+		_spawn_queue.pop_front()
+		_spawn_at(id, pos + Vector2.from_angle(TAU * i / 4.0) * 55.0)
 
 
 ## A random point just inside the page's edge.
@@ -406,7 +543,7 @@ func _on_enemy_died(e: Enemy, rewarded: bool) -> void:
 	enemies.erase(e)
 	if rewarded:
 		Sketchbook.count_kill(e.type_id)
-		GameState.earn_shavings(e.shavings)
+		GameState.earn_shavings(e.shavings * (1.0 if e.is_special else float(Balance.section("waves").get("shavings_mult", 1.0))))
 		spawn_splat(e.position + Vector2(0, -e.height * 0.3), e.ink_color, e.height * 0.25)
 		Audio.play("splat")
 		_drop_loot(e)
@@ -416,6 +553,8 @@ func _on_enemy_died(e: Enemy, rewarded: bool) -> void:
 		if def.has("splits_into") and _state != State.ERASED:
 			# Long Division: two smaller halves pop out on either side.
 			var n := int(def.get("split_count", 2))
+			if def.has("split_text"):
+				spawn_combo_text(e.body_center() + Vector2(0, -e.height * 0.5), String(def["split_text"]), e.ink_color)
 			for i in n:
 				var side := Vector2(cos(TAU * i / n + 0.6), sin(TAU * i / n + 0.6)) * 28.0
 				var half := Enemy.new()
@@ -444,6 +583,14 @@ func _drop_loot(e: Enemy) -> void:
 		Audio.play_music("calm")
 		GameState.announce("Dropped: " + ", ".join(PackedStringArray(got.map(func(w: Dictionary) -> String: return GameState.weapon_name(w)))))
 		shake(14.0)
+	if e.elite:
+		GameState.announce("Elite beaten!")
+		if randf() < float(Balance.section("waves").get("elite_drop_chance", 0.0)):
+			var w := GameState.roll_weapon(GameState.smudge_loot_weights())
+			GameState.add_weapon(w)
+			GameState.announce("The Elite dropped a %s!" % GameState.weapon_name(w))
+			GameState.celebrate(w)
+			Audio.play("loot", 0.0)
 	match e.type_id:
 		"smudge":
 			var w := GameState.roll_weapon(GameState.smudge_loot_weights())
