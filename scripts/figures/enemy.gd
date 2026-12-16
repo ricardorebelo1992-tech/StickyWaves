@@ -26,6 +26,13 @@ var _windup_left := -1.0 ## >= 0 while winding up.
 var stuck := 0.0 ## Seconds left frozen under a Sticky Bird's note.
 var portrait := false ## Drawn in the Field Guide: walks in place, never fights.
 var aim_at := Vector2.ZERO ## Where a Bow Scribble locked its aim when it started drawing.
+var grid_walk := false ## Ruler Scribble: only moves straight across or straight down the grid.
+var _grid_axis := 0 ## 0 = moving across, 1 = moving up/down.
+var regen_pct := 0.0 ## Soggy Scribble: heals this share of its max HP per second.
+var armor_hits := 0 ## Note-Shell: sticky notes left; each hit peels one off instead of hurting.
+var blink_interval := 0.0 ## Folded Note: seconds between folds.
+var blink_distance := 0.0
+var _blink_timer := 0.0
 
 var _attack_timer := 0.4
 var _knockback := Vector2.ZERO
@@ -56,6 +63,12 @@ func setup(id: String, line: int) -> void:
 	shot_speed = float(def.get("shot_speed", 0.0))
 	gear = String(def.get("gear", ""))
 	windup = float(def.get("windup", 0.0))
+	grid_walk = bool(def.get("grid_walk", false))
+	regen_pct = float(def.get("regen_pct", 0.0))
+	armor_hits = int(def.get("armor_hits", 0))
+	blink_interval = float(def.get("blink_interval", 0.0))
+	blink_distance = float(def.get("blink_distance", 0.0))
+	_blink_timer = blink_interval * randf_range(0.6, 1.0)
 	hit_radius = height * 0.26
 	reveal = 0.0
 
@@ -93,6 +106,14 @@ func is_targetable() -> bool:
 func take_hit(amount: float, from_dir: Vector2, knock := 120.0) -> void:
 	if dying:
 		return
+	if armor_hits > 0:
+		# Peel one sticky note off instead of taking damage.
+		armor_hits -= 1
+		hit_flash = 0.6
+		_knockback += from_dir.normalized() * knock * 0.5 * knockback_taken
+		battlefield.spawn_block(body_center() + Vector2(0, -height * 0.1), "peeled")
+		queue_redraw()
+		return
 	Audio.play("hit")
 	hp -= amount
 	hit_flash = 1.0
@@ -122,6 +143,8 @@ func _process(delta: float) -> void:
 			queue_free()
 		return
 	reveal = minf(1.0, reveal + delta * 2.5)
+	if regen_pct > 0.0 and hp < max_hp:
+		hp = minf(max_hp, hp + max_hp * regen_pct * delta)
 	if stuck > 0.0:
 		# Frozen under a sticky note: no moving, no attacking, a wind-up is cancelled.
 		stuck -= delta
@@ -138,8 +161,25 @@ func _process(delta: float) -> void:
 	var dist := to_player.length()
 	var reach := keep_range if keep_range > 0.0 else GameState.ring_radius + hit_radius + 30.0
 	_knockback = _knockback.move_toward(Vector2.ZERO, 700.0 * delta)
+	if blink_interval > 0.0 and dist > reach + 60.0:
+		_blink_timer -= delta
+		if _blink_timer <= 0.0:
+			_blink(to_player / dist, minf(blink_distance, dist - reach - 20.0))
 	if dist > reach:
 		var dir := to_player / dist
+		if grid_walk:
+			# Along the grid: keep going one way until the other way is clearly further.
+			var ax := absf(to_player.x)
+			var ay := absf(to_player.y)
+			if _grid_axis == 0 and ay > ax * 1.6 + 20.0:
+				_grid_axis = 1
+			elif _grid_axis == 1 and ax > ay * 1.6 + 20.0:
+				_grid_axis = 0
+			if _grid_axis == 0 and ax < 8.0:
+				_grid_axis = 1
+			elif _grid_axis == 1 and ay < 8.0:
+				_grid_axis = 0
+			dir = Vector2(signf(to_player.x), 0.0) if _grid_axis == 0 else Vector2(0.0, signf(to_player.y))
 		var vel := dir * speed * (0.3 if reveal < 1.0 else 1.0) + battlefield.separation(self)
 		position += vel * delta
 		move_speed = vel.length()
@@ -180,6 +220,17 @@ func _process(delta: float) -> void:
 	animate(delta)
 
 
+## Folded Note: vanishes in a puff and is redrawn further along toward the Doodle.
+func _blink(dir: Vector2, distance: float) -> void:
+	_blink_timer = blink_interval
+	if distance < 20.0:
+		return
+	battlefield.spawn_splat(position + Vector2(0, -height * 0.4), Color(ink_color, 0.5), height * 0.18)
+	position += dir * distance
+	reveal = 0.35 # Quickly drawn back in at the new spot.
+	Audio.play("page")
+
+
 ## The Duelist's slash lands only if the Doodle is still in reach.
 func _strike(in_reach: bool) -> void:
 	var dir := (battlefield.ring.position - body_center()).normalized()
@@ -199,6 +250,14 @@ func _draw() -> void:
 		draw_rect(r, Color("#fff3a6", minf(1.0, stuck * 2.0)))
 		draw_rect(Rect2(r.position + Vector2(r.size.x * 0.3, -3), Vector2(r.size.x * 0.4, 7)), Color(1, 1, 1, 0.6 * minf(1.0, stuck * 2.0)))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if armor_hits > 0 and not dying:
+		# The sticky notes stuck over its body, one per hit it can still shrug off.
+		for i in armor_hits:
+			draw_set_transform(Vector2(facing * height * 0.03 * i, -height * (0.5 - 0.12 * i)), -0.15 + 0.3 * i, Vector2.ONE)
+			var r := Rect2(Vector2(-height * 0.2, -height * 0.16), Vector2(height * 0.4, height * 0.32))
+			draw_rect(r, Color("#ffe873", 0.92 * reveal))
+			draw_rect(r, Color(ink_color.darkened(0.3), 0.6 * reveal), false, 1.5)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if not dying and reveal >= 1.0:
 		_draw_gear()
 	if show_hitboxes:

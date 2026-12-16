@@ -178,8 +178,23 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   `line_changed` and, on moving forward into a new world mid-fight, plays the page turn and
   announces "A new page: …". Going back (an erasure or New Page) just swaps the paper. Each world
   has a one-time story sticky note (`GameState.show_note_once`, remembered in `hints_seen`).
-  Not done yet: world-specific Scribbles and bosses, a world for night mode (night keeps the dark
-  paper and only changes the pattern), and the ending.
+  Not done yet: world bosses (every boss is still the Eraser Spawn), and the ending. Night mode keeps
+  the dark paper and only changes the pattern.
+- **World Scribbles:** two per new world. They spawn only on their own paper (`"world"` in their
+  balance.json entry), mixed in with the older Scribbles:
+  - *Graph paper:* **Ruler Scribble** (`grid_walk`: only moves straight across or straight
+    up/down, fast) and **Long Division** (`splits_into: half`: dies into two quick Remainders).
+    Remainders (`spawnable: false`) never spawn on their own.
+  - *Napkin:* **Soggy Scribble** (`regen_pct`: heals 4.5% of its max HP a second) and **Crumbs**
+    (`group: 3`: tiny, fast, always three together).
+  - *Sticky notes:* **Note-Shell** (`armor_hits: 2`: the first two hits only peel a note off,
+    shown as "peeled") and **Folded Note** (`blink_interval`/`blink_distance`: every 3.2 s it pops
+    up 150 px closer).
+  - New heads in `stick_figure.gd`: square ruler, ÷ sign, coffee drip, sticky note, paper fold.
+  - Tests: `progression_test.gd` checks the world filter, the split and the peeling.
+  - Balance (75-min sims): pro reaches Lines 27–29 and active players 20–23, a bit harder than
+    before. Soggy was the top damage dealer on the napkin, so it was cut (HP 34 → 28, regen 7% →
+    4.5%), and Remainders now hit for 2 instead of 3. Not re-simmed after those nerfs.
 - **Epic perks:** Epic weapons now get a half-strength version of the Legendary perk
   (`weapons.<type>.epic` in balance.json): sword +15% reach and +15° swipe, bow pierces 1,
   staff +20% blast, quill 4 drops. `GameState.perk()` returns it for Epic and Legendary.

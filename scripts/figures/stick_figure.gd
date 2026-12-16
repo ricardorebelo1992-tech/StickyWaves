@@ -176,11 +176,25 @@ func _draw() -> void:
 	var t := clampf(reveal * steps, 0.0, 1.0)
 	if head_style == "block":
 		_draw_block_head(col, w, s, t)
+	elif head_style in ["square", "note", "fold"]:
+		_draw_shape_head(col, w, s, t)
 	else:
 		Ink.circle(self, _head, _head_r, col, w, s + 1, 0.8, t)
 	if t >= 1.0:
 		if head_style == "scribble":
 			Ink.scribble_fill(self, _head, _head_r * 0.75, col, maxf(1.2, w * 0.55), s + 2)
+		elif head_style == "divide":
+			# A ÷ sign for a face.
+			var r := _head_r * 0.78
+			Ink.stroke(self, PackedVector2Array([_head + Vector2(-r, 0), _head + Vector2(r, 0)]), col, maxf(2.0, w * 0.8), s + 2, 0.3)
+			draw_circle(_head + Vector2(0, -r * 0.62), maxf(1.8, w * 0.6), col)
+			draw_circle(_head + Vector2(0, r * 0.62), maxf(1.8, w * 0.6), col)
+		elif head_style == "drip":
+			# A coffee-soaked head with a drip running off it.
+			Ink.scribble_fill(self, _head, _head_r * 0.7, Color(col, col.a * 0.6), maxf(1.2, w * 0.5), s + 2)
+			var drip := _head + Vector2(-_head_r * 0.6, _head_r * 0.8)
+			Ink.stroke(self, PackedVector2Array([drip, drip + Vector2(-1, _head_r * 0.7)]), col, w * 0.8, s + 3, 0.3)
+			draw_circle(drip + Vector2(-1, _head_r * 0.85), w * 0.9, col)
 		elif head_style == "face":
 			draw_circle(_head + Vector2(_head_r * 0.2, -_head_r * 0.15), w * 0.45, col)
 			draw_circle(_head + Vector2(_head_r * 0.6, -_head_r * 0.15), w * 0.45, col)
@@ -194,6 +208,37 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if dying:
 		_draw_cross_out(s)
+
+
+## Square, sticky-note and folded-paper heads for the world Scribbles.
+func _draw_shape_head(col: Color, w: float, s: int, t: float) -> void:
+	var r := _head_r * 1.15
+	var c := _head
+	match head_style:
+		"square":
+			# A little ruler end: a box with tick marks.
+			var box := PackedVector2Array([c + Vector2(-r, -r), c + Vector2(r, -r), c + Vector2(r, r), c + Vector2(-r, r), c + Vector2(-r, -r)])
+			Ink.stroke(self, box, col, w, s + 1, 0.8, t)
+			if t >= 1.0:
+				for i in 3:
+					var y := -r + r * 0.5 * (i + 1)
+					Ink.stroke(self, PackedVector2Array([c + Vector2(r, y), c + Vector2(r - r * (0.7 if i == 1 else 0.4), y)]), col, w * 0.6, s + 4 + i, 0.3)
+				draw_circle(c + Vector2(-r * 0.2, -r * 0.1), w * 0.45, col)
+		"note":
+			var box := PackedVector2Array([c + Vector2(-r, -r), c + Vector2(r, -r), c + Vector2(r, r * 0.4), c + Vector2(r * 0.4, r), c + Vector2(-r, r), c + Vector2(-r, -r)])
+			draw_colored_polygon(box.slice(0, 5), Color("#ffe873", col.a * t))
+			Ink.stroke(self, box, col, w, s + 1, 0.8, t)
+			if t >= 1.0:
+				Ink.stroke(self, PackedVector2Array([c + Vector2(r, r * 0.4), c + Vector2(r * 0.4, r * 0.4), c + Vector2(r * 0.4, r)]), col, w * 0.6, s + 4, 0.3)
+				Ink.scribble_fill(self, c + Vector2(-r * 0.1, -r * 0.2), r * 0.4, col, maxf(1.2, w * 0.5), s + 2)
+		"fold":
+			# A paper triangle, folded down the middle.
+			var tri := PackedVector2Array([c + Vector2(0, -r * 1.2), c + Vector2(r * 1.1, r * 0.8), c + Vector2(-r * 1.1, r * 0.8), c + Vector2(0, -r * 1.2)])
+			draw_colored_polygon(tri.slice(0, 3), Color(col, 0.18 * col.a * t))
+			Ink.stroke(self, tri, col, w, s + 1, 0.8, t)
+			if t >= 1.0:
+				Ink.stroke(self, PackedVector2Array([c + Vector2(0, -r * 1.2), c + Vector2(0, r * 0.8)]), col, w * 0.6, s + 4, 0.3)
+				draw_circle(c + Vector2(r * 0.35, r * 0.15), w * 0.45, col)
 
 
 ## A chunky eraser block for a head, with a worn edge and angry eyes.

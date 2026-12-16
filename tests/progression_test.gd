@@ -22,6 +22,8 @@ func _process(_delta: float) -> bool:
 	if _frame == 1:
 		_unit_tests()
 		return false
+	if _frame == 2:
+		_world_tests()
 	if _frame == 3:
 		# A blot thrown before any Scribbles arrive: only it can hurt the Doodle.
 		var bf := root.get_node("Main/Battlefield")
@@ -115,3 +117,36 @@ func _unit_tests() -> void:
 	_gs.line = 8
 	_hp_before = _gs.hp
 	root.add_child(load("res://scenes/main.tscn").instantiate())
+
+
+## Runs once the main scene (and its Battlefield) exists.
+func _world_tests() -> void:
+	print("World Scribbles:")
+	var bf := root.get_node("Main/Battlefield")
+	var enemy_script := load("res://scripts/figures/enemy.gd")
+	var saved_line: int = _gs.line
+	var seen := {}
+	for at_line in [11, 25, 35]:
+		_gs.line = at_line
+		for i in 400:
+			seen[str(at_line) + ":" + bf._pick_enemy_type()] = true
+	_check(seen.has("11:ruler") and not seen.has("11:soggy") and not seen.has("11:noteshell"), "graph paper (Line 11) has Rulers, no napkin or sticky Scribbles")
+	_check(seen.has("25:soggy") and seen.has("25:crumbs") and not seen.has("25:ruler"), "the napkin (Line 25) has its own Scribbles, no graph ones")
+	_check(seen.has("35:folded") and not seen.has("35:half") and not seen.has("35:divider"), "sticky notes (Line 35) have Folded Notes; Remainders never spawn on their own")
+	_gs.line = 12
+	var div: Node2D = enemy_script.new()
+	bf._place_enemy(div, "divider", bf.ring.position + Vector2(300, 0))
+	div.take_hit(9999.0, Vector2.LEFT)
+	var halves: Array = bf.enemies.filter(func(x): return x.type_id == "half")
+	_check(halves.size() == 2, "Long Division splits into two Remainders")
+	var shell: Node2D = enemy_script.new()
+	bf._place_enemy(shell, "noteshell", bf.ring.position + Vector2(-300, 0))
+	shell.take_hit(5.0, Vector2.RIGHT)
+	shell.take_hit(5.0, Vector2.RIGHT)
+	_check(is_equal_approx(shell.hp, shell.max_hp) and shell.armor_hits == 0, "a Note-Shell's first two hits only peel notes")
+	shell.take_hit(5.0, Vector2.RIGHT)
+	_check(shell.hp < shell.max_hp, "the third hit does damage")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	_gs.line = saved_line
+	_hp_before = _gs.hp

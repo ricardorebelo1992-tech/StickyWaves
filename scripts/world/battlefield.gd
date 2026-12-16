@@ -312,8 +312,14 @@ func _pick_enemy_type() -> String:
 	var weights: Array[float] = []
 	var total := 0.0
 	var defs: Dictionary = Balance.data["enemies"]
+	var world_id := String(GameState.world().get("id", ""))
 	for id: String in defs:
-		if not defs[id].get("special", false) and int(defs[id]["first_line"]) <= GameState.line:
+		var def: Dictionary = defs[id]
+		if def.get("special", false) or not def.get("spawnable", true):
+			continue
+		if def.has("world") and String(def["world"]) != world_id:
+			continue # World Scribbles only show up on their own kind of paper.
+		if int(def["first_line"]) <= GameState.line:
 			pool.append(id)
 			weights.append(float(defs[id]["weight"]))
 			total += weights[-1]
@@ -332,8 +338,10 @@ func _spawn_enemy(type_id: String) -> void:
 		if pos.distance_to(player.position) > 260.0:
 			break
 		pos = _edge_spawn_point()
-	var e := Enemy.new()
-	_place_enemy(e, type_id, pos)
+	_place_enemy(Enemy.new(), type_id, pos)
+	# Crumbs and the like arrive as a little group.
+	for i in int(Balance.enemy(type_id).get("group", 1)) - 1:
+		_place_enemy(Enemy.new(), type_id, pos + Vector2(randf_range(-45, 45), randf_range(-45, 45)))
 
 
 ## A random point just inside the page's edge.
@@ -380,6 +388,16 @@ func _on_enemy_died(e: Enemy, rewarded: bool) -> void:
 		spawn_splat(e.position + Vector2(0, -e.height * 0.3), e.ink_color, e.height * 0.25)
 		Audio.play("splat")
 		_drop_loot(e)
+		var def := Balance.enemy(e.type_id)
+		if def.has("splits_into") and _state != State.ERASED:
+			# Long Division: two smaller halves pop out on either side.
+			var n := int(def.get("split_count", 2))
+			for i in n:
+				var side := Vector2(cos(TAU * i / n + 0.6), sin(TAU * i / n + 0.6)) * 28.0
+				var half := Enemy.new()
+				_place_enemy(half, String(def["splits_into"]), e.position + side)
+				half.reveal = 0.6
+				half._knockback = side * 6.0
 	enemies_left_changed.emit(enemies.size() + _spawn_queue.size())
 
 
@@ -519,10 +537,10 @@ func spawn_projectile(kind: String, origin: Vector2, velocity: Vector2, damage: 
 
 
 ## A shot glancing off a shield: a little star of ink sparks.
-func spawn_block(pos: Vector2) -> void:
+func spawn_block(pos: Vector2, label := "blocked") -> void:
 	Audio.play("block")
 	var fx := _effect(InkEffect.Kind.TEXT, pos + Vector2(0, -10), 0.5)
-	fx.label = "blocked"
+	fx.label = label
 	fx.color = Ink.PLAYER
 
 
