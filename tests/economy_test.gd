@@ -56,6 +56,17 @@ func _initialize() -> void:
 	_gs.keep_loot()
 	_check(_gs.pending_loot.is_empty() and _gs.weapons.size() == owned + 3, "keep all adds the loot")
 
+	print("Merging:")
+	var trio: Array[Dictionary] = []
+	for i in 3:
+		var staff: Dictionary = _gs.make_weapon("staff", "uncommon")
+		_gs.weapons.append(staff)
+		trio.append(staff)
+	var count: int = _gs.weapons.size()
+	_check(_gs.can_merge(trio[0]), "3 Uncommon Staffs can merge")
+	_check(_gs.merge(trio[0]) and trio[0]["rarity"] == "rare" and _gs.weapons.size() == count - 2, "merging makes 1 Rare Staff from 3")
+	_check(not _gs.can_merge(trio[0]), "a lone Rare Staff can't merge")
+
 
 
 func _process(_delta: float) -> bool:

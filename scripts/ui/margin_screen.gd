@@ -42,6 +42,15 @@ func rebuild() -> void:
 	best.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(best)
 	body.add_child(row)
+	# Merging: 3 of the same weapon and rarity make 1 of the next rarity.
+	if not _selected.is_empty() and GameState.can_merge(_selected):
+		var next: Dictionary = Balance.rarity_at(Balance.rarity_index(_selected["rarity"]) + 1)
+		var merge := make_button("Merge with 2 spare %ss → %s %s" % [GameState.weapon_name(_selected),
+			next["name"], String(_selected["type"]).capitalize()], _on_merge)
+		merge.add_theme_color_override("font_color", Color(String(next["color"])).darkened(0.35))
+		body.add_child(merge)
+	elif _selected.is_empty() and not GameState.any_mergeable().is_empty():
+		add_note("You have 3 matching weapons: pick one up to merge them into the next rarity.", 0.9)
 
 	var spares := GameState.spare_weapons()
 	add_section("Spare weapons (%d)" % spares.size())
@@ -97,6 +106,10 @@ func _on_slot_pressed(slot: int) -> void:
 func _on_spare_pressed(w: Dictionary) -> void:
 	_selected = {} if _is_selected(w) else w
 	mark_dirty()
+
+
+func _on_merge() -> void:
+	GameState.merge(_selected)
 
 
 func _on_unequip() -> void:

@@ -96,6 +96,9 @@ func _ring() -> String:
 
 func _shop() -> void:
 	_gs.keep_loot()
+	var m: Dictionary = _gs.any_mergeable()
+	if not m.is_empty():
+		_gs.merge(m)
 	var empty := false
 	for w: Dictionary in _gs.equipped:
 		if w.is_empty():

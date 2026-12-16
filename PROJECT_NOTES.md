@@ -49,6 +49,11 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   Unmet ones show a grey silhouette and "???". Meeting a new type announces it and puts a "!"
   badge on the tab. Names, descriptions and tips live in `balance.json` (`name`, `desc`, `tip`,
   `guide_order`). Tabs shrank to 132 px so all five fit across the screen.
+- **Weapon merging (session 3, first part of "Gear + crafting"):** pick up a weapon in the
+  Margin; with 2 spare copies of the same type and rarity, a "Merge with 2 spare … → Epic Bow"
+  button uses them up and raises it one rarity, for free (the shavings upgrade still exists).
+  A note in the Margin says when any trio can merge. `GameState.merge_partners / can_merge /
+  merge / any_mergeable`; tested in `economy_test.gd`; the sim's bots merge whenever they can.
 - **Glow fix (session 3, Ricardo: "the glows are fucked"):** glows were thick see-through
   polylines, so bent shapes (Quill feather, bow arc) grew miter spikes and crossing strokes
   stacked into hard patches. Now `Ink.glow` dabs a soft round brush (`Ink.soft_brush()`, a radial
@@ -217,7 +222,7 @@ design them in `The_Last_Doodle_GDD.md` before building.
 - **Doodle Friends** (first slice done, see Done): collectible companion doodles placed in the ring (a cat that pounces, a
   paper plane that dive-bombs, ...), a second collection next to weapons.
 - **Gear + crafting:** hats, capes and shoes with stats (cosmetic versions in the shop); merge 3
-  weapons of one rarity into 1 of the next rarity, so spare loot has a use.
+  weapons of one rarity into 1 of the next rarity, so spare loot has a use (merging done).
 - **Modes + collection:** Daily Page challenge with a leaderboard, Boss Rush, an endless
   "Last Page" mode for late game, a Scribble encyclopedia (done: the Field Guide), and
   achievements with small rewards.

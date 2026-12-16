@@ -317,6 +317,45 @@ func upgrade(w: Dictionary) -> bool:
 	return true
 
 
+## Two spare weapons of the same type and rarity as `w` (not `w` itself), or fewer.
+func merge_partners(w: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for other in spare_weapons():
+		if other["id"] != w["id"] and other["type"] == w["type"] and other["rarity"] == w["rarity"]:
+			out.append(other)
+			if out.size() == 2:
+				break
+	return out
+
+
+func can_merge(w: Dictionary) -> bool:
+	return not w.is_empty() and Balance.rarity_index(w["rarity"]) < Balance.rarity_count() - 1 \
+		and merge_partners(w).size() == 2
+
+
+## Merges `w` with two matching spares: they're used up and `w` goes up one rarity.
+func merge(w: Dictionary) -> bool:
+	if not can_merge(w):
+		return false
+	for other in merge_partners(w):
+		weapons.erase(other)
+	w["rarity"] = Balance.rarity_at(Balance.rarity_index(w["rarity"]) + 1)["id"]
+	loadout_changed.emit()
+	Audio.play("upgrade", 0.0)
+	announce("Merged into a %s!" % weapon_name(w))
+	if w["rarity"] == "legendary" and Sketchbook.stat_value("legendary") == 0:
+		Sketchbook.bump("legendary")
+	return true
+
+
+## Any weapon that could merge right now (for the Margin's hint).
+func any_mergeable() -> Dictionary:
+	for w in weapons:
+		if can_merge(w):
+			return w
+	return {}
+
+
 ## A boss dropped loot. Any loot still waiting is kept first.
 func add_boss_loot(count: int, weights: Array) -> void:
 	keep_loot()
