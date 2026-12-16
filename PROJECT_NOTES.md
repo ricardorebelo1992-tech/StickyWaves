@@ -180,6 +180,11 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   has a one-time story sticky note (`GameState.show_note_once`, remembered in `hints_seen`).
   Not done yet: world bosses (every boss is still the Eraser Spawn), and the ending. Night mode keeps
   the dark paper and only changes the pattern.
+- **Eraser animation, second pass:** a bigger eraser (×1.45) scrubs hard side to side and works
+  down from the head to the feet over 2.2 s; the Doodle is wiped out exactly where it has rubbed
+  (`StickFigure.erase_cut` clips every stroke below a moving line, with a grey smudge band under
+  the eraser). Rolled eraser crumbs flick off, drop and sit on the page before fading; a dust puff
+  and a faint grey smear are left when it lifts away.
 - **World bosses:** each world's boss Line has its own boss (`worlds[].boss`; any enemy with
   `"boss": true` gets boss loot, Ink, the boss HP rules and its name in the announcements).
   Line 10 Eraser Spawn; Line 20 **The Compass** (`gear: compass`: stays back at 270 px, marks a

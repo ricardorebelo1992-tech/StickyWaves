@@ -31,7 +31,7 @@ var _eraser: EraserTool
 ## After an erase: "rub" (eraser rubs the Doodle out), "turn" (fresh page), "draw" (pen redraws).
 var _erase_phase := ""
 ## Seconds the eraser rubs, and how long the page turn takes before the pen starts.
-const RUB_TIME := 1.6
+const RUB_TIME := 2.2
 const TURN_TIME := 1.5
 var _state_timer := 1.0
 var _spawn_queue: Array[String] = []
@@ -284,10 +284,17 @@ func _process_erase(delta: float) -> void:
 	_state_timer -= delta
 	match _erase_phase:
 		"rub":
-			# Strokes vanish in reverse order as the eraser rubs over them.
-			player.reveal = clampf(_state_timer / RUB_TIME, 0.0, 1.0)
+			# The eraser scrubs back and forth from the head down; the Doodle is wiped out
+			# exactly where it has rubbed.
+			var k := clampf(1.0 - _state_timer / RUB_TIME, 0.0, 1.0)
+			var top := -player.height * 1.15
+			var cut := lerpf(top, player.height * 0.05, smoothstep(0.1, 0.95, k))
+			player.erase_cut = cut
+			_eraser.target = player.position + Vector2(0, cut)
 			if _state_timer <= 0.0:
 				player.reveal = 0.0
+				player.erase_cut = -INF
+				spawn_splat(player.position + Vector2(0, -player.height * 0.5), Color(0.55, 0.5, 0.55, 0.22), player.height * 0.35)
 				_eraser.leave()
 				_eraser = null
 				GameState.apply_setback()

@@ -8,7 +8,10 @@ var rubbing := false
 var _alpha := 0.0
 var _leaving := false
 var _time := 0.0
-var _crumbs: Array[Dictionary] = [] ## {pos, vel, age}
+var _crumbs: Array[Dictionary] = [] ## {pos, vel, age, floor, size}
+var _puffs: Array[Dictionary] = [] ## {pos, age, size}: dust left when it lifts off.
+const SCALE := 1.45
+const CRUMB_LIFE := 1.4
 
 
 func _ready() -> void:
@@ -18,6 +21,9 @@ func _ready() -> void:
 func leave() -> void:
 	_leaving = true
 	rubbing = false
+	# A puff of eraser dust where the Doodle was.
+	for i in 7:
+		_puffs.append({"pos": target + Vector2(randf_range(-40, 40), randf_range(-50, 10)), "age": randf_range(-0.1, 0.05), "size": randf_range(16, 30)})
 
 
 func _process(delta: float) -> void:
@@ -27,28 +33,44 @@ func _process(delta: float) -> void:
 		_alpha = move_toward(_alpha, 0.0, delta * 2.5)
 	else:
 		_alpha = move_toward(_alpha, 1.0, delta * 4.0)
-		var rub := Vector2(sin(_time * 18.0) * 26.0, cos(_time * 9.0) * 22.0) if rubbing else Vector2.ZERO
-		position = position.lerp(target + rub, minf(1.0, delta * 16.0))
-		if rubbing and randf() < 0.6:
-			_crumbs.append({"pos": position + Vector2(randf_range(-30, 30), 14),
-				"vel": Vector2(randf_range(-90, 90), randf_range(-40, 30)), "age": 0.0})
+		# Hard scrubbing strokes side to side, with a little up-and-down jitter.
+		var rub := Vector2(sin(_time * 22.0) * 46.0, sin(_time * 44.0) * 6.0) if rubbing else Vector2.ZERO
+		position = position.lerp(target + rub + Vector2(0, -18), minf(1.0, delta * 20.0))
+		if rubbing and randf() < 0.85:
+			# Rolled-up eraser crumbs flick off the edge and drop to the page.
+			var from := position + Vector2(randf_range(-55, 55), 20)
+			_crumbs.append({"pos": from, "vel": Vector2(randf_range(-130, 130), randf_range(-120, 0)), "age": 0.0,
+				"floor": from.y + randf_range(20, 70), "size": randf_range(2.0, 4.2)})
 	for c in _crumbs:
 		c["age"] += delta
-		c["vel"] += Vector2(0, 420) * delta
-		c["pos"] += c["vel"] * delta
-	_crumbs = _crumbs.filter(func(c: Dictionary) -> bool: return c["age"] < 0.7)
-	if _leaving and _alpha <= 0.0 and _crumbs.is_empty():
+		if c["pos"].y < c["floor"]:
+			c["vel"] += Vector2(0, 700) * delta
+			c["pos"] += c["vel"] * delta
+		else:
+			c["pos"].y = c["floor"] # Landed: it sits there until it fades.
+	_crumbs = _crumbs.filter(func(c: Dictionary) -> bool: return c["age"] < CRUMB_LIFE)
+	for p in _puffs:
+		p["age"] += delta
+	_puffs = _puffs.filter(func(p: Dictionary) -> bool: return p["age"] < 0.8)
+	if _leaving and _alpha <= 0.0 and _crumbs.is_empty() and _puffs.is_empty():
 		queue_free()
 	queue_redraw()
 
 
 func _draw() -> void:
 	var s := Ink.boil_seed(41)
+	for p in _puffs:
+		var k: float = clampf(p["age"] / 0.8, 0.0, 1.0)
+		if k > 0.0:
+			draw_circle(p["pos"] - position + Vector2(0, -k * 20.0), p["size"] * (0.6 + k), Color(0.75, 0.7, 0.72, 0.35 * (1.0 - k)))
 	for c in _crumbs:
 		var p: Vector2 = c["pos"] - position
-		draw_circle(p, 2.6, Color(0.85, 0.45, 0.52, (1.0 - c["age"] / 0.7) * 0.9))
+		var a: float = (1.0 - smoothstep(0.6, 1.0, c["age"] / CRUMB_LIFE)) * 0.9
+		var r: float = c["size"]
+		draw_line(p - Vector2(r, 0), p + Vector2(r, 0.5), Color(0.8, 0.42, 0.5, a), r * 0.9)
+		draw_line(p - Vector2(r, 0), p + Vector2(r, 0.5), Color(0.45, 0.4, 0.45, a * 0.5), 1.0)
 	var ink := Color(Ink.PLAYER, _alpha)
-	draw_set_transform(Vector2.ZERO, -0.35 + sin(_time * 18.0) * (0.06 if rubbing else 0.0), Vector2.ONE)
+	draw_set_transform(Vector2.ZERO, -0.3 + sin(_time * 22.0) * (0.12 if rubbing else 0.0), Vector2.ONE * SCALE)
 	# Pink rubber block with a blue paper sleeve, like a classic school eraser.
 	var body := Rect2(-46, -26, 92, 44)
 	draw_rect(body, Color(0.93, 0.55, 0.62, 0.95 * _alpha))
