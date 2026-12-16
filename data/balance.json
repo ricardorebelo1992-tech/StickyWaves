@@ -1772,5 +1772,137 @@
     "elite_shavings": 5,
     "elite_escorts": 4,
     "elite_drop_chance": 0.5
+  },
+  "skills": {
+    "_doc": "Each family's signature move. A weapon charges it a little with every attack (`hits` attacks to fill) and fires it by itself when full.",
+    "blade": {
+      "name": "Whirlwind",
+      "desc": "Spins all the way round, hitting everything near the Doodle",
+      "hits": 8,
+      "damage_mult": 2.0
+    },
+    "bow": {
+      "name": "Volley",
+      "desc": "Looses 7 arrows in a fan",
+      "hits": 10,
+      "arrows": 7,
+      "spread_degrees": 60
+    },
+    "staff": {
+      "name": "Meteor",
+      "desc": "Drops a huge ink blot on the nearest Scribble",
+      "hits": 5,
+      "damage_mult": 3.0,
+      "radius_mult": 1.7
+    },
+    "pen": {
+      "name": "Ink Flood",
+      "desc": "Floods the ground with a puddle that slows and hurts",
+      "hits": 8,
+      "radius": 90,
+      "life": 4.0,
+      "damage_mult": 0.6
+    },
+    "throw": {
+      "name": "Ricochet Storm",
+      "desc": "A throw that bounces 10 times",
+      "hits": 7,
+      "bounces": 10
+    },
+    "beam": {
+      "name": "Overcharge",
+      "desc": "A beam 2.5x as wide, for double damage",
+      "hits": 6,
+      "width_mult": 2.5,
+      "damage_mult": 2.0
+    },
+    "aura": {
+      "name": "Big Pulse",
+      "desc": "The aura bursts out to twice its size",
+      "hits": 6,
+      "radius_mult": 2.0,
+      "damage_mult": 2.0
+    },
+    "trap": {
+      "name": "Snap!",
+      "desc": "Every one of its traps goes off at once, twice as hard",
+      "hits": 4,
+      "radius_mult": 2.5,
+      "damage_mult": 2.0
+    }
+  },
+  "stickers": {
+    "_doc": "Stickers stick onto weapons (slots by rarity) and can be peeled off and moved. Element stickers only work on weapons without an element.",
+    "slots": [
+      1,
+      1,
+      2,
+      2,
+      3,
+      3
+    ],
+    "drops": {
+      "elite": 0.4,
+      "smudge": 0.3,
+      "boss": 1
+    },
+    "kinds": {
+      "fire": {
+        "name": "Fire Sticker",
+        "desc": "Hits set Scribbles burning",
+        "element": "fire",
+        "color": "#e2562b",
+        "icon": "flame"
+      },
+      "snowflake": {
+        "name": "Snowflake",
+        "desc": "Hits chill Scribbles",
+        "element": "frost",
+        "color": "#4a9be0",
+        "icon": "snow"
+      },
+      "bolt": {
+        "name": "Lightning Bolt",
+        "desc": "Hits spark to nearby Scribbles",
+        "element": "spark",
+        "color": "#e8c21a",
+        "icon": "bolt"
+      },
+      "lucky_star": {
+        "name": "Lucky Star",
+        "desc": "+8% crit chance",
+        "crit": 0.08,
+        "color": "#f2c230",
+        "icon": "star"
+      },
+      "double_tap": {
+        "name": "Double Tap",
+        "desc": "15% chance to attack again right away",
+        "double": 0.15,
+        "color": "#7a5cd6",
+        "icon": "double"
+      },
+      "fangs": {
+        "name": "Vampire Fangs",
+        "desc": "Heals 1% HP on every kill",
+        "heal_on_kill": 0.01,
+        "color": "#c0392b",
+        "icon": "fangs"
+      },
+      "battery": {
+        "name": "Battery",
+        "desc": "Skill charges 30% faster",
+        "charge": 0.3,
+        "color": "#3aa55c",
+        "icon": "battery"
+      },
+      "gold_star": {
+        "name": "Gold Star",
+        "desc": "+15% damage",
+        "damage": 0.15,
+        "color": "#e0a020",
+        "icon": "gold"
+      }
+    }
   }
 }

@@ -19,6 +19,7 @@ signal hint_requested(id: String, text: String)
 const HINTS := {
 	"move": "Drag on the page to walk. Your weapons spin around you and hit what's in front of them.",
 	"windup": "A red \"!\" means a big hit is coming. Walk away, or step off the dotted line!",
+	"sticker": "You found a sticker! Pick a weapon in the Margin and stick it on.",
 	"pack": "You have 60 shavings: push a weapon up a rarity in the Pencil Case.",
 	"loot": "The boss dropped weapons into your Margin. Feed 2 spares of the same rarity to a weapon to merge it up a rarity.",
 	"erased": "Erased! You lose 5 Lines. Upgrade weapons, or spend Ink in the Sketchbook.",
@@ -42,6 +43,8 @@ var armor := 0.0
 var shavings_mult := 1.0
 var weapons: Array[Dictionary] = []
 var equipped: Array[Dictionary] = []
+var stickers: Dictionary = {} ## Loose stickers on the sticker sheet: kind -> how many.
+signal stickers_changed
 ## Only for loading saves from before boss loot went straight to the Margin.
 var pending_loot: Array[Dictionary] = []
 var _shavings_frac := 0.0 ## The part of a shaving earned but not yet paid out.
@@ -62,6 +65,7 @@ func start_page() -> void:
 	weapons.clear()
 	pending_loot.clear()
 	equipped.clear()
+	stickers.clear()
 	recalculate()
 	hp = max_hp
 	for entry: Dictionary in Balance.data["starting_loadout"]:
@@ -175,7 +179,7 @@ func announce(text: String) -> void:
 # --- Weapons ---------------------------------------------------------------
 
 func make_weapon(type_id: String, rarity_id: String) -> Dictionary:
-	var w := {"id": _next_weapon_id, "type": type_id, "rarity": rarity_id, "traits": []}
+	var w := {"id": _next_weapon_id, "type": type_id, "rarity": rarity_id, "traits": [], "stickers": []}
 	_next_weapon_id += 1
 	fill_traits(w)
 	return w
@@ -217,7 +221,8 @@ func traits_text(w: Dictionary) -> String:
 
 ## Extras every hit from this weapon carries: crit chance and bonus damage to bosses.
 func hit_bonus(w: Dictionary) -> Dictionary:
-	return {"crit": trait_value(w, "crit"), "boss": trait_value(w, "boss")}
+	return {"crit": trait_value(w, "crit") + sticker_value(w, "crit"), "boss": trait_value(w, "boss"),
+		"heal_on_kill": sticker_value(w, "heal_on_kill")}
 
 
 ## Leans rarity weights toward higher tiers: tier i is multiplied by 1 + amount × i.
@@ -300,7 +305,14 @@ func weapon_family(w: Dictionary) -> String:
 
 ## The weapon's element ("" for plain ink).
 func weapon_element(w: Dictionary) -> String:
-	return String(Balance.weapon(String(w["type"])).get("element", ""))
+	var own := String(Balance.weapon(String(w["type"])).get("element", ""))
+	if own != "":
+		return own
+	for kind: String in w.get("stickers", []):
+		var e := String(sticker_def(kind).get("element", ""))
+		if e != "":
+			return e # The first element sticker on a plain weapon.
+	return ""
 
 
 ## How far a weapon reaches: the type's base range; bows and staffs reach further with rarity.
@@ -330,7 +342,7 @@ func weapon_cooldown(w: Dictionary) -> float:
 
 func weapon_damage(w: Dictionary) -> float:
 	return float(Balance.weapon(w["type"])["damage"]) * float(Balance.rarity(w["rarity"])["damage_mult"]) \
-		* (1.0 + trait_value(w, "dmg"))
+		* (1.0 + trait_value(w, "dmg")) * (1.0 + sticker_value(w, "damage"))
 
 
 ## Rough damage per second, used to sort weapons for "Equip best".
@@ -421,6 +433,70 @@ func upgrade(w: Dictionary) -> bool:
 	return true
 
 
+# --- Stickers -----------------------------------------------------------------
+
+func sticker_def(kind: String) -> Dictionary:
+	return Balance.section("stickers")["kinds"].get(kind, {})
+
+
+## How many stickers `w` can carry (by rarity).
+func sticker_slots(w: Dictionary) -> int:
+	var slots: Array = Balance.section("stickers")["slots"]
+	return int(slots[mini(Balance.rarity_index(w["rarity"]), slots.size() - 1)])
+
+
+## The sum of one effect (crit, damage, double, charge, heal_on_kill) over `w`'s stickers.
+func sticker_value(w: Dictionary, key: String) -> float:
+	var total := 0.0
+	for kind: String in w.get("stickers", []):
+		total += float(sticker_def(kind).get(key, 0.0))
+	return total
+
+
+func add_sticker(kind: String) -> void:
+	stickers[kind] = int(stickers.get(kind, 0)) + 1
+	stickers_changed.emit()
+	announce("New sticker: %s!" % String(sticker_def(kind).get("name", kind)))
+	request_hint("sticker")
+
+
+## A random sticker kind.
+func roll_sticker() -> String:
+	return String(Balance.section("stickers")["kinds"].keys().filter(func(k: String) -> bool: return not k.begins_with("_")).pick_random())
+
+
+## Sticks a loose sticker onto `w`. False if there's none of that kind or no free slot.
+func stick(w: Dictionary, kind: String) -> bool:
+	if int(stickers.get(kind, 0)) <= 0:
+		return false
+	if not w.has("stickers"):
+		w["stickers"] = []
+	if w["stickers"].size() >= sticker_slots(w):
+		return false
+	stickers[kind] = int(stickers[kind]) - 1
+	if stickers[kind] <= 0:
+		stickers.erase(kind)
+	w["stickers"].append(kind)
+	Audio.play("tap", 0.0)
+	stickers_changed.emit()
+	loadout_changed.emit()
+	return true
+
+
+## Peels sticker number `index` off `w` back onto the sheet.
+func peel(w: Dictionary, index: int) -> bool:
+	var list: Array = w.get("stickers", [])
+	if index < 0 or index >= list.size():
+		return false
+	var kind := String(list[index])
+	list.remove_at(index)
+	stickers[kind] = int(stickers.get(kind, 0)) + 1
+	Audio.play("page", 0.0)
+	stickers_changed.emit()
+	loadout_changed.emit()
+	return true
+
+
 ## Why `w` can't go up a rarity yet ("" if it can, or if it's simply at the top).
 func next_rarity_lock(w: Dictionary) -> String:
 	var next := Balance.rarity_index(w["rarity"]) + 1
@@ -450,6 +526,8 @@ func merge(w: Dictionary) -> bool:
 	if not can_merge(w):
 		return false
 	for other in merge_partners(w):
+		for kind: String in other.get("stickers", []):
+			stickers[kind] = int(stickers.get(kind, 0)) + 1 # Its stickers go back on the sheet.
 		weapons.erase(other)
 	w["rarity"] = Balance.rarity_at(Balance.rarity_index(w["rarity"]) + 1)["id"]
 	fill_traits(w)
@@ -582,7 +660,7 @@ func to_dict() -> Dictionary:
 	for w in equipped:
 		slots.append(-1 if w.is_empty() else int(w["id"]))
 	return {"line": line, "best_line": best_line, "page_best": page_best, "shavings": shavings, "hp": hp,
-		"weapons": weapons, "equipped": slots, "next_weapon_id": _next_weapon_id}
+		"weapons": weapons, "equipped": slots, "next_weapon_id": _next_weapon_id, "stickers": stickers}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -607,6 +685,11 @@ func from_dict(d: Dictionary) -> void:
 			if int(w["id"]) == int(slots[i]):
 				equipped[i] = w
 	keep_loot() # Boss loot no longer waits: older saves get theirs now.
+	stickers.clear()
+	var saved_stickers: Dictionary = d.get("stickers", {})
+	for kind: String in saved_stickers:
+		if Balance.section("stickers")["kinds"].has(kind) and int(saved_stickers[kind]) > 0:
+			stickers[kind] = int(saved_stickers[kind])
 	hp = clampf(float(d.get("hp", max_hp)), 1.0, max_hp)
 	line_changed.emit(line)
 	shavings_changed.emit(shavings)
@@ -624,6 +707,10 @@ func _clean_weapon(w: Dictionary) -> Dictionary:
 	if not Balance.data["weapons"].has(clean["type"]):
 		clean["type"] = "sword" # A weapon from a newer save that this build doesn't know.
 	fill_traits(clean) # Weapons saved before traits existed get theirs now.
+	clean["stickers"] = []
+	for kind in w.get("stickers", []):
+		if Balance.section("stickers")["kinds"].has(String(kind)) and clean["stickers"].size() < sticker_slots(clean):
+			clean["stickers"].append(String(kind))
 	return clean
 
 

@@ -221,6 +221,8 @@ func take_hit(amount: float, from_dir: Vector2, knock := 120.0, element := "", b
 	if hp <= 0.0:
 		if crit:
 			battlefield.shake(3.0) # A crit that finishes it off lands with a jolt.
+		if float(bonus.get("heal_on_kill", 0.0)) > 0.0:
+			GameState.heal(GameState.max_hp * float(bonus["heal_on_kill"])) # Vampire Fangs.
 		die(true)
 		return
 	if element != "":

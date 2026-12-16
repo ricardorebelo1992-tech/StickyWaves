@@ -69,3 +69,10 @@ func _refresh(caption: String) -> void:
 	var perk := GameState.perk(weapon)
 	if perk.has("perk"):
 		_stats.text += "\n★ " + String(perk["perk"]).get_slice(":", 0) # e.g. "★ Piercing"
+	var on: Array = weapon.get("stickers", [])
+	var slots := GameState.sticker_slots(weapon)
+	if slots > 0:
+		var marks := ""
+		for k in slots:
+			marks += "●" if k < on.size() else "○"
+		_stats.text += "\nStickers " + marks

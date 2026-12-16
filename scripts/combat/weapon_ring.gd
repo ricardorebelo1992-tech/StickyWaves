@@ -12,6 +12,8 @@ class Slot:
 	var seed_value := 0
 	var aim_offset := 0.0 ## Radians the weapon turned from straight-out to aim its last shot.
 	var traps: Array[Trap] = [] ## Traps this weapon has on the page (oldest first).
+	var skill := 0.0 ## 0..1: the family skill charging up; it fires by itself when full.
+	var skill_flash := 0.0 ## 1 right after the skill fired, fades out.
 
 var battlefield: Battlefield
 var radius := 92.0
@@ -50,6 +52,7 @@ func _process(delta: float) -> void:
 		var s := slots[i]
 		s.anim = move_toward(s.anim, 0.0, delta * 3.0)
 		s.aim_offset = move_toward(s.aim_offset, 0.0, delta * 1.5)
+		s.skill_flash = move_toward(s.skill_flash, 0.0, delta * 2.0)
 		if s.weapon.is_empty() or not battlefield.combat_active():
 			continue
 		s.cooldown -= delta * GameState.attack_speed
@@ -69,6 +72,9 @@ func _process(delta: float) -> void:
 			s.aim_offset = s.aim_offset + turn if GameState.weapon_family(s.weapon) != "blade" else turn
 			s.cooldown = GameState.weapon_cooldown(s.weapon)
 			s.anim = 1.0
+			if randf() < GameState.sticker_value(s.weapon, "double"):
+				s.cooldown = 0.12 # Double Tap: goes again right away.
+			_charge_skill(s, origin, dir)
 	queue_redraw()
 
 
@@ -211,6 +217,109 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 	return false
 
 
+## Every attack charges the weapon's family skill a little; when it's full the skill fires.
+func _charge_skill(s: Slot, origin: Vector2, dir: Vector2) -> void:
+	var def := skill_def(s.weapon)
+	if def.is_empty():
+		return
+	s.skill += (1.0 + GameState.sticker_value(s.weapon, "charge")) / maxf(1.0, float(def["hits"]))
+	if s.skill >= 1.0 and fire_skill(s, origin, dir):
+		s.skill = 0.0
+		s.skill_flash = 1.0
+
+
+static func skill_def(w: Dictionary) -> Dictionary:
+	return Balance.section("skills").get(GameState.weapon_family(w), {})
+
+
+## Fires `s`'s family skill. Returns false if there was nothing to use it on (it stays charged).
+func fire_skill(s: Slot, origin: Vector2, dir: Vector2) -> bool:
+	var def := skill_def(s.weapon)
+	var type_id: String = s.weapon["type"]
+	var wdef := Balance.weapon(type_id)
+	var element := GameState.weapon_element(s.weapon)
+	var bonus := GameState.hit_bonus(s.weapon)
+	var dmg := _weapon_damage(s.weapon)
+	var color := Balance.rarity_color(s.weapon["rarity"])
+	var reach := GameState.weapon_range(s.weapon)
+	var glow := float(Balance.rarity(s.weapon["rarity"])["glow"])
+	var target := battlefield.nearest_in_cone(origin, dir, reach * 1.3, PI)
+	match GameState.weapon_family(s.weapon):
+		"blade":
+			# Whirlwind: a full spin, hitting everything around the Doodle.
+			var r := radius + reach
+			var hits := battlefield.enemies_near(position, r)
+			if hits.is_empty():
+				return false
+			for e in hits:
+				e.take_hit(dmg * float(def["damage_mult"]), e.body_center() - position, 220.0, element, bonus)
+			battlefield.spawn_slash(position, dir, r, PI, color)
+			Audio.play("sword")
+		"bow":
+			if target == null:
+				return false
+			var aim := (target.body_center() - origin).normalized()
+			var n := int(def["arrows"])
+			var spread := deg_to_rad(float(def["spread_degrees"]))
+			for k in n:
+				var a := (k - (n - 1) * 0.5) * spread / maxf(1.0, n - 1)
+				var shot := battlefield.spawn_projectile("bow", origin, aim.rotated(a) * float(wdef.get("projectile_speed", 700.0)), dmg, reach * 1.2, 0.0, color, glow)
+				shot.element = element
+				shot.bonus = bonus
+				shot.pierce = 2
+			Audio.play("bow")
+		"staff":
+			if target == null:
+				return false
+			var r := float(wdef.get("aoe_radius", 80.0)) * float(def["radius_mult"])
+			battlefield.blast(target.body_center(), r, dmg * float(def["damage_mult"]), color, null, element, bonus)
+			battlefield.shake(6.0)
+		"pen":
+			if target == null:
+				return false
+			var t := battlefield.spawn_trap("puddle", type_id, target.position, dmg * float(def["damage_mult"]),
+				element if element != "" else "ink", bonus, float(def["radius"]), float(def["life"]), color, glow)
+			t.flood = true
+			Audio.play("blot")
+		"throw":
+			if target == null:
+				return false
+			var shot := battlefield.spawn_projectile("thrown", origin, (target.body_center() - origin).normalized() * float(wdef.get("projectile_speed", 500.0)),
+				dmg, reach * 1.5, 0.0, color, glow)
+			shot.weapon_type = type_id
+			shot.element = element
+			shot.bonus = bonus
+			shot.bounces = int(def["bounces"])
+			Audio.play("bow")
+		"beam":
+			if target == null:
+				return false
+			var width := float(wdef.get("width", 10.0)) * float(def["width_mult"])
+			battlefield.beam(origin, (target.body_center() - origin).normalized(), reach * 1.2, width, dmg * float(def["damage_mult"]), element, bonus, _beam_color(wdef, color))
+			Audio.play("blast")
+		"aura":
+			var r := reach * float(def["radius_mult"])
+			if battlefield.enemies_near(position, r).is_empty():
+				return false
+			battlefield.pulse(position, r, dmg * float(def["damage_mult"]), element, bonus, _beam_color(wdef, color), bool(wdef.get("blocks_shots", false)))
+			battlefield.shake(4.0)
+		"trap":
+			var any := false
+			for t in s.traps:
+				if is_instance_valid(t) and not t.is_queued_for_deletion():
+					battlefield.blast(t.position, t.radius * float(def["radius_mult"]), dmg * float(def["damage_mult"]), color, null, element, bonus)
+					t.queue_free()
+					any = true
+			if not any:
+				return false
+			s.traps.clear()
+			battlefield.shake(5.0)
+		_:
+			return false
+	battlefield.spawn_combo_text(position + dir * (radius + 40.0), String(def["name"]).to_upper(), color.darkened(0.2))
+	return true
+
+
 ## Beams and auras glow in their element's colour, or the rarity colour when plain.
 func _beam_color(def: Dictionary, rarity_color: Color) -> Color:
 	if def.has("element"):
@@ -250,4 +359,21 @@ func _draw() -> void:
 		draw_set_transform(pos, dir.angle() + swing + s.aim_offset, Vector2.ONE * WEAPON_SCALE)
 		WeaponArt.draw(self, type_id, color, strength, charge, s.anim, Ink.boil_seed(s.seed_value))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		# The skill charging up: a coloured arc along the ring under the weapon, glowing when it's ready.
+		var fill := clampf(s.skill, 0.0, 1.0)
+		var mid := dir.angle()
+		var half := 0.32
+		draw_arc(Vector2.ZERO, radius, mid - half, mid + half, 10, Color(Ink.PAPER, 0.9), 6.0, true)
+		draw_arc(Vector2.ZERO, radius, mid - half, mid + half, 10, Color(Ink.PENCIL, 0.35), 4.0, true)
+		if fill > 0.0:
+			draw_arc(Vector2.ZERO, radius, mid - half, mid - half + 2.0 * half * fill, 10, color.darkened(0.1), 4.0, true)
+		if fill >= 0.99 or s.skill_flash > 0.0:
+			for k in 3:
+				Ink.glow_dot(self, Vector2.from_angle(mid - half + half * k) * radius, 8.0, color, 0.6 + s.skill_flash)
+		# Stickers on it: little coloured dots.
+		var st: Array = s.weapon.get("stickers", [])
+		for k in st.size():
+			var sp := pos - dir * 20.0 + dir.orthogonal() * (k - (st.size() - 1) * 0.5) * 9.0
+			draw_circle(sp, 4.0, Color.WHITE)
+			draw_circle(sp, 3.0, Color(String(GameState.sticker_def(String(st[k])).get("color", "#888888"))))
 

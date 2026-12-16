@@ -10,6 +10,7 @@ func _init() -> void:
 	super("The Margin")
 	GameState.loadout_changed.connect(_on_loadout_changed)
 	Sketchbook.friends_changed.connect(mark_dirty)
+	GameState.stickers_changed.connect(mark_dirty)
 	Sketchbook.ink_changed.connect(func(_i: int) -> void: mark_dirty())
 
 
@@ -54,6 +55,8 @@ func rebuild() -> void:
 	elif _selected.is_empty() and not GameState.any_mergeable().is_empty():
 		add_note("You have spares to merge: pick a weapon up to feed it 2 spares of its rarity.", 0.9)
 
+	_stickers()
+
 	var spares := GameState.spare_weapons()
 	add_section("Spare weapons (%d)" % spares.size())
 	if spares.is_empty():
@@ -66,6 +69,72 @@ func rebuild() -> void:
 		card.button_pressed = _is_selected(w)
 		card.pressed.connect(_on_spare_pressed.bind(w))
 		grid.add_child(card)
+
+
+## Skills and stickers: the picked-up weapon's skill, its sticker slots, and the loose stickers to put on it.
+func _stickers() -> void:
+	var sheet: Dictionary = GameState.stickers
+	if _selected.is_empty():
+		if not sheet.is_empty():
+			add_section("Stickers")
+			add_note(_sheet_text(sheet) + "\nPick a weapon up to stick them on.", 0.8)
+		return
+	var skill := WeaponRing.skill_def(_selected)
+	add_section("Skill: %s" % skill.get("name", "?"))
+	var desc := String(skill.get("desc", "")).trim_suffix(".")
+	add_note("%s. Charges up as it attacks: fires by itself every %d hits." % [desc, int(skill.get("hits", 0))], 0.8)
+	var slots := GameState.sticker_slots(_selected)
+	var on: Array = _selected.get("stickers", [])
+	add_note("Sticker slots: %d/%d — tap one to peel it off." % [on.size(), slots], 0.7)
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 8)
+	row.add_theme_constant_override("v_separation", 8)
+	for k in on.size():
+		var d := GameState.sticker_def(String(on[k]))
+		row.add_child(_sticker_button("✕ " + String(d.get("name", on[k])), d, _on_peel.bind(k)))
+	if on.is_empty():
+		add_note("None yet.", 0.5)
+	body.add_child(row)
+	if sheet.is_empty():
+		add_note("No loose stickers. Elites, Smudges and bosses drop them.", 0.6)
+		return
+	add_note("Your stickers (tap to stick on):", 0.7)
+	var loose := HFlowContainer.new()
+	loose.add_theme_constant_override("h_separation", 8)
+	loose.add_theme_constant_override("v_separation", 8)
+	var room := on.size() < slots
+	for kind in sheet:
+		var d := GameState.sticker_def(String(kind))
+		var b := _sticker_button("%s ×%d" % [d.get("name", kind), int(sheet[kind])], d, _on_stick.bind(String(kind)))
+		b.disabled = not room
+		b.tooltip_text = String(d.get("desc", ""))
+		loose.add_child(b)
+	body.add_child(loose)
+	if not room:
+		add_note("No room: peel one off, or merge this weapon for more slots.", 0.6)
+
+
+func _sticker_button(text: String, d: Dictionary, on_press: Callable) -> Button:
+	var b := make_button(text, on_press)
+	b.add_theme_color_override("font_color", Color(String(d.get("color", "#444444"))).darkened(0.35))
+	return b
+
+
+static func _sheet_text(sheet: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for kind in sheet:
+		parts.append("%s ×%d" % [GameState.sticker_def(String(kind)).get("name", kind), int(sheet[kind])])
+	return ", ".join(parts)
+
+
+func _on_stick(kind: String) -> void:
+	GameState.stick(_selected, kind)
+	mark_dirty()
+
+
+func _on_peel(index: int) -> void:
+	GameState.peel(_selected, index)
+	mark_dirty()
 
 
 ## Doodle Friends: tap one to bring it along (tap again to go alone); level it up with Ink.

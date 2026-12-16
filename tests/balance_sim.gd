@@ -118,6 +118,11 @@ func _shop() -> void:
 	if not weakest.is_empty() and _gs.upgrade_cost(weakest) <= _gs.shavings:
 		_gs.upgrade(weakest)
 	_gs.equip_best()
+	# Loose stickers go on the ring weapons that have room.
+	for kind in _gs.stickers.keys():
+		for w: Dictionary in _gs.equipped:
+			if not w.is_empty() and _gs.stick(w, kind):
+				break
 
 
 ## Spends Ink on the Sketchbook, best-value upgrades first, and flips to a New Page

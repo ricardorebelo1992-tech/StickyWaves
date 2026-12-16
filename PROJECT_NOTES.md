@@ -335,6 +335,21 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   ranks draw smaller, tighter rank dots. Scribble HP growth softened 1.09 → 1.085 per Line.
   After both (75-min sims, 4 seeds): pro reaches Lines 27–32 and one run beat the Line 30 boss
   at 73 min (before: 27–30, none past 30); active without New Page reaches 20–24.
+- **Weapon skills and stickers (Dec 16):**
+  - Every family has a skill (`skills` in balance.json) that charges with each attack and fires
+    by itself when full: blade **Whirlwind** (8 hits, hits everything around ×2), bow **Volley**
+    (10 hits, 7-arrow fan), staff **Meteor** (5 hits, ×3 blast, ×1.7 radius), pen **Ink Flood**
+    (8 hits, big ink puddle), throw **Ricochet Storm** (7 hits, 10 bounces), beam **Overcharge**
+    (6 hits, ×2.5 width, ×2 dmg), aura **Big Pulse** (6 hits, ×2 radius and dmg), trap **Snap!**
+    (4 hits, sets off every trap at ×2.5 radius). If there's nothing to hit it stays charged.
+    `WeaponRing._charge_skill` / `fire_skill`; the charge is a coloured arc along the ring under
+    each weapon, glowing when ready; the skill name pops up when it fires.
+  - **Stickers** (`stickers` in balance.json): slots by rarity 1,1,2,2,3,3. Kinds: Fire, Snowflake,
+    Bolt (element, only if the weapon has none), Lucky Star (+8% crit), Double Tap (15% to attack
+    again at once), Fangs (heal 1% max HP per kill), Battery (+30% skill charge), Gold Star (+15% dmg).
+    Drops: elites 40%, Smudges 30%, bosses always. Loose stickers live in `GameState.stickers`
+    (saved; cleared on a New Page). Margin: pick up a weapon to see its skill, peel its stickers,
+    or stick loose ones on. Weapon cards show ●○ slots. Merging hands the eaten weapons' stickers back.
 - **Tests:** `tests/smoke_test.gd`, `tests/economy_test.gd`, `tests/progression_test.gd`, all headless.
 
 ## Early-game balance (first pass done)

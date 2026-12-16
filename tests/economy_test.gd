@@ -138,6 +138,35 @@ func _initialize() -> void:
 	var spare_rares: int = _gs.spare_weapons().filter(func(p: Dictionary) -> bool: return p["rarity"] == "rare" and p["id"] != trio[0]["id"]).size()
 	_check(_gs.can_merge(trio[0]) == (spare_rares >= 2), "it merges exactly when 2 spare Rares are there")
 
+	print("Stickers and skills:")
+	var sk: Dictionary = bal.section("skills")
+	for fam in ["blade", "bow", "staff", "pen", "throw", "beam", "aura", "trap"]:
+		_check(sk.has(fam) and int(sk[fam]["hits"]) > 0, "the %s family has a skill" % fam)
+	var plainc: Dictionary = _gs.make_weapon("sword", "common")
+	plainc["traits"] = []
+	_check(_gs.sticker_slots(plainc) == 1 and _gs.sticker_slots(_gs.make_weapon("sword", "mythic")) == 3, "more sticker slots at higher rarities")
+	_gs.stickers = {}
+	_check(not _gs.stick(plainc, "fire"), "can't stick what you don't have")
+	_gs.add_sticker("fire")
+	_gs.add_sticker("gold_star")
+	var base_dmg: float = _gs.weapon_damage(plainc)
+	_check(_gs.stick(plainc, "fire") and _gs.weapon_element(plainc) == "fire", "a Fire sticker sets the weapon on fire")
+	_check(not _gs.stick(plainc, "gold_star"), "a Common has only 1 slot")
+	_check(_gs.peel(plainc, 0) and _gs.weapon_element(plainc) == "" and int(_gs.stickers.get("fire", 0)) == 1, "peeling puts it back on the sheet")
+	_check(_gs.stick(plainc, "gold_star") and _gs.weapon_damage(plainc) > base_dmg * 1.1, "a Gold Star adds damage")
+	var saved: Dictionary = _gs.to_dict()
+	_check(saved.has("stickers") and int(saved["stickers"].get("fire", 0)) == 1, "loose stickers are saved")
+	var s1: Dictionary = _gs.make_weapon("bow", "uncommon")
+	var s2: Dictionary = _gs.make_weapon("bow", "uncommon")
+	var s3: Dictionary = _gs.make_weapon("bow", "uncommon")
+	for x in [s1, s2, s3]:
+		_gs.weapons.append(x)
+	var eaten: Array = _gs.merge_partners(s1)
+	eaten[0]["stickers"] = ["bolt"]
+	var bolts: int = int(_gs.stickers.get("bolt", 0))
+	_gs.merge(s1)
+	_check(int(_gs.stickers.get("bolt", 0)) == bolts + 1, "merging gives back the eaten weapons' stickers")
+
 
 
 func _process(_delta: float) -> bool:
