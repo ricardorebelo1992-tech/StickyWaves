@@ -122,6 +122,16 @@ def make_sfx():
     fl = highpass(noise(d), 2000) * env(int(d * SR), 0.001, 0.05, 6) * 0.5
     sfx("bow", tw + fl, 0.55)
 
+    # Quill: a nib flick and three tiny wet droplet blips.
+    d = 0.22
+    out = highpass(noise(d), 2500) * env(int(d * SR), 0.001, 0.04, 6) * 0.6
+    for k, f in enumerate([1400, 1650, 1250]):
+        dd = 0.06
+        b = tone(np.linspace(f, f * 1.6, int(dd * SR)), dd) * env(int(dd * SR), 0.002, dd, 3)
+        s = int((0.03 + k * 0.04) * SR)
+        out[s:s + len(b)] += b * 0.5
+    sfx("quill", out, 0.5)
+
     # Staff: a soft bubbly "bloop" rising.
     d = 0.25
     sfx("staff", tone(np.linspace(220, 520, int(d * SR)) + 30 * np.sin(t_of(d) * 60), d) * env(int(d * SR), 0.01, d, 2.5), 0.5)

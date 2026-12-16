@@ -49,6 +49,32 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   Unmet ones show a grey silhouette and "???". Meeting a new type announces it and puts a "!"
   badge on the tab. Names, descriptions and tips live in `balance.json` (`name`, `desc`, `tip`,
   `guide_order`). Tabs shrank to 132 px so all five fit across the screen.
+- **Lines 10–20 balance (session 3):** the 40-minute sim showed a New Page made you *weaker*
+  (all gear lost for 1–2 Sketchbook ranks). Fixes:
+  - *New Page pays Ink:* round((furthest Line on this page − 9)^1.5) × Ink bonus, shown on the
+    button ("Flip to a New Page: +27 Ink" after Line 18). `GameState.page_best`, `new_page_ink()`,
+    `balance.json → new_page`.
+  - *Eraser Spawn:* HP 140→130, damage 10→9, no extra HP per 10-Line tier (was +25%).
+  - *Sim:* new `pro` player (`balance_sim.gd -- pro 45`) that spends Ink on core upgrades and
+    flips when stuck (3 erasures without a new best on the page, and the flip pays ≥ 8 Ink); the
+    RESULT line now shows when Lines 11/13/15/17/20/… were first reached.
+  - *Result (45 min, 4 runs each):* active players without New Page wall at Lines 17–19; pro
+    players reach Line 20 in 20–31 min and half beat its boss (24–36 min), reaching Lines 24–26.
+    First boss still at 3–11 min for active players; idle still walls at 6–8.
+- **Settings gear (session 3):** top-left corner, 80 px tap area, drawn bigger.
+- **Tutorial hints (session 3):** six one-time tips on a yellow sticky note above the tabs, shown
+  when useful: moving (on start), the red "!" (first wind-up), the first 40 shavings (packs),
+  boss loot, the first erasure, and when a New Page starts paying (Line 12). Tap to close.
+  `GameState.HINTS` / `request_hint()`, `Sketchbook.hints_seen` (saved), `HintNote`.
+- **Sounds (session 3):** `new_page` (rising pluck arpeggio + paper swoosh) and `discover`
+  (two-note chime: new Field Guide entry, achievements).
+- **Achievements (session 3):** 13, in the Field Guide behind a Scribbles / Achievements switch,
+  with progress bars; each pays 1–8 Ink. Stats in `Sketchbook.stats` (kills, bosses, erased,
+  legendary) plus best Line, pages and Field Guide entries; old saves get credit on load.
+  List in `balance.json → achievements`.
+- **Quill, the 4th weapon (session 3):** a feather pen that flicks a fan of 3 ink drops (5 dmg
+  each, 14° apart, 300 range, 0.9 s) at the nearest Scribble ahead; short range, good against
+  crowds. In every pack. Cards show "3×5 dmg". New `quill` sound.
 - **Tap fix (session 3):** only a drag that starts on the open page moves the Doodle. Taps, and
   presses on the sticky-note bar, the gear or an open screen, never move it.
 - **Phase 1, core game:** the Doodle, 6-slot weapon ring (sword, bow, staff), basic, fast and
@@ -177,9 +203,8 @@ design them in `The_Last_Doodle_GDD.md` before building.
 
 ## To do
 
-- **Balance past the first boss:** first boss now OK (see "Boss balance fix" under Done). Next,
-  check Lines 10–20 and Ink pacing; `Battlefield.damage_taken_by` + the sim's `damage_by` line
-  show which Scribble type does the damage.
+- **Balance past Line 25:** Lines 10–20 are tuned (see "Lines 10–20 balance" under Done).
+  Next: Lines 20–40, Sketchbook costs at higher ranks, and the Quill's place among the weapons.
 - **Settings, still to do:** decide cloud save. **Open question:** Google Play Games plus iCloud (free, but no Android↔iPhone
   transfer) or our own server or backend (cross-platform, but needs accounts and has costs).
 - **Monetization** (no forced ads, nothing pay-to-win):
@@ -200,9 +225,7 @@ design them in `The_Last_Doodle_GDD.md` before building.
 - **Audio, next steps:** the generated sounds are a first pass; listen on a phone and tune
   them in `tools/make_audio.py`, or swap in CC0 packs / commissioned music later. Separate
   music and effects volume sliders (now on/off switches).
-- Tutorial for the first page
-- More weapon types; special stats per rarity
-- Balance past Line 15 (Ink pacing, Sketchbook costs, when a New Page pays off)
+- More weapon types (a 5th?); special stats per rarity
 
 ## Working notes
 

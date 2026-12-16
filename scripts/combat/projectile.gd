@@ -1,6 +1,6 @@
 class_name Projectile
 extends Node2D
-## An arrow (bow) or an ink orb that bursts on impact (staff).
+## An arrow (bow), an ink orb that bursts on impact (staff) or an ink drop (quill).
 
 var battlefield: Battlefield
 var kind := "bow"
@@ -22,7 +22,7 @@ func _process(delta: float) -> void:
 	var step := velocity * delta
 	position += step
 	_travelled += step.length()
-	var hit := battlefield.first_enemy_hit(position, 6.0 if kind == "bow" else 10.0)
+	var hit := battlefield.first_enemy_hit(position, 10.0 if kind == "staff" else 6.0)
 	if hit != null:
 		if hit.blocks(velocity):
 			# Blocked by a shield: arrows glance off, orbs burst on the shield and splash
@@ -58,6 +58,13 @@ func _draw() -> void:
 		Ink.stroke(self, PackedVector2Array([Vector2(-18, 0), Vector2(-22, -4)]), Ink.PLAYER, 1.6, s + 5, 0.3)
 		Ink.stroke(self, PackedVector2Array([Vector2(-18, 0), Vector2(-22, 4)]), Ink.PLAYER, 1.6, s + 7, 0.3)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	elif kind == "quill":
+		# A small teardrop of ink with a glowing trail.
+		var back := -velocity.normalized()
+		Ink.glow_dot(self, Vector2.ZERO, 5.0, glow_color, glow_strength)
+		draw_line(Vector2.ZERO, back * 12.0, Color(glow_color, 0.5), 2.5)
+		draw_circle(Vector2.ZERO, 4.0, Ink.PLAYER)
+		draw_colored_polygon(PackedVector2Array([back.orthogonal() * 3.5, back * 9.0, -back.orthogonal() * 3.5]), Ink.PLAYER)
 	else:
 		var back := -velocity.normalized()
 		for i in 3:

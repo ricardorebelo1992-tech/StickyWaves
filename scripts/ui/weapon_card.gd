@@ -46,6 +46,7 @@ func _refresh(caption: String) -> void:
 		return
 	_name.text = GameState.weapon_name(weapon)
 	_name.add_theme_color_override("font_color", Balance.rarity_color(weapon["rarity"]).darkened(0.35))
-	_stats.text = "%d dmg · %.2fs" % [roundi(GameState.weapon_damage(weapon)), GameState.weapon_cooldown(weapon)]
+	var drops := int(Balance.weapon(weapon["type"]).get("drops", 1))
+	_stats.text = ("%d×" % drops if drops > 1 else "") + "%d dmg · %.2fs" % [roundi(GameState.weapon_damage(weapon)), GameState.weapon_cooldown(weapon)]
 	if weapon["type"] != "sword":
 		_stats.text += "\n%d range" % roundi(GameState.weapon_range(weapon))

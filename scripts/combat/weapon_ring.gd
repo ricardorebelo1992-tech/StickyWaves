@@ -101,6 +101,23 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 			battlefield.spawn_projectile(type_id, start, aim * float(def["projectile_speed"]) * Sketchbook.mult("bow_speed"),
 				dmg, reach, float(def.get("aoe_radius", 0.0)) * Sketchbook.mult("staff_aoe"), color, float(Balance.rarity(s.weapon["rarity"])["glow"]))
 			return true
+		"quill":
+			# Flicks a fan of ink drops at the nearest Scribble ahead: short range, but the
+			# spread catches the ones bunched up beside it.
+			var half_fire := deg_to_rad(float(def["fire_degrees"])) * 0.5
+			var target := battlefield.nearest_in_cone(origin, dir, reach, half_fire)
+			if target == null:
+				return false
+			var aim := (target.body_center() - origin).normalized()
+			s.aim_offset = dir.angle_to(aim)
+			var drops := int(def["drops"])
+			var spread := deg_to_rad(float(def["spread_degrees"]))
+			Audio.play("quill")
+			for k in drops:
+				var a := (k - (drops - 1) * 0.5) * spread
+				battlefield.spawn_projectile("quill", origin, aim.rotated(a) * float(def["projectile_speed"]),
+					dmg, reach, 0.0, color, float(Balance.rarity(s.weapon["rarity"])["glow"]))
+			return true
 	return false
 
 

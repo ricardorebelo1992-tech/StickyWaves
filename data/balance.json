@@ -106,9 +106,9 @@
       "special": true,
       "first_line": 9999,
       "weight": 0,
-      "hp": 140,
+      "hp": 130,
       "speed": 28,
-      "damage": 10,
+      "damage": 9,
       "attack_interval": 1.5,
       "shavings": 60,
       "size": 130,
@@ -230,6 +230,15 @@
       "projectile_speed": 300,
       "aoe_radius": 80,
       "fire_degrees": 90
+    },
+    "quill": {
+      "damage": 5,
+      "cooldown": 0.9,
+      "range": 300,
+      "projectile_speed": 560,
+      "fire_degrees": 90,
+      "drops": 3,
+      "spread_degrees": 14
     }
   },
   "rarities": [
@@ -310,7 +319,7 @@
       6
     ],
     "boss_line_enemy_factor": 0.5,
-    "boss_tier_hp_bonus": 0.1,
+    "boss_tier_hp_bonus": 0.0,
     "boss_tier_luck": 0.5,
     "boss_ink_base": 3,
     "boss_ink_exponent": 1.6
@@ -362,7 +371,8 @@
     "weapon_types": [
       "sword",
       "bow",
-      "staff"
+      "staff",
+      "quill"
     ]
   },
   "offline": {
