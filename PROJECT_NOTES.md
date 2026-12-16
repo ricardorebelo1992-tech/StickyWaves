@@ -18,6 +18,7 @@ and test the game is in [README.md](README.md).
 | Tuning | Every gameplay number lives in `data/balance.json` | Retune without touching code |
 | Starting weapons | Two common weapons (bow and sword) | Design doc: early waves have "1–2 weapons" |
 | Saves | Local file `user://save.json`; off in headless runs | Tests never touch a real save |
+| App name | **The Last Doodle** on the home screen; full title "StickWaves: The Last Doodle" in the game and on store pages | Home screens cut names off after about 12 characters |
 | Android | Package `com.ricardo.stickwaves`, 64-bit ARM only, Android 7.0+, portrait, immersive | Covers practically every phone in use; smaller download |
 | App icon | Doodle with a highlighter-glowing sword and a red scribble on notebook paper (`assets/icons/`) | Matches the game's look; adaptive layers for Android |
 
