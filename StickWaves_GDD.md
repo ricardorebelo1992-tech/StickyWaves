@@ -8,6 +8,43 @@ StickWaves is a mobile AFK wave-clearing game played from a top-down perspective
 
 ---
 
+## Premise — The Last Doodle
+
+You are a stick figure doodled in the margin of a school notebook. You were drawn on purpose, but nobody drew anything to protect you. Scribbles keep crawling in from the edges of the page: angry ink blots, half-finished doodles and crossed-out sketches, all heading for you.
+
+To survive, you arm yourself with what the pen gives you: doodled swords, staffs and bows that circle around you. Every wave you clear leaves more of your lines intact. Every boss you beat spills **Ink**, the one thing that lasts beyond a single page.
+
+When a page gets too crowded with scribbles, you flip to a **New Page**. The page is blank again, and so are your weapons and your gold, but the Ink you collected stays with you. You spend it to draw yourself stronger, so each page goes further than the last.
+
+The threat behind it all is **The Eraser**. Bosses come from it, and the deeper you go, the closer it gets. Its full role (final boss, recurring villain, or endless threat) is still open.
+
+### Theme Mapping
+
+| Mechanic | In-world name | Notes |
+|---|---|---|
+| Player | The Doodle | Stick figure, clean dark ink |
+| Enemies | Scribbles | Messy, jittery lines; color by type |
+| Wave | Line | "Line 23" instead of "Wave 23" (ruled notebook lines) |
+| Gold | Shavings | Pencil shavings dropped by defeated scribbles |
+| Prestige currency | Ink | Drips from bosses |
+| Prestige reset | New Page | Page-flip transition back to Line 1 |
+| Prestige Tree | The Sketchbook | Upgrades drawn as sketches that fill in when bought |
+| Shop | The Pencil Case | Buy, reroll and upgrade weapons |
+| Inventory | The Margin | Where unequipped weapons are kept |
+| Miniboss | Smudge | Random chance per Line |
+| Boss | Eraser Spawn | Every 10 Lines, guaranteed |
+
+### Art Direction
+
+- **Background:** off-white paper with faint blue ruled lines and a red margin line; slight paper texture.
+- **Line style:** everything drawn procedurally in code as ink strokes, with slight wobble and per-frame "boil" (lines redraw a little differently, like hand-animated doodles).
+- **Rarity glow:** highlighter colors around weapons (white → green → blue → purple → gold), stronger glow at higher rarity.
+- **Hit effects:** ink splats, scribble bursts and short screen shake; defeated enemies get crossed out and fade.
+- **UI:** looks taped, stuck or written onto the page; handwritten-style font for numbers and labels.
+- **Page flip:** prestige plays a full-screen page-turn animation.
+
+---
+
 ## Core Loop
 
 1. Enemies spawn from all directions and walk toward the player
