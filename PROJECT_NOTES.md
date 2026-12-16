@@ -39,6 +39,10 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
     others nearby. Sword swipes and shots from above, below or behind get through.
   - New sounds: `block`, `windup`. Sim: active players beat the first boss in 5–14 min; idle
     walls at Lines 6–7 (the bot never dodges).
+- **Bow Scribble (session 3, `archer`, green, from Line 6):** keeps 300 px away, then draws its
+  bow for 1 s with a red "!", a creak (`bowdraw` sound) and a dotted aim line. The aim locks
+  where the Doodle stood when it started drawing, so walking off the line dodges the arrow
+  (`Enemy.aim_at`; `EnemyShot.kind = "arrow"`, 460 px/s, 7 damage).
 - **Tap fix (session 3):** only a drag that starts on the open page moves the Doodle. Taps, and
   presses on the sticky-note bar, the gear or an open screen, never move it.
 - **Phase 1, core game:** the Doodle, 6-slot weapon ring (sword, bow, staff), basic, fast and
@@ -170,7 +174,6 @@ design them in `The_Last_Doodle_GDD.md` before building.
 - **Balance past the first boss:** first boss now OK (see "Boss balance fix" under Done). Next,
   check Lines 10–20 and Ink pacing; `Battlefield.damage_taken_by` + the sim's `damage_by` line
   show which Scribble type does the damage.
-- **Bow Scribble:** a third armed Scribble that shoots arrows (Duelist and Shield-bearer are done).
 - **Settings, still to do:** decide cloud save. **Open question:** Google Play Games plus iCloud (free, but no Android↔iPhone
   transfer) or our own server or backend (cross-platform, but needs accounts and has costs).
 - **Monetization** (no forced ads, nothing pay-to-win):

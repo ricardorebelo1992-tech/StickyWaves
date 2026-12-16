@@ -23,6 +23,7 @@ var is_special := false ## Smudges and Eraser Spawn: drop loot, show an HP bar.
 var gear := "" ## "sword" (Duelist: telegraphed strike) or "shield" (blocks shots from the front).
 var windup := 0.0 ## Seconds a Duelist holds its sword up before striking.
 var _windup_left := -1.0 ## >= 0 while winding up.
+var aim_at := Vector2.ZERO ## Where a Bow Scribble locked its aim when it started drawing.
 
 var _attack_timer := 0.4
 var _knockback := Vector2.ZERO
@@ -143,8 +144,10 @@ func _process(delta: float) -> void:
 		if _attack_timer <= 0.0 and _windup_left < 0.0:
 			_attack_timer = attack_interval
 			if windup > 0.0:
-				_windup_left = windup # Raise the sword first: the Doodle can walk away.
-				Audio.play("windup")
+				# Raise the sword / draw the bow first: the Doodle can walk away.
+				_windup_left = windup
+				aim_at = battlefield.ring.position
+				Audio.play("bowdraw" if gear == "bow" else "windup")
 			else:
 				lunge = 1.0
 				battlefield.enemy_attacks(self)
@@ -152,7 +155,10 @@ func _process(delta: float) -> void:
 		_windup_left -= delta
 		if _windup_left < 0.0:
 			lunge = 1.0
-			_strike(dist <= reach + 25.0)
+			if gear == "sword":
+				_strike(dist <= reach + 25.0)
+			else:
+				battlefield.enemy_attacks(self)
 	position += _knockback * delta
 	animate(delta)
 
@@ -205,11 +211,25 @@ func _draw_gear() -> void:
 			draw_set_transform(hand_pos, angle, Vector2.ONE * height / 48.0)
 			WeaponArt.draw(self, "sword", Ink.HIT, glow, 1.0, 0.0, Ink.boil_seed(figure_seed), ink_color.darkened(0.3))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			if _windup_left >= 0.0:
-				# A warning "!" over its head.
-				var top := Vector2(0, -height * 1.15)
-				draw_circle(top, 14.0, Color(Ink.HIT, 0.9))
-				Ink.text(self, top + Vector2(0, 8), "!", 24, Color.WHITE)
+		"bow":
+			# Held out toward the locked aim; the string pulls back as it draws, and a
+			# dotted line shows where the arrow will fly.
+			var drawing := _windup_left >= 0.0
+			var target := aim_at if drawing else battlefield.ring.position
+			var local_target := target - position # Both in the battlefield's space.
+			var aim_dir := (local_target - hand_pos).normalized()
+			var charge := 0.2
+			if drawing:
+				charge = clampf(1.0 - _windup_left / maxf(windup, 0.01), 0.0, 1.0)
+				var from := hand_pos + aim_dir * 30.0
+				var dash := 0.0
+				var length := minf(local_target.distance_to(from), 520.0)
+				while dash < length:
+					draw_line(from + aim_dir * dash, from + aim_dir * minf(dash + 10.0, length), Color(Ink.HIT, 0.25 + 0.45 * charge), 2.0)
+					dash += 22.0
+			draw_set_transform(hand_pos, aim_dir.angle(), Vector2.ONE * height / 46.0)
+			WeaponArt.draw(self, "bow", Ink.HIT, 0.25 + 0.5 * charge, charge, 0.0, Ink.boil_seed(figure_seed), ink_color.darkened(0.3))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		"shield":
 			var c := Vector2(facing * height * 0.2, -height * 0.55)
 			var r := height * 0.2
@@ -218,3 +238,8 @@ func _draw_gear() -> void:
 			Ink.circle(self, c, r, ink_color.darkened(0.3), 3.0, s, 0.8)
 			Ink.stroke(self, PackedVector2Array([c + Vector2(0, -r * 0.7), c + Vector2(0, r * 0.7)]), ink_color.darkened(0.3), 2.4, s + 1, 0.4)
 			Ink.stroke(self, PackedVector2Array([c + Vector2(-r * 0.7, 0), c + Vector2(r * 0.7, 0)]), ink_color.darkened(0.3), 2.4, s + 2, 0.4)
+	if _windup_left >= 0.0:
+		# A warning "!" over its head while it winds up.
+		var top := Vector2(0, -height * 1.15)
+		draw_circle(top, 14.0, Color(Ink.HIT, 0.9))
+		Ink.text(self, top + Vector2(0, 8), "!", 24, Color.WHITE)

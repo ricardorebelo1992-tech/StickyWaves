@@ -228,6 +228,14 @@ def make_sfx():
     ring_ = tone(np.linspace(500, 900, int(d * SR)), d, "tri") * 0.25
     sfx("windup", (sc + ring_) * env(int(d * SR), 0.3, 0.3, 1.2), 0.45)
 
+    # Bow Scribble drawing its bow: a creaky wooden stretch.
+    d = 0.7
+    n = int(d * SR)
+    t = np.arange(n) / SR
+    pulses = (np.sin(2 * np.pi * np.cumsum(np.linspace(18, 34, n)) / SR) > 0.6).astype(float)
+    creak = highpass(lowpass(noise(d), 1800), 700) * pulses + tone(np.linspace(180, 260, n), d, "saw") * 0.15
+    sfx("bowdraw", creak * env(n, 0.2, 0.45, 1.5), 0.4)
+
     # UI tap: a soft paper tap.
     d = 0.05
     sfx("tap", lowpass(noise(d), 1800) * env(int(d * SR), 0.001, d, 5), 0.35)

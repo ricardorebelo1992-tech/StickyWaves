@@ -387,10 +387,12 @@ func enemy_attacks(e: Enemy) -> void:
 		var shot := EnemyShot.new()
 		shot.battlefield = self
 		shot.position = e.body_center()
-		shot.velocity = (ring.position - shot.position).normalized() * e.shot_speed
+		var target := e.aim_at if e.gear == "bow" else ring.position
+		shot.velocity = (target - shot.position).normalized() * e.shot_speed
 		shot.damage = e.damage
 		shot.source = e.type_id
-		Audio.play("blot")
+		shot.kind = "arrow" if e.gear == "bow" else "blot"
+		Audio.play("bow" if e.gear == "bow" else "blot")
 		shot.color = e.ink_color
 		_shots.add_child(shot)
 		return

@@ -1,8 +1,10 @@
 class_name EnemyShot
 extends Node2D
-## An ink blot thrown by a ranged Scribble. It flies at the Doodle and splats on hit.
+## An ink blot thrown by a ranged Scribble, or a Bow Scribble's arrow. It flies in a
+## straight line and splats if it reaches the Doodle.
 
 var source := "" ## Which Scribble type threw it.
+var kind := "blot" ## "blot" (ink ball) or "arrow" (a Bow Scribble's arrow).
 var battlefield: Battlefield
 var velocity := Vector2.ZERO
 var damage := 1.0
@@ -30,6 +32,17 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if kind == "arrow":
+		var s := Ink.boil_seed(_seed)
+		var ink := color.darkened(0.3)
+		draw_set_transform(Vector2.ZERO, velocity.angle(), Vector2.ONE)
+		Ink.glow(self, PackedVector2Array([Vector2(-20, 0), Vector2(6, 0)]), Ink.HIT, 2.0, 0.4)
+		Ink.stroke(self, PackedVector2Array([Vector2(-20, 0), Vector2(6, 0)]), ink, 2.4, s, 0.6)
+		Ink.stroke(self, PackedVector2Array([Vector2(0, -4), Vector2(7, 0), Vector2(0, 4)]), ink, 2.4, s + 3, 0.4)
+		Ink.stroke(self, PackedVector2Array([Vector2(-20, 0), Vector2(-24, -4)]), ink, 1.6, s + 5, 0.3)
+		Ink.stroke(self, PackedVector2Array([Vector2(-20, 0), Vector2(-24, 4)]), ink, 1.6, s + 7, 0.3)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
 	var back := -velocity.normalized()
 	for i in 3:
 		draw_circle(back * (7.0 + i * 6.0), 3.0 - i * 0.8, Color(color, 0.55 - i * 0.15))

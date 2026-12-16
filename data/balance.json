@@ -150,6 +150,25 @@
       "knockback_taken": 0.4,
       "head": "scribble",
       "gear": "shield"
+    },
+    "archer": {
+      "first_line": 6,
+      "weight": 3,
+      "hp": 10,
+      "speed": 48,
+      "damage": 7,
+      "attack_interval": 3.2,
+      "windup": 1.0,
+      "shavings": 2,
+      "size": 56,
+      "line_width": 3.0,
+      "color": "#5b7a2e",
+      "gait": "shamble",
+      "knockback_taken": 1.0,
+      "head": "scribble",
+      "gear": "bow",
+      "keep_range": 300,
+      "shot_speed": 460
     }
   },
   "weapons": {
