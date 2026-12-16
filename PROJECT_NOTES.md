@@ -18,6 +18,8 @@ and test the game is in [README.md](README.md).
 | Tuning | Every gameplay number lives in `data/balance.json` | Retune without touching code |
 | Starting weapons | Two common weapons (bow and sword) | Design doc: early waves have "1–2 weapons" |
 | Saves | Local file `user://save.json`; off in headless runs | Tests never touch a real save |
+| Android | Package `com.ricardo.stickwaves`, 64-bit ARM only, Android 7.0+, portrait, immersive | Covers practically every phone in use; smaller download |
+| App icon | Doodle with a highlighter-glowing sword and a red scribble on notebook paper (`assets/icons/`) | Matches the game's look; adaptive layers for Android |
 
 ### In-game names
 
@@ -64,6 +66,26 @@ Known limits: `main.gd` calls `randomize()`, so the simulator's seed doesn't mak
 compare several runs. The active bot shops simply, so real players should do a bit better.
 Balance beyond Line 15 (Ink pacing, Sketchbook costs, when a New Page pays off) is not tuned yet.
 
+## Android builds
+
+Version 0.1.0 (build 1) was exported as a debug APK and sent for testing on a phone.
+
+To rebuild (on a computer with Godot 4.6):
+1. In Godot: Editor > Manage Export Templates > Download and Install.
+2. Install Android Studio (for the Android SDK) and a JDK 17 or newer; set both paths in
+   Editor Settings > Export > Android.
+3. Project > Export > Android > Export Project, choose "Export With Debug", save `build/StickWaves.apk`.
+
+The preset lives in `export_presets.cfg`. Keystores and passwords are never committed: Godot stores
+them in `.godot/export_credentials.cfg`, which is ignored. Bump `version/code` and `version/name`
+in the preset for each release.
+
+For the Google Play Store (not set up yet):
+- Create an **upload keystore** and keep it safe outside the repo; losing it blocks updates.
+- Play needs an **AAB**, which means turning on "Use Gradle Build" in the preset
+  (Project > Install Android Build Template first).
+- Play currently requires a recent target SDK; check the requirement when publishing.
+
 ## To do
 
 - **Settings menu:**
@@ -82,8 +104,16 @@ Balance beyond Line 15 (Ink pacing, Sketchbook costs, when a New Page pays off) 
   - *Tech to choose:* an AdMob plugin for Godot 4 (rewarded ads), Google Play Billing and StoreKit
     plugins for purchases; ad consent screens (GDPR, ATT on iOS); store purchases saved with the
     player's account so they can't be lost (ties into the cloud-save question)
-- Android export setup, then playtesting on a real phone
-- Sound effects and music
+- Playtest the APK on a real phone; then release signing and Google Play setup
+- **Sound and music:**
+  - Background music: a calm loop (lo-fi or light acoustic, "doodling in class"), with a quieter
+    or more tense variation on boss Lines
+  - Stings: page flip for New Page, a dramatic cue when an Eraser Spawn arrives, a short cheer
+    for a cleared Line, an eraser rub when the Doodle is erased
+  - Everyday effects: pencil scratches for sword slashes, paper "thwip" for arrows, ink splats
+    for kills and blots, a pencil-sharpener crank for buying, a highlighter squeak for upgrades
+  - Separate music and effects volume/mute in the Settings menu
+  - Sources: free CC0 packs (e.g. Kenney, freesound CC0) to start, commissioned music later
 - Tutorial for the first page
 - More weapon types; special stats per rarity
 - Balance past Line 15 (Ink pacing, Sketchbook costs, when a New Page pays off)

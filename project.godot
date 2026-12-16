@@ -9,6 +9,8 @@ config/description="Survive endless scribbles in the margin of a notebook."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.6", "GL Compatibility")
 config/icon="res://icon.svg"
+boot_splash/bg_color=Color(0.968, 0.953, 0.91, 1)
+boot_splash/show_image=false
 
 [autoload]
 
@@ -32,6 +34,8 @@ window/handheld/orientation=1
 theme/custom_font="res://assets/fonts/PatrickHand-Regular.ttf"
 
 [rendering]
+
+textures/vram_compression/import_etc2_astc=true
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"

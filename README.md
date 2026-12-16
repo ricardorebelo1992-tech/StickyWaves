@@ -11,6 +11,11 @@ See [StickWaves_GDD.md](StickWaves_GDD.md) for the full design and
 2. Open Godot, choose **Import**, and select this folder's `project.godot`.
 3. Press **F5** to play. The window is phone-shaped (portrait).
 
+## Building for Android
+
+See "Android builds" in [PROJECT_NOTES.md](PROJECT_NOTES.md). The export preset is already set up
+(`export_presets.cfg`); you only need Godot's export templates and the Android SDK.
+
 ## Project layout
 
 | Path | What's there |
@@ -60,7 +65,7 @@ loop with shavings, and erase-and-redraw on death (back 5 Lines).
 ## Ideas for later
 
 - More weapon types and special stats per rarity
-- Sound effects and music
+- Sound effects and music (see PROJECT_NOTES.md)
 - **Settings menu** (a gear or tab), with:
   - Dark theme: a "night page" look, e.g. dark paper with light chalk-style ink
   - Sound and music mute/unmute (once there is audio)
