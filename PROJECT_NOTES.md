@@ -180,6 +180,15 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   has a one-time story sticky note (`GameState.show_note_once`, remembered in `hints_seen`).
   Not done yet: world-specific Scribbles and bosses, a world for night mode (night keeps the dark
   paper and only changes the pattern), and the ending.
+- **Epic perks:** Epic weapons now get a half-strength version of the Legendary perk
+  (`weapons.<type>.epic` in balance.json): sword +15% reach and +15° swipe, bow pierces 1,
+  staff +20% blast, quill 4 drops. `GameState.perk()` returns it for Epic and Legendary.
+- **Late-game Ink sink:** 75-minute pro sims maxed every Sketchbook upgrade and sat on 28–113
+  unspent Ink while stuck at Lines 27–29. The core upgrades now go higher: Sharper Lines, Quick
+  Hand, Thicker Ink and More Shavings to rank 10; Laminated to rank 8. Cards with more than 6
+  ranks draw smaller, tighter rank dots. Scribble HP growth softened 1.09 → 1.085 per Line.
+  After both (75-min sims, 4 seeds): pro reaches Lines 27–32 and one run beat the Line 30 boss
+  at 73 min (before: 27–30, none past 30); active without New Page reaches 20–24.
 - **Tests:** `tests/smoke_test.gd`, `tests/economy_test.gd`, `tests/progression_test.gd`, all headless.
 
 ## Early-game balance (first pass done)
@@ -272,7 +281,7 @@ design them in `The_Last_Doodle_GDD.md` before building.
   reference tracks) and whether to keep generating music or use licensed / commissioned tracks.
 - **Audio, next steps:** the generated sounds are a first pass; listen on a phone and tune
   them in `tools/make_audio.py`, or swap in CC0 packs / commissioned music later.
-- More weapon types (a 5th?); perks for Epic too, maybe
+- More weapon types (a 5th?)
 
 ## Working notes
 

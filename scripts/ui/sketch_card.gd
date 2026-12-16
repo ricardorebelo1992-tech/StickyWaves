@@ -46,8 +46,10 @@ func _draw() -> void:
 	var e := Sketchbook.entry(upgrade_id)
 	var max_rank := int(e["max"])
 	var rank := Sketchbook.rank(upgrade_id)
+	var step := 26.0 if max_rank <= 6 else 17.0
+	var r := 8.5 if max_rank <= 6 else 6.5
 	for i in max_rank:
-		var c := Vector2(22 + i * 26, size.y - 20)
+		var c := Vector2(22 + i * step, size.y - 20)
 		if i < rank:
-			draw_circle(c, 8.0, Color(Ink.PLAYER, 0.85))
-		Ink.circle(self, c, 8.5, Ink.PLAYER, 2.0, _seed + i, 1.0)
+			draw_circle(c, r - 0.5, Color(Ink.PLAYER, 0.85))
+		Ink.circle(self, c, r, Ink.PLAYER, 2.0, _seed + i, 1.0)

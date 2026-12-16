@@ -30,6 +30,9 @@ func _initialize() -> void:
 	_check(_gs.upgrade(common) and common["rarity"] == "uncommon" and _gs.shavings == 4340, "upgrade common -> uncommon for 60")
 	var legend: Dictionary = _gs.make_weapon("sword", "legendary")
 	_check(_gs.upgrade_cost(legend) == -1, "legendary can't be upgraded")
+	_check(int(_gs.perk(_gs.make_weapon("bow", "epic")).get("pierce", 0)) == 1, "epic bow pierces 1")
+	_check(int(_gs.perk(_gs.make_weapon("bow", "legendary")).get("pierce", 0)) == 3, "legendary bow pierces 3")
+	_check(_gs.perk(_gs.make_weapon("bow", "rare")).is_empty(), "rare weapons have no perk")
 
 	print("Equipping:")
 	for i in 4:

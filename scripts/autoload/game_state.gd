@@ -211,11 +211,11 @@ func weapon_range(w: Dictionary) -> float:
 	return base * float(Balance.rarity(w["rarity"]).get("range_mult", 1.0))
 
 
-## A Legendary weapon's special perk numbers ({} for every other rarity).
+## An Epic or Legendary weapon's special perk numbers ({} for lower rarities). Epic perks are half-strength.
 func perk(w: Dictionary) -> Dictionary:
-	if w.is_empty() or w["rarity"] != "legendary":
+	if w.is_empty() or not w["rarity"] in ["epic", "legendary"]:
 		return {}
-	return Balance.weapon(w["type"]).get("legendary", {})
+	return Balance.weapon(w["type"]).get(w["rarity"], {})
 
 
 ## Seconds between attacks: the weapon type's base cooldown, shortened by rarity.
