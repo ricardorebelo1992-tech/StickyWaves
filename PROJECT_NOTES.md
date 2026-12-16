@@ -49,6 +49,19 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   Unmet ones show a grey silhouette and "???". Meeting a new type announces it and puts a "!"
   badge on the tab. Names, descriptions and tips live in `balance.json` (`name`, `desc`, `tip`,
   `guide_order`). Tabs shrank to 132 px so all five fit across the screen.
+- **Doodle Friends, first slice (session 3):** companions that follow the Doodle and help.
+  One comes along at a time; pick it in the Margin's new "Doodle Friend" section (tap again to go
+  alone) and level it up with Ink (levels 1–5, +30% strength each, costs 3/6/12/24 Ink).
+  - *Cat* (unlocks on beating the first Eraser Spawn): pounces on the nearest Scribble within
+    280 px of the Doodle for 14 damage every 1.8 s, then trots back.
+  - *Paper Plane* (unlocks at Line 15): circles overhead; every 4 s it dive-bombs 560 px
+    straight through the Scribbles in its way, 12 damage to each.
+  - *Ink Pot* (unlocks on the first New Page): heals 5% max HP every 6 s with a "+N".
+  - Unlocking announces it, auto-brings your first friend, and is saved in `Sketchbook.friends` /
+    `Sketchbook.friend`. Data in `balance.json → friends, friend_levels`. Code:
+    `DoodleFriend` (behaviour + drawing), `FriendCard`, `Battlefield._sync_friend()`.
+  - *Next ideas:* more friends (a bookworm that eats ink blots, a sticky-note bird), a second
+    friend slot from the Sketchbook, friend skins in the shop.
 - **Lines 10–20 balance (session 3):** the 40-minute sim showed a New Page made you *weaker*
   (all gear lost for 1–2 Sketchbook ranks). Fixes:
   - *New Page pays Ink:* round((furthest Line on this page − 9)^1.5) × Ink bonus, shown on the
@@ -193,7 +206,7 @@ design them in `The_Last_Doodle_GDD.md` before building.
   (paint blobs), napkin, chalkboard. Beating a world's last boss opens the next notebook. Story:
   a kid is cleaning out their notebook and the Doodle is the last one left; told through short
   margin notes between worlds; at the end the kid keeps the Doodle.
-- **Doodle Friends:** collectible companion doodles placed in the ring (a cat that pounces, a
+- **Doodle Friends** (first slice done, see Done): collectible companion doodles placed in the ring (a cat that pounces, a
   paper plane that dive-bombs, ...), a second collection next to weapons.
 - **Gear + crafting:** hats, capes and shoes with stats (cosmetic versions in the shop); merge 3
   weapons of one rarity into 1 of the next rarity, so spare loot has a use.
