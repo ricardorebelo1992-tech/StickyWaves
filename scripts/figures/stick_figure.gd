@@ -7,7 +7,7 @@ extends Node2D
 ## Subclasses set the inputs and call `animate(delta)` every frame.
 ## The node's origin is at the figure's feet.
 
-enum Gait { IDLE, SHAMBLE, SPRINT, STOMP }
+enum Gait { IDLE, SHAMBLE, SPRINT, STOMP, WALK }
 
 const GAIT_BY_NAME := {
 	"idle": Gait.IDLE, "shamble": Gait.SHAMBLE, "sprint": Gait.SPRINT, "stomp": Gait.STOMP,
@@ -103,6 +103,8 @@ func _compute_pose() -> void:
 			stride = 0.85; bob = 0.05; lean = 0.4; arm_swing = 1.1; arm_rest = 0.1
 		Gait.STOMP: # short heavy steps
 			stride = 0.35; bob = 0.07; lean = 0.08; arm_swing = 0.35; arm_rest = 0.55
+		Gait.WALK: # the Doodle's own brisk walk
+			stride = 0.55; bob = 0.04; lean = 0.12; arm_swing = 0.7; arm_rest = 0.2
 	var p := _walk_phase
 	var breathe := sin(_time * 2.4) * 0.012 * h * (1.0 - moving)
 	var hop := absf(sin(_time * 9.0)) * 0.12 * h * clampf(cheer * 2.0, 0.0, 1.0)

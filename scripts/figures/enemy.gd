@@ -114,6 +114,13 @@ func _process(delta: float) -> void:
 		move_speed = vel.length()
 		if absf(dir.x) > 0.15:
 			facing = signf(dir.x)
+	elif keep_range <= 0.0 and dist < reach - 12.0:
+		# The Doodle walked onto it: step back out to the ring's edge, still facing it.
+		var back := -to_player / maxf(dist, 0.01)
+		position += (back * speed * 1.4 + battlefield.separation(self)) * delta
+		move_speed = speed
+		if absf(to_player.x) > 2.0:
+			facing = signf(to_player.x)
 	else:
 		move_speed = move_toward(move_speed, 0.0, 300.0 * delta)
 		if absf(to_player.x) > 2.0:

@@ -79,6 +79,12 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   highlighter squeak for upgrades, loot ding, tab taps. Music: a calm lo-fi plucked loop
   (C–Am–F–G, 84 BPM) and a darker boss loop (Am–F–G–E, 96 BPM) that crossfade on Eraser Spawn
   Lines. `Audio` autoload plays them with per-sound rate limits; the Settings switches work.
+- **Player movement (session 2):** drag anywhere on the page and the Doodle walks toward your
+  finger (230 px/s, new WALK gait), carrying the weapon ring; let go and it stays and fights on
+  its own. It can't move while being erased/redrawn; a New Page puts it back in the middle.
+  Scribbles spawn at least 260 px away from it, and melee Scribbles it walks onto step back out
+  to the ring's edge. Not yet tuned for balance (walking away from crowds makes it easier); the
+  sim bot doesn't move.
 - **Tests:** `tests/smoke_test.gd`, `tests/economy_test.gd`, `tests/progression_test.gd`, all headless.
 
 ## Early-game balance (first pass done)
@@ -157,10 +163,6 @@ design them in `The_Last_Doodle_GDD.md` before building.
   that winds up (telegraphed) before it strikes, a shield Scribble that blocks arrows and orbs
   from the front (forcing the sword or a flank), maybe a bow Scribble. Draw the gear with
   `WeaponArt` in red ink.
-- **Optional player movement:** drag on the screen to move the Doodle around the page; when left
-  alone it stands and fights on its own, so the game stays idle-friendly. Needs: enemies chasing
-  a moving target, the ring and aiming following the Doodle, keeping it inside the page, and a
-  balance check (moving away from crowds makes it easier)
 - **Settings, still to do:** decide cloud save. **Open question:** Google Play Games plus iCloud (free, but no Android↔iPhone
   transfer) or our own server or backend (cross-platform, but needs accounts and has costs).
 - **Monetization** (no forced ads, nothing pay-to-win):

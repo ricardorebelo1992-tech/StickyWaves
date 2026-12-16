@@ -39,6 +39,11 @@ var _shake := 0.0
 var _redrawn := false
 var base_position := Vector2.ZERO
 
+## Drag on the page to walk the Doodle there; let go and it stays and keeps fighting.
+const MOVE_SPEED := 230.0
+var _move_target := Vector2.ZERO
+var _dragging := false
+
 
 func _ready() -> void:
 	player_radius = float(Balance.section("player")["body_radius"])
@@ -76,6 +81,8 @@ func _on_page_started() -> void:
 	_erase_phase = ""
 	_eraser = null
 	_pen = null
+	player.position = Vector2.ZERO
+	_move_target = Vector2.ZERO
 	player.redraw()
 	_redrawn = true
 	_pause(1.8)
@@ -92,7 +99,41 @@ func combat_active() -> bool:
 	return _state != State.ERASED
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_dragging = event.pressed
+		if event.pressed:
+			_set_move_target(event.position)
+	elif event is InputEventMouseMotion and _dragging:
+		_set_move_target(event.position)
+
+
+func _set_move_target(screen_pos: Vector2) -> void:
+	var local := get_global_transform_with_canvas().affine_inverse() * screen_pos
+	# Aim the feet a little below the finger so the Doodle isn't hidden under it.
+	var r := play_rect.grow_individual(-50, -110, -50, -30)
+	_move_target = (local + Vector2(0, 40)).clamp(r.position, r.end)
+
+
+func _move_doodle(delta: float) -> void:
+	var can_move := _state != State.ERASED
+	var to := _move_target - player.position
+	if can_move and to.length() > 3.0:
+		var step := to.limit_length(MOVE_SPEED * delta)
+		player.position += step
+		player.move_speed = MOVE_SPEED
+		player.gait = StickFigure.Gait.WALK
+		if absf(to.x) > 2.0:
+			player.facing = signf(to.x)
+	else:
+		player.move_speed = move_toward(player.move_speed, 0.0, delta * 900.0)
+		if player.move_speed <= 0.0:
+			player.gait = StickFigure.Gait.IDLE
+	ring.position = player.position + Vector2(0, -player.height * 0.5)
+
+
 func _process(delta: float) -> void:
+	_move_doodle(delta)
 	_shake = move_toward(_shake, 0.0, delta * 30.0)
 	position = base_position + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake
 	match _state:
@@ -251,6 +292,17 @@ func _pick_enemy_type() -> String:
 
 ## Scribbles crawl in from just inside the edges of the page.
 func _spawn_enemy(type_id: String) -> void:
+	var pos := _edge_spawn_point()
+	for attempt in 6:
+		if pos.distance_to(player.position) > 260.0:
+			break
+		pos = _edge_spawn_point()
+	var e := Enemy.new()
+	_place_enemy(e, type_id, pos)
+
+
+## A random point just inside the page's edge.
+func _edge_spawn_point() -> Vector2:
 	var r := play_rect.grow(-30.0)
 	var perimeter := 2.0 * (r.size.x + r.size.y)
 	var d := randf() * perimeter
@@ -263,7 +315,10 @@ func _spawn_enemy(type_id: String) -> void:
 		pos = Vector2(r.position.x, r.position.y + d - r.size.x * 2.0)
 	else:
 		pos = Vector2(r.end.x, r.position.y + d - r.size.x * 2.0 - r.size.y)
-	var e := Enemy.new()
+	return pos
+
+
+func _place_enemy(e: Enemy, type_id: String, pos: Vector2) -> void:
 	e.battlefield = self
 	e.setup(type_id, GameState.line)
 	e.position = pos
