@@ -2,6 +2,8 @@ class_name NotebookScreen
 extends PanelContainer
 ## A notebook page that slides over the fight. Subclasses fill `body` in `rebuild()`.
 
+signal close_requested
+
 var body: VBoxContainer
 var _dirty := true
 
@@ -11,10 +13,28 @@ func _init(title: String) -> void:
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 12)
 	add_child(outer)
+	var head_row := HBoxContainer.new()
+	outer.add_child(head_row)
 	var heading := Label.new()
 	heading.text = title
 	heading.add_theme_font_size_override("font_size", 46)
-	outer.add_child(heading)
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head_row.add_child(heading)
+	head_row.add_child(Control.new()) # room under the dog-ear
+	head_row.get_child(1).custom_minimum_size = Vector2(56, 0)
+	# The dog-eared corner that closes the screen sits on the panel's real top-right corner,
+	# outside the content margin, so it reads as the page itself being folded.
+	var overlay := Control.new()
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(overlay)
+	var closer := PageCloser.new()
+	closer.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	closer.offset_left = -PageCloser.SIZE + 28
+	closer.offset_right = 28
+	closer.offset_top = -28
+	closer.offset_bottom = PageCloser.SIZE - 28
+	closer.tapped.connect(func() -> void: close_requested.emit())
+	overlay.add_child(closer)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

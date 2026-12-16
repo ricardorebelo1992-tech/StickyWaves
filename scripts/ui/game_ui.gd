@@ -7,11 +7,12 @@ extends Control
 const NAV_HEIGHT := 156.0
 ## Tab name, icon, sticky-note color.
 const TABS := [
-	["Page", "page", Color("#fff3a6")],
 	["Margin", "sword", Color("#ffd1dc")],
 	["Pencil Case", "pencil", Color("#c9f0d2")],
 	["Sketchbook", "book", Color("#cfe3ff")],
 	["Field Guide", "lens", Color("#e6d4ff")],
+	["Bookshop", "bag", Color("#ffe0b8")],
+	["Hall of Fame", "trophy", Color("#fff3a6")],
 ]
 const TILTS := [-0.03, 0.025, -0.015, 0.03, -0.025, 0.02, -0.02]
 
@@ -41,7 +42,12 @@ func _ready() -> void:
 	sketchbook.new_page_requested.connect(_flip_page)
 	_screens["Sketchbook"] = _add_screen(sketchbook)
 	_screens["Field Guide"] = _add_screen(FieldGuideScreen.new())
+	_screens["Bookshop"] = _add_screen(BookshopScreen.new())
+	_screens["Hall of Fame"] = _add_screen(HallOfFameScreen.new())
 	_screens["Settings"] = _add_screen(SettingsScreen.new())
+	# The page itself (the fight) is what's showing when no screen is open.
+	for key: String in _screens:
+		(_screens[key] as NotebookScreen).close_requested.connect(_show_screen.bind("Page"))
 
 	_build_nav()
 	_build_gear()
@@ -71,8 +77,9 @@ func _add_screen(screen: Control) -> Control:
 	return screen
 
 
-## The bottom strip: sticky notes stuck along the page's edge. It scrolls sideways,
-## so more tabs (Shop, Skins, ...) can be added without crowding.
+## The bottom strip: sticky notes stuck along the page's edge. The fight is always the
+## default view: there's no tab for it; a screen closes back to it (its tab again, or the
+## dog-ear in its corner). The strip scrolls sideways if more tabs are added.
 func _build_nav() -> void:
 	var edge := ColorRect.new()
 	edge.color = Color(Ink.PAPER, 0.94)
@@ -106,7 +113,7 @@ func _build_nav() -> void:
 		var tab: Array = TABS[i]
 		var note := StickyTab.new(tab[0], tab[1], tab[2], TILTS[i % TILTS.size()])
 		note.tapped.connect(_show_screen.bind(tab[0]))
-		note.active = tab[0] == "Page"
+		note.active = false
 		row.add_child(note)
 		_tab_buttons[tab[0]] = note
 

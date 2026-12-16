@@ -33,7 +33,15 @@ func _ready() -> void:
 	# The animated launch card sits above everything and fades out on its own.
 	var top := CanvasLayer.new()
 	top.layer = 10
+	top.process_mode = Node.PROCESS_MODE_ALWAYS # the cover and loading card run while the fight waits
 	add_child(top)
+	# The cover with the Play button: the first thing you see each time the app opens.
+	if TitleScreen.wanted():
+		var title := TitleScreen.new()
+		title.name = "TitleScreen"
+		title.theme = ui.theme # same notebook look as the game's screens
+		Settings.changed.connect(func() -> void: if is_instance_valid(title): title.theme = ui.theme)
+		top.add_child(title)
 	top.add_child(LoadingScreen.new())
 	get_viewport().size_changed.connect(_layout)
 	_layout()

@@ -350,6 +350,19 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
     Drops: elites 40%, Smudges 30%, bosses always. Loose stickers live in `GameState.stickers`
     (saved; cleared on a New Page). Margin: pick up a weapon to see its skill, peel its stickers,
     or stick loose ones on. Weapon cards show ●○ slots. Merging hands the eaten weapons' stickers back.
+  - Sims after skills and stickers (30 min, 4 seeds): pro Lines 21–29, active ~20: about the same as before.
+- **Title screen (Dec 16):** `scripts/ui/title_screen.gd`, the first thing shown on every launch
+  (under the loading card): title, the Doodle with weapons circling, a big yellow sticky-note
+  **Play** button, "Best: Line N" and "Now on Page P · Line L", and the Settings gear (opens the
+  same Settings screen). The fight is paused until Play. Skipped in headless runs and with
+  `-- --no-title` (use that in capture scripts). Ricardo decided: **no "stop run" button** in Settings.
+- **Bottom bar rework (Dec 16):** the "Page" tab is gone: the fight is the default view. Tabs are
+  now Margin, Pencil Case, Sketchbook, Field Guide, **Bookshop** and **Hall of Fame** (notes 112 px
+  wide so six fit). Every screen closes from a dog-eared top-right corner with a pencil ✕
+  (`PageCloser`; `NotebookScreen.close_requested`), or by tapping its tab again.
+  - Bookshop: placeholder list of cosmetic items, nothing for sale (what to sell is Ricardo's call).
+  - Hall of Fame: your records now; other players' best runs need online saves/backend (ties to the
+    cloud-save decision).
 - **Tests:** `tests/smoke_test.gd`, `tests/economy_test.gd`, `tests/progression_test.gd`, all headless.
 
 ## Early-game balance (first pass done)
