@@ -310,7 +310,7 @@
       6
     ],
     "boss_line_enemy_factor": 0.5,
-    "boss_tier_hp_bonus": 0.25,
+    "boss_tier_hp_bonus": 0.1,
     "boss_tier_luck": 0.5,
     "boss_ink_base": 3,
     "boss_ink_exponent": 1.6
@@ -567,5 +567,111 @@
     "min_line": 10,
     "ink_base": 1.0,
     "ink_exponent": 1.5
-  }
+  },
+  "achievements": [
+    {
+      "id": "kills_10",
+      "name": "First Scribbles",
+      "desc": "Beat 10 Scribbles",
+      "stat": "kills",
+      "goal": 10,
+      "ink": 1
+    },
+    {
+      "id": "kills_500",
+      "name": "Scribble Sweeper",
+      "desc": "Beat 500 Scribbles",
+      "stat": "kills",
+      "goal": 500,
+      "ink": 3
+    },
+    {
+      "id": "kills_5000",
+      "name": "Ink Storm",
+      "desc": "Beat 5,000 Scribbles",
+      "stat": "kills",
+      "goal": 5000,
+      "ink": 8
+    },
+    {
+      "id": "line_10",
+      "name": "Ten Lines Deep",
+      "desc": "Reach Line 10",
+      "stat": "best_line",
+      "goal": 10,
+      "ink": 1
+    },
+    {
+      "id": "line_20",
+      "name": "Margin to Margin",
+      "desc": "Reach Line 20",
+      "stat": "best_line",
+      "goal": 20,
+      "ink": 4
+    },
+    {
+      "id": "line_30",
+      "name": "Full Page",
+      "desc": "Reach Line 30",
+      "stat": "best_line",
+      "goal": 30,
+      "ink": 8
+    },
+    {
+      "id": "boss_1",
+      "name": "Eraser Eraser",
+      "desc": "Beat an Eraser Spawn",
+      "stat": "bosses",
+      "goal": 1,
+      "ink": 2
+    },
+    {
+      "id": "boss_10",
+      "name": "Boss Doodler",
+      "desc": "Beat 10 Eraser Spawns",
+      "stat": "bosses",
+      "goal": 10,
+      "ink": 6
+    },
+    {
+      "id": "page_1",
+      "name": "Fresh Start",
+      "desc": "Flip to a New Page",
+      "stat": "pages",
+      "goal": 1,
+      "ink": 2
+    },
+    {
+      "id": "page_5",
+      "name": "Page Turner",
+      "desc": "Flip 5 New Pages",
+      "stat": "pages",
+      "goal": 5,
+      "ink": 5
+    },
+    {
+      "id": "guide_all",
+      "name": "Field Researcher",
+      "desc": "Meet every Scribble in the Field Guide",
+      "stat": "met",
+      "goal": 9,
+      "ink": 5
+    },
+    {
+      "id": "legendary",
+      "name": "Shiny!",
+      "desc": "Own a Legendary weapon",
+      "stat": "legendary",
+      "goal": 1,
+      "ink": 3
+    },
+    {
+      "id": "erased_1",
+      "name": "Back to the Drawing Board",
+      "desc": "Get erased once",
+      "stat": "erased",
+      "goal": 1,
+      "ink": 1
+    }
+  ]
 }
