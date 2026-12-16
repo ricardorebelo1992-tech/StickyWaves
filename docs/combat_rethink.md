@@ -1,6 +1,7 @@
 # Combat rethink: weapons, friends and waves (proposal, Dec 16)
 
-Status: **proposal for discussion, nothing built yet.** Ricardo asked to rethink the whole weapon
+Status: **proposal for discussion, nothing built yet.** Updated with weapon skills, Doodle
+equipment and builds/farming. Ricardo asked to rethink the whole weapon
 system before doing anything: about 50 weapons, 6 rarities, elemental and magical effects, more
 to do with friends, and waves that aren't so simple.
 
@@ -172,6 +173,112 @@ The bonus shows on the Margin screen, so building a ring becomes a puzzle.
 
 ---
 
+## 3b. Weapon skills and stickers
+
+Every weapon gets a **skill**: a bigger move it does by itself, so it still works when idle.
+Rarer weapons get a second one.
+
+### How skills trigger (idle-friendly)
+- **Charge:** fills with every hit; at 100% the skill fires. Shown as a small ring that fills
+  under the weapon.
+- **Trigger:** some skills fire on an event instead: on a kill, on a crit, when the Doodle drops
+  below 30% HP, or when a boss shows up.
+- A Common weapon has 1 skill slot; Rare 2; Legendary and Mythic 3 (the 3rd is its own,
+  built-in signature).
+
+### Skills per family (examples)
+| Family | Skill | What it does |
+|---|---|---|
+| Blades | **Whirlwind** | Spins a full circle around the ring |
+| Blades | **Lunge** | Dashes out to the farthest Scribble in its arc and back |
+| Bows | **Volley** | 7 arrows in a fan |
+| Bows | **Snipe** | One huge arrow at the Scribble with the most HP |
+| Staves | **Meteor** | A big ink blot falls from above; leaves the staff's element on the ground |
+| Pens | **Ink Flood** | Paints a wide puddle that slows everything |
+| Throwables | **Ricochet Storm** | The next throw bounces 10 times |
+| Beams | **Overcharge** | Beam twice as wide for 3 s |
+| Auras | **Pulse** | The aura bursts out to 2× its size |
+| Traps | **Snap!** | Every trap on the page goes off at once |
+| Summons | **Rally** | All summons get +50% speed and damage for 5 s |
+| Chaos | **Wild Card** | A random other family's skill |
+
+### Stickers: the skill system you collect
+Instead of every weapon having a fixed skill, skills come as **stickers** you stick onto
+weapons. It's very on-theme: kids put stickers on their pencil cases.
+
+- Stickers drop from elites, bosses and Smudges. They come in the same rarities as weapons.
+- Each weapon has sticker slots (1–3 by rarity). Pull a sticker off and put it on another
+  weapon whenever you like.
+- Some stickers only fit some families (Volley needs a Bow), and some fit any weapon:
+  - **Fire Sticker:** adds burn.
+  - **Lucky Star:** +crit.
+  - **Double Tap:** 15% chance to attack twice.
+  - **Vampire Fangs:** heals on kill.
+- This is the main way players **customise** a build without needing the perfect drop.
+
+---
+
+## 3c. Doodle equipment (changes how the Doodle looks)
+
+The Doodle wears what you give it, drawn on in the same ink style. Six simple slots:
+
+| Slot | Examples (drawn on the Doodle) | Main stats |
+|---|---|---|
+| **Hat** | paper crown, wizard hat, Viking helmet, propeller cap, chef's hat | HP, element damage |
+| **Face** | glasses, eye patch, mustache, ninja mask | crit, range |
+| **Body** | cape, knight's armour (cross-hatched), hoodie, lab coat | armour, HP, regen |
+| **Off-hand** | shield, spell book, lunchbox, flag | block chance, skill charge |
+| **Shoes** | sneakers, boots, roller skates, flippers | move speed, dodge |
+| **Trinket** | backpack, badge, lucky coin, friendship bracelet | shavings, friend power, loot luck |
+
+- Each item has a rarity (same 6) and rolls 1–4 stats, more at higher rarity.
+- **Sets** give bonuses for 2/4/6 pieces, and **each world drops its own sets**:
+
+| Set | Drops in | 2 pieces | 4 pieces | 6 pieces |
+|---|---|---|---|---|
+| **Knight** | Notebook | +armour | blocks every 5th hit | thorns: Scribbles that hit you take damage |
+| **Mathlete** | Graph paper | +crit | crits chain | every 10th hit is a guaranteed crit |
+| **Chef** | Napkin | +fire damage | burning Scribbles explode | your fire ignores resistance |
+| **Office Worker** | Sticky notes | +trap damage | traps last 2× | staplers fire twice |
+| **Wizard** | world bosses (rare) | +skill charge | skills cost nothing every 3rd time | a free extra skill slot on every weapon |
+| **Pirate** | Bonus Doodle events | +shavings | +loot luck | golden Scribbles show up 2× as often |
+
+- Cosmetic-only versions of the same pieces fit the store plan (skins) without being
+  pay-to-win: the store sells looks, while stats only come from playing.
+
+---
+
+## 3d. Builds and farming
+
+The goal is for a player to say "I'm farming the napkin for Chef pieces to finish my fire build".
+
+### What makes builds possible
+1. **Choices:** weapons (families, elements, skills, stickers), equipment (stats, sets), friends.
+2. **Saved builds:** 3 **Build Pages** in the Sketchbook. Each saves a ring, equipment and
+   friends, and you swap between them with one tap (e.g. one for bosses, one for farming).
+3. **A stats page:** the Doodle's total damage per element, crit, armour, regen and so on, so
+   people can see their build grow.
+
+### What makes farming possible
+1. **Bookmarks:** you can **replay any world you've reached**, not only push the newest Line.
+   Bookmark a Line and the Doodle farms it on loop, for idle play and for offline time.
+2. **Targeted drops:** each world's Scribbles, elites and bosses drop **that world's** set
+   pieces, sticker kinds and ink colours. The Field Guide shows what each one drops.
+3. **Salvage:** spare gear and stickers break down into **shavings and ink colours**, which
+   you use to reroll stats, infuse elements and craft specific pieces (with a pity timer).
+
+### Example builds (to check the design supports them)
+| Build | Core |
+|---|---|
+| **Pyromaniac** | Crayon weapons, Fire stickers, Chef set, a fire dragon friend. Everything burns, burning Scribbles explode. |
+| **Deep Freeze** | Frost Wand and Ice Pack, Shatter combo, Mathlete crits. Freeze, then shatter with crits. |
+| **Glass Cannon** | Glitter weapons, Lucky Star stickers, crit gear. Huge numbers, low HP. |
+| **Tank** | Eraser Shield, Knight set with thorns, a regen trinket. Scribbles die by hitting you. |
+| **Trapper** | Stapler Turrets, Mouse Traps, the Office Worker set. The page is a minefield. |
+| **Army** | Summons, Rally stickers, 2–3 friends. You barely fight; your doodles do. |
+
+---
+
 ## 4. Combat depth beyond weapons
 
 1. **Ring positions matter (light touch).** Slots 1–2 face the way the Doodle is facing and get
@@ -267,6 +374,9 @@ like the "Ruler Captain" leading a March.
 | B | First 20 weapons: 2 per family, the elements, 3 combos | big |
 | C | Waves: patterns, elites, 2–3 page events, more and weaker Scribbles | medium |
 | D | Friends 2.0: 2nd slot, 6 new friends, sketch pages, evolution for the first 5 | medium |
+| D2 | Skills and stickers: charge ring, 1 skill per family, 8 general stickers | medium |
+| D3 | Equipment: 6 slots drawn on the Doodle, stats, 2 sets; Build Pages; stats page | big |
+| D4 | Farming: bookmarks/replay worlds, per-world drops, salvage and crafting | medium |
 | E | The rest of the 50 weapons, synergies, active ability, Mythic, world resistances | big |
 | F | Balance pass with the sim, which needs to learn the new weapons | ongoing |
 
@@ -284,3 +394,8 @@ Each phase ships to the browser build like now, so you can play it as it grows.
 5. **Line 15, page 1:** did it feel like *too many* Scribbles or *too few* / too samey?
 6. **Order:** start with Phase A+B (weapons), or do waves (C) first because they're cheaper and
    change the feel right away?
+7. **Skills:** fixed skills on each weapon, or **stickers** you move between weapons (my pick)?
+8. **Equipment:** are 6 slots (hat, face, body, off-hand, shoes, trinket) right, or keep it to
+   3 (helmet, armour, shield)?
+9. **Farming:** OK to let players **replay earlier worlds** (bookmarks)? It changes the
+   "always push forward" loop, but it's what makes farming specific builds work.
