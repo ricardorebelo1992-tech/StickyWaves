@@ -274,6 +274,11 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
     14, horse + rider; the rider "Falls off!" and fights on foot), **Scribble Car** (Line 16,
     fast, rams hard, the driver "Climbs out!"). `split_text` shows over a split. Long bodies
     (car, horse) have a horizontal hit capsule; Flying Paper is hit up in the air.
+- **Compass wall softened (after the waves rework):** the sims showed the real killers on Lines
+  15–20 were the shooters (archers ~1,500 damage per run, blue ink-throwers ~700), since bigger
+  waves meant more of them firing at once. Archer damage 7 → 5 and weight 3 → 2, ink-thrower
+  3.5 → 2.6; The Compass windup 1.4 → 1.8 s, damage 9 → 7, every 3.6 s (was 3.2). 45-min sims:
+  active gets past Line 20 in 3 of 4 runs (was 0 of 4), pro reaches Line 30 at 27–30 min.
 - **World bosses:** each world's boss Line has its own boss (`worlds[].boss`; any enemy with
   `"boss": true` gets boss loot, Ink, the boss HP rules and its name in the announcements).
   Line 10 Eraser Spawn; Line 20 **The Compass** (`gear: compass`: stays back at 270 px, marks a
