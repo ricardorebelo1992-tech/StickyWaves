@@ -12,9 +12,13 @@ func _init() -> void:
 	fall_angle = 1.35
 
 
+## How fast the Doodle is drawn back in, in reveals per second.
+var redraw_speed := 1.1
+
+
 func _process(delta: float) -> void:
 	if not dying and reveal < 1.0:
-		reveal = minf(1.0, reveal + delta * 1.1)
+		reveal = minf(1.0, reveal + delta * redraw_speed)
 	animate(delta)
 
 
@@ -32,7 +36,8 @@ func erase_out() -> void:
 
 
 ## Draws the Doodle back in, stroke by stroke, after a setback.
-func redraw() -> void:
+func redraw(speed := 1.1) -> void:
+	redraw_speed = speed
 	dying = false
 	death = 0.0
 	hit_flash = 0.0

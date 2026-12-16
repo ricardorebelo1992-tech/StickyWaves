@@ -129,8 +129,13 @@ func complete_line() -> void:
 ## The Doodle got erased: knock the page back a few Lines and redraw at full HP.
 func apply_setback() -> void:
 	line = maxi(1, line - int(Balance.section("lines")["death_setback"]))
-	hp = max_hp
+	hp = 0.0 # The battlefield refills it while the Doodle is redrawn.
 	line_changed.emit(line)
+	hp_changed.emit(hp, max_hp)
+
+
+func set_hp(value: float) -> void:
+	hp = clampf(value, 0.0, max_hp)
 	hp_changed.emit(hp, max_hp)
 
 

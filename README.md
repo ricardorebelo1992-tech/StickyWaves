@@ -1,8 +1,8 @@
-# StickWaves: The Last Doodle
+# The Last Doodle
 
 A mobile idle game about a stick figure doodled in the margin of a notebook,
 surviving endless waves of scribbles with a ring of orbiting weapons.
-See [StickWaves_GDD.md](StickWaves_GDD.md) for the full design and
+See [The_Last_Doodle_GDD.md](The_Last_Doodle_GDD.md) for the full design and
 [PROJECT_NOTES.md](PROJECT_NOTES.md) for decisions, progress and the to-do list.
 
 ## Running it

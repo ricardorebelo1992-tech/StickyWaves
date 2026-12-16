@@ -63,9 +63,7 @@ func _weapon_damage(w: Dictionary) -> float:
 	return GameState.weapon_damage(w) * GameState.damage_mult
 
 
-## `origin` (the weapon) and `dir` are in battlefield coordinates. Targets are
-## looked for in a cone from the Doodle's center, so Scribbles that got inside
-## the ring are still hit as the ring sweeps over them.
+## `origin` (the weapon) and `dir` are in battlefield coordinates.
 func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 	var type_id: String = s.weapon["type"]
 	var def := Balance.weapon(type_id)
@@ -75,22 +73,30 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 	var center := position
 	match type_id:
 		"sword":
+			# A swipe from the sword itself: it slashes toward the nearest Scribble within
+			# reach of the blade (inward or outward), hitting everything in that arc.
+			# The slash effect draws exactly that arc from the sword.
 			var half := deg_to_rad(float(def["cone_degrees"])) * 0.5 * Sketchbook.mult("sword_cone")
-			var hits := battlefield.enemies_in_cone(center, dir, radius + reach, half)
-			if hits.is_empty():
-				return false
-			for e in hits:
-				e.take_hit(dmg, e.body_center() - origin, 170.0)
-			battlefield.spawn_slash(origin, dir, reach, half, color)
-			return true
-		"bow", "staff":
-			var half := deg_to_rad(float(def["aim_degrees"])) * 0.5
-			var target := battlefield.nearest_in_cone(center, dir, radius + reach, half)
+			var target := battlefield.nearest_in_cone(origin, dir, reach, PI)
 			if target == null:
 				return false
 			var aim := (target.body_center() - origin).normalized()
-			battlefield.spawn_projectile(type_id, origin, aim * float(def["projectile_speed"]) * Sketchbook.mult("bow_speed"),
-				dmg, reach, float(def.get("aoe_radius", 0.0)) * Sketchbook.mult("staff_aoe"), color, float(Balance.rarity(s.weapon["rarity"])["glow"]))
+			var hits := battlefield.enemies_in_cone(origin, aim, reach, half)
+			for e in hits:
+				e.take_hit(dmg, e.body_center() - origin, 170.0)
+			battlefield.spawn_slash(origin, aim, reach, half, color)
+			return true
+		"bow", "staff":
+			# Every projectile flies straight, never homing: from the Doodle out through the
+			# weapon, so Scribbles inside the ring are still in the line of fire. It looses
+			# when a Scribble is roughly ahead; it hits whatever it actually crosses.
+			var half_fire := deg_to_rad(float(def["fire_degrees"])) * 0.5
+			if battlefield.nearest_in_cone(center, dir, radius + reach, half_fire) == null:
+				return false
+			var aim := dir
+			var start := center + dir * battlefield.player_radius
+			battlefield.spawn_projectile(type_id, start, aim * float(def["projectile_speed"]) * Sketchbook.mult("bow_speed"),
+				dmg, reach + radius, float(def.get("aoe_radius", 0.0)) * Sketchbook.mult("staff_aoe"), color, float(Balance.rarity(s.weapon["rarity"])["glow"]))
 			return true
 	return false
 

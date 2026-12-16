@@ -1,8 +1,8 @@
-# StickWaves: Project Notes
+# The Last Doodle: Project Notes
 
 The working memory for this project: what we decided, what's built, what's in
 progress and what's next. Update it whenever any of that changes.
-The full game design is in [StickWaves_GDD.md](StickWaves_GDD.md); how to run
+The full game design is in [The_Last_Doodle_GDD.md](The_Last_Doodle_GDD.md); how to run
 and test the game is in [README.md](README.md).
 
 ## Decisions
@@ -18,8 +18,8 @@ and test the game is in [README.md](README.md).
 | Tuning | Every gameplay number lives in `data/balance.json` | Retune without touching code |
 | Starting weapons | Two common weapons (bow and sword) | Design doc: early waves have "1–2 weapons" |
 | Saves | Local file `user://save.json`; off in headless runs | Tests never touch a real save |
-| App name | **The Last Doodle** on the home screen; full title "StickWaves: The Last Doodle" in the game and on store pages | Home screens cut names off after about 12 characters |
-| Android | Package `com.ricardo.stickwaves`, 64-bit ARM only, Android 7.0+, portrait, immersive | Covers practically every phone in use; smaller download |
+| App name | **The Last Doodle** on the home screen; "The Last Doodle" everywhere (the old working name is retired; only the GitHub repo is still called StickyWaves until renamed in its Settings) | Home screens cut names off after about 12 characters |
+| Android | Package `com.ricardo.thelastdoodle`, 64-bit ARM only, Android 7.0+, portrait, immersive | Covers practically every phone in use; smaller download |
 | App icon | Doodle with a highlighter-glowing sword and a red scribble on notebook paper (`assets/icons/`) | Matches the game's look; adaptive layers for Android |
 
 ### In-game names
@@ -36,6 +36,14 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   2–3; the Margin (equip and swap); the Pencil Case (packs, rarity upgrades, boss loot rerolls).
 - **Phase 3, prestige and polish:** Ink from bosses, 19 Sketchbook upgrades, New Page with a
   page-turn animation, Blotters (Line 8+), saving and shavings for time away.
+- **Feedback pass 1:** body-shaped (capsule) hit areas on Scribbles; sword swipes from the blade
+  itself toward the nearest Scribble in reach (inward or outward), and the slash draws that arc; bow arrows and staff orbs all fly straight from the Doodle out
+  through the weapon (no homing), so Scribbles inside the ring can still be shot; the staff head
+  gathers an ink ball while it charges (like the bow string pulling back); erase now plays a pen redrawing
+  the Doodle while HP refills, then a page turn, then the Lines resume; animated launch card
+  (the Doodle sword-fights a red Scribble); tapping the open tab goes back to the Page; the
+  game is called **The Last Doodle** everywhere (package `com.ricardo.thelastdoodle`).
+  Debug: set `Enemy.show_hitboxes = true` to draw hit areas.
 - **Tests:** `tests/smoke_test.gd`, `tests/economy_test.gd`, `tests/progression_test.gd`, all headless.
 
 ## Early-game balance (first pass done)
@@ -75,7 +83,7 @@ To rebuild (on a computer with Godot 4.6):
 1. In Godot: Editor > Manage Export Templates > Download and Install.
 2. Install Android Studio (for the Android SDK) and a JDK 17 or newer; set both paths in
    Editor Settings > Export > Android.
-3. Project > Export > Android > Export Project, choose "Export With Debug", save `build/StickWaves.apk`.
+3. Project > Export > Android > Export Project, choose "Export With Debug", save `build/TheLastDoodle.apk`.
 
 The preset lives in `export_presets.cfg`. Keystores and passwords are never committed: Godot stores
 them in `.godot/export_credentials.cfg`, which is ignored. Bump `version/code` and `version/name`
@@ -89,6 +97,24 @@ For the Google Play Store (not set up yet):
 
 ## To do
 
+- **Balance, still open (next session):** after feedback pass 1 (hp_growth 1.09, eraser HP 115 /
+  dmg 10, sword swipe range 85 / 110°), 15-min sims: idle walls at Line 6–7 (target 6–8, fine);
+  active players reach Line 9–12 but only 1 of 4 beat the first boss (at ~13 min). Target is
+  most active players beating it in 6–10 min, so the boss or Lines 8–10 still need softening.
+  `tests/economy_test.gd` currently FAILS its boss step (Line 10 not cleared with the test's
+  fixed loadout) for the same reason; fix together with the boss tuning.
+- **Scribbles with weapons:** new enemy types that carry their own gear, e.g. a sword Scribble
+  that winds up (telegraphed) before it strikes, a shield Scribble that blocks arrows and orbs
+  from the front (forcing the sword or a flank), maybe a bow Scribble. Draw the gear with
+  `WeaponArt` in red ink.
+- **Bottom bar redesign:** the 4-button bar has no room for Store, Settings, Skins and is
+  plain. Proposal: a sideways-scrolling strip of sticky-note paper tabs (doodle icon + short
+  label) along the bottom edge, plus a gear icon in the top HUD for Settings. Alternative: a
+  zipped pencil-pouch button that fans out icons. Mock both up before choosing.
+- **Optional player movement:** drag on the screen to move the Doodle around the page; when left
+  alone it stands and fights on its own, so the game stays idle-friendly. Needs: enemies chasing
+  a moving target, the ring and aiming following the Doodle, keeping it inside the page, and a
+  balance check (moving away from crowds makes it easier)
 - **Settings menu:**
   - Dark theme ("night page")
   - Sound and music mute (once there is audio)

@@ -16,7 +16,7 @@
     "spawn_interval": 0.9,
     "spawn_interval_per_line": 0.03,
     "spawn_interval_min": 0.25,
-    "hp_growth": 1.11,
+    "hp_growth": 1.09,
     "damage_growth": 1.06,
     "pause_between_lines": 2.0,
     "death_setback": 5,
@@ -27,7 +27,7 @@
     "basic": {
       "first_line": 1,
       "weight": 10,
-      "hp": 10,
+      "hp": 9,
       "speed": 55,
       "damage": 3,
       "attack_interval": 1.0,
@@ -89,9 +89,9 @@
       "special": true,
       "first_line": 9999,
       "weight": 0,
-      "hp": 140,
+      "hp": 115,
       "speed": 28,
-      "damage": 12,
+      "damage": 10,
       "attack_interval": 1.5,
       "shavings": 60,
       "size": 130,
@@ -121,25 +121,25 @@
   },
   "weapons": {
     "sword": {
-      "damage": 6,
+      "damage": 8,
       "cooldown": 0.7,
-      "range": 120,
-      "cone_degrees": 100
+      "range": 85,
+      "cone_degrees": 110
     },
     "bow": {
-      "damage": 4,
-      "cooldown": 0.45,
+      "damage": 5,
+      "cooldown": 0.35,
       "range": 560,
-      "aim_degrees": 80,
-      "projectile_speed": 720
+      "projectile_speed": 720,
+      "fire_degrees": 50
     },
     "staff": {
-      "damage": 7,
+      "damage": 8,
       "cooldown": 1.6,
       "range": 420,
-      "aim_degrees": 64,
       "projectile_speed": 300,
-      "aoe_radius": 80
+      "aoe_radius": 80,
+      "fire_degrees": 40
     }
   },
   "rarities": [

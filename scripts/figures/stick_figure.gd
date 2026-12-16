@@ -65,6 +65,24 @@ func animate(delta: float) -> void:
 	queue_redraw()
 
 
+## Where the pen would be right now while the figure is drawn in (`reveal` < 1),
+## in the parent's coordinates. Follows the same stroke order as `_draw`.
+func reveal_tip() -> Vector2:
+	var stage := clampf(reveal, 0.0, 1.0) * 6.0
+	var tip: Vector2
+	if stage < 1.0:
+		var pts := Ink.trim(Ink.circle_points(_head, _head_r, Ink.boil_seed(figure_seed) + 1, 0.8), maxf(stage, 0.01))
+		tip = pts[pts.size() - 1]
+	else:
+		var strokes: Array[PackedVector2Array] = [
+			PackedVector2Array([_neck, _hip]), _arm_a, _arm_b, _leg_a, _leg_b,
+		]
+		var k := mini(int(stage) - 1, strokes.size() - 1)
+		var pts := Ink.trim(strokes[k], maxf(stage - (k + 1), 0.01))
+		tip = pts[pts.size() - 1]
+	return position + Vector2(tip.x * facing, tip.y)
+
+
 ## Center of the torso, for aiming and hit tests.
 func body_center() -> Vector2:
 	return position + Vector2(0, -height * 0.5)

@@ -2,7 +2,7 @@ class_name GameUI
 extends Control
 ## All interface on top of the page: the HUD, the bottom tabs, and the
 ## notebook screens (Margin, Pencil Case, Sketchbook). The fight keeps running
-## behind every screen, since StickWaves is an idle game.
+## behind every screen, since The Last Doodle is an idle game.
 
 const NAV_HEIGHT := 110.0
 const TABS := ["Page", "Margin", "Pencil Case", "Sketchbook"]
@@ -10,6 +10,8 @@ const TABS := ["Page", "Margin", "Pencil Case", "Sketchbook"]
 var hud: Hud
 var _screens: Dictionary = {}
 var _tab_buttons: Dictionary = {}
+var _current_tab := "Page"
+var _turn_only := Callable()
 var _page_flip: PageFlip
 
 
@@ -58,6 +60,7 @@ func _build_nav() -> void:
 	bar.add_theme_constant_override("separation", 10)
 	add_child(bar)
 	var group := ButtonGroup.new()
+	group.allow_unpress = true # So tapping the open tab again can close it.
 	for tab: String in TABS:
 		var b := Button.new()
 		b.text = tab
@@ -71,17 +74,36 @@ func _build_nav() -> void:
 		_tab_buttons[tab] = b
 
 
+## Tapping the tab that is already open closes it and goes back to the Page.
 func _show_screen(tab: String) -> void:
+	if tab == _current_tab and tab != "Page":
+		tab = "Page"
+	if tab == "Page" or not (_tab_buttons[tab] as Button).button_pressed:
+		tab = "Page"
+	_current_tab = tab
+	(_tab_buttons[tab] as Button).set_pressed_no_signal(true)
 	for key: String in _screens:
 		(_screens[key] as Control).visible = key == tab
 
 
 func _flip_page() -> void:
+	_turn_only = Callable()
+	_page_flip.play()
+
+
+## Plays the page turn without starting a New Page; `on_covered` runs while
+## the sheet hides the screen (used after the Doodle is redrawn).
+func turn_page(on_covered: Callable) -> void:
+	_turn_only = on_covered
 	_page_flip.play()
 
 
 ## The sheet covers the screen: reset the run underneath and go back to the fight.
 func _on_page_covered() -> void:
+	if _turn_only.is_valid():
+		_turn_only.call()
+		_turn_only = Callable()
+		return
 	GameState.new_page()
 	(_tab_buttons["Page"] as Button).button_pressed = true
 	_show_screen("Page")

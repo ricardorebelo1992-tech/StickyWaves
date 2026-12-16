@@ -42,17 +42,24 @@ func _draw() -> void:
 				var d := size * (1.1 + Ink.rand01(_seed, i + 10) * 1.2) * pop
 				draw_circle(Vector2.from_angle(a) * d, size * (0.15 + Ink.rand01(_seed, i + 20) * 0.3), c)
 		Kind.SLASH:
-			var c := Color(Ink.PLAYER, 0.9 * (1.0 - t))
-			var g := Color(color, 0.45 * (1.0 - t))
+			# A highlighter wedge sweeping across the swing, edged with an ink arc.
 			var base := direction.angle()
 			var sweep := clampf(t * 3.0, 0.0, 1.0)
-			for r in [size * 0.75, size * 0.95]:
-				var pts := PackedVector2Array()
-				for j in 10:
-					var a := base - spread + 2.0 * spread * sweep * j / 9.0
-					pts.append(Vector2.from_angle(a) * r)
-				draw_polyline(pts, g, 10.0, true)
-				Ink.stroke(self, pts, c, 2.2, _seed + int(r), 1.5)
+			var fade := 1.0 - t
+			var wedge := PackedVector2Array([Vector2.ZERO])
+			var arc := PackedVector2Array()
+			for j in 13:
+				var a := base - spread + 2.0 * spread * sweep * j / 12.0
+				wedge.append(Vector2.from_angle(a) * size)
+				arc.append(Vector2.from_angle(a) * size)
+			if sweep > 0.05:
+				draw_colored_polygon(wedge, Color(color, 0.22 * fade))
+				draw_polyline(arc, Color(color, 0.5 * fade), 10.0, true)
+				Ink.stroke(self, arc, Color(Ink.PLAYER, 0.9 * fade), 2.4, _seed, 1.5)
+				var inner := PackedVector2Array()
+				for p in arc:
+					inner.append(p * 0.82)
+				Ink.stroke(self, inner, Color(Ink.PLAYER, 0.5 * fade), 1.6, _seed + 9, 1.5)
 		Kind.BLAST:
 			var r := size * (1.0 - pow(1.0 - t, 3.0))
 			draw_circle(Vector2.ZERO, r, Color(color, 0.25 * (1.0 - t)))

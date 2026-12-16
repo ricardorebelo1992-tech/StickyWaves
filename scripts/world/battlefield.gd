@@ -4,6 +4,8 @@ extends Node2D
 ## and answers the spatial queries weapons need. The Doodle stands at the origin.
 
 signal enemies_left_changed(count: int)
+## The pen finished redrawing the Doodle after an erase.
+signal redrawn
 
 enum State { PAUSED, SPAWNING, FIGHTING, ERASED }
 
@@ -19,7 +21,11 @@ var _actors: Node2D
 var _shots: Node2D
 var _fx: Node2D
 
+## Reveals per second for the redraw after an erase (about 2.5 s for the whole Doodle).
+const REDRAW_SPEED := 0.4
+
 var _state: State = State.PAUSED
+var _pen: RedrawPen
 var _state_timer := 1.0
 var _spawn_queue: Array[String] = []
 var _spawn_timer := 0.0
@@ -45,6 +51,12 @@ func _ready() -> void:
 	_fx = _layer("Effects")
 	GameState.page_started.connect(_on_page_started)
 	_pause(1.2)
+
+
+## Wipes the ink stains, as when a fresh sheet is turned over.
+func clear_stains() -> void:
+	for n in _stains.get_children():
+		n.queue_free()
 
 
 ## A New Page (or a loaded save): clear the page and redraw the Doodle.
@@ -92,11 +104,25 @@ func _process(delta: float) -> void:
 		State.ERASED:
 			_state_timer -= delta
 			if _state_timer <= 0.0 and not _redrawn:
+				# A pen comes onto the page and redraws the Doodle stroke by stroke while
+				# the HP bar fills back up; the Lines only restart once it is finished.
 				_redrawn = true
 				GameState.apply_setback()
-				player.redraw()
-				GameState.announce("Redrawn. Back to Line %d" % GameState.line)
-				_pause(2.2)
+				player.redraw(REDRAW_SPEED)
+				_pen = RedrawPen.new()
+				_pen.position = player.reveal_tip() + Vector2(160, -220)
+				_fx.add_child(_pen)
+			elif _redrawn:
+				GameState.set_hp(GameState.max_hp * player.reveal)
+				if _pen != null:
+					_pen.target = player.reveal_tip()
+				if player.reveal >= 1.0:
+					if _pen != null:
+						_pen.leave()
+						_pen = null
+					redrawn.emit()
+					GameState.announce("Redrawn. Back to Line %d" % GameState.line)
+					_pause(2.0)
 
 
 # --- Line loop --------------------------------------------------------------
@@ -290,7 +316,7 @@ func enemies_in_cone(origin: Vector2, dir: Vector2, reach: float, half_angle: fl
 			continue
 		var to := e.body_center() - origin
 		var d := to.length()
-		if d > reach + e.hit_radius:
+		if d > reach + e.hit_radius * 0.5:
 			continue
 		if d < e.hit_radius or absf(dir.angle_to(to)) <= half_angle:
 			out.append(e)
@@ -310,14 +336,14 @@ func nearest_in_cone(origin: Vector2, dir: Vector2, reach: float, half_angle: fl
 
 func first_enemy_hit(pos: Vector2, radius: float) -> Enemy:
 	for e in enemies:
-		if e.is_targetable() and e.body_center().distance_to(pos) <= e.hit_radius + radius:
+		if e.is_targetable() and e.touches(pos, radius):
 			return e
 	return null
 
 
 func blast(pos: Vector2, radius: float, damage: float, color: Color) -> void:
 	for e in enemies.duplicate():
-		if e.is_targetable() and e.body_center().distance_to(pos) <= radius + e.hit_radius:
+		if e.is_targetable() and e.touches(pos, radius):
 			e.take_hit(damage, e.body_center() - pos, 220.0)
 	var fx := _effect(InkEffect.Kind.BLAST, pos, 0.45)
 	fx.size = radius
@@ -341,7 +367,7 @@ func spawn_projectile(kind: String, origin: Vector2, velocity: Vector2, damage: 
 
 
 func spawn_slash(origin: Vector2, dir: Vector2, reach: float, half_angle: float, color: Color) -> void:
-	var fx := _effect(InkEffect.Kind.SLASH, origin - dir * 20.0, 0.25)
+	var fx := _effect(InkEffect.Kind.SLASH, origin, 0.25)
 	fx.direction = dir
 	fx.size = reach
 	fx.spread = half_angle

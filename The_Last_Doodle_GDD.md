@@ -1,10 +1,10 @@
-# StickWaves — Game Design Document
+# The Last Doodle — Game Design Document
 
 ---
 
 ## Overview
 
-StickWaves is a mobile AFK wave-clearing game played from a top-down perspective. The player controls a stick figure that automatically fights off endless waves of enemy stick figures attacking from all directions. Progression is driven by weapon collection, gold economy, and a prestige system that makes each run stronger than the last.
+The Last Doodle is a mobile AFK wave-clearing game played from a top-down perspective. The player controls a stick figure that automatically fights off endless waves of enemy stick figures attacking from all directions. Progression is driven by weapon collection, gold economy, and a prestige system that makes each run stronger than the last.
 
 ---
 

@@ -38,8 +38,23 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 	for pts in shapes:
 		Ink.glow(ci, pts, glow_color, 3.0, strength)
 	if type_id == "staff":
-		var orb_r := 5.0 + 2.5 * charge + 3.0 * anim
-		Ink.glow_dot(ci, Vector2(18, 0), orb_r, glow_color, strength + anim * 0.5)
-		Ink.circle(ci, Vector2(18, 0), orb_r, ink, 2.2, s + 3, 0.8)
+		# The staff head is a ring; while it charges an ink ball gathers in its middle,
+		# fed by little streaks spiralling in. It leaves as the shot (anim = just fired).
+		var head := Vector2(19, 0)
+		var ring_r := 9.0
+		Ink.glow_dot(ci, head, ring_r + 2.0, glow_color, strength * (0.35 + 0.65 * charge) + anim * 0.6)
+		Ink.circle(ci, head, ring_r, ink, 2.2, s + 3, 0.8)
+		var ready := charge * (1.0 - anim)
+		if ready > 0.05:
+			var t := Time.get_ticks_msec() / 1000.0
+			for k in 3:
+				var a0 := t * 5.0 + TAU * k / 3.0
+				var r0 := ring_r * (1.0 - 0.6 * ready)
+				var streak := PackedVector2Array([head + Vector2.from_angle(a0) * r0,
+					head + Vector2.from_angle(a0 + 0.9) * r0 * 0.55])
+				ci.draw_polyline(streak, Color(ink, 0.55 * ready), 1.4, true)
+			var ball_r := 1.5 + 5.0 * ready
+			ci.draw_circle(head, ball_r, Color(glow_color.lerp(ink, 0.55), 0.95))
+			Ink.circle(ci, head, ball_r, ink, 1.4, s + 9, 0.5)
 	for k in shapes.size():
 		Ink.stroke(ci, shapes[k], ink, widths[k], s + k * 5, 0.8)

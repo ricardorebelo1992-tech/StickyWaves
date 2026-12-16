@@ -1,5 +1,8 @@
 class_name Enemy
 extends StickFigure
+
+## Debug: draw the hit area over every Scribble.
+static var show_hitboxes := false
 ## A Scribble: walks to the Doodle and attacks it. Stats come from balance.json.
 
 signal died(enemy: Enemy, rewarded: bool)
@@ -45,8 +48,25 @@ func setup(id: String, line: int) -> void:
 	is_special = bool(def.get("special", false))
 	keep_range = float(def.get("keep_range", 0.0))
 	shot_speed = float(def.get("shot_speed", 0.0))
-	hit_radius = height * 0.3
+	hit_radius = height * 0.26
 	reveal = 0.0
+
+
+## The body as a capsule: a line from the hips' level down near the feet up to the head,
+## `body_width` thick. Matches the drawn figure much better than one circle.
+func body_segment() -> PackedVector2Array:
+	return PackedVector2Array([position + Vector2(0, -height * 0.12), position + Vector2(0, -height * 0.9)])
+
+
+func body_width() -> float:
+	return height * 0.17
+
+
+## True if a circle of `radius` at `point` touches the body.
+func touches(point: Vector2, radius: float) -> bool:
+	var seg := body_segment()
+	var closest := Geometry2D.get_closest_point_to_segment(point, seg[0], seg[1])
+	return closest.distance_to(point) <= body_width() + radius
 
 
 func is_targetable() -> bool:
@@ -106,6 +126,13 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	super()
+	if show_hitboxes:
+		# Debug: the capsule weapons actually test against, in local coordinates.
+		var seg := body_segment()
+		var w := body_width()
+		draw_line(seg[0] - position, seg[1] - position, Color(1, 0, 1, 0.25), w * 2.0)
+		draw_circle(seg[0] - position, w, Color(1, 0, 1, 0.25))
+		draw_circle(seg[1] - position, w, Color(1, 0, 1, 0.25))
 	if is_special and not dying and reveal >= 1.0:
 		var bar := Rect2(-height * 0.4, -height * 1.32, height * 0.8, 9)
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(hp / max_hp, 0.0, 1.0), bar.size.y)), Color(ink_color, 0.6))
