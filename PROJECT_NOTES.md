@@ -175,6 +175,9 @@ design them in `The_Last_Doodle_GDD.md` before building.
     plugins for purchases; ad consent screens (GDPR, ATT on iOS); store purchases saved with the
     player's account so they can't be lost (ties into the cloud-save question)
 - Playtest the APK on a real phone; then release signing and Google Play setup
+- **Music, revisit later (Ricardo):** the current calm and boss loops stay for now, but they are
+  not what he wants. Before replacing them, ask what he has in mind (mood, instruments,
+  reference tracks) and whether to keep generating music or use licensed / commissioned tracks.
 - **Audio, next steps:** the generated sounds are a first pass; listen on a phone and tune
   them in `tools/make_audio.py`, or swap in CC0 packs / commissioned music later. Separate
   music and effects volume sliders (now on/off switches).
