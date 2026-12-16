@@ -279,6 +279,16 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   waves meant more of them firing at once. Archer damage 7 → 5 and weight 3 → 2, ink-thrower
   3.5 → 2.6; The Compass windup 1.4 → 1.8 s, damage 9 → 7, every 3.6 s (was 3.2). 45-min sims:
   active gets past Line 20 in 3 of 4 runs (was 0 of 4), pro reaches Line 30 at 27–30 min.
+- **Juice pass: crits and the HP bar:**
+  - *Crits* (`InkEffect.Kind.CRIT`): a gold comic "pow" starburst behind a big number that pops
+    in (1.7× → 1× with overshoot), tilted, with a pen underline; no more "!!". At most 3 on
+    screen (extra crits get a bigger red number). A crit also snaps (`block` sound) and freezes
+    the game for ~45 ms (hit-stop, at most every 0.25 s, not in headless runs); a crit kill
+    shakes the page a little.
+  - *HP bar* (`hud._draw_hp_bar`): a lost slice is scribbled over in pencil (0.15 s), then a
+    tiny eraser rubs it out from the right (0.4 s); hits close together join one slice. Big hits
+    (>15%) jolt the bar and flick eraser crumbs. Healing is drawn back in by the pen. Under 25%
+    the box is redrawn in shaky red pencil every frame and the numbers turn red.
 - **World bosses:** each world's boss Line has its own boss (`worlds[].boss`; any enemy with
   `"boss": true` gets boss loot, Ink, the boss HP rules and its name in the announcements).
   Line 10 Eraser Spawn; Line 20 **The Compass** (`gear: compass`: stays back at 270 px, marks a

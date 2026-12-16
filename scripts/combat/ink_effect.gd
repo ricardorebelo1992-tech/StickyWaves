@@ -2,7 +2,7 @@ class_name InkEffect
 extends Node2D
 ## Short-lived ink effects: splats, sword slashes, staff blasts and damage numbers.
 
-enum Kind { SPLAT, SLASH, BLAST, TEXT, ZAP, BEAM, PULSE }
+enum Kind { SPLAT, SLASH, BLAST, TEXT, ZAP, BEAM, PULSE, CRIT }
 
 var kind: Kind = Kind.SPLAT
 var duration := 0.5
@@ -26,6 +26,8 @@ func _process(delta: float) -> void:
 		return
 	if kind == Kind.TEXT:
 		position.y -= 45.0 * delta
+	elif kind == Kind.CRIT:
+		position.y -= 22.0 * delta
 	queue_redraw()
 
 
@@ -66,6 +68,31 @@ func _draw() -> void:
 			draw_texture_rect(Ink.soft_brush(), Rect2(-Vector2(halo, halo), Vector2(halo, halo) * 2.0), false, Color(color, 0.5 * (1.0 - t)))
 			Ink.circle(self, Vector2.ZERO, r, Color(Ink.PLAYER, 1.0 - t), 2.5, Ink.boil_seed(_seed), 3.0)
 			Ink.circle(self, Vector2.ZERO, r * 0.7, Color(color, 1.0 - t), 2.0, Ink.boil_seed(_seed + 1), 4.0)
+		Kind.CRIT:
+			# A crit: a comic "pow" burst in gold behind a big number that pops in with a
+			# little overshoot, tilted, with a quick pen stroke under it.
+			var pop := clampf(_life / 0.14, 0.0, 1.0)
+			var zoom := lerpf(1.7, 1.0, pop) + 0.12 * sin(pop * PI)
+			var fade := 1.0 - smoothstep(0.6, 1.0, t)
+			var tilt := (Ink.rand01(_seed, 1) - 0.5) * 0.45
+			draw_set_transform(Vector2.ZERO, tilt, Vector2.ONE * zoom)
+			var burst := PackedVector2Array()
+			var spikes := 9
+			var br := size * 1.05 * (0.85 + 0.15 * pop)
+			for i in spikes * 2:
+				var a := TAU * i / (spikes * 2) + Ink.rand01(_seed, 2) * 0.5
+				var r := br * (1.0 if i % 2 == 0 else 0.55) * (0.9 + 0.2 * Ink.rand01(_seed, 10 + i))
+				burst.append(Vector2.from_angle(a) * r + Vector2(0, -size * 0.3))
+			draw_colored_polygon(burst, Color("ffd23f", 0.9 * fade))
+			draw_polyline(burst + PackedVector2Array([burst[0]]), Color(Ink.PLAYER, 0.8 * fade), 2.0, true)
+			var w := Ink.FONT.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, int(size)).x
+			var at := Vector2(-w * 0.5, size * 0.05)
+			draw_string_outline(Ink.FONT, at, label, HORIZONTAL_ALIGNMENT_LEFT, -1, int(size), 7, Color("fff3c4", fade))
+			draw_string(Ink.FONT, at, label, HORIZONTAL_ALIGNMENT_LEFT, -1, int(size), Color(color, fade))
+			var under := clampf((_life - 0.08) / 0.12, 0.0, 1.0)
+			if under > 0.0:
+				draw_line(at + Vector2(0, 7), at + Vector2(w * under, 9), Color(color, 0.9 * fade), 3.0, true)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		Kind.TEXT:
 			Ink.text(self, Vector2.ZERO, label, int(size) if size > 12.0 else 26, Color(color, 1.0 - t * t))
 		Kind.BEAM:

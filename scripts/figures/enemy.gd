@@ -219,6 +219,8 @@ func take_hit(amount: float, from_dir: Vector2, knock := 120.0, element := "", b
 	_knockback += from_dir.normalized() * knock * knockback_taken
 	battlefield.spawn_damage_text(body_center() + Vector2(0, -height * 0.5), amount, Color(0, 0, 0, 0), crit)
 	if hp <= 0.0:
+		if crit:
+			battlefield.shake(3.0) # A crit that finishes it off lands with a jolt.
 		die(true)
 		return
 	if element != "":

@@ -10,17 +10,54 @@ var _announce_time := 0.0
 var _queue: Array[String] = []
 var _seed := 0
 
+# HP bar animation. Lost HP is first scribbled out in pencil, then a little eraser rubs it
+# away; healing is drawn back in by the pen; low HP makes the box wobble red.
+const SCRIBBLE_TIME := 0.15
+const RUB_TIME := 0.4
+var _last_hp := -1.0
+var _last_max := -1.0
+var _fill := 1.0 ## The red part as drawn (catches up when healing).
+var _chunks: Array[Dictionary] = [] ## {hi, lo, age}: lost slices of the bar, as fractions.
+var _crumbs: Array[Dictionary] = [] ## {pos, vel, life}: eraser crumbs flicked off the bar.
+var _bar_shake := 0.0
+
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_seed = randi() % 1000
-	for sig: Signal in [GameState.line_changed, GameState.shavings_changed, GameState.hp_changed]:
+	for sig: Signal in [GameState.line_changed, GameState.shavings_changed]:
 		sig.connect(func(_a = null, _b = null) -> void: queue_redraw())
+	GameState.hp_changed.connect(_on_hp_changed)
 	Sketchbook.ink_changed.connect(func(_i: int) -> void: queue_redraw())
 	GameState.announced.connect(_on_announced)
 	if GameState.welcome_message != "":
 		_show(GameState.welcome_message)
 		GameState.welcome_message = ""
+
+
+func _on_hp_changed(hp: float, max_hp: float) -> void:
+	var frac := clampf(hp / maxf(1.0, max_hp), 0.0, 1.0)
+	if _last_hp < 0.0 or not is_equal_approx(max_hp, _last_max):
+		# First time, or the max changed (upgrades, a new page): no animation.
+		_fill = frac
+		_chunks.clear()
+	elif hp < _last_hp - 0.01:
+		var hi := clampf(_last_hp / max_hp, 0.0, 1.0)
+		_fill = minf(_fill, frac)
+		# Lots of small hits in a row join the chunk that's still being scribbled.
+		if not _chunks.is_empty() and _chunks[-1]["age"] < SCRIBBLE_TIME and is_equal_approx(float(_chunks[-1]["lo"]), hi):
+			_chunks[-1]["lo"] = frac
+		else:
+			_chunks.append({"hi": hi, "lo": frac, "age": 0.0})
+			if _chunks.size() > 10:
+				_chunks.pop_front()
+		if hi - frac > 0.15:
+			_bar_shake = 1.0 # A big hit jolts the bar and flicks crumbs off it.
+			for i in 6:
+				_crumbs.append({"pos": Vector2(lerpf(frac, hi, randf()), 0.5), "vel": Vector2(randf_range(-60, 60), randf_range(-120, -40)), "life": 0.7})
+	_last_hp = hp
+	_last_max = max_hp
+	queue_redraw()
 
 
 func set_enemies_left(count: int) -> void:
@@ -43,6 +80,23 @@ func _show(text: String) -> void:
 
 
 func _process(delta: float) -> void:
+	var target := clampf(GameState.hp / maxf(1.0, GameState.max_hp), 0.0, 1.0)
+	var animating := not _chunks.is_empty() or not _crumbs.is_empty() or _bar_shake > 0.0 or _fill < target - 0.001
+	if _fill < target:
+		_fill = minf(target, _fill + delta * 0.9) # The pen draws the healed part back in.
+	elif _fill > target:
+		_fill = target
+	for c in _chunks:
+		c["age"] = float(c["age"]) + delta
+	_chunks = _chunks.filter(func(c: Dictionary) -> bool: return float(c["age"]) < SCRIBBLE_TIME + RUB_TIME)
+	for c in _crumbs:
+		c["vel"] = Vector2(c["vel"]) + Vector2(0, 500) * delta
+		c["pos"] = Vector2(c["pos"]) + Vector2(c["vel"]) * delta * Vector2(0.002, 0.04)
+		c["life"] = float(c["life"]) - delta
+	_crumbs = _crumbs.filter(func(c: Dictionary) -> bool: return float(c["life"]) > 0.0)
+	_bar_shake = maxf(0.0, _bar_shake - delta * 4.0)
+	if animating or target < 0.25:
+		queue_redraw()
 	if _announce_time > 0.0:
 		_announce_time -= delta
 		if _announce_time <= 0.6 and not _queue.is_empty():
@@ -72,17 +126,65 @@ func _draw() -> void:
 	var iw := font.get_string_size(ink_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 	draw_string(font, Vector2(w - iw - 26, 98), ink_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(ink, 0.75))
 
-	# HP bar: red highlighter inside a wobbly ink box.
-	var bar := Rect2(84, 114, w - 84 - 26, 22)
-	var frac := GameState.hp / maxf(1.0, GameState.max_hp)
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x * frac, bar.size.y)), Color(Ink.HIT, 0.55))
-	var box := PackedVector2Array([bar.position, Vector2(bar.end.x, bar.position.y), bar.end,
-		Vector2(bar.position.x, bar.end.y), bar.position])
-	Ink.stroke(self, box, ink, 2.2, s + 3, 1.2)
-	draw_string(font, bar.position + Vector2(8, 18), "%d / %d" % [ceili(GameState.hp), int(GameState.max_hp)],
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ink)
+	_draw_hp_bar(w, s)
 
 	# Announcement under the HUD, fading out.
 	if _announce_time > 0.0:
 		var a := clampf(_announce_time / 0.5, 0.0, 1.0)
 		Ink.text(self, Vector2(w * 0.5, HEIGHT + 60), _announcement, 36 if _announcement.length() > 28 else 40, Color(ink, a))
+
+
+## HP bar: red highlighter inside a wobbly ink box. Lost slices are scribbled over, then
+## rubbed out by a little eraser; the box wobbles red when HP is low.
+func _draw_hp_bar(w: float, s: int) -> void:
+	var ink := Ink.PLAYER
+	var shake := Vector2(randf_range(-4, 4), randf_range(-2, 2)) * _bar_shake
+	var bar := Rect2(Vector2(84, 114) + shake, Vector2(w - 84 - 26, 22))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * _fill, bar.size.y)), Color(Ink.HIT, 0.55))
+	for c in _chunks:
+		var hi := float(c["hi"])
+		var lo := float(c["lo"])
+		var age := float(c["age"])
+		var x0 := bar.position.x + bar.size.x * lo
+		var x1 := bar.position.x + bar.size.x * hi
+		# How much of the slice the eraser has rubbed out, from its right end leftward.
+		var rub := clampf((age - SCRIBBLE_TIME) / RUB_TIME, 0.0, 1.0)
+		var right := lerpf(x1, x0, rub)
+		if right <= x0 + 0.5:
+			continue
+		draw_rect(Rect2(Vector2(x0, bar.position.y), Vector2(right - x0, bar.size.y)), Color(Ink.HIT, 0.3))
+		# The pencil scribble across it, drawn in quickly.
+		var draw_in := clampf(age / SCRIBBLE_TIME, 0.0, 1.0)
+		var zig := PackedVector2Array()
+		var steps := maxi(3, int((x1 - x0) / 6.0))
+		for i in steps + 1:
+			var x := lerpf(x0, x1, float(i) / steps)
+			if x > right:
+				break
+			zig.append(Vector2(x, bar.position.y + (3.0 if i % 2 == 0 else bar.size.y - 3.0)))
+		if zig.size() >= 2:
+			Ink.stroke(self, Ink.trim(zig, draw_in), Color(Ink.PENCIL.darkened(0.3), 0.9), 1.8, s + 40, 0.6)
+		if rub > 0.0 and rub < 1.0:
+			# The little eraser, held at an angle, rubbing back and forth.
+			var ex := right + sin(age * 60.0) * 3.0
+			var ep := Vector2(ex + 8, bar.position.y + 2)
+			draw_set_transform(ep, -0.5, Vector2.ONE)
+			draw_rect(Rect2(Vector2(-7, -16), Vector2(14, 12)), Color("6d9fe0"))
+			draw_rect(Rect2(Vector2(-7, -4), Vector2(14, 10)), Color("f4a6b8"))
+			draw_rect(Rect2(Vector2(-7, -16), Vector2(14, 22)), ink, false, 1.5)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	for c in _crumbs:
+		var p := Vector2(c["pos"])
+		var cp := Vector2(bar.position.x + bar.size.x * p.x, bar.position.y + bar.size.y * p.y)
+		draw_circle(cp, 2.0, Color("f4a6b8", clampf(float(c["life"]) / 0.3, 0.0, 1.0)))
+	var low := _fill < 0.25 and GameState.hp > 0.0
+	var box := PackedVector2Array([bar.position, Vector2(bar.end.x, bar.position.y), bar.end,
+		Vector2(bar.position.x, bar.end.y), bar.position])
+	if low:
+		# Low HP: the box is redrawn every frame in red pencil, shaking a little.
+		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 130.0)
+		Ink.stroke(self, box, Ink.HIT.lerp(ink, 0.3 * pulse), 2.6 + pulse, Ink.boil_seed(_seed + Engine.get_frames_drawn()), 2.4)
+	else:
+		Ink.stroke(self, box, ink, 2.2, s + 3, 1.2)
+	draw_string(Ink.FONT, bar.position + Vector2(8, 18), "%d / %d" % [ceili(GameState.hp), int(GameState.max_hp)],
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Ink.HIT.darkened(0.3) if low else ink)

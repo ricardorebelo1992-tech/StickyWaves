@@ -790,13 +790,47 @@ func spawn_splat(pos: Vector2, color: Color, size: float) -> void:
 
 
 func spawn_damage_text(pos: Vector2, amount: float, color := Color(0, 0, 0, 0), crit := false) -> void:
+	if crit:
+		_crit_feedback()
 	if not Settings.damage_numbers:
 		return
-	var fx := _effect(InkEffect.Kind.TEXT, pos + Vector2(randf_range(-8, 8), 0), 0.8 if crit else 0.7)
-	fx.label = str(int(ceil(amount))) + ("!!" if crit else "")
+	if crit and _crits_showing() < 3:
+		# At most 3 big crit bursts at once, so a swarm doesn't turn into confetti.
+		var burst := _effect(InkEffect.Kind.CRIT, pos + Vector2(randf_range(-10, 10), -6), 0.75)
+		burst.label = str(int(ceil(amount)))
+		burst.color = Color("c0392b") if color.a == 0.0 else color
+		burst.size = 40.0
+		burst.z_index = 5
+		return
+	var fx := _effect(InkEffect.Kind.TEXT, pos + Vector2(randf_range(-8, 8), 0), 0.7)
+	fx.label = str(int(ceil(amount)))
 	fx.color = Ink.PLAYER if color.a == 0.0 else color
 	if crit:
-		fx.size = 34.0
+		fx.size = 32.0
+		fx.color = Color("c0392b")
+
+
+func _crits_showing() -> int:
+	var n := 0
+	for fx in _fx.get_children():
+		if fx is InkEffect and fx.kind == InkEffect.Kind.CRIT:
+			n += 1
+	return n
+
+
+var _hitstop_cooldown := 0.0
+
+## A crit lands with a tiny freeze (hit-stop) and a sharp snap. Not in headless runs.
+func _crit_feedback() -> void:
+	Audio.play("block", 0.15)
+	if DisplayServer.get_name() == "headless":
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now < _hitstop_cooldown:
+		return
+	_hitstop_cooldown = now + 0.25
+	Engine.time_scale = 0.05
+	get_tree().create_timer(0.045, true, false, true).timeout.connect(func() -> void: Engine.time_scale = 1.0)
 
 
 ## A word over a Scribble when a combo goes off ("MELT!", "SHATTER!").
