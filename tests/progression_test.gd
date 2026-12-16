@@ -70,14 +70,18 @@ func _unit_tests() -> void:
 	_sb.buy("start_shavings")
 	_sb.buy("start_weapon")
 	_gs.line = 23
+	_gs.page_best = 18
 	_gs.add_shavings(999)
 	var pages: int = _sb.pages
 	var ink: int = _sb.ink
+	var payout: int = _gs.new_page_ink()
+	_check(payout == int(round(pow(18 - 9, 1.5))), "New Page after Line 18 pays 27 Ink")
 	_gs.new_page()
 	_check(_gs.line == 1 and _sb.pages == pages + 1, "back to Line 1 on the next page")
 	_check(_gs.shavings == 50, "Pencil Sharpener starts the page with 50 shavings")
 	_check(_gs.weapons.size() == 3, "starting weapons plus the head-start weapon")
-	_check(_sb.ink == ink and _sb.rank("damage") == 1 and _gs.equipped.size() == 7, "Ink and upgrades survive")
+	# + the payout, + 2 for the "Fresh Start" achievement.
+	_check(_sb.ink == ink + payout + 2 and _sb.rank("damage") == 1 and _gs.equipped.size() == 7, "Ink and upgrades survive")
 
 	print("Saving:")
 	_gs.add_boss_loot(2, [0, 30, 40, 24, 6])
@@ -101,7 +105,8 @@ func _unit_tests() -> void:
 	var e30: Node2D = enemy_script.new()
 	e30.setup("eraser", 30)
 	var growth := pow(float(root.get_node("Balance").section("lines")["hp_growth"]), 20)
-	_check(e30.max_hp > e10.max_hp * growth * 1.4, "Eraser Spawn on Line 30 has the milestone HP bonus")
+	var bonus := 1.0 + 2.0 * float(root.get_node("Balance").section("loot")["boss_tier_hp_bonus"])
+	_check(is_equal_approx(e30.max_hp, e10.max_hp * growth * bonus), "Eraser Spawn on Line 30 has the milestone HP bonus")
 	e10.free()
 	e30.free()
 

@@ -225,6 +225,7 @@ func _line_cleared() -> void:
 
 func _erase_doodle() -> void:
 	GameState.request_hint("erased")
+	Sketchbook.bump("erased")
 	_state = State.ERASED
 	_erase_phase = "rub"
 	_state_timer = RUB_TIME
@@ -380,6 +381,7 @@ func _drop_loot(e: Enemy) -> void:
 			Sketchbook.add_ink(ink)
 			spawn_ink_drip(e.position + Vector2(0, -e.height * 0.5))
 			GameState.announce("Eraser Spawn beaten! +%d Ink" % ink)
+			Sketchbook.bump("bosses")
 			Audio.play("boss_beaten", 0.0)
 			Audio.play_music("calm")
 			GameState.announce("Loot is waiting in the Pencil Case")

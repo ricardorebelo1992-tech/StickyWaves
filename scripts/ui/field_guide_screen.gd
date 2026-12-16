@@ -2,14 +2,56 @@ class_name FieldGuideScreen
 extends NotebookScreen
 ## The Field Guide: one entry per Scribble type. An entry fills in the first time you
 ## meet that Scribble (kept across every New Page) and counts how many you've beaten.
+## A switch at the top shows Achievements instead.
+
+var _page := "Scribbles"
 
 
 func _init() -> void:
 	super("Field Guide")
 	Sketchbook.met_changed.connect(mark_dirty)
+	Sketchbook.achievements_changed.connect(mark_dirty)
 
 
 func rebuild() -> void:
+	var switch := HBoxContainer.new()
+	switch.add_theme_constant_override("separation", 10)
+	body.add_child(switch)
+	for page: String in ["Scribbles", "Achievements"]:
+		var b := make_button(page, func() -> void:
+			_page = page
+			mark_dirty())
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.toggle_mode = true
+		b.button_pressed = page == _page
+		switch.add_child(b)
+	if _page == "Achievements":
+		_achievements()
+	else:
+		_scribbles()
+
+
+func _achievements() -> void:
+	var list: Array = Balance.data.get("achievements", [])
+	add_note("%d of %d earned. Each pays a little Ink." % [Sketchbook.achieved.size(), list.size()], 1.0)
+	for a: Dictionary in list:
+		var done: bool = a["id"] in Sketchbook.achieved
+		var row := VBoxContainer.new()
+		row.add_theme_constant_override("separation", 0)
+		var title := _line(("✓ " if done else "") + String(a["name"]) + "  ·  +%d Ink" % int(a["ink"]), 28, 1.0 if done else 0.75)
+		row.add_child(title)
+		var have := mini(Sketchbook.stat_value(a["stat"]), int(a["goal"]))
+		row.add_child(_line("%s  (%d / %d)" % [a["desc"], have, int(a["goal"])], 21, 0.65))
+		var bar := ProgressBar.new()
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(0, 8)
+		bar.max_value = float(a["goal"])
+		bar.value = float(have)
+		row.add_child(bar)
+		body.add_child(row)
+
+
+func _scribbles() -> void:
 	var ids: Array = []
 	for id: String in Balance.data["enemies"]:
 		if Balance.enemy(id).has("guide_order"):

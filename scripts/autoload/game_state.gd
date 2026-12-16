@@ -81,6 +81,7 @@ func new_page() -> void:
 		Sketchbook.add_ink(ink)
 	Sketchbook.pages += 1
 	Audio.play("new_page")
+	Sketchbook.check_achievements()
 	start_page()
 
 
@@ -145,6 +146,7 @@ func complete_line() -> void:
 	if page_best == int(Balance.section("new_page")["min_line"]) + 2:
 		request_hint("new_page")
 	Sketchbook.best_line_ever = maxi(Sketchbook.best_line_ever, line)
+	Sketchbook.check_achievements()
 	line_changed.emit(line)
 
 
@@ -226,6 +228,8 @@ func weapon_power(w: Dictionary) -> float:
 ## Adds a weapon to the collection and puts it in an empty ring slot if there is one.
 func add_weapon(w: Dictionary) -> void:
 	weapons.append(w)
+	if w["rarity"] == "legendary" and Sketchbook.stat_value("legendary") == 0:
+		Sketchbook.bump("legendary")
 	var empty := _empty_slot()
 	if empty >= 0:
 		equipped[empty] = w
