@@ -17,6 +17,7 @@ func _ready() -> void:
 
 
 func play() -> void:
+	Audio.play("page", 0.0)
 	_t = 0.0
 	_covered_sent = false
 	mouse_filter = Control.MOUSE_FILTER_STOP

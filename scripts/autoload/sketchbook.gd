@@ -54,6 +54,7 @@ func buy(id: String) -> bool:
 		return false
 	ink -= c
 	ranks[id] = rank(id) + 1
+	Audio.play("upgrade", 0.0)
 	ink_changed.emit(ink)
 	ranks_changed.emit()
 	return true

@@ -14,9 +14,8 @@ func rebuild() -> void:
 	_toggle("Screen shake", "screen_shake", "The page shakes on big hits and erases.")
 	_toggle("Damage numbers", "damage_numbers", "Little numbers pop up when a weapon hits.")
 	add_section("Sound")
-	_toggle("Music", "music", "", false)
-	_toggle("Sound effects", "sounds", "", false)
-	add_note("Music and sound effects are coming soon; these switches will work once they're in.")
+	_toggle("Music", "music", "A calm doodling-in-class loop, and a tenser one on Eraser Spawn Lines.")
+	_toggle("Sound effects", "sounds", "Pencil swipes, paper thwips, ink splats and page turns.")
 	add_section("Saving")
 	add_note("Your game saves on this device every few seconds and when you leave. Cloud save, to move your notebook between devices, is coming later.")
 

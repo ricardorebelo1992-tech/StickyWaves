@@ -268,6 +268,7 @@ func buy_pack(index: int) -> Dictionary:
 		return {}
 	var w := roll_weapon(shift_weights(pack["weights"], Sketchbook.bonus("pack_luck") / 100.0))
 	add_weapon(w)
+	Audio.play("buy", 0.0)
 	return w
 
 
@@ -286,6 +287,7 @@ func upgrade(w: Dictionary) -> bool:
 		return false
 	w["rarity"] = Balance.rarity_at(Balance.rarity_index(w["rarity"]) + 1)["id"]
 	loadout_changed.emit()
+	Audio.play("upgrade", 0.0)
 	return true
 
 

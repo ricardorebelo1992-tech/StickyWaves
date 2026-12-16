@@ -76,6 +76,7 @@ func is_targetable() -> bool:
 func take_hit(amount: float, from_dir: Vector2, knock := 120.0) -> void:
 	if dying:
 		return
+	Audio.play("hit")
 	hp -= amount
 	hit_flash = 1.0
 	_knockback += from_dir.normalized() * knock * knockback_taken

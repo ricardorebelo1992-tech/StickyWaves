@@ -83,6 +83,7 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 			for e in hits:
 				e.take_hit(dmg, e.body_center() - origin, 170.0)
 			battlefield.spawn_slash(origin, dir, reach, half, color)
+			Audio.play("sword")
 			return true
 		"bow", "staff":
 			# Every projectile launches from its own weapon and flies straight out, never
@@ -96,6 +97,7 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 			var aim := (target.body_center() - origin).normalized()
 			s.aim_offset = dir.angle_to(aim)
 			var start := origin
+			Audio.play(type_id)
 			battlefield.spawn_projectile(type_id, start, aim * float(def["projectile_speed"]) * Sketchbook.mult("bow_speed"),
 				dmg, reach, float(def.get("aoe_radius", 0.0)) * Sketchbook.mult("staff_aoe"), color, float(Balance.rarity(s.weapon["rarity"])["glow"]))
 			return true

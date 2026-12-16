@@ -72,6 +72,13 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   there is audio), plus a note on saving. Stored in `user://settings.json` by the `Settings`
   autoload, apart from progress. Page colors in `Ink` are static vars swapped by
   `Ink.set_night()`; sticky notes always use `Ink.DARK_INK`.
+- **Sound and music (session 2):** every sound is synthesized by `tools/make_audio.py` (numpy +
+  ffmpeg; original, license-free): pencil-scratch sword, paper "thwip" bow, bubbly staff, ink
+  splash burst, hits, splats, Doodle hurt, ink blots, Line-cleared jingle, Eraser Spawn sting
+  and fanfare, eraser rubbing, pen scratching, page turn, sharpener crank for buying,
+  highlighter squeak for upgrades, loot ding, tab taps. Music: a calm lo-fi plucked loop
+  (C–Am–F–G, 84 BPM) and a darker boss loop (Am–F–G–E, 96 BPM) that crossfade on Eraser Spawn
+  Lines. `Audio` autoload plays them with per-sound rate limits; the Settings switches work.
 - **Tests:** `tests/smoke_test.gd`, `tests/economy_test.gd`, `tests/progression_test.gd`, all headless.
 
 ## Early-game balance (first pass done)
@@ -154,8 +161,7 @@ design them in `The_Last_Doodle_GDD.md` before building.
   alone it stands and fights on its own, so the game stays idle-friendly. Needs: enemies chasing
   a moving target, the ring and aiming following the Doodle, keeping it inside the page, and a
   balance check (moving away from crowds makes it easier)
-- **Settings, still to do:** make the Music and Sound switches work once audio exists; decide
-  cloud save. **Open question:** Google Play Games plus iCloud (free, but no Android↔iPhone
+- **Settings, still to do:** decide cloud save. **Open question:** Google Play Games plus iCloud (free, but no Android↔iPhone
   transfer) or our own server or backend (cross-platform, but needs accounts and has costs).
 - **Monetization** (no forced ads, nothing pay-to-win):
   - *Optional rewarded ads*, each one a player choice, with a daily cap (e.g. 5–10):
@@ -169,15 +175,9 @@ design them in `The_Last_Doodle_GDD.md` before building.
     plugins for purchases; ad consent screens (GDPR, ATT on iOS); store purchases saved with the
     player's account so they can't be lost (ties into the cloud-save question)
 - Playtest the APK on a real phone; then release signing and Google Play setup
-- **Sound and music:**
-  - Background music: a calm loop (lo-fi or light acoustic, "doodling in class"), with a quieter
-    or more tense variation on boss Lines
-  - Stings: page flip for New Page, a dramatic cue when an Eraser Spawn arrives, a short cheer
-    for a cleared Line, an eraser rub when the Doodle is erased
-  - Everyday effects: pencil scratches for sword slashes, paper "thwip" for arrows, ink splats
-    for kills and blots, a pencil-sharpener crank for buying, a highlighter squeak for upgrades
-  - Separate music and effects volume/mute in the Settings menu
-  - Sources: free CC0 packs (e.g. Kenney, freesound CC0) to start, commissioned music later
+- **Audio, next steps:** the generated sounds are a first pass; listen on a phone and tune
+  them in `tools/make_audio.py`, or swap in CC0 packs / commissioned music later. Separate
+  music and effects volume sliders (now on/off switches).
 - Tutorial for the first page
 - More weapon types; special stats per rarity
 - Balance past Line 15 (Ink pacing, Sketchbook costs, when a New Page pays off)

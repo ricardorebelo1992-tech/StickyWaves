@@ -134,6 +134,8 @@ func _start_line() -> void:
 	if boss_line:
 		_spawn_queue.insert(mini(2, _spawn_queue.size()), "eraser")
 		GameState.announce("Line %d: an Eraser Spawn is coming!" % GameState.line)
+		Audio.play("boss", 0.0)
+		Audio.play_music("boss")
 	else:
 		var smudge_chance := float(loot["miniboss_chance"]) + Sketchbook.bonus("smudge_rate") / 100.0
 		if GameState.line >= int(loot["miniboss_first_line"]) and randf() < smudge_chance:
@@ -160,6 +162,8 @@ func _line_cleared() -> void:
 	var regen := float(Balance.section("player")["regen_per_line_pct"]) + Sketchbook.bonus("regen") / 100.0
 	GameState.heal(GameState.max_hp * regen)
 	GameState.announce("Line %d cleared!  +%d shavings" % [GameState.line, reward])
+	Audio.play("line_clear", 0.0)
+	Audio.play_music("calm")
 	GameState.complete_line()
 	player.celebrate()
 	_pause(float(cfg["pause_between_lines"]))
@@ -178,6 +182,8 @@ func _erase_doodle() -> void:
 	player.redraw_speed = 0.0
 	shake(10.0)
 	GameState.announce("Erased!")
+	Audio.play("erase", 0.0)
+	Audio.play_music("calm")
 	_eraser = EraserTool.new()
 	_eraser.position = player.body_center() + Vector2(-240, -260)
 	_eraser.target = player.body_center()
@@ -209,6 +215,7 @@ func _process_erase(delta: float) -> void:
 				_pen = RedrawPen.new()
 				_pen.position = player.reveal_tip() + Vector2(160, -220)
 				_fx.add_child(_pen)
+				Audio.play("pen", 0.0)
 		"draw":
 			GameState.set_hp(GameState.max_hp * player.reveal)
 			if _pen != null:
@@ -276,6 +283,7 @@ func _on_enemy_died(e: Enemy, rewarded: bool) -> void:
 	if rewarded:
 		GameState.earn_shavings(e.shavings)
 		spawn_splat(e.position + Vector2(0, -e.height * 0.3), e.ink_color, e.height * 0.25)
+		Audio.play("splat")
 		_drop_loot(e)
 	enemies_left_changed.emit(enemies.size() + _spawn_queue.size())
 
@@ -287,6 +295,7 @@ func _drop_loot(e: Enemy) -> void:
 			var w := GameState.roll_weapon(loot["miniboss_weights"])
 			GameState.add_weapon(w)
 			GameState.announce("The Smudge dropped a %s!" % GameState.weapon_name(w))
+			Audio.play("loot", 0.0)
 			shake(6.0)
 		"eraser":
 			var drops := randi_range(int(loot["boss_drops_min"]), int(loot["boss_drops_max"]))
@@ -297,6 +306,8 @@ func _drop_loot(e: Enemy) -> void:
 			Sketchbook.add_ink(ink)
 			spawn_ink_drip(e.position + Vector2(0, -e.height * 0.5))
 			GameState.announce("Eraser Spawn beaten! +%d Ink" % ink)
+			Audio.play("boss_beaten", 0.0)
+			Audio.play_music("calm")
 			GameState.announce("Loot is waiting in the Pencil Case")
 			shake(14.0)
 
@@ -311,6 +322,7 @@ func enemy_attacks(e: Enemy) -> void:
 		shot.velocity = (ring.position - shot.position).normalized() * e.shot_speed
 		shot.damage = e.damage
 		shot.source = e.type_id
+		Audio.play("blot")
 		shot.color = e.ink_color
 		_shots.add_child(shot)
 		return
@@ -328,6 +340,7 @@ func hurt_player(amount: float, source := "") -> void:
 	if source != "":
 		damage_taken_by[source] = float(damage_taken_by.get(source, 0.0)) + amount
 	GameState.damage_player(amount)
+	Audio.play("hurt")
 	player.flinch()
 	shake(4.0)
 	if GameState.hp <= 0.0:
@@ -384,6 +397,7 @@ func blast(pos: Vector2, radius: float, damage: float, color: Color) -> void:
 	for e in enemies.duplicate():
 		if e.is_targetable() and e.touches(pos, radius):
 			e.take_hit(damage, e.body_center() - pos, 220.0)
+	Audio.play("blast")
 	var fx := _effect(InkEffect.Kind.BLAST, pos, 0.45)
 	fx.size = radius
 	fx.color = color

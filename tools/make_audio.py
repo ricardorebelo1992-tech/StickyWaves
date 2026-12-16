@@ -1,0 +1,305 @@
+#!/usr/bin/env python3
+"""Synthesizes every sound and music loop for The Last Doodle.
+
+Everything is generated from scratch with numpy (no samples), so the audio is
+original and license-free. Re-run after tweaking a sound:
+
+    python3 tools/make_audio.py
+
+Writes assets/audio/sfx/*.wav and assets/audio/music/*.ogg (needs ffmpeg).
+"""
+import os
+import subprocess
+import wave
+
+import numpy as np
+
+SR = 22050
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "audio")
+rng = np.random.default_rng(7)
+
+
+# --- building blocks ---------------------------------------------------------
+
+def t_of(dur):
+    return np.arange(int(dur * SR)) / SR
+
+
+def noise(dur):
+    return rng.uniform(-1, 1, int(dur * SR))
+
+
+def lowpass(x, cutoff):
+    """One-pole low-pass; cutoff may be a number or an array (sweeps)."""
+    cut = np.broadcast_to(np.asarray(cutoff, dtype=float), x.shape)
+    a = 1.0 - np.exp(-2 * np.pi * cut / SR)
+    y = np.empty_like(x)
+    acc = 0.0
+    for i in range(len(x)):
+        acc += a[i] * (x[i] - acc)
+        y[i] = acc
+    return y
+
+
+def highpass(x, cutoff):
+    return x - lowpass(x, cutoff)
+
+
+def env(n, attack, release, curve=3.0):
+    """Attack then exponential-ish decay over n samples."""
+    e = np.ones(n)
+    a = max(1, int(attack * SR))
+    e[:a] = np.linspace(0, 1, a)
+    r = np.linspace(1, 0, n - a) ** curve
+    e[a:] = r
+    return e
+
+
+def tone(freq, dur, shape="sine"):
+    t = t_of(dur)
+    f = np.broadcast_to(np.asarray(freq, dtype=float), t.shape)
+    phase = 2 * np.pi * np.cumsum(f) / SR
+    if shape == "tri":
+        return 2 / np.pi * np.arcsin(np.sin(phase))
+    if shape == "square":
+        return np.sign(np.sin(phase)) * 0.6
+    return np.sin(phase)
+
+
+def pluck(freq, dur, bright=0.5, decay=0.996):
+    """Karplus-Strong plucked string (a soft guitar / ukulele)."""
+    n = int(dur * SR)
+    period = max(2, int(SR / freq))
+    buf = rng.uniform(-1, 1, period) * 0.8
+    buf = lowpass(buf, 1500 + 5000 * bright)
+    out = np.zeros(n)
+    for i in range(n):
+        j = i % period
+        out[i] = buf[j]
+        buf[j] = decay * 0.5 * (buf[j] + buf[(j + 1) % period])
+    return out
+
+
+def norm(x, peak=0.9):
+    m = np.max(np.abs(x))
+    return x if m == 0 else x / m * peak
+
+
+def fade(x, ms=6):
+    n = min(len(x) // 2, int(ms / 1000 * SR))
+    x = x.copy()
+    x[:n] *= np.linspace(0, 1, n)
+    x[-n:] *= np.linspace(1, 0, n)
+    return x
+
+
+def write_wav(path, x):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    data = (np.clip(x, -1, 1) * 32767).astype(np.int16)
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes(data.tobytes())
+
+
+def sfx(name, x, peak=0.85):
+    write_wav(os.path.join(ROOT, "sfx", name + ".wav"), fade(norm(x, peak)))
+
+
+# --- sound effects -----------------------------------------------------------
+
+def make_sfx():
+    # Sword: a quick pencil-scratch whoosh, filter sweeping up then down.
+    d = 0.2
+    n = noise(d)
+    sweep = 800 + 4000 * np.sin(np.linspace(0, np.pi, len(n)))
+    sfx("sword", highpass(lowpass(n, sweep), 300) * env(len(n), 0.02, 0.18, 1.5), 0.6)
+
+    # Bow: a paper "thwip": string twang dropping in pitch plus a tiny noise flick.
+    d = 0.18
+    tw = tone(np.linspace(520, 180, int(d * SR)), d, "tri") * env(int(d * SR), 0.002, d, 4)
+    fl = highpass(noise(d), 2000) * env(int(d * SR), 0.001, 0.05, 6) * 0.5
+    sfx("bow", tw + fl, 0.55)
+
+    # Staff: a soft bubbly "bloop" rising.
+    d = 0.25
+    sfx("staff", tone(np.linspace(220, 520, int(d * SR)) + 30 * np.sin(t_of(d) * 60), d) * env(int(d * SR), 0.01, d, 2.5), 0.5)
+
+    # Orb burst: wet ink splash (low-passed noise) with a soft thump.
+    d = 0.35
+    sp = lowpass(noise(d), np.linspace(3000, 400, int(d * SR))) * env(int(d * SR), 0.003, d, 2.5)
+    th = tone(np.linspace(120, 50, int(d * SR)), d) * env(int(d * SR), 0.002, 0.2, 3)
+    sfx("blast", sp + th * 0.8, 0.7)
+
+    # Hit: a short pencil tap.
+    d = 0.07
+    sfx("hit", lowpass(noise(d), 2500) * env(int(d * SR), 0.001, d, 5) + tone(300, d) * env(int(d * SR), 0.001, d, 6) * 0.4, 0.45)
+
+    # Scribble defeated: a little ink "splat" pop.
+    d = 0.18
+    sp = lowpass(noise(d), np.linspace(4000, 600, int(d * SR))) * env(int(d * SR), 0.002, d, 3)
+    pop = tone(np.linspace(700, 250, int(d * SR)), d) * env(int(d * SR), 0.001, 0.08, 4)
+    sfx("splat", sp + pop * 0.6, 0.55)
+
+    # Doodle hurt: a dull paper thud.
+    d = 0.16
+    sfx("hurt", lowpass(noise(d), 500) * env(int(d * SR), 0.002, d, 3) + tone(np.linspace(140, 70, int(d * SR)), d) * env(int(d * SR), 0.002, d, 3), 0.6)
+
+    # Ink blot thrown by a Blotter.
+    d = 0.14
+    sfx("blot", tone(np.linspace(380, 260, int(d * SR)), d) * env(int(d * SR), 0.005, d, 2) + lowpass(noise(d), 900) * env(int(d * SR), 0.005, d, 3) * 0.4, 0.4)
+
+    # Line cleared: three plucked notes going up (C E G).
+    out = np.zeros(int(0.9 * SR))
+    for k, f in enumerate([523.25, 659.25, 783.99]):
+        p = pluck(f, 0.6, 0.7, 0.993)
+        s = int(k * 0.11 * SR)
+        out[s:s + len(p)] += p
+    sfx("line_clear", out, 0.6)
+
+    # Eraser Spawn coming: two low ominous plucks and a rumble.
+    out = np.zeros(int(1.6 * SR))
+    for k, f in enumerate([110.0, 103.83]):
+        p = pluck(f, 1.0, 0.3, 0.998)
+        s = int(k * 0.45 * SR)
+        out[s:s + len(p)] += p
+    out += lowpass(noise(1.6), 120) * env(len(out), 0.3, 1.3, 1.5) * 1.5
+    sfx("boss", out, 0.8)
+
+    # Boss beaten: a bright little fanfare.
+    out = np.zeros(int(1.3 * SR))
+    for k, f in enumerate([523.25, 659.25, 783.99, 1046.5]):
+        p = pluck(f, 0.8, 0.8, 0.994)
+        s = int(k * 0.12 * SR)
+        out[s:s + len(p)] += p
+    sfx("boss_beaten", out, 0.65)
+
+    # Eraser rubbing: rubbery squeaks back and forth (loops while rubbing).
+    d = 1.6
+    t = t_of(d)
+    rub = np.abs(np.sin(t * 2 * np.pi * 4.5))
+    squeak = tone(900 + 250 * np.sin(t * 2 * np.pi * 4.5), d, "tri") * 0.25
+    gr = lowpass(noise(d), 1800) * 0.8
+    sfx("erase", (squeak + gr) * rub * env(len(t), 0.05, d, 0.6), 0.55)
+
+    # Pen redrawing the Doodle: scratchy nib strokes.
+    d = 2.5
+    t = t_of(d)
+    strokes = (np.sin(t * 2 * np.pi * 2.6) > -0.2).astype(float)
+    strokes = lowpass(strokes, 30)
+    sc = highpass(lowpass(noise(d), 5000), 1500)
+    sfx("pen", sc * strokes * env(len(t), 0.05, d, 0.4), 0.35)
+
+    # Page turn: a papery swish.
+    d = 0.6
+    n = noise(d)
+    sw = lowpass(highpass(n, 400), 1000 + 5000 * np.sin(np.linspace(0, np.pi, len(n))) ** 2)
+    sfx("page", sw * env(len(n), 0.15, 0.45, 1.5), 0.6)
+
+    # Buying: a pencil-sharpener crank (a run of little clicks).
+    out = np.zeros(int(0.45 * SR))
+    for k in range(9):
+        c = highpass(noise(0.02), 1500) * env(int(0.02 * SR), 0.001, 0.02, 4)
+        s = int(k * 0.045 * SR)
+        out[s:s + len(c)] += c * (0.6 + 0.4 * (k % 2))
+    sfx("buy", out, 0.5)
+
+    # Upgrade: a highlighter squeak sliding up.
+    d = 0.3
+    sfx("upgrade", tone(np.linspace(900, 1700, int(d * SR)), d, "tri") * env(int(d * SR), 0.01, d, 1.5) * (0.7 + 0.3 * np.sin(t_of(d) * 90)), 0.4)
+
+    # Loot / weapon drop: a sparkly two-note ding.
+    out = np.zeros(int(0.7 * SR))
+    for k, f in enumerate([1318.5, 1760.0]):
+        p = tone(f, 0.5) * env(int(0.5 * SR), 0.002, 0.5, 3)
+        s = int(k * 0.08 * SR)
+        out[s:s + len(p)] += p
+    sfx("loot", out, 0.4)
+
+    # UI tap: a soft paper tap.
+    d = 0.05
+    sfx("tap", lowpass(noise(d), 1800) * env(int(d * SR), 0.001, d, 5), 0.35)
+
+
+# --- music -------------------------------------------------------------------
+
+def music_loop(path, chords, bpm, bright, boss=False):
+    """Lo-fi "doodling in class" loop: plucked arpeggios, a soft bass and brushed drums."""
+    beat = 60.0 / bpm
+    bars = len(chords)
+    total = int(bars * 4 * beat * SR)
+    out = np.zeros(total + SR * 2)
+    pattern = [0, 2, 1, 2, 3, 2, 1, 2]  # arpeggio over eighth notes
+    for b, chord in enumerate(chords):
+        bar_start = b * 4 * beat
+        # Bass: the root on beats 1 and 3.
+        for k in (0, 2):
+            p = pluck(chord[0] / 2, beat * 2, 0.2, 0.997) * 0.9
+            s = int((bar_start + k * beat) * SR)
+            out[s:s + len(p)] += p
+        # Arpeggio.
+        for e in range(8):
+            note = chord[pattern[e] % len(chord)]
+            if e % 4 == 3:
+                note *= 2
+            p = pluck(note, beat * 1.5, bright, 0.995) * (0.55 if e % 2 else 0.7)
+            s = int((bar_start + e * beat / 2) * SR)
+            out[s:s + len(p)] += p
+        # Drums: soft kick on 1 and 3, brushed snare on 2 and 4, shaker eighths.
+        for k in range(4):
+            s = int((bar_start + k * beat) * SR)
+            if k in (0, 2):
+                d = 0.25
+                kick = tone(np.linspace(110, 45, int(d * SR)), d) * env(int(d * SR), 0.002, d, 3)
+                out[s:s + len(kick)] += kick * (0.9 if boss else 0.7)
+            else:
+                d = 0.18
+                sn = lowpass(highpass(noise(d), 800), 4000) * env(int(d * SR), 0.003, d, 3)
+                out[s:s + len(sn)] += sn * 0.25
+        for e in range(8):
+            d = 0.05
+            sh = highpass(noise(d), 5000) * env(int(d * SR), 0.003, d, 3)
+            s = int((bar_start + e * beat / 2) * SR)
+            out[s:s + len(sh)] += sh * (0.12 if e % 2 else 0.07)
+    # Fold the tail that rings past the end back onto the start, so it loops seamlessly.
+    tail = out[total:]
+    out = out[:total]
+    out[:len(tail)] += tail
+    out = lowpass(out, 6000 if not boss else 4500)
+    # A touch of tape warmth: gentle saturation.
+    out = np.tanh(norm(out, 1.0) * 1.3) * 0.7
+    tmp = path + ".wav"
+    write_wav(tmp, out)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp, "-c:a", "libvorbis", "-q:a", "3", path], check=True)
+    os.remove(tmp)
+
+
+def make_music():
+    C, D, E, F, G, A, B = 261.63, 293.66, 329.63, 349.23, 392.0, 440.0, 493.88
+    lo = lambda f: f / 2
+    # Calm: C - Am - F - G, twice with a small change.
+    calm = [
+        [lo(C), E, G, C],
+        [lo(A), C, E, A],
+        [lo(F), A, C, F],
+        [lo(G), B, D, G],
+    ]
+    calm = calm + calm[:2] + [[lo(F), A, C * 2, F], [lo(G), B, D * 2, G]]
+    os.makedirs(os.path.join(ROOT, "music"), exist_ok=True)
+    music_loop(os.path.join(ROOT, "music", "calm.ogg"), calm, 84, 0.45)
+    # Boss: A minor, darker and a bit faster: Am - F - G - E.
+    Gs = 415.3
+    boss = [
+        [lo(A), C, E, A],
+        [lo(F), A, C, F],
+        [lo(G), B, D, G],
+        [lo(E), Gs, B, E],
+    ] * 2
+    music_loop(os.path.join(ROOT, "music", "boss.ogg"), boss, 96, 0.3, boss=True)
+
+
+if __name__ == "__main__":
+    make_sfx()
+    make_music()
+    print("audio written to", os.path.normpath(ROOT))

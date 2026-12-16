@@ -21,6 +21,7 @@ func _process(_delta: float) -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		Audio.play("tap")
 		tapped.emit()
 		accept_event()
 

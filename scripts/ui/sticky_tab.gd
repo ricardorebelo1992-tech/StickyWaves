@@ -47,6 +47,7 @@ func _gui_input(event: InputEvent) -> void:
 		if event.pressed:
 			_press_pos = event.position
 		elif event.position.distance_to(_press_pos) < 18.0:
+			Audio.play("tap")
 			tapped.emit()
 
 
