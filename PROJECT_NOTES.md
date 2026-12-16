@@ -169,8 +169,10 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
 - **Player movement (session 2):** drag anywhere on the page and the Doodle walks toward your
   finger (230 px/s, new WALK gait), carrying the weapon ring; let go and it stays and fights on
   its own. It can't move while being erased/redrawn; a New Page puts it back in the middle.
-  Scribbles spawn at least 260 px away from it, and melee Scribbles it walks onto step back out
-  to the ring's edge. Not yet tuned for balance (walking away from crowds makes it easier); the
+  Scribbles spawn at least 260 px away from it, and melee Scribbles walk all the way in and hit
+  the Doodle's body (they used to stop at the ring and back out; Ricardo wanted the Doodle itself
+  to be the target). A weapon that can reach a Scribble inside the ring turns inward and attacks
+  it (`Battlefield.nearest_inside_ring`). Not yet tuned for balance (walking away from crowds makes it easier); the
   sim bot doesn't move.
 - **Notebook worlds, first slice:** the paper changes every 10 Lines (data: `balance.json → worlds`).
   Lines 1–10 lined notebook, 11–20 graph paper, 21–30 a napkin (embossed diamonds, a coffee ring),

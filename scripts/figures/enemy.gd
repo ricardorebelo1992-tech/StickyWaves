@@ -182,11 +182,11 @@ func _process(delta: float) -> void:
 		animate(delta)
 		return
 
-	# Melee Scribbles can't get past the weapon ring: they stop at the dashed circle and
-	# scratch at it, so they are always in front of the weapons.
+	# Melee Scribbles walk right up to the Doodle and hit its body; the weapons on the ring
+	# turn inward to deal with them (see WeaponRing). Ranged ones stop at their range.
 	var to_player := battlefield.ring.position - body_center()
 	var dist := to_player.length()
-	var reach := keep_range if keep_range > 0.0 else GameState.ring_radius + hit_radius + 30.0
+	var reach := keep_range if keep_range > 0.0 else battlefield.player_body_radius() + hit_radius + 6.0
 	_knockback = _knockback.move_toward(Vector2.ZERO, 700.0 * delta)
 	if blink_interval > 0.0 and dist > reach + 60.0:
 		_blink_timer -= delta
@@ -213,13 +213,6 @@ func _process(delta: float) -> void:
 		move_speed = vel.length()
 		if absf(dir.x) > 0.15:
 			facing = signf(dir.x)
-	elif keep_range <= 0.0 and dist < reach - 12.0:
-		# The Doodle walked onto it: step back out to the ring's edge, still facing it.
-		var back := -to_player / maxf(dist, 0.01)
-		position += (back * speed * 1.4 + battlefield.separation(self)) * delta
-		move_speed = speed
-		if absf(to_player.x) > 2.0:
-			facing = signf(to_player.x)
 	else:
 		stopped = true
 		move_speed = move_toward(move_speed, 0.0, 300.0 * delta)

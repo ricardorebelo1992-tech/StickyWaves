@@ -55,7 +55,17 @@ func _process(delta: float) -> void:
 		if s.cooldown > 0.0:
 			continue
 		var dir := slot_direction(i)
-		if _try_attack(s, position + dir * radius, dir):
+		var origin := position + dir * radius
+		# A Scribble that got inside the ring is a threat to the Doodle: the weapons that can
+		# reach it turn inward and attack it instead of looking outward.
+		var inside := battlefield.nearest_inside_ring(origin, radius, GameState.weapon_range(s.weapon))
+		var turn := 0.0
+		if inside != null:
+			var inward := (inside.body_center() - origin).normalized()
+			turn = dir.angle_to(inward)
+			dir = inward
+		if _try_attack(s, origin, dir):
+			s.aim_offset = s.aim_offset + turn if s.weapon["type"] != "sword" else turn
 			s.cooldown = GameState.weapon_cooldown(s.weapon)
 			s.anim = 1.0
 	queue_redraw()

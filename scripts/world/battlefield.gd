@@ -525,6 +525,25 @@ func enemies_in_cone(origin: Vector2, dir: Vector2, reach: float, half_angle: fl
 	return out
 
 
+func player_body_radius() -> float:
+	return float(Balance.section("player").get("body_radius", 26.0))
+
+
+## The targetable Scribble inside the weapon ring (closer to the Doodle than `ring_radius`)
+## that is nearest to `origin` and within `reach` of it, or null.
+func nearest_inside_ring(origin: Vector2, ring_radius: float, reach: float) -> Enemy:
+	var best: Enemy = null
+	var best_d := INF
+	for e in enemies:
+		if not e.is_targetable() or e.body_center().distance_to(ring.position) > ring_radius:
+			continue
+		var d := origin.distance_to(e.body_center())
+		if d <= reach + e.hit_radius and d < best_d:
+			best_d = d
+			best = e
+	return best
+
+
 func nearest_in_cone(origin: Vector2, dir: Vector2, reach: float, half_angle: float) -> Enemy:
 	var best: Enemy = null
 	var best_d := INF
