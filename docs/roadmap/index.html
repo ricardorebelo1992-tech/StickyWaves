@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Last Doodle roadmap</title>
+<meta name="claude:search" content="A project roadmap board for a hand-drawn mobile idle game. Items are sticky-note cards grouped into Doing, To do, Later and Done, tagged by category, and can be edited, reordered by priority and filtered. Looks like a lined notebook page with coloured sticky notes; a kanban or priority list.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f7f3e8,#1c2233);--ink:light-dark(#1d2340,#e6e8f2);--soft:light-dark(#5b6078,#a9aec4);
+--rule:light-dark(rgba(115,158,217,.32),rgba(150,170,220,.16));--margin:light-dark(rgba(220,90,90,.5),rgba(240,120,120,.35));
+--card:light-dark(#fffdf6,#262d42);--line:light-dark(#1d2340,#c9cde0);--hl:#ffe066;--hit:#e0413a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;
+background-image:linear-gradient(to right,transparent 46px,var(--margin) 46px,var(--margin) 48px,transparent 48px),repeating-linear-gradient(to bottom,transparent 0 39px,var(--rule) 39px 40px);background-attachment:local}
+main{max-width:1100px;margin:0 auto;padding:22px 16px 60px 64px}
+h1,h2,.hand{font-family:"Patrick Hand",cursive;font-weight:400}
+h1{font-size:46px;line-height:1.05;margin:4px 0 2px}
+h1 mark{background:linear-gradient(transparent 55%,var(--hl) 55%);color:inherit}
+.sub{color:var(--soft);margin:0 0 14px}
+.stats{display:flex;flex-wrap:wrap;gap:8px 18px;font-family:"Patrick Hand";font-size:22px;margin:6px 0 14px}
+.stats b{font-size:30px}
+.bar{height:12px;border:2px solid var(--line);border-radius:6px;overflow:hidden;max-width:460px;margin-bottom:16px}
+.bar i{display:block;height:100%;background:var(--hl)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.chip{font:600 14px Nunito;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:20px;padding:8px 14px;cursor:pointer;min-height:40px}
+.chip[aria-pressed=true]{background:var(--hl);color:#1d2340}
+.chip .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
+form.add{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px;margin:0 0 22px}
+input,select,textarea{font:16px Nunito;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:8px;padding:9px 10px;min-height:44px;width:100%}
+textarea{min-height:80px;resize:vertical}
+button{font:700 15px Nunito;cursor:pointer;border-radius:8px;min-height:44px}
+.btn{border:2px solid var(--line);background:var(--hl);color:#1d2340;padding:8px 16px}
+.ghost{border:2px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px}
+.danger{border:2px solid var(--hit);background:transparent;color:var(--hit);padding:8px 12px}
+:focus-visible{outline:3px solid #4a7bd0;outline-offset:2px}
+section{margin:0 0 28px}
+h2{font-size:32px;margin:0 0 4px;display:flex;align-items:baseline;gap:10px}
+h2 small{font:600 14px Nunito;color:var(--soft)}
+.hint{color:var(--soft);font-size:14px;margin:0 0 10px}
+.list{display:grid;gap:10px}
+.card{position:relative;background:var(--cbg,#fff3a6);color:#1d2340;border-radius:2px;padding:12px 12px 10px 44px;box-shadow:3px 4px 0 rgba(0,0,0,.12)}
+.card:nth-child(odd){transform:rotate(-.25deg)}.card:nth-child(even){transform:rotate(.25deg)}
+.num{position:absolute;left:10px;top:10px;font:22px "Patrick Hand";opacity:.7;width:28px;text-align:center}
+.top{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.title{font:23px/1.15 "Patrick Hand";flex:1 1 220px;margin:0}
+.tag{font:700 12px Nunito;padding:3px 8px;border-radius:10px;background:rgba(255,255,255,.65)}
+.notes{margin:6px 0 0;font-size:15px;white-space:pre-wrap;color:#2b3150}
+.tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tools button{min-height:40px;min-width:44px;border:1.5px solid rgba(29,35,64,.55);background:rgba(255,255,255,.55);color:#1d2340;padding:4px 10px;font-size:14px}
+.tools select{width:auto;min-height:40px;padding:4px 8px;font-size:14px;background:rgba(255,255,255,.55);color:#1d2340;border:1.5px solid rgba(29,35,64,.55)}
+.edit{display:grid;gap:8px;margin-top:8px}
+.edit .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.edit input,.edit select,.edit textarea{background:#fffdf6;color:#1d2340;border-color:#1d2340}
+.empty{color:var(--soft);font-style:italic}
+details summary{cursor:pointer;font:32px "Patrick Hand";list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary small{font:600 14px Nunito;color:var(--soft)}
+.done .card{opacity:.85}.done .title{text-decoration:line-through;text-decoration-color:rgba(29,35,64,.5)}
+#status{font-size:14px;color:var(--soft);min-height:20px;margin:0 0 8px}
+@media(max-width:600px){main{padding-left:56px;padding-right:10px}h1{font-size:36px}form.add{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}form.add input{grid-column:1/-1}.edit .row{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.card{transform:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>The Last Doodle <mark>roadmap</mark></h1>
+<p class="sub">Everything done, in progress and planned. Reorder the To do list to set priorities: Claude reads this board before picking the next task.</p>
+<div class="stats" id="stats"></div>
+<div class="bar"><i id="barfill" style="width:0%"></i></div>
+<div class="chips" id="chips" role="group" aria-label="Filter by category"></div>
+<form class="add" id="add">
+  <input id="newTitle" placeholder="Add something to the list…" aria-label="New item" required>
+  <select id="newCat" aria-label="Category"></select>
+  <select id="newStatus" aria-label="Status"></select>
+  <button class="btn" type="submit">Add</button>
+</form>
+<p id="status" role="status">Loading the board…</p>
+<div id="board"></div>
+</main>
+<script>
+{
+const CATS=[
+ ["structure","Books, Pages & progression","#ffd1dc"],
+ ["worlds","Worlds & backgrounds","#c9f0d2"],
+ ["weapons","Weapons, skills & gems","#ffe0b8"],
+ ["enemies","Scribbles & bosses","#f6c9c9"],
+ ["economy","Economy & loot","#fff3a6"],
+ ["friends","Friends, pets & skins","#e6d4ff"],
+ ["ui","Screens & feel","#cfe3ff"],
+ ["audio","Sound & music","#d9f2f2"],
+ ["online","Accounts, cloud & online","#d6e8c8"],
+ ["money","Monetization","#ffe6a8"],
+ ["release","Android, iOS & web","#e3e3e3"],
+ ["tech","Balance, tests & tech","#f0dcc8"]];
+const STATUS=[["doing","Doing"],["todo","To do"],["later","Later / ideas"],["done","Done"]];
+const catOf=id=>CATS.find(c=>c[0]===id)||["other","Other","#eeeeee"];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+let items=[],filter="all",editing=null,db=null,col=null;
+
+$("newCat").innerHTML=CATS.map(c=>`<option value="${c[0]}">${esc(c[1])}</option>`).join("");
+$("newStatus").innerHTML=STATUS.map(s=>`<option value="${s[0]}"${s[0]==="todo"?" selected":""}>${esc(s[1])}</option>`).join("");
+
+function chips(){
+  const n=k=>items.filter(i=>k==="all"||i.category===k).length;
+  $("chips").innerHTML=[["all","Everything","transparent"],...CATS].map(c=>
+    `<button class="chip" data-f="${c[0]}" aria-pressed="${filter===c[0]}"><span class="dot" style="background:${c[2]};${c[0]==="all"?"display:none":""}"></span>${esc(c[1])} · ${n(c[0])}</button>`).join("");
+}
+function stats(){
+  const c=s=>items.filter(i=>i.status===s).length,all=items.length||1;
+  $("stats").innerHTML=`<span><b>${c("done")}</b> done</span><span><b>${c("doing")}</b> doing</span><span><b>${c("todo")}</b> to do</span><span><b>${c("later")}</b> later</span>`;
+  $("barfill").style.width=Math.round(c("done")/all*100)+"%";
+}
+const sorted=s=>items.filter(i=>i.status===s&&(filter==="all"||i.category===filter)).sort((a,b)=>(a.priority??0)-(b.priority??0));
+
+function card(i,idx,list){
+  const c=catOf(i.category);
+  if(editing===i.id) return `<div class="card" style="--cbg:${c[2]}" data-id="${esc(i.id)}"><span class="num">${idx+1}</span>
+   <div class="edit"><input id="eTitle" value="${esc(i.title)}" aria-label="Title">
+   <textarea id="eNotes" aria-label="Notes" placeholder="Notes, details, decisions…">${esc(i.notes)}</textarea>
+   <div class="row"><select id="eCat" aria-label="Category">${CATS.map(x=>`<option value="${x[0]}"${x[0]===i.category?" selected":""}>${esc(x[1])}</option>`).join("")}</select>
+   <select id="eStatus" aria-label="Status">${STATUS.map(x=>`<option value="${x[0]}"${x[0]===i.status?" selected":""}>${esc(x[1])}</option>`).join("")}</select></div>
+   <div class="tools"><button data-a="save">Save</button><button data-a="cancel">Cancel</button><button data-a="del" style="color:#b3261e;border-color:#b3261e">Delete</button></div></div></div>`;
+  const ordered=i.status!=="done";
+  return `<div class="card" style="--cbg:${c[2]}" data-id="${esc(i.id)}"><span class="num">${ordered?idx+1:"✓"}</span>
+   <div class="top"><p class="title">${esc(i.title)}</p><span class="tag">${esc(c[1])}</span></div>
+   ${i.notes?`<p class="notes">${esc(i.notes)}</p>`:""}
+   <div class="tools">${ordered?`<button data-a="top" title="Move to the top" aria-label="Move to the top">⤒</button><button data-a="up" title="Up" aria-label="Move up"${idx===0?" disabled":""}>↑</button><button data-a="down" title="Down" aria-label="Move down"${idx===list.length-1?" disabled":""}>↓</button>`:""}
+   <select data-a="status" aria-label="Status">${STATUS.map(x=>`<option value="${x[0]}"${x[0]===i.status?" selected":""}>${esc(x[1])}</option>`).join("")}</select>
+   <button data-a="edit">Edit</button></div></div>`;
+}
+function render(){
+  chips();stats();
+  const parts=STATUS.map(([s,label])=>{
+    const list=sorted(s);
+    const body=list.length?`<div class="list">${list.map((i,k)=>card(i,k,list)).join("")}</div>`:`<p class="empty">Nothing here${filter!=="all"?" in this category":""}.</p>`;
+    if(s==="done") return `<section class="done"><details${editing&&list.some(i=>i.id===editing)?" open":""}><summary>Done <small>${list.length} items · tap to show</small></summary>${body}</details></section>`;
+    const hint=s==="todo"?`<p class="hint">Top of this list = what Claude works on next.</p>`:s==="later"?`<p class="hint">Ideas and big plans, not scheduled yet.</p>`:"";
+    return `<section><h2>${label} <small>${list.length}</small></h2>${hint}${body}</section>`;
+  });
+  $("board").innerHTML=parts.join("");
+}
+const byId=id=>items.find(i=>i.id===id);
+async function save(id,fields){
+  if(!col) return;
+  try{await col.doc(id).update({...fields,updatedAt:Date.now()});$("status").textContent="Saved.";}
+  catch(e){$("status").textContent="Couldn't save: "+(e?.message||e);}
+}
+function move(i,how){
+  const list=sorted(i.status),k=list.findIndex(x=>x.id===i.id);
+  let p;
+  if(how==="top") p=(list[0]?.priority??0)-1;
+  else if(how==="up"&&k>0) p=k>1?(list[k-2].priority+list[k-1].priority)/2:list[k-1].priority-1;
+  else if(how==="down"&&k<list.length-1) p=k<list.length-2?(list[k+1].priority+list[k+2].priority)/2:list[k+1].priority+1;
+  if(p===undefined) return;
+  i.priority=p;render();save(i.id,{priority:p});
+}
+const endOf=s=>Math.max(0,...items.filter(i=>i.status===s).map(i=>i.priority??0))+1;
+$("board").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-a]"),cd=e.target.closest(".card");if(!b||!cd) return;
+  const i=byId(cd.dataset.id);if(!i) return;const a=b.dataset.a;
+  if(a==="top"||a==="up"||a==="down") move(i,a);
+  else if(a==="edit"){editing=i.id;render();$("eTitle")?.focus();}
+  else if(a==="cancel"){editing=null;render();}
+  else if(a==="save"){
+    const f={title:$("eTitle").value.trim()||i.title,notes:$("eNotes").value,category:$("eCat").value,status:$("eStatus").value};
+    if(f.status!==i.status) f.priority=endOf(f.status);
+    Object.assign(i,f);editing=null;render();save(i.id,f);
+  }else if(a==="del"){
+    if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Tap again to delete";return;}
+    items=items.filter(x=>x.id!==i.id);editing=null;render();
+    col?.doc(i.id).delete().catch(err=>$("status").textContent="Couldn't delete: "+(err?.message||err));
+  }
+});
+$("board").addEventListener("change",e=>{
+  const s=e.target.closest("select[data-a=status]"),cd=e.target.closest(".card");if(!s||!cd) return;
+  const i=byId(cd.dataset.id);if(!i||i.status===s.value) return;
+  const f={status:s.value,priority:endOf(s.value)};Object.assign(i,f);render();save(i.id,f);
+});
+$("chips").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(!b) return;filter=b.dataset.f;render();});
+$("add").addEventListener("submit",async e=>{
+  e.preventDefault();if(!col) return;
+  const t=$("newTitle").value.trim();if(!t) return;
+  const st=$("newStatus").value,id="i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const doc={title:t,notes:"",category:$("newCat").value,status:st,priority:st==="todo"?(sorted("todo")[0]?.priority??1)-1:endOf(st),createdAt:Date.now(),updatedAt:Date.now()};
+  $("newTitle").value="";
+  try{await col.doc(id).set(doc);$("status").textContent=st==="todo"?"Added to the top of To do.":"Added.";}catch(err){$("status").textContent="Couldn't add: "+(err?.message||err);}
+});
+
+render();
+const timer=setTimeout(()=>{if(!db) $("status").textContent="Still connecting… the board saves once you're signed in to claude.ai.";},10000);
+(window.claude?.use?window.claude.use("db"):Promise.resolve(null)).then(d=>{
+  db=d;
+  if(!db){clearTimeout(timer);$("status").textContent="Saving isn't available in this view: open the board on claude.ai while signed in.";return;}
+  col=db.collection("items");
+  col.onSnapshot(snap=>{
+    clearTimeout(timer);
+    items=snap.docs.map(s=>({id:s.id,...s.data()}));
+    if(editing&&!byId(editing)) editing=null;
+    if(editing) {chips();stats();} else render();
+    $("status").textContent=items.length?`Synced · ${new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}`:"The board is empty.";
+  },err=>{clearTimeout(timer);$("status").textContent="Couldn't load the board: "+(err?.message||err);});
+}).catch(err=>{clearTimeout(timer);$("status").textContent="Couldn't connect: "+(err?.message||err);});
+}
+</script>
+</body>
+</html>

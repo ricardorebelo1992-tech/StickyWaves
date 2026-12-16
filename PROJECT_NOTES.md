@@ -394,25 +394,44 @@ Known limits: `main.gd` calls `randomize()`, so the simulator's seed doesn't mak
 compare several runs. The active bot shops simply, so real players should do a bit better.
 Balance beyond Line 15 (Ink pacing, Sketchbook costs, when a New Page pays off) is not tuned yet.
 
-## Android builds
+## Publishing: Android and iOS
 
-Version 0.1.0 (build 1) was exported as a debug APK and sent for testing on a phone.
+Full step-by-step guide: **`docs/publishing_guide.md`**. Store rules (fees, tester counts, API
+levels) change often, so check the official pages linked there. Short version:
 
-To rebuild (on a computer with Godot 4.6):
+**Android (debug APK for testing, what we've done so far):**
 1. In Godot: Editor > Manage Export Templates > Download and Install.
-2. Install Android Studio (for the Android SDK) and a JDK 17 or newer; set both paths in
-   Editor Settings > Export > Android.
-3. Project > Export > Android > Export Project, choose "Export With Debug", save `build/TheLastDoodle.apk`.
+2. Install Android Studio (for the SDK) and a JDK 17+; set both paths in Editor Settings > Export > Android.
+3. Project > Export > Android > Export Project with "Export With Debug" → `build/TheLastDoodle.apk`.
+   Version 0.1.0 (build 1) was installed on a phone this way.
 
-The preset lives in `export_presets.cfg`. Keystores and passwords are never committed: Godot stores
-them in `.godot/export_credentials.cfg`, which is ignored. Bump `version/code` and `version/name`
-in the preset for each release.
+**Android (Google Play release):**
+1. Play Console developer account ($25 once, ID check). A new *personal* account must run a closed
+   test with 12+ testers for 14 days before production (check current rule).
+2. Make an **upload keystore** (`keytool -genkeypair … -alias upload`). Back it up and never commit it.
+   Godot keeps its paths and passwords in `.godot/export_credentials.cfg`, which git ignores.
+3. Project > Install Android Build Template; in the Android preset turn on **Use Gradle Build**,
+   set Export Format **AAB**, check the Target SDK Play requires (API 35+ in 2025), and set the release keystore.
+4. Bump **version/code** (+1 on every upload) and **version/name**; export `TheLastDoodle.aab`
+   with "Export With Debug" off.
+5. Play Console: create the app; fill in the privacy policy URL, ads, content rating, target
+   audience (13+), data safety and the store listing (512 icon, 1024×500 feature graphic,
+   screenshots); then internal test → closed test → apply for production → staged rollout.
 
-For the Google Play Store (not set up yet):
-- Create an **upload keystore** and keep it safe outside the repo; losing it blocks updates.
-- Play needs an **AAB**, which means turning on "Use Gradle Build" in the preset
-  (Project > Install Android Build Template first).
-- Play currently requires a recent target SDK; check the requirement when publishing.
+**iOS (App Store):**
+1. You need a **Mac with Xcode** (or a cloud Mac / macOS CI) and the **Apple Developer Program** ($99/yr).
+2. Create an App ID `com.ricardo.thelastdoodle` and the app in App Store Connect.
+3. Godot: add an **iOS** export preset (Team ID, bundle ID, 1024 icon, portrait, privacy manifest);
+   it exports an Xcode project.
+4. Xcode: automatic signing → run on an iPhone → Product > Archive → Distribute > App Store Connect.
+5. TestFlight for testers → fill in age rating, App Privacy and screenshots → submit for review.
+
+**Paperwork that comes with later features:** accounts need in-app account deletion (both
+stores), and on iOS usually Sign in with Apple if Google sign-in is offered. Ads need the store
+ads/data declarations, a GDPR consent screen and the iOS tracking (ATT) prompt. Purchases need
+Play Billing / StoreKit and payout, bank and tax setup.
+
+The export presets live in `export_presets.cfg` (Android and Web today; no iOS preset yet).
 
 ## Expanded scope (agreed)
 
@@ -433,6 +452,12 @@ design them in `The_Last_Doodle_GDD.md` before building.
   achievements with small rewards.
 
 ## To do
+
+- **Roadmap board (source of truth for priorities):** https://claude.ai/artifact/RH2B2z8wHR7r61js5DohtH
+  (slug `c497f377-f3c6-4023-a353-63887630a72e`, page in `docs/roadmap/index.html`). Ricardo
+  reorders and edits it; **read it before choosing the next task** (`db_list` on collection
+  `items`: fields title, notes, category, status doing/todo/later/done, priority, where lower = first).
+  When a task is finished, set its status to done there too.
 
 - **Big vision (Ricardo, Dec 16): `docs/big_vision_todo.md`.** Books and Pages with a map
   (every 10 Pages a new Book), many more themed worlds (incl. a digital retro-desktop world with
