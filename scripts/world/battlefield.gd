@@ -431,7 +431,7 @@ func _drop_loot(e: Enemy) -> void:
 		var drops := randi_range(int(loot["boss_drops_min"]), int(loot["boss_drops_max"]))
 		if randf() < Sketchbook.bonus("boss_extra_loot") / 100.0:
 			drops += 1
-		GameState.add_boss_loot(drops, GameState.boss_loot_weights())
+		var got := GameState.add_boss_loot(drops, GameState.boss_loot_weights())
 		var showcase := GameState.showcase_drop(e.type_id)
 		if not showcase.is_empty():
 			GameState.announce("First time beaten: a %s for you!" % GameState.weapon_name(showcase))
@@ -442,11 +442,11 @@ func _drop_loot(e: Enemy) -> void:
 		Sketchbook.bump("bosses")
 		Audio.play("boss_beaten", 0.0)
 		Audio.play_music("calm")
-		GameState.announce("Loot is waiting in the Pencil Case")
+		GameState.announce("Dropped: " + ", ".join(PackedStringArray(got.map(func(w: Dictionary) -> String: return GameState.weapon_name(w)))))
 		shake(14.0)
 	match e.type_id:
 		"smudge":
-			var w := GameState.roll_weapon(loot["miniboss_weights"])
+			var w := GameState.roll_weapon(GameState.smudge_loot_weights())
 			GameState.add_weapon(w)
 			GameState.announce("The Smudge dropped a %s!" % GameState.weapon_name(w))
 			GameState.celebrate(w)

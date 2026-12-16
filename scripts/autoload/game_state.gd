@@ -1,7 +1,7 @@
 extends Node
 ## State of the current page (run): Line, shavings, HP and weapons.
 ##
-## Weapons are Dictionaries {"id", "type", "rarity", "rerolls"}. `weapons` holds
+## Weapons are Dictionaries {"id", "type", "rarity", "traits"}. `weapons` holds
 ## every weapon owned; `equipped` holds the same Dictionary objects per ring
 ## slot ({} for an empty slot). Weapons not in the ring are kept in the Margin.
 
@@ -19,8 +19,8 @@ signal hint_requested(id: String, text: String)
 const HINTS := {
 	"move": "Drag on the page to walk. Your weapons spin around you and hit what's in front of them.",
 	"windup": "A red \"!\" means a big hit is coming. Walk away, or step off the dotted line!",
-	"pack": "You have 40 shavings: buy a Doodle Pack in the Pencil Case for another weapon.",
-	"loot": "Boss loot is waiting in the Pencil Case: keep it, or reroll it for something better.",
+	"pack": "You have 60 shavings: push a weapon up a rarity in the Pencil Case.",
+	"loot": "The boss dropped weapons into your Margin. Feed 2 spares of the same rarity to a weapon to merge it up a rarity.",
 	"erased": "Erased! You lose 5 Lines. Upgrade weapons, or spend Ink in the Sketchbook.",
 	"new_page": "Past Line 10, a New Page (Sketchbook) pays Ink. The further you got, the more.",
 }
@@ -42,7 +42,7 @@ var armor := 0.0
 var shavings_mult := 1.0
 var weapons: Array[Dictionary] = []
 var equipped: Array[Dictionary] = []
-## Boss loot waiting in the Pencil Case to be rerolled or kept.
+## Only for loading saves from before boss loot went straight to the Margin.
 var pending_loot: Array[Dictionary] = []
 
 var _next_weapon_id := 1
@@ -115,7 +115,7 @@ func earn_shavings(base: float) -> int:
 
 
 func add_shavings(amount: int) -> void:
-	if shavings + amount >= 40 and shavings < 40:
+	if shavings + amount >= 60 and shavings < 60:
 		request_hint("pack")
 	shavings += amount
 	shavings_changed.emit(shavings)
@@ -171,7 +171,7 @@ func announce(text: String) -> void:
 # --- Weapons ---------------------------------------------------------------
 
 func make_weapon(type_id: String, rarity_id: String) -> Dictionary:
-	var w := {"id": _next_weapon_id, "type": type_id, "rarity": rarity_id, "rerolls": 0, "traits": []}
+	var w := {"id": _next_weapon_id, "type": type_id, "rarity": rarity_id, "traits": []}
 	_next_weapon_id += 1
 	fill_traits(w)
 	return w
@@ -394,19 +394,7 @@ func _empty_slot() -> int:
 	return -1
 
 
-# --- Pencil Case: buy, upgrade, boss loot -----------------------------------
-
-## Buys a random weapon from a pack. Returns it, or {} if it can't be afforded.
-func buy_pack(index: int) -> Dictionary:
-	var pack: Dictionary = Balance.section("shop")["packs"][index]
-	if not spend(int(pack["cost"])):
-		return {}
-	var w := roll_weapon(shift_weights(pack["weights"], Sketchbook.bonus("pack_luck") / 100.0))
-	add_weapon(w)
-	celebrate(w)
-	Audio.play("buy", 0.0)
-	return w
-
+# --- Pencil Case: upgrades and merging, boss loot ---------------------------
 
 ## Shavings needed to raise `w` one rarity tier, or -1 if it's already the top tier.
 func upgrade_cost(w: Dictionary) -> int:
@@ -437,15 +425,15 @@ func next_rarity_lock(w: Dictionary) -> String:
 	return rarity_lock_reason(next)
 
 
-## Two spare weapons of the same type and rarity as `w` (not `w` itself), or fewer.
+## The two spare weapons `w` would eat in a merge: spares of the same rarity (any type),
+## the weakest first. Fewer than two means it can't merge yet.
 func merge_partners(w: Dictionary) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
+	var pool: Array[Dictionary] = []
 	for other in spare_weapons():
-		if other["id"] != w["id"] and other["type"] == w["type"] and other["rarity"] == w["rarity"]:
-			out.append(other)
-			if out.size() == 2:
-				break
-	return out
+		if other["id"] != w["id"] and other["rarity"] == w["rarity"]:
+			pool.append(other)
+	pool.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return weapon_power(a) < weapon_power(b))
+	return pool.slice(0, 2)
 
 
 func can_merge(w: Dictionary) -> bool:
@@ -453,7 +441,7 @@ func can_merge(w: Dictionary) -> bool:
 		and next_rarity_lock(w) == "" and merge_partners(w).size() == 2
 
 
-## Merges `w` with two matching spares: they're used up and `w` goes up one rarity.
+## Merges: `w` eats two spare weapons of its rarity and goes up one rarity, keeping its type.
 func merge(w: Dictionary) -> bool:
 	if not can_merge(w):
 		return false
@@ -470,48 +458,35 @@ func merge(w: Dictionary) -> bool:
 	return true
 
 
-## Any weapon that could merge right now (for the Margin's hint).
+## The best weapon that could merge right now (for hints, badges and the sim), or {}.
+## Ring weapons come first: they're the ones worth raising.
 func any_mergeable() -> Dictionary:
+	var best: Dictionary = {}
 	for w in weapons:
-		if can_merge(w):
-			return w
-	return {}
+		if can_merge(w) and (best.is_empty() or (slot_of(w) >= 0 and slot_of(best) < 0)
+				or (slot_of(w) >= 0) == (slot_of(best) >= 0) and weapon_power(w) > weapon_power(best)):
+			best = w
+	return best
 
 
-## A boss dropped loot. Any loot still waiting is kept first.
-func add_boss_loot(count: int, weights: Array) -> void:
-	keep_loot()
+## A boss dropped loot: it goes straight to the ring (empty slots) or the Margin.
+func add_boss_loot(count: int, weights: Array) -> Array[Dictionary]:
+	var got: Array[Dictionary] = []
 	for i in count:
-		pending_loot.append(roll_weapon(weights))
-		celebrate(pending_loot.back())
+		var w := roll_weapon(weights)
+		add_weapon(w)
+		got.append(w)
+		celebrate(w)
 	loot_changed.emit()
 	request_hint("loot")
+	return got
 
 
-func reroll_cost(w: Dictionary) -> int:
-	var shop := Balance.section("shop")
-	var base := float(shop["reroll_cost"]) * pow(float(shop["reroll_cost_growth"]), int(w["rerolls"]))
-	return int(round(base * (1.0 - Sketchbook.bonus("reroll_discount") / 100.0)))
-
-
-## Replaces one waiting loot weapon with a new roll from the boss loot table.
-func reroll_loot(index: int) -> bool:
-	var old := pending_loot[index]
-	if not spend(reroll_cost(old)):
-		return false
-	var fresh := roll_weapon(boss_loot_weights())
-	fresh["rerolls"] = int(old["rerolls"]) + 1
-	pending_loot[index] = fresh
-	celebrate(fresh)
-	loot_changed.emit()
-	return true
-
-
+## Old saves: loot that was waiting in the Pencil Case joins the weapons.
 func keep_loot() -> void:
 	if pending_loot.is_empty():
 		return
 	for w in pending_loot:
-		w["rerolls"] = 0
 		add_weapon(w)
 	pending_loot.clear()
 	loot_changed.emit()
@@ -527,9 +502,8 @@ func showcase_drop(boss_id: String) -> Dictionary:
 	Sketchbook.bump(key)
 	var types: Array = Balance.section("shop")["weapon_types"]
 	var w := make_weapon(types.pick_random(), rarity)
-	w["rerolls"] = 0
 	w["showcase"] = true
-	pending_loot.append(w)
+	add_weapon(w)
 	loot_changed.emit()
 	celebrate(w)
 	return w
@@ -550,7 +524,12 @@ func celebrate(w: Dictionary) -> void:
 func boss_loot_weights() -> Array:
 	var loot := Balance.section("loot")
 	var tier := maxi(1, line / int(loot["boss_every"]))
-	return shift_weights(loot["boss_weights"], float(loot["boss_tier_luck"]) * (tier - 1))
+	return shift_weights(loot["boss_weights"], float(loot["boss_tier_luck"]) * (tier - 1) + Sketchbook.bonus("loot_luck") / 100.0)
+
+
+## Smudge drop odds, with the Lucky Loot upgrade.
+func smudge_loot_weights() -> Array:
+	return shift_weights(Balance.section("loot")["miniboss_weights"], Sketchbook.bonus("loot_luck") / 100.0)
 
 
 # --- Saving ----------------------------------------------------------------
@@ -599,7 +578,7 @@ func to_dict() -> Dictionary:
 	for w in equipped:
 		slots.append(-1 if w.is_empty() else int(w["id"]))
 	return {"line": line, "best_line": best_line, "page_best": page_best, "shavings": shavings, "hp": hp,
-		"weapons": weapons, "equipped": slots, "pending_loot": pending_loot, "next_weapon_id": _next_weapon_id}
+		"weapons": weapons, "equipped": slots, "next_weapon_id": _next_weapon_id}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -614,6 +593,8 @@ func from_dict(d: Dictionary) -> void:
 	pending_loot.clear()
 	for w: Dictionary in d.get("pending_loot", []):
 		pending_loot.append(_clean_weapon(w))
+	for w: Dictionary in weapons + pending_loot:
+		_next_weapon_id = maxi(_next_weapon_id, int(w["id"]) + 1) # Never reuse an id.
 	equipped.clear()
 	recalculate()
 	var slots: Array = d.get("equipped", [])
@@ -621,6 +602,7 @@ func from_dict(d: Dictionary) -> void:
 		for w in weapons:
 			if int(w["id"]) == int(slots[i]):
 				equipped[i] = w
+	keep_loot() # Boss loot no longer waits: older saves get theirs now.
 	hp = clampf(float(d.get("hp", max_hp)), 1.0, max_hp)
 	line_changed.emit(line)
 	shavings_changed.emit(shavings)
@@ -632,7 +614,7 @@ func from_dict(d: Dictionary) -> void:
 
 ## JSON turns ints into floats; put weapon fields back in shape.
 func _clean_weapon(w: Dictionary) -> Dictionary:
-	var clean := {"id": int(w["id"]), "type": String(w["type"]), "rarity": String(w["rarity"]), "rerolls": int(w.get("rerolls", 0)), "traits": []}
+	var clean := {"id": int(w["id"]), "type": String(w["type"]), "rarity": String(w["rarity"]), "traits": []}
 	for t: Dictionary in w.get("traits", []):
 		clean["traits"].append({"id": String(t["id"]), "v": int(t["v"])})
 	if not Balance.data["weapons"].has(clean["type"]):

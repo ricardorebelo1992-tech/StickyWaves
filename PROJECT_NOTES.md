@@ -246,6 +246,18 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
     traits. Tap after 0.7 s or it goes by itself after 3.6 s; finds queue up. The fight pauses
     underneath (not in headless runs). `GameState.rare_find` signal, `GameState.celebrate()`.
   - The balance sim prints `RESULT firsts rare@… epic@… legendary@… mythic@…`.
+- **No buying weapons, no rerolls (Ricardo's call):** weapon packs and boss-loot rerolls are
+  gone. Weapons only drop: Smudges (from Line 3 now, 40% per Line) and bosses (3–4 drops, straight
+  into the ring's empty slots or the Margin, with a "Dropped: …" announcement).
+  - The Pencil Case is now "raise a weapon one rarity": every weapon (ring, then Margin) has
+    **Upgrade** (shavings) and **Merge**. **Merging = a weapon eats 2 spare weapons of the same
+    rarity, any kind, and goes up one rarity, keeping its own kind** (`merge_partners` picks the
+    weakest spares; ring weapons are never eaten). With 24 kinds, "3 identical" almost never
+    happened. Same rarity gates as everything else. The Pencil Case tab badge means "something
+    can merge".
+  - Sketchbook: Lucky Packs → **Lucky Loot** (boss and Smudge drops lean rarer); Cheap Rerolls
+    removed (old ranks refund their Ink). Old saves: waiting loot joins the weapons on load.
+  - Loading a save never reuses weapon ids (`_next_weapon_id` ≥ every saved id + 1).
 - **World bosses:** each world's boss Line has its own boss (`worlds[].boss`; any enemy with
   `"boss": true` gets boss loot, Ink, the boss HP rules and its name in the announcements).
   Line 10 Eraser Spawn; Line 20 **The Compass** (`gear: compass`: stays back at 270 px, marks a

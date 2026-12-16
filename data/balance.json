@@ -1009,8 +1009,8 @@
     }
   ],
   "loot": {
-    "miniboss_first_line": 5,
-    "miniboss_chance": 0.3,
+    "miniboss_first_line": 3,
+    "miniboss_chance": 0.4,
     "miniboss_weights": [
       45,
       35,
@@ -1019,8 +1019,8 @@
       0
     ],
     "boss_every": 10,
-    "boss_drops_min": 2,
-    "boss_drops_max": 3,
+    "boss_drops_min": 3,
+    "boss_drops_max": 4,
     "boss_weights": [
       0,
       30,
@@ -1035,49 +1035,12 @@
     "boss_ink_exponent": 1.6
   },
   "shop": {
-    "packs": [
-      {
-        "name": "Doodle Pack",
-        "cost": 30,
-        "weights": [
-          70,
-          25,
-          5,
-          0,
-          0
-        ]
-      },
-      {
-        "name": "Fancy Pack",
-        "cost": 150,
-        "weights": [
-          20,
-          45,
-          28,
-          7,
-          0
-        ]
-      },
-      {
-        "name": "Masterpiece Pack",
-        "cost": 600,
-        "weights": [
-          0,
-          15,
-          45,
-          32,
-          8
-        ]
-      }
-    ],
     "upgrade_costs": [
       60,
       220,
       900,
       3200
     ],
-    "reroll_cost": 30,
-    "reroll_cost_growth": 1.6,
     "weapon_types": [
       "sword",
       "bow",
@@ -1223,16 +1186,6 @@
       "per_rank": 10
     },
     {
-      "id": "reroll_discount",
-      "category": "Economy",
-      "name": "Cheap Rerolls",
-      "desc": "-{v}% reroll cost",
-      "max": 3,
-      "cost": 2,
-      "growth": 1.8,
-      "per_rank": 10
-    },
-    {
       "id": "boss_extra_loot",
       "category": "Economy",
       "name": "Deep Pockets",
@@ -1253,10 +1206,10 @@
       "per_rank": 8
     },
     {
-      "id": "pack_luck",
+      "id": "loot_luck",
       "category": "Luck",
-      "name": "Lucky Packs",
-      "desc": "Packs lean +{v}% toward rarer tiers",
+      "name": "Lucky Loot",
+      "desc": "Boss and Smudge drops lean +{v}% toward rarer tiers",
       "max": 3,
       "cost": 3,
       "growth": 1.8,

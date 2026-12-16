@@ -206,5 +206,14 @@ func from_dict(d: Dictionary) -> void:
 	var saved: Dictionary = d.get("ranks", {})
 	for id: String in saved:
 		ranks[id] = int(saved[id])
+	# Weapon packs and loot rerolls are gone: Lucky Packs became Lucky Loot, and Ink spent
+	# on Cheap Rerolls comes back.
+	if ranks.has("pack_luck"):
+		ranks["loot_luck"] = ranks["pack_luck"]
+		ranks.erase("pack_luck")
+	if ranks.has("reroll_discount"):
+		for i in int(ranks["reroll_discount"]):
+			ink += int(round(2.0 * pow(1.8, i)))
+		ranks.erase("reroll_discount")
 	ink_changed.emit(ink)
 	ranks_changed.emit()

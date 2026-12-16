@@ -94,7 +94,7 @@ func _unit_tests() -> void:
 	_gs.new_page()
 	_sb.from_dict(sketch_data)
 	_gs.from_dict(page_data)
-	_check(_gs.line == 14 and _gs.pending_loot.size() == 2, "Line and boss loot come back")
+	_check(_gs.line == 14 and _gs.weapons.size() == page_data["weapons"].size(), "Line and weapons come back")
 	_check(_gs.equipped.map(func(w): return -1 if w.is_empty() else w["id"]) == equipped_ids, "the same weapons are in the same slots")
 	_check(typeof(_gs.weapons[0]["id"]) == TYPE_INT, "weapon ids are ints again after JSON")
 	_check(_sb.rank("damage") == 1 and _sb.pages == pages + 1, "Sketchbook comes back")

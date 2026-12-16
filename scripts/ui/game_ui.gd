@@ -55,6 +55,7 @@ func _ready() -> void:
 	add_child(_page_flip)
 	_page_flip.covered.connect(_on_page_covered)
 	GameState.loot_changed.connect(_update_badges)
+	GameState.loadout_changed.connect(_update_badges)
 	Sketchbook.met_changed.connect(_update_badges)
 	_update_badges()
 
@@ -164,9 +165,9 @@ func _on_page_covered() -> void:
 	GameState.announce("Page %d. Line 1" % Sketchbook.pages)
 
 
-## Flags the Pencil Case tab while boss loot is waiting there.
+## Flags the Pencil Case tab while a weapon could be merged up a rarity.
 func _update_badges() -> void:
-	(_tab_buttons["Pencil Case"] as StickyTab).badge = not GameState.pending_loot.is_empty()
+	(_tab_buttons["Pencil Case"] as StickyTab).badge = not GameState.any_mergeable().is_empty()
 	(_tab_buttons["Field Guide"] as StickyTab).badge = Sketchbook.unread_guide
 
 

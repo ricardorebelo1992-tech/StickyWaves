@@ -4,7 +4,7 @@ extends SceneTree
 ##
 ## Run: godot --headless --fixed-fps 60 -s res://tests/balance_sim.gd -- <idle|active> <minutes> <seed>
 ##   idle:   never touches the menus (pure AFK)
-##   active: keeps boss loot, buys packs and upgrades weapons whenever it can
+##   active: merges and upgrades weapons whenever it can
 ##   pro:    active, plus spends Ink in the Sketchbook and flips to a New Page when a
 ##           page stops making progress (3 erasures without a new best on that page)
 
@@ -24,8 +24,8 @@ var _page_erasures := 0
 var _new_pages: Array[int] = [] ## Seconds at which the bot flipped to a New Page.
 var _sb: Node
 const SKETCH_PRIORITY := ["damage", "attack_speed", "max_hp", "armor", "ink_mult", "shavings_bonus",
-	"regen", "ring_size", "start_weapon", "start_shavings", "pack_luck", "upgrade_discount", "bow_speed",
-	"sword_cone", "staff_aoe", "boss_extra_loot", "smudge_rate", "reroll_discount", "seventh_slot"]
+	"regen", "ring_size", "start_weapon", "start_shavings", "loot_luck", "upgrade_discount", "bow_speed",
+	"sword_cone", "staff_aoe", "boss_extra_loot", "smudge_rate", "seventh_slot"]
 
 
 var _first_rarity := {} ## Rarity id -> second it first turned up (owned or as loot).
@@ -49,7 +49,7 @@ func _process(_delta: float) -> bool:
 	if _strategy == "pro" and _frame % 30 == 0:
 		_sketch()
 	if _frame % 60 == 0:
-		for w in _gs.weapons + _gs.pending_loot:
+		for w in _gs.weapons:
 			if not _first_rarity.has(w["rarity"]):
 				_first_rarity[w["rarity"]] = _frame / 60
 	if not _reached.has(_gs.line):
@@ -106,24 +106,17 @@ func _ring() -> String:
 
 
 func _shop() -> void:
-	_gs.keep_loot()
 	var m: Dictionary = _gs.any_mergeable()
-	if not m.is_empty():
+	while not m.is_empty():
 		_gs.merge(m)
-	var empty := false
-	for w: Dictionary in _gs.equipped:
-		if w.is_empty():
-			empty = true
-	if empty and _gs.shavings >= 40:
-		_gs.buy_pack(0)
+		m = _gs.any_mergeable()
+	_gs.equip_best()
 	var weakest: Dictionary = {}
 	for w: Dictionary in _gs.equipped:
 		if not w.is_empty() and _gs.upgrade_cost(w) >= 0 and (weakest.is_empty() or _gs.weapon_power(w) < _gs.weapon_power(weakest)):
 			weakest = w
 	if not weakest.is_empty() and _gs.upgrade_cost(weakest) <= _gs.shavings:
 		_gs.upgrade(weakest)
-	if not empty and _gs.shavings >= 600:
-		_gs.buy_pack(2)
 	_gs.equip_best()
 
 
