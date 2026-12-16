@@ -206,7 +206,11 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   while still walking. It still walks in to 190 px (`keep_range`) so sword builds can reach it.
   Eraser Spawn flings rubber crumbs, The Big Spill hot coffee drops, Old Sticky flicks notes;
   The Compass marks its circle from anywhere. Normal Scribbles only attack once stopped, as
-  before. No fast melee boss yet (an idea for later).
+  before. No fast melee boss yet (an idea for later). Throwing from the moment they appear made
+  Eraser Spawn a 40-minute wall for active players in sims, so boss shots are softer: Eraser 5 dmg
+  every 2.4 s, Spill 7 every 2.4 s, Old Sticky 7 every 2.2 s. 30-min sims after that (and after
+  melee Scribbles walking in to the Doodle): first boss at ~3 min for active/pro, 3–16 min idle;
+  pro reaches Lines 23–30, active 20, idle 15–19.
 - **World Scribbles:** two per new world. They spawn only on their own paper (`"world"` in their
   balance.json entry), mixed in with the older Scribbles:
   - *Graph paper:* **Ruler Scribble** (`grid_walk`: only moves straight across or straight
