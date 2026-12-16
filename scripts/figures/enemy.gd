@@ -14,6 +14,7 @@ var attack_interval := 1.0
 var shavings := 1
 var knockback_taken := 1.0
 var hit_radius := 14.0
+var is_special := false ## Smudges and Eraser Spawn: drop loot, show an HP bar.
 
 var _attack_timer := 0.4
 var _knockback := Vector2.ZERO
@@ -34,7 +35,8 @@ func setup(id: String, line: int) -> void:
 	line_width = float(def["line_width"])
 	ink_color = Color(String(def["color"]))
 	gait = GAIT_BY_NAME.get(String(def["gait"]), Gait.SHAMBLE)
-	scribble_head = true
+	head_style = String(def.get("head", "scribble"))
+	is_special = bool(def.get("special", false))
 	hit_radius = height * 0.3
 	reveal = 0.0
 
@@ -92,3 +94,11 @@ func _process(delta: float) -> void:
 			battlefield.enemy_attacks(self)
 	position += _knockback * delta
 	animate(delta)
+
+
+func _draw() -> void:
+	super()
+	if is_special and not dying and reveal >= 1.0:
+		var bar := Rect2(-height * 0.4, -height * 1.32, height * 0.8, 9)
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(hp / max_hp, 0.0, 1.0), bar.size.y)), Color(ink_color, 0.6))
+		draw_rect(bar, Ink.PLAYER, false, 2.0)

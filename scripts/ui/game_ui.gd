@@ -9,7 +9,7 @@ const TABS := ["Page", "Margin", "Pencil Case", "Sketchbook"]
 
 var hud: Hud
 var _screens: Dictionary = {}
-var _margin_list: Label
+var _tab_buttons: Dictionary = {}
 
 
 func _ready() -> void:
@@ -22,44 +22,30 @@ func _ready() -> void:
 	hud.custom_minimum_size = Vector2(0, Hud.HEIGHT)
 	add_child(hud)
 
-	_screens["Margin"] = _make_screen("The Margin",
-		"Your weapons live here. Equip and swap them in the six slots of your ring.")
-	_margin_list = Label.new()
-	_margin_list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	(_screens["Margin"] as Control).get_node("Body").add_child(_margin_list)
-	_screens["Pencil Case"] = _make_screen("The Pencil Case",
-		"Spend shavings to buy new weapons, reroll boss loot and upgrade rarity.\n\nComing in Phase 2.")
-	_screens["Sketchbook"] = _make_screen("The Sketchbook",
-		"Spend Ink on permanent upgrades that carry over to every New Page.\n\nComing in Phase 3.")
+	_screens["Margin"] = _add_screen(MarginScreen.new())
+	_screens["Pencil Case"] = _add_screen(PencilCaseScreen.new())
+	var sketchbook := NotebookScreen.new("The Sketchbook")
+	var note := Label.new()
+	note.text = "Spend Ink on permanent upgrades that carry over to every New Page.\n\nComing in Phase 3."
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size = Vector2(400, 0)
+	sketchbook.body.add_child(note)
+	_screens["Sketchbook"] = _add_screen(sketchbook)
 
 	_build_nav()
-	GameState.loadout_changed.connect(_refresh_margin)
-	_refresh_margin()
+	GameState.loot_changed.connect(_update_badges)
+	_update_badges()
 
 
-func _make_screen(title: String, intro: String) -> Control:
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _paper_box())
-	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	panel.offset_top = Hud.HEIGHT
-	panel.offset_bottom = -NAV_HEIGHT
-	panel.offset_left = 80
-	panel.offset_right = -20
-	panel.visible = false
-	var body := VBoxContainer.new()
-	body.name = "Body"
-	body.add_theme_constant_override("separation", 18)
-	panel.add_child(body)
-	var heading := Label.new()
-	heading.text = title
-	heading.add_theme_font_size_override("font_size", 46)
-	body.add_child(heading)
-	var text := Label.new()
-	text.text = intro
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.add_child(text)
-	add_child(panel)
-	return panel
+func _add_screen(screen: Control) -> Control:
+	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	screen.offset_top = Hud.HEIGHT
+	screen.offset_bottom = -NAV_HEIGHT
+	screen.offset_left = 80
+	screen.offset_right = -20
+	screen.visible = false
+	add_child(screen)
+	return screen
 
 
 func _build_nav() -> void:
@@ -82,6 +68,7 @@ func _build_nav() -> void:
 		b.pressed.connect(_show_screen.bind(tab))
 		b.button_pressed = tab == "Page"
 		bar.add_child(b)
+		_tab_buttons[tab] = b
 
 
 func _show_screen(tab: String) -> void:
@@ -89,18 +76,15 @@ func _show_screen(tab: String) -> void:
 		(_screens[key] as Control).visible = key == tab
 
 
-func _refresh_margin() -> void:
-	var lines: Array[String] = ["Equipped:"]
-	for i in GameState.equipped.size():
-		var w: Dictionary = GameState.equipped[i]
-		if w.is_empty():
-			lines.append("  %d. (empty slot)" % (i + 1))
-		else:
-			lines.append("  %d. %s %s" % [i + 1, Balance.rarity(w["rarity"])["name"], String(w["type"]).capitalize()])
-	_margin_list.text = "\n".join(lines)
+## Flags the Pencil Case tab while boss loot is waiting there.
+func _update_badges() -> void:
+	var b: Button = _tab_buttons["Pencil Case"]
+	var waiting := not GameState.pending_loot.is_empty()
+	b.text = "Pencil Case!" if waiting else "Pencil Case"
+	b.add_theme_color_override("font_color", Ink.HIT if waiting else Ink.PLAYER)
 
 
-func _paper_box() -> StyleBoxFlat:
+static func paper_box() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(Ink.PAPER, 0.96)
 	sb.border_color = Ink.PLAYER
@@ -120,7 +104,7 @@ func _build_theme() -> Theme:
 	t.set_color("font_color", "Label", Ink.PLAYER)
 	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 		t.set_color(state, "Button", Ink.PLAYER)
-	var normal := _paper_box()
+	var normal := paper_box()
 	normal.set_content_margin_all(8)
 	normal.shadow_size = 0
 	normal.bg_color = Ink.PAPER
@@ -134,5 +118,9 @@ func _build_theme() -> Theme:
 	t.set_stylebox("pressed", "Button", pressed)
 	t.set_stylebox("hover_pressed", "Button", pressed)
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	var disabled := normal.duplicate() as StyleBoxFlat
+	disabled.border_color = Color(Ink.PLAYER, 0.3)
+	t.set_stylebox("disabled", "Button", disabled)
+	t.set_color("font_disabled_color", "Button", Color(Ink.PLAYER, 0.35))
 	t.set_font_size("font_size", "Button", 26)
 	return t

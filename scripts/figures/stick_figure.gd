@@ -18,7 +18,7 @@ var height := 48.0
 var ink_color := Ink.PLAYER
 var line_width := 3.0
 var gait: Gait = Gait.IDLE
-var scribble_head := false
+var head_style := "face" ## "face" (eyes), "scribble" or "block" (an eraser).
 var figure_seed := 0
 var fall_angle := 0.5 ## How far the figure slumps when it dies, in radians.
 
@@ -152,11 +152,14 @@ func _draw() -> void:
 	var steps := 6.0
 
 	var t := clampf(reveal * steps, 0.0, 1.0)
-	Ink.circle(self, _head, _head_r, col, w, s + 1, 0.8, t)
+	if head_style == "block":
+		_draw_block_head(col, w, s, t)
+	else:
+		Ink.circle(self, _head, _head_r, col, w, s + 1, 0.8, t)
 	if t >= 1.0:
-		if scribble_head:
+		if head_style == "scribble":
 			Ink.scribble_fill(self, _head, _head_r * 0.75, col, maxf(1.2, w * 0.55), s + 2)
-		else:
+		elif head_style == "face":
 			draw_circle(_head + Vector2(_head_r * 0.2, -_head_r * 0.15), w * 0.45, col)
 			draw_circle(_head + Vector2(_head_r * 0.6, -_head_r * 0.15), w * 0.45, col)
 	var strokes: Array[PackedVector2Array] = [
@@ -169,6 +172,20 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if dying:
 		_draw_cross_out(s)
+
+
+## A chunky eraser block for a head, with a worn edge and angry eyes.
+func _draw_block_head(col: Color, w: float, s: int, t: float) -> void:
+	var r := _head_r * 1.5
+	var c := _head + Vector2(0, -r * 0.3)
+	var box := PackedVector2Array([c + Vector2(-r, -r * 0.7), c + Vector2(r, -r * 0.7), c + Vector2(r, r * 0.7),
+		c + Vector2(-r, r * 0.7), c + Vector2(-r, -r * 0.7)])
+	draw_colored_polygon(box.slice(0, 4), Color(col, 0.25 * col.a * t))
+	Ink.stroke(self, box, col, w, s + 1, 1.5, t)
+	if t >= 1.0:
+		Ink.stroke(self, PackedVector2Array([c + Vector2(-r, r * 0.2), c + Vector2(r, r * 0.2)]), col, w * 0.6, s + 4, 1.0)
+		Ink.stroke(self, PackedVector2Array([c + Vector2(r * 0.05, -r * 0.45), c + Vector2(r * 0.4, -r * 0.25)]), col, w * 0.7, s + 5, 0.5)
+		Ink.stroke(self, PackedVector2Array([c + Vector2(r * 0.85, -r * 0.45), c + Vector2(r * 0.55, -r * 0.25)]), col, w * 0.7, s + 6, 0.5)
 
 
 ## Two quick red-pen strokes that cross the figure out.

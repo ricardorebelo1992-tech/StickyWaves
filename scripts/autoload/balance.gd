@@ -31,3 +31,20 @@ func rarity(rarity_id: String) -> Dictionary:
 
 func rarity_color(rarity_id: String) -> Color:
 	return Color(String(rarity(rarity_id)["color"]))
+
+
+func rarity_count() -> int:
+	return (data["rarities"] as Array).size()
+
+
+func rarity_index(rarity_id: String) -> int:
+	var list: Array = data["rarities"]
+	for i in list.size():
+		if list[i]["id"] == rarity_id:
+			return i
+	return 0
+
+
+func rarity_at(index: int) -> Dictionary:
+	var list: Array = data["rarities"]
+	return list[clampi(index, 0, list.size() - 1)]

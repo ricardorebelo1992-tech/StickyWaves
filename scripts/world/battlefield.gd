@@ -21,7 +21,7 @@ var _fx: Node2D
 
 var _state: State = State.PAUSED
 var _state_timer := 1.0
-var _to_spawn := 0
+var _spawn_queue: Array[String] = []
 var _spawn_timer := 0.0
 var _shake := 0.0
 var _redrawn := false
@@ -67,11 +67,10 @@ func _process(delta: float) -> void:
 				_start_line()
 		State.SPAWNING:
 			_spawn_timer -= delta
-			if _spawn_timer <= 0.0 and _to_spawn > 0:
-				_spawn_enemy()
-				_to_spawn -= 1
+			if _spawn_timer <= 0.0 and not _spawn_queue.is_empty():
+				_spawn_enemy(_spawn_queue.pop_front())
 				_spawn_timer = _spawn_interval()
-			if _to_spawn <= 0:
+			if _spawn_queue.is_empty():
 				_state = State.FIGHTING
 		State.FIGHTING:
 			if enemies.is_empty():
@@ -95,11 +94,28 @@ func _pause(seconds: float) -> void:
 
 func _start_line() -> void:
 	var cfg := Balance.section("lines")
-	_to_spawn = mini(int(cfg["enemies_base"]) + int(cfg["enemies_per_line"]) * (GameState.line - 1), int(cfg["enemies_max"]))
+	var loot := Balance.section("loot")
+	var count := mini(int(cfg["enemies_base"]) + int(cfg["enemies_per_line"]) * (GameState.line - 1), int(cfg["enemies_max"]))
+	var boss_line := is_boss_line(GameState.line)
+	if boss_line:
+		count = int(count * float(loot["boss_line_enemy_factor"]))
+	_spawn_queue.clear()
+	for i in count:
+		_spawn_queue.append(_pick_enemy_type())
+	if boss_line:
+		_spawn_queue.insert(mini(2, _spawn_queue.size()), "eraser")
+		GameState.announce("Line %d: an Eraser Spawn is coming!" % GameState.line)
+	else:
+		if GameState.line >= int(loot["miniboss_first_line"]) and randf() < float(loot["miniboss_chance"]):
+			_spawn_queue.insert(randi_range(1, _spawn_queue.size()), "smudge")
+		GameState.announce("Line %d" % GameState.line)
 	_spawn_timer = 0.0
 	_state = State.SPAWNING
-	GameState.announce("Line %d" % GameState.line)
-	enemies_left_changed.emit(_to_spawn)
+	enemies_left_changed.emit(_spawn_queue.size())
+
+
+func is_boss_line(line: int) -> bool:
+	return line % int(Balance.section("loot")["boss_every"]) == 0
 
 
 func _spawn_interval() -> float:
@@ -123,7 +139,7 @@ func _erase_doodle() -> void:
 	_state = State.ERASED
 	_state_timer = 1.8
 	_redrawn = false
-	_to_spawn = 0
+	_spawn_queue.clear()
 	for e in enemies.duplicate():
 		e.die(false)
 	for shot in _shots.get_children():
@@ -141,7 +157,7 @@ func _pick_enemy_type() -> String:
 	var total := 0.0
 	var defs: Dictionary = Balance.data["enemies"]
 	for id: String in defs:
-		if int(defs[id]["first_line"]) <= GameState.line:
+		if not defs[id].get("special", false) and int(defs[id]["first_line"]) <= GameState.line:
 			pool.append(id)
 			weights.append(float(defs[id]["weight"]))
 			total += weights[-1]
@@ -154,7 +170,7 @@ func _pick_enemy_type() -> String:
 
 
 ## Scribbles crawl in from just inside the edges of the page.
-func _spawn_enemy() -> void:
+func _spawn_enemy(type_id: String) -> void:
 	var r := play_rect.grow(-30.0)
 	var perimeter := 2.0 * (r.size.x + r.size.y)
 	var d := randf() * perimeter
@@ -169,11 +185,17 @@ func _spawn_enemy() -> void:
 		pos = Vector2(r.end.x, r.position.y + d - r.size.x * 2.0 - r.size.y)
 	var e := Enemy.new()
 	e.battlefield = self
-	e.setup(_pick_enemy_type(), GameState.line)
+	e.setup(type_id, GameState.line)
 	e.position = pos
 	e.died.connect(_on_enemy_died)
 	enemies.append(e)
 	_actors.add_child(e)
+	if type_id == "smudge":
+		GameState.announce("A Smudge appeared!")
+		shake(5.0)
+	elif type_id == "eraser":
+		GameState.announce("ERASER SPAWN!")
+		shake(12.0)
 
 
 func _on_enemy_died(e: Enemy, rewarded: bool) -> void:
@@ -181,7 +203,22 @@ func _on_enemy_died(e: Enemy, rewarded: bool) -> void:
 	if rewarded:
 		GameState.add_shavings(e.shavings)
 		spawn_splat(e.position + Vector2(0, -e.height * 0.3), e.ink_color, e.height * 0.25)
-	enemies_left_changed.emit(enemies.size() + _to_spawn)
+		_drop_loot(e)
+	enemies_left_changed.emit(enemies.size() + _spawn_queue.size())
+
+
+func _drop_loot(e: Enemy) -> void:
+	var loot := Balance.section("loot")
+	match e.type_id:
+		"smudge":
+			var w := GameState.roll_weapon(loot["miniboss_weights"])
+			GameState.add_weapon(w)
+			GameState.announce("The Smudge dropped a %s!" % GameState.weapon_name(w))
+			shake(6.0)
+		"eraser":
+			GameState.add_boss_loot(randi_range(int(loot["boss_drops_min"]), int(loot["boss_drops_max"])), loot["boss_weights"])
+			GameState.announce("Eraser Spawn beaten! Loot in the Pencil Case")
+			shake(14.0)
 
 
 # --- Called by enemies and weapons -----------------------------------------

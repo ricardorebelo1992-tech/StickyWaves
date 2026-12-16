@@ -7,6 +7,7 @@ const HEIGHT := 150.0
 var _enemies_left := 0
 var _announcement := ""
 var _announce_time := 0.0
+var _queue: Array[String] = []
 var _seed := 0
 
 
@@ -23,7 +24,16 @@ func set_enemies_left(count: int) -> void:
 	queue_redraw()
 
 
+## Announcements queue up so a drop message doesn't hide a "Line cleared" one.
 func _on_announced(text: String) -> void:
+	if _announce_time > 0.6:
+		_queue.append(text)
+		_announce_time = minf(_announce_time, 1.4)
+	else:
+		_show(text)
+
+
+func _show(text: String) -> void:
 	_announcement = text
 	_announce_time = 2.2
 
@@ -31,6 +41,8 @@ func _on_announced(text: String) -> void:
 func _process(delta: float) -> void:
 	if _announce_time > 0.0:
 		_announce_time -= delta
+		if _announce_time <= 0.6 and not _queue.is_empty():
+			_show(_queue.pop_front())
 		queue_redraw()
 	elif Engine.get_frames_drawn() % 8 == 0:
 		queue_redraw() # keep the hand-drawn lines boiling
@@ -66,4 +78,4 @@ func _draw() -> void:
 	# Announcement under the HUD, fading out.
 	if _announce_time > 0.0:
 		var a := clampf(_announce_time / 0.5, 0.0, 1.0)
-		Ink.text(self, Vector2(w * 0.5, HEIGHT + 60), _announcement, 40, Color(ink, a))
+		Ink.text(self, Vector2(w * 0.5, HEIGHT + 60), _announcement, 36 if _announcement.length() > 28 else 40, Color(ink, a))

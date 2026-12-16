@@ -1,0 +1,81 @@
+class_name NotebookScreen
+extends PanelContainer
+## A notebook page that slides over the fight. Subclasses fill `body` in `rebuild()`.
+
+var body: VBoxContainer
+var _dirty := true
+
+
+func _init(title: String) -> void:
+	add_theme_stylebox_override("panel", GameUI.paper_box())
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 12)
+	add_child(outer)
+	var heading := Label.new()
+	heading.text = title
+	heading.add_theme_font_size_override("font_size", 46)
+	outer.add_child(heading)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	outer.add_child(scroll)
+	body = VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 14)
+	scroll.add_child(body)
+	visibility_changed.connect(func() -> void: if visible: _rebuild_now())
+
+
+## Marks the screen for rebuilding; it rebuilds right away only if it's showing.
+func mark_dirty() -> void:
+	_dirty = true
+	if is_visible_in_tree():
+		_rebuild_now.call_deferred()
+
+
+func _rebuild_now() -> void:
+	if not _dirty:
+		return
+	_dirty = false
+	for c in body.get_children():
+		c.queue_free()
+	rebuild()
+
+
+func rebuild() -> void:
+	pass
+
+
+func add_section(text: String) -> void:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 34)
+	body.add_child(l)
+
+
+func add_note(text: String, alpha := 0.7) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", 24)
+	l.modulate.a = alpha
+	body.add_child(l)
+	return l
+
+
+func add_grid() -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = 3
+	g.add_theme_constant_override("h_separation", 10)
+	g.add_theme_constant_override("v_separation", 10)
+	body.add_child(g)
+	return g
+
+
+func make_button(text: String, on_press: Callable, enabled := true) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.disabled = not enabled
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(on_press)
+	return b

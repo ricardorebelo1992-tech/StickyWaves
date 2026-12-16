@@ -3,6 +3,8 @@ extends Node2D
 ## The ring of weapon slots orbiting the Doodle. Each weapon attacks outward
 ## on its own cooldown when a Scribble is in front of it.
 
+const WEAPON_SCALE := 1.35
+
 class Slot:
 	var weapon: Dictionary = {}
 	var cooldown := 0.0
@@ -13,8 +15,6 @@ var battlefield: Battlefield
 var radius := 92.0
 var angle := 0.0
 var slots: Array[Slot] = []
-
-const WEAPON_SCALE := 1.35
 
 
 func _ready() -> void:
@@ -57,7 +57,7 @@ func _process(delta: float) -> void:
 
 
 func _weapon_damage(w: Dictionary) -> float:
-	return float(Balance.weapon(w["type"])["damage"]) * float(Balance.rarity(w["rarity"])["damage_mult"]) * GameState.damage_mult
+	return GameState.weapon_damage(w) * GameState.damage_mult
 
 
 ## `origin` (the weapon) and `dir` are in battlefield coordinates. Targets are
@@ -122,40 +122,6 @@ func _draw() -> void:
 		if type_id == "sword":
 			swing = sin((1.0 - s.anim) * TAU) * 0.9 * s.anim
 		draw_set_transform(pos, dir.angle() + swing, Vector2.ONE * WEAPON_SCALE)
-		_draw_weapon(type_id, color, strength, charge, s.anim, Ink.boil_seed(s.seed_value))
+		WeaponArt.draw(self, type_id, color, strength, charge, s.anim, Ink.boil_seed(s.seed_value))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-
-## Draws one weapon in local space, pointing along +x (outward).
-func _draw_weapon(type_id: String, glow_color: Color, strength: float, charge: float, anim: float, s: int) -> void:
-	var ink := Ink.PLAYER
-	var shapes: Array[PackedVector2Array] = []
-	match type_id:
-		"sword":
-			shapes = [
-				PackedVector2Array([Vector2(-6, 0), Vector2(24, 0)]),
-				PackedVector2Array([Vector2(-6, -7), Vector2(-6, 7)]),
-				PackedVector2Array([Vector2(-6, 0), Vector2(-15, 0)]),
-			]
-		"bow":
-			var arc := PackedVector2Array()
-			for j in 9:
-				var a := lerpf(-1.15, 1.15, j / 8.0)
-				arc.append(Vector2(-4, 0) + Vector2(cos(a), sin(a)) * 16.0)
-			var pull := -4.0 - 9.0 * charge * (1.0 - anim)
-			var top := arc[0]
-			var bottom := arc[arc.size() - 1]
-			shapes = [arc, PackedVector2Array([top, Vector2(pull, 0), bottom])]
-			if charge > 0.3 and anim < 0.5:
-				shapes.append(PackedVector2Array([Vector2(pull, 0), Vector2(pull + 24, 0)]))
-				shapes.append(PackedVector2Array([Vector2(pull + 19, -4), Vector2(pull + 24, 0), Vector2(pull + 19, 4)]))
-		"staff":
-			shapes = [PackedVector2Array([Vector2(-18, 0), Vector2(12, 0)])]
-	for pts in shapes:
-		Ink.glow(self, pts, glow_color, 3.0, strength)
-	if type_id == "staff":
-		var orb_r := 5.0 + 2.5 * charge + 3.0 * anim
-		Ink.glow_dot(self, Vector2(18, 0), orb_r, glow_color, strength + anim * 0.5)
-		Ink.circle(self, Vector2(18, 0), orb_r, ink, 2.2, s + 3, 0.8)
-	for k in shapes.size():
-		Ink.stroke(self, shapes[k], ink, 2.6, s + k * 5, 0.8)
