@@ -1737,6 +1737,7 @@
     "shavings_scale": 0.65
   },
   "waves": {
+		"spawn_radius": 560,
     "_doc": "Bigger waves: count_mult more Scribbles per Line, each with hp_mult HP, damage_mult damage and shavings_mult shavings. Patterns: how a Line's Scribbles arrive (weights, first Line, burst size). Elites: a golden, tougher Scribble with escorts that drops loot.",
     "count_mult": 2.2,
     "hp_mult": 0.5,

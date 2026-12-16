@@ -176,7 +176,7 @@ func _draw_hp_bar(w: float, s: int) -> void:
 	for c in _crumbs:
 		var p := Vector2(c["pos"])
 		var cp := Vector2(bar.position.x + bar.size.x * p.x, bar.position.y + bar.size.y * p.y)
-		draw_circle(cp, 2.0, Color("f4a6b8", clampf(float(c["life"]) / 0.3, 0.0, 1.0)))
+		Ink.disc(self, cp, 2.0, Color("f4a6b8", clampf(float(c["life"]) / 0.3, 0.0, 1.0)))
 	var low := _fill < 0.25 and GameState.hp > 0.0
 	var box := PackedVector2Array([bar.position, Vector2(bar.end.x, bar.position.y), bar.end,
 		Vector2(bar.position.x, bar.end.y), bar.position])

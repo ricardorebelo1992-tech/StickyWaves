@@ -282,9 +282,9 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
 - **Juice pass: crits and the HP bar:**
   - *Crits* (`InkEffect.Kind.CRIT`): a gold comic "pow" starburst behind a big number that pops
     in (1.7× → 1× with overshoot), tilted, with a pen underline; no more "!!". At most 3 on
-    screen (extra crits get a bigger red number). A crit also snaps (`block` sound) and freezes
-    the game for ~45 ms (hit-stop, at most every 0.25 s, not in headless runs); a crit kill
-    shakes the page a little.
+    screen (extra crits get a bigger red number). A crit also snaps (`block` sound) and gives the
+    page a small shake. (It used to freeze the game for ~45 ms, "hit-stop"; removed Dec 16
+    because with many crits it made fights stutter. Never freeze the game for juice.)
   - *HP bar* (`hud._draw_hp_bar`): a lost slice is scribbled over in pencil (0.15 s), then a
     tiny eraser rubs it out from the right (0.4 s); hits close together join one slice. Big hits
     (>15%) jolt the bar and flick eraser crumbs. Healing is drawn back in by the pen. Under 25%
@@ -380,6 +380,26 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   (neck→hips), arms (shoulder→hand) and legs (hip→foot) ride on the bones and bend at elbows and
   knees (`DoodleSkin.draw_part`); both arms share one drawing, as do both legs; "Stick line" per
   part hides the plain line under it. The fight-size preview walks in place.
+- **Performance pass (Dec 16):** the browser game lagged and froze in busy fights. Cause: every
+  `draw_polyline`/`draw_circle`/`draw_arc`/`draw_colored_polygon` is its own GPU draw call (an
+  antialiased polyline is 3), so a fight sent 900–1,400+ draw calls a frame. Fixes:
+  - `Ink.line`, `Ink.disc`, `Ink.arc` and `Ink.fill` draw with `draw_line` segments and 4-point
+    `draw_primitive` pieces, which Godot batches into one call. Use them, never the raw calls,
+    in anything drawn during a fight. Now ~100 draw calls at Line 16, ~200 at Line 40.
+    `Ink.dot` (a texture quad) is for things made only of dots, like ink stains.
+  - Ink stains and damage numbers are drawn once, then only scaled/moved/faded (`modulate`).
+  - At most 50 ink stains on the page (`Battlefield.MAX_STAINS`; the oldest goes).
+  - In a crowd (16+ Scribbles) each Scribble redraws its pose every 2nd frame, 36+ every 3rd,
+    staggered (`StickFigure.crowd`, `crowd_throttle`); movement stays smooth. Never the Doodle.
+  - The crit hit-stop freeze was removed.
+  - How to measure: `Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME` in an xvfb run (the
+    software renderer's frame times say little); CPU in a headless run, hiding layers to A/B.
+- **Spawns from every side (Dec 16):** Scribbles used to start at a random point on the page's
+  edge, so on a tall phone screen most came from the long left/right edges and it often felt
+  one-sided. Now each one comes from the next step round the Doodle (golden angle + jitter),
+  at the same distance all round (`waves.spawn_radius` 560, or the page edge if nearer).
+  Swarms and rows take the next side from a shuffled bag of all 4 sides each burst ("swarms
+  from every side!"). Measured: even over all 4 sides in portrait and wide windows.
 - **Tests:** `tests/smoke_test.gd`, `tests/economy_test.gd`, `tests/progression_test.gd`, all headless.
 
 ## Early-game balance (first pass done)

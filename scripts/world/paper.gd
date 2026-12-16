@@ -47,8 +47,8 @@ func _draw() -> void:
 				k += d
 			# A coffee ring someone left behind.
 			var c := Vector2(r.size.x * 0.78, r.size.y * 0.3)
-			draw_arc(c, 70.0, 0.3, TAU - 0.4, 48, Color("8a5a2b", 0.16), 7.0)
-			draw_arc(c + Vector2(4, 3), 66.0, 1.0, TAU - 0.2, 48, Color("8a5a2b", 0.08), 3.0)
+			Ink.arc(self, c, 70.0, 0.3, TAU - 0.4, 48, Color("8a5a2b", 0.16), 7.0)
+			Ink.arc(self, c + Vector2(4, 3), 66.0, 1.0, TAU - 0.2, 48, Color("8a5a2b", 0.08), 3.0)
 			return
 		"sticky":
 			draw_rect(r, Ink.PAPER if Ink.night else Color("fbf1b0"))
@@ -67,5 +67,5 @@ func _draw() -> void:
 	draw_line(Vector2(MARGIN_X + 5, 0), Vector2(MARGIN_X + 5, r.size.y), Color(Ink.MARGIN, 0.25), 1.5)
 	for f in [0.2, 0.5, 0.8]:
 		var c := Vector2(26, r.size.y * f)
-		draw_circle(c + Vector2(1.5, 2), 11.0, Color(0, 0, 0, 0.08))
-		draw_circle(c, 11.0, Ink.HOLE)
+		Ink.disc(self, c + Vector2(1.5, 2), 11.0, Color(0, 0, 0, 0.08))
+		Ink.disc(self, c, 11.0, Ink.HOLE)

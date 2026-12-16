@@ -307,6 +307,7 @@ func die(rewarded: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	crowd_throttle = not portrait
 	if portrait:
 		reveal = 1.0
 		animate(delta)
@@ -475,8 +476,8 @@ func _draw() -> void:
 		var seg := body_segment()
 		var w := body_width()
 		draw_line(seg[0] - position, seg[1] - position, Color(1, 0, 1, 0.25), w * 2.0)
-		draw_circle(seg[0] - position, w, Color(1, 0, 1, 0.25))
-		draw_circle(seg[1] - position, w, Color(1, 0, 1, 0.25))
+		Ink.disc(self, seg[0] - position, w, Color(1, 0, 1, 0.25))
+		Ink.disc(self, seg[1] - position, w, Color(1, 0, 1, 0.25))
 	if elite and not dying and reveal >= 1.0:
 		# A little gold crown on top.
 		var top := body_center() - position + Vector2(0, -height * (0.62 if body == "" else 0.45))
@@ -484,7 +485,7 @@ func _draw() -> void:
 		var crown := PackedVector2Array([top + Vector2(-cw, 0), top + Vector2(-cw, -cw * 0.9), top + Vector2(-cw * 0.4, -cw * 0.4),
 			top + Vector2(0, -cw * 1.1), top + Vector2(cw * 0.4, -cw * 0.4), top + Vector2(cw, -cw * 0.9), top + Vector2(cw, 0)])
 		draw_colored_polygon(crown, Color("f2c230"))
-		draw_polyline(crown + PackedVector2Array([crown[0]]), Ink.PLAYER, 1.6, true)
+		Ink.line(self, crown + PackedVector2Array([crown[0]]), Ink.PLAYER, 1.6)
 	if (is_special or elite) and not dying and reveal >= 1.0 and not portrait:
 		var bar := Rect2(-height * 0.4, -height * 1.32, height * 0.8, 9)
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(hp / max_hp, 0.0, 1.0), bar.size.y)), Color(ink_color, 0.6))
@@ -522,7 +523,7 @@ func _draw_statuses() -> void:
 		for k in mini(poison, 4):
 			var x := (k - 1.5) * height * 0.1
 			var y := fmod(t * 30.0 + k * 13.0, height * 0.35)
-			draw_circle(Vector2(x, -height * 0.45 + y), 2.6, Color(col, 0.85 * (1.0 - y / (height * 0.35))))
+			Ink.disc(self, Vector2(x, -height * 0.45 + y), 2.6, Color(col, 0.85 * (1.0 - y / (height * 0.35))))
 	if shred > 0:
 		var col := Color(String(Balance.element("graphite")["color"]))
 		for k in shred:
@@ -545,7 +546,7 @@ func _draw_body() -> void:
 	# Shadow on the ground (smaller and fainter under a flier).
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.32))
 	var shadow_r := height * (0.16 if flier else (0.5 if body in ["car", "horse", "rider"] else 0.3))
-	draw_circle(Vector2.ZERO, shadow_r, Color(0.2, 0.2, 0.3, 0.12 * col.a))
+	Ink.disc(self, Vector2.ZERO, shadow_r, Color(0.2, 0.2, 0.3, 0.12 * col.a))
 	var sx := 1.0 + 0.14 * hit_flash
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing * sx * grow, grow / sx))
 	var h := height
@@ -585,7 +586,7 @@ func _draw_body() -> void:
 			Ink.scribble_fill(self, head, h * 0.06, col.darkened(0.3), 1.4, s + 6)
 			for k in 2:
 				var c := Vector2((-0.36 + 0.72 * k) * h, -h * 0.13)
-				draw_circle(c, h * 0.13, Color(0.15, 0.15, 0.2, col.a))
+				Ink.disc(self, c, h * 0.13, Color(0.15, 0.15, 0.2, col.a))
 				var spin := _walk_phase * 1.5
 				draw_line(c + Vector2.from_angle(spin) * h * 0.09, c - Vector2.from_angle(spin) * h * 0.09, Color(0.85, 0.85, 0.85, col.a), 2.0)
 			# Speed lines behind it.
@@ -603,7 +604,7 @@ func _draw_body() -> void:
 			var head := Vector2(h * 0.55, back - h * 0.3 + lunge * h * 0.1)
 			Ink.stroke(self, PackedVector2Array([shoulder, shoulder + Vector2(h * 0.12, -h * 0.2), head]), col, w * 1.2, s + 1, 0.5)
 			Ink.stroke(self, PackedVector2Array([head, head + Vector2(h * 0.16, h * 0.06)]), col, w * 1.6, s + 2, 0.4)
-			draw_circle(head + Vector2(h * 0.02, -h * 0.04), maxf(1.6, w * 0.5), Color(Ink.PLAYER, col.a))
+			Ink.disc(self, head + Vector2(h * 0.02, -h * 0.04), maxf(1.6, w * 0.5), Color(Ink.PLAYER, col.a))
 			for k in 4:
 				var root := hip if k < 2 else shoulder
 				var ph := gallop + k * PI * 0.5
@@ -630,13 +631,13 @@ func _draw_body() -> void:
 			var squash := 1.0 + sin(t * 5.0 + figure_seed) * 0.06 + lunge * 0.15
 			var c := Vector2(0, -r / squash)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing * sx * grow * squash, grow / sx / squash))
-			draw_circle(c, r, Color(col, 0.3 * col.a))
+			Ink.disc(self, c, r, Color(col, 0.3 * col.a))
 			Ink.circle(self, c, r, col, w, s, 2.0)
 			Ink.scribble_fill(self, c + Vector2(-r * 0.1, r * 0.15), r * 0.55, Color(col, 0.5 * col.a), maxf(1.2, w * 0.4), s + 1)
-			draw_circle(c + Vector2(r * 0.3, -r * 0.25), maxf(2.0, r * 0.12), Color(1, 1, 1, col.a))
-			draw_circle(c + Vector2(r * 0.32, -r * 0.24), maxf(1.2, r * 0.06), Color(Ink.PLAYER, col.a))
-			draw_circle(c + Vector2(-r * 0.05, -r * 0.25), maxf(2.0, r * 0.12), Color(1, 1, 1, col.a))
-			draw_circle(c + Vector2(-r * 0.03, -r * 0.24), maxf(1.2, r * 0.06), Color(Ink.PLAYER, col.a))
+			Ink.disc(self, c + Vector2(r * 0.3, -r * 0.25), maxf(2.0, r * 0.12), Color(1, 1, 1, col.a))
+			Ink.disc(self, c + Vector2(r * 0.32, -r * 0.24), maxf(1.2, r * 0.06), Color(Ink.PLAYER, col.a))
+			Ink.disc(self, c + Vector2(-r * 0.05, -r * 0.25), maxf(2.0, r * 0.12), Color(1, 1, 1, col.a))
+			Ink.disc(self, c + Vector2(-r * 0.03, -r * 0.24), maxf(1.2, r * 0.06), Color(Ink.PLAYER, col.a))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if dying:
 		_draw_cross_out(s)
@@ -693,18 +694,18 @@ func _draw_gear() -> void:
 			var leg_b := top + Vector2(-sin(spread), cos(spread)) * leg_len
 			Ink.stroke(self, PackedVector2Array([top, leg_a]), ink_color.darkened(0.3), 3.0, cs, 0.4)
 			Ink.stroke(self, PackedVector2Array([top, leg_b]), ink_color.darkened(0.3), 3.0, cs + 1, 0.4)
-			draw_circle(top, 5.0, ink_color.darkened(0.3))
+			Ink.disc(self, top, 5.0, ink_color.darkened(0.3))
 			Ink.stroke(self, PackedVector2Array([leg_b, leg_b + (leg_b - top).normalized() * 10.0]), Color("e0b040"), 4.0, cs + 2, 0.3)
 			if _windup_left >= 0.0 and battlefield != null:
 				# The circle it is marking around the Doodle, drawn in as it charges.
 				var charge := clampf(1.0 - _windup_left / maxf(windup, 0.01), 0.0, 1.0)
 				var c := aim_at - position
-				draw_circle(c, slam_radius, Color(Ink.HIT, 0.08 + 0.12 * charge))
+				Ink.disc(self, c, slam_radius, Color(Ink.HIT, 0.08 + 0.12 * charge))
 				Ink.stroke(self, Ink.trim(Ink.circle_points(c, slam_radius, cs + 3, 1.5, 32), charge), Color(Ink.HIT, 0.75), 3.0, cs + 3, 0.0)
 		"shield":
 			var c := Vector2(facing * height * 0.2, -height * 0.55)
 			var r := height * 0.2
-			draw_circle(c, r, Color(0.93, 0.86, 0.7, 0.95))
+			Ink.disc(self, c, r, Color(0.93, 0.86, 0.7, 0.95))
 			var s := Ink.boil_seed(figure_seed + 3)
 			Ink.circle(self, c, r, ink_color.darkened(0.3), 3.0, s, 0.8)
 			Ink.stroke(self, PackedVector2Array([c + Vector2(0, -r * 0.7), c + Vector2(0, r * 0.7)]), ink_color.darkened(0.3), 2.4, s + 1, 0.4)
@@ -712,5 +713,5 @@ func _draw_gear() -> void:
 	if _windup_left >= 0.0:
 		# A warning "!" over its head while it winds up.
 		var top := Vector2(0, -height * 1.15)
-		draw_circle(top, 14.0, Color(Ink.HIT, 0.9))
+		Ink.disc(self, top, 14.0, Color(Ink.HIT, 0.9))
 		Ink.text(self, top + Vector2(0, 8), "!", 24, Color.WHITE)

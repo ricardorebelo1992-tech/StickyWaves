@@ -65,7 +65,7 @@ func _draw() -> void:
 	var s := Ink.boil_seed(_seed)
 	if kind == "puddle":
 		var col := Color("e8f0d0") if element == "" else Color(String(Balance.element(element).get("color", "#e8f0d0")))
-		draw_circle(Vector2.ZERO, radius, Color(col, 0.35 * fade))
+		Ink.disc(self, Vector2.ZERO, radius, Color(col, 0.35 * fade))
 		Ink.circle(self, Vector2.ZERO, radius, Color(Ink.PLAYER, 0.5 * fade), 1.8, s, 3.0)
 		return
 	modulate.a = fade

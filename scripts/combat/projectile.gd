@@ -130,12 +130,12 @@ func _draw() -> void:
 		var back := -velocity.normalized()
 		Ink.glow_dot(self, Vector2.ZERO, 5.0, glow_color, glow_strength)
 		draw_line(Vector2.ZERO, back * 12.0, Color(glow_color, 0.5), 2.5)
-		draw_circle(Vector2.ZERO, 4.0, Ink.PLAYER)
-		draw_colored_polygon(PackedVector2Array([back.orthogonal() * 3.5, back * 9.0, -back.orthogonal() * 3.5]), Ink.PLAYER)
+		Ink.disc(self, Vector2.ZERO, 4.0, Ink.PLAYER)
+		Ink.fill(self, PackedVector2Array([back.orthogonal() * 3.5, back * 9.0, -back.orthogonal() * 3.5]), Ink.PLAYER)
 	else:
 		var back := -velocity.normalized()
 		for i in 3:
-			draw_circle(back * (8.0 + i * 7.0), 3.5 - i, Color(glow_color, 0.5 - i * 0.12))
+			Ink.disc(self, back * (8.0 + i * 7.0), 3.5 - i, Color(glow_color, 0.5 - i * 0.12))
 		Ink.glow_dot(self, Vector2.ZERO, 7.0, glow_color, glow_strength + 0.3)
-		draw_circle(Vector2.ZERO, 6.0, Color(Ink.PLAYER, 0.85))
+		Ink.disc(self, Vector2.ZERO, 6.0, Color(Ink.PLAYER, 0.85))
 		Ink.circle(self, Vector2.ZERO, 7.0, Ink.PLAYER, 2.0, s, 1.2)

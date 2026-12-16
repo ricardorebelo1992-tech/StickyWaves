@@ -338,7 +338,7 @@ func _draw() -> void:
 		var pts := PackedVector2Array()
 		for j in 4:
 			pts.append(Vector2.from_angle(lerpf(a0, a1, j / 3.0)) * (radius + Ink.rand_signed(boil, k * 4 + j)))
-		draw_polyline(pts, Ink.PENCIL, 1.5, true)
+		Ink.line(self, pts, Ink.PENCIL, 1.5)
 
 	for i in slots.size():
 		var s := slots[i]
@@ -362,10 +362,10 @@ func _draw() -> void:
 		var fill := clampf(s.skill, 0.0, 1.0)
 		var mid := dir.angle()
 		var half := 0.32
-		draw_arc(Vector2.ZERO, radius, mid - half, mid + half, 10, Color(Ink.PAPER, 0.9), 6.0, true)
-		draw_arc(Vector2.ZERO, radius, mid - half, mid + half, 10, Color(Ink.PENCIL, 0.35), 4.0, true)
+		Ink.arc(self, Vector2.ZERO, radius, mid - half, mid + half, 10, Color(Ink.PAPER, 0.9), 6.0)
+		Ink.arc(self, Vector2.ZERO, radius, mid - half, mid + half, 10, Color(Ink.PENCIL, 0.35), 4.0)
 		if fill > 0.0:
-			draw_arc(Vector2.ZERO, radius, mid - half, mid - half + 2.0 * half * fill, 10, color.darkened(0.1), 4.0, true)
+			Ink.arc(self, Vector2.ZERO, radius, mid - half, mid - half + 2.0 * half * fill, 10, color.darkened(0.1), 4.0)
 		if fill >= 0.99 or s.skill_flash > 0.0:
 			for k in 3:
 				Ink.glow_dot(self, Vector2.from_angle(mid - half + half * k) * radius, 8.0, color, 0.6 + s.skill_flash)
@@ -373,6 +373,6 @@ func _draw() -> void:
 		var st: Array = s.weapon.get("stickers", [])
 		for k in st.size():
 			var sp := pos - dir * 20.0 + dir.orthogonal() * (k - (st.size() - 1) * 0.5) * 9.0
-			draw_circle(sp, 4.0, Color.WHITE)
-			draw_circle(sp, 3.0, Color(String(GameState.sticker_def(String(st[k])).get("color", "#888888"))))
+			Ink.disc(self, sp, 4.0, Color.WHITE)
+			Ink.disc(self, sp, 3.0, Color(String(GameState.sticker_def(String(st[k])).get("color", "#888888"))))
 

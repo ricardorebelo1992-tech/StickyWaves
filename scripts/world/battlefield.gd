@@ -37,7 +37,8 @@ var _state_timer := 1.0
 var _spawn_queue: Array[String] = []
 var _spawn_timer := 0.0
 var wave_pattern := "trickle" ## How this Line's Scribbles arrive: trickle, swarm, rows or ring.
-var _wave_side := 0 ## Which edge a swarm or a row comes from (0 top, 1 right, 2 bottom, 3 left).
+var _wave_side := 0 ## The edge the last swarm or row came from (0 top, 1 right, 2 bottom, 3 left).
+var _spawn_angle := randf() * TAU ## Steps round by the golden angle, so each Scribble comes from a new side.
 var _shake := 0.0
 var _redrawn := false
 var base_position := Vector2.ZERO
@@ -175,6 +176,7 @@ func _move_doodle(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	StickFigure.crowd = enemies.size()
 	_move_doodle(delta)
 	_shake = move_toward(_shake, 0.0, delta * 30.0)
 	position = base_position + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake
@@ -234,8 +236,8 @@ func _start_line() -> void:
 			var leader := _pick_elite_type()
 			_spawn_queue.insert(randi_range(mini(3, _spawn_queue.size()), _spawn_queue.size()), "elite:" + leader)
 		_pick_wave_pattern()
-		var how := {"trickle": "", "swarm": ": a swarm from the %s!" % ["top", "right", "bottom", "left"][_wave_side],
-			"rows": ": here comes a line of them!", "ring": ": they're closing in from every side!"}
+		var how := {"trickle": "", "swarm": ": swarms from every side!",
+			"rows": ": here come lines of them!", "ring": ": they're closing in from every side!"}
 		GameState.announce("Line %d%s" % [GameState.line, how[wave_pattern]])
 		if elite:
 			GameState.announce("An Elite is leading this Line!")
@@ -385,7 +387,7 @@ func _pick_wave_pattern() -> void:
 		if roll <= 0.0:
 			wave_pattern = id
 			break
-	_wave_side = randi() % 4
+	_side_bag.clear()
 
 
 ## An Elite is one of the tougher kinds that can show up on this Line.
@@ -415,25 +417,38 @@ func _spawn_burst() -> int:
 	var r := play_rect.grow(-30.0)
 	match wave_pattern:
 		"swarm":
-			# All from one spot on one edge, bunched up.
-			var spot := _edge_point(_wave_side, randf_range(0.2, 0.8))
+			# A bunch from one spot on an edge; the next bunch comes from another side.
+			var spot := _edge_point(_next_side(), randf_range(0.2, 0.8))
 			for id in batch:
 				_spawn_at(id, spot + Vector2(randf_range(-60, 60), randf_range(-60, 60)))
 		"rows":
-			# A row spread evenly along one edge.
+			# A row spread evenly along an edge; the next row marches in from another side.
+			var side := _next_side()
 			for i in batch.size():
-				_spawn_at(batch[i], _edge_point(_wave_side, (i + 0.5) / batch.size()))
+				_spawn_at(batch[i], _edge_point(side, (i + 0.5) / batch.size()))
 		"ring":
 			# Evenly around the page, all closing in at once.
 			var start := randf() * TAU
-			var center := r.get_center()
 			for i in batch.size():
-				var dir := Vector2.from_angle(start + TAU * i / batch.size())
-				_spawn_at(batch[i], _edge_toward(center, dir))
+				_spawn_at(batch[i], _around_player(Vector2.from_angle(start + TAU * i / batch.size())))
 		_:
 			for id in batch:
 				_spawn_enemy(id)
 	return batch.size()
+
+
+var _side_bag: Array[int] = []
+
+## The next edge for a swarm or a row: all four sides in a shuffled order, then again, never the
+## same side twice in a row, so a Line comes at the Doodle from all around.
+func _next_side() -> int:
+	if _side_bag.is_empty():
+		_side_bag = [0, 1, 2, 3]
+		_side_bag.shuffle()
+		if _side_bag[0] == _wave_side:
+			_side_bag.reverse()
+	_wave_side = _side_bag.pop_front()
+	return _wave_side
 
 
 ## A point on edge `side` (0 top, 1 right, 2 bottom, 3 left), `t` (0..1) of the way along it.
@@ -461,6 +476,10 @@ func _edge_toward(from: Vector2, dir: Vector2) -> Vector2:
 func _spawn_at(type_id: String, pos: Vector2) -> void:
 	var r := play_rect.grow(-20.0)
 	pos = Vector2(clampf(pos.x, r.position.x, r.end.x), clampf(pos.y, r.position.y, r.end.y))
+	# On a wide screen a row or swarm from a far edge would take ages to arrive: pull it in.
+	var reach := float(Balance.section("waves").get("spawn_radius", 560.0)) * 1.15
+	if pos.distance_to(player.position) > reach:
+		pos = player.position + (pos - player.position).normalized() * reach
 	if pos.distance_to(player.position) < 200.0:
 		pos = player.position + (pos - player.position).normalized() * 200.0
 	_place_enemy(Enemy.new(), type_id, pos)
@@ -503,21 +522,20 @@ func _spawn_elite(type_id: String) -> void:
 		_spawn_at(id, pos + Vector2.from_angle(TAU * i / 4.0) * 55.0)
 
 
-## A random point just inside the page's edge.
+## Where the next Scribble walks in from. Spawns go round the Doodle like a clock hand (the golden
+## angle, plus a little jitter), so one after another they come from every side. They start at the
+## same distance all round (`waves.spawn_radius`), or at the page's edge if that's nearer, so the
+## ones from the far sides of a wide screen don't arrive long after the rest.
 func _edge_spawn_point() -> Vector2:
-	var r := play_rect.grow(-30.0)
-	var perimeter := 2.0 * (r.size.x + r.size.y)
-	var d := randf() * perimeter
-	var pos: Vector2
-	if d < r.size.x:
-		pos = Vector2(r.position.x + d, r.position.y)
-	elif d < r.size.x * 2.0:
-		pos = Vector2(r.position.x + d - r.size.x, r.end.y)
-	elif d < r.size.x * 2.0 + r.size.y:
-		pos = Vector2(r.position.x, r.position.y + d - r.size.x * 2.0)
-	else:
-		pos = Vector2(r.end.x, r.position.y + d - r.size.x * 2.0 - r.size.y)
-	return pos
+	_spawn_angle = fmod(_spawn_angle + 2.39996 + randf_range(-0.35, 0.35), TAU)
+	return _around_player(Vector2.from_angle(_spawn_angle))
+
+
+## A spawn point in direction `dir` from the Doodle: `spawn_radius` away, or the page's edge if nearer.
+func _around_player(dir: Vector2) -> Vector2:
+	var edge := _edge_toward(player.position, dir)
+	var reach := float(Balance.section("waves").get("spawn_radius", 560.0))
+	return player.position + dir * minf(player.position.distance_to(edge), reach)
 
 
 func _place_enemy(e: Enemy, type_id: String, pos: Vector2) -> void:
@@ -662,8 +680,9 @@ func separation(e: Enemy) -> Vector2:
 			continue
 		var d := e.position - o.position
 		var min_d := (e.hit_radius + o.hit_radius) * 1.1
-		var dist := d.length()
-		if dist < min_d and dist > 0.01:
+		var d2 := d.length_squared()
+		if d2 < min_d * min_d and d2 > 0.0001:
+			var dist := sqrt(d2)
 			push += d / dist * (min_d - dist) * 6.0
 	return push
 
@@ -783,6 +802,8 @@ func spawn_heal(pos: Vector2, amount: float) -> void:
 	Audio.play("blot")
 
 
+const MAX_STAINS := 50
+
 func spawn_splat(pos: Vector2, color: Color, size: float) -> void:
 	var fx := InkEffect.new()
 	fx.kind = InkEffect.Kind.SPLAT
@@ -791,6 +812,16 @@ func spawn_splat(pos: Vector2, color: Color, size: float) -> void:
 	fx.color = color
 	fx.size = size
 	_stains.add_child(fx)
+	# Keep the page from filling up with old stains in a big fight.
+	var splats := 0
+	var oldest: Node = null
+	for c in _stains.get_children():
+		if c is InkEffect and not c.is_queued_for_deletion():
+			splats += 1
+			if oldest == null:
+				oldest = c
+	if splats > MAX_STAINS and oldest != null:
+		oldest.queue_free()
 
 
 func spawn_damage_text(pos: Vector2, amount: float, color := Color(0, 0, 0, 0), crit := false) -> void:
@@ -822,19 +853,11 @@ func _crits_showing() -> int:
 	return n
 
 
-var _hitstop_cooldown := 0.0
-
-## A crit lands with a tiny freeze (hit-stop) and a sharp snap. Not in headless runs.
+## A crit lands with a sharp snap and a small kick of the page. (It used to freeze the game for a
+## moment, "hit-stop", but with lots of crits that made the whole fight stutter.)
 func _crit_feedback() -> void:
 	Audio.play("block", 0.15)
-	if DisplayServer.get_name() == "headless":
-		return
-	var now := Time.get_ticks_msec() / 1000.0
-	if now < _hitstop_cooldown:
-		return
-	_hitstop_cooldown = now + 0.25
-	Engine.time_scale = 0.05
-	get_tree().create_timer(0.045, true, false, true).timeout.connect(func() -> void: Engine.time_scale = 1.0)
+	shake(2.5)
 
 
 ## A word over a Scribble when a combo goes off ("MELT!", "SHATTER!").

@@ -17,6 +17,8 @@ var _seed := 0
 
 func _ready() -> void:
 	_seed = randi() % 100000
+	if kind == Kind.SPLAT:
+		scale = Vector2.ONE * 0.05
 
 
 func _process(delta: float) -> void:
@@ -24,9 +26,18 @@ func _process(delta: float) -> void:
 	if _life >= duration:
 		queue_free()
 		return
+	var t := _life / duration
+	# Stains and damage numbers are drawn once, then only moved, scaled and faded: redrawing
+	# a hundred of them every frame was a big part of the lag in busy fights.
+	if kind == Kind.SPLAT:
+		scale = Vector2.ONE * clampf(_life / 0.08, 0.05, 1.0)
+		modulate.a = 1.0 - t
+		return
 	if kind == Kind.TEXT:
 		position.y -= 45.0 * delta
-	elif kind == Kind.CRIT:
+		modulate.a = 1.0 - t * t
+		return
+	if kind == Kind.CRIT:
 		position.y -= 22.0 * delta
 	queue_redraw()
 
@@ -35,14 +46,13 @@ func _draw() -> void:
 	var t := _life / duration
 	match kind:
 		Kind.SPLAT:
-			# Pops in fast, then slowly fades: the page gets messier as you fight.
-			var pop := clampf(_life / 0.08, 0.0, 1.0)
-			var c := Color(color, 0.5 * (1.0 - t))
-			draw_circle(Vector2.ZERO, size * pop, c)
+			# Pops in fast (scale), then slowly fades (modulate): the page gets messier as you fight.
+			var c := Color(color, 0.5)
+			Ink.dot(self, Vector2.ZERO, size, c)
 			for i in 6:
 				var a := Ink.rand01(_seed, i) * TAU
-				var d := size * (1.1 + Ink.rand01(_seed, i + 10) * 1.2) * pop
-				draw_circle(Vector2.from_angle(a) * d, size * (0.15 + Ink.rand01(_seed, i + 20) * 0.3), c)
+				var d := size * (1.1 + Ink.rand01(_seed, i + 10) * 1.2)
+				Ink.dot(self, Vector2.from_angle(a) * d, size * (0.15 + Ink.rand01(_seed, i + 20) * 0.3), c)
 		Kind.SLASH:
 			# A highlighter wedge sweeping across the swing, edged with an ink arc.
 			var base := direction.angle()
@@ -55,7 +65,7 @@ func _draw() -> void:
 				wedge.append(Vector2.from_angle(a) * size)
 				arc.append(Vector2.from_angle(a) * size)
 			if sweep > 0.05:
-				draw_colored_polygon(wedge, Color(color, 0.22 * fade))
+				Ink.fill(self, wedge, Color(color, 0.22 * fade))
 				Ink.glow(self, arc, color, 4.0, 1.4 * fade)
 				Ink.stroke(self, arc, Color(Ink.PLAYER, 0.9 * fade), 2.4, _seed, 1.5)
 				var inner := PackedVector2Array()
@@ -84,7 +94,7 @@ func _draw() -> void:
 				var r := br * (1.0 if i % 2 == 0 else 0.55) * (0.9 + 0.2 * Ink.rand01(_seed, 10 + i))
 				burst.append(Vector2.from_angle(a) * r + Vector2(0, -size * 0.3))
 			draw_colored_polygon(burst, Color("ffd23f", 0.9 * fade))
-			draw_polyline(burst + PackedVector2Array([burst[0]]), Color(Ink.PLAYER, 0.8 * fade), 2.0, true)
+			Ink.line(self, burst + PackedVector2Array([burst[0]]), Color(Ink.PLAYER, 0.8 * fade), 2.0)
 			var w := Ink.FONT.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, int(size)).x
 			var at := Vector2(-w * 0.5, size * 0.05)
 			draw_string_outline(Ink.FONT, at, label, HORIZONTAL_ALIGNMENT_LEFT, -1, int(size), 7, Color("fff3c4", fade))
@@ -94,7 +104,7 @@ func _draw() -> void:
 				draw_line(at + Vector2(0, 7), at + Vector2(w * under, 9), Color(color, 0.9 * fade), 3.0, true)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		Kind.TEXT:
-			Ink.text(self, Vector2.ZERO, label, int(size) if size > 12.0 else 26, Color(color, 1.0 - t * t))
+			Ink.text(self, Vector2.ZERO, label, int(size) if size > 12.0 else 26, color)
 		Kind.BEAM:
 			# A highlighter stripe out along `direction`, thinning as it fades.
 			var pts := PackedVector2Array([Vector2.ZERO, direction])
@@ -104,7 +114,7 @@ func _draw() -> void:
 		Kind.PULSE:
 			# A ring that swells out to the aura's edge.
 			var r := size * (0.3 + 0.7 * (1.0 - pow(1.0 - t, 2.0)))
-			draw_circle(Vector2.ZERO, r, Color(color, 0.12 * (1.0 - t)))
+			Ink.disc(self, Vector2.ZERO, r, Color(color, 0.12 * (1.0 - t)))
 			Ink.circle(self, Vector2.ZERO, r, Color(color.darkened(0.2), 0.8 * (1.0 - t)), 3.0, Ink.boil_seed(_seed), 3.0)
 		Kind.ZAP:
 			# A highlighter zig-zag from here to `direction` (the other end, relative).
@@ -115,4 +125,4 @@ func _draw() -> void:
 				var off := 0.0 if j == 0 or j == n else (Ink.rand_signed(_seed, j) * 12.0)
 				pts.append(direction * (float(j) / n) + side * off)
 			Ink.glow(self, pts, color, 3.0, 1.2 * (1.0 - t))
-			draw_polyline(pts, Color(color.darkened(0.3), 1.0 - t), 2.2, true)
+			Ink.line(self, pts, Color(color.darkened(0.3), 1.0 - t), 2.2)

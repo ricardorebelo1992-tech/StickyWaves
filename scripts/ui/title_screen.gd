@@ -158,7 +158,7 @@ func _draw() -> void:
 	# Title with a highlighter swipe.
 	var top := size.y * 0.2
 	var swipe := PackedVector2Array([Vector2(size.x * 0.18, top + 18), Vector2(size.x * 0.82, top + 12)])
-	draw_polyline(swipe, Ink.HIGHLIGHT, 22.0)
+	Ink.line(self, swipe, Ink.HIGHLIGHT, 22.0)
 	Ink.text(self, Vector2(size.x * 0.5, top), "The Last Doodle", 72, Ink.PLAYER)
 
 	# The Doodle's weapons circling it, like in a fight.
@@ -187,7 +187,7 @@ func _draw_star(c: Vector2, r: float, col: Color) -> void:
 	for k in 11:
 		var rr := r if k % 2 == 0 else r * 0.45
 		pts.append(c + Vector2.from_angle(-PI * 0.5 + TAU * k / 10.0) * rr)
-	draw_polyline(pts, col, 2.0, true)
+	Ink.line(self, pts, col, 2.0)
 
 
 ## The Play button: a big yellow sticky note, gently bobbing, with a pencil-drawn arrow.

@@ -236,7 +236,7 @@ func _world_tests() -> void:
 	for i in 6:
 		bf._spawn_queue.append("basic")
 	bf.wave_pattern = "swarm"
-	bf._wave_side = 3
+	bf._side_bag = [3] as Array[int]
 	bf._spawn_burst()
 	var xs: Array = bf.enemies.map(func(x: Node2D) -> float: return x.position.x)
 	_check(xs.max() - xs.min() < 160.0 and xs.max() < bf.play_rect.position.x + 200.0, "a swarm comes bunched up from one side")

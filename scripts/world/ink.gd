@@ -101,7 +101,7 @@ static func stroke(ci: CanvasItem, points: PackedVector2Array, color: Color, wid
 		return
 	var pts := trim(wobble_path(points, seed_value, wobble), reveal)
 	if pts.size() >= 2:
-		ci.draw_polyline(pts, color, width, true)
+		line(ci, pts, color, width)
 
 
 static func circle_points(center: Vector2, radius: float, seed_value: int, wobble: float, segments := 14) -> PackedVector2Array:
@@ -123,7 +123,7 @@ static func circle(ci: CanvasItem, center: Vector2, radius: float, color: Color,
 		return
 	var pts := trim(circle_points(center, radius, seed_value, wobble), reveal)
 	if pts.size() >= 2:
-		ci.draw_polyline(pts, color, width, true)
+		line(ci, pts, color, width)
 
 
 ## Fills a circle with a messy zig-zag scribble.
@@ -135,7 +135,7 @@ static func scribble_fill(ci: CanvasItem, center: Vector2, radius: float, color:
 		var half := sqrt(maxf(0.0, radius * radius - y * y)) * 0.85
 		var side := -1.0 if k % 2 == 0 else 1.0
 		pts.append(center + Vector2(side * half + rand_signed(seed_value, k) * 1.5, y + rand_signed(seed_value, k + 20) * 1.5))
-	ci.draw_polyline(pts, color, width, true)
+	line(ci, pts, color, width)
 
 
 ## Highlighter-style glow: wide translucent strokes behind a shape.
@@ -195,3 +195,74 @@ static func soft_brush() -> Texture2D:
 static func text(ci: CanvasItem, pos: Vector2, value: String, size: int, color: Color) -> void:
 	var w := FONT.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	ci.draw_string(FONT, pos - Vector2(w * 0.5, 0), value, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+
+
+## The drawing primitives every doodle is made of. Godot sends each draw_polyline or draw_circle
+## to the GPU on its own (an antialiased polyline is even 3 calls), and a busy page has hundreds
+## of them: that is what made phones and browsers stutter. Lines drawn segment by segment and
+## circles built from 4-point pieces are merged into one call, however many there are.
+static func line(ci: CanvasItem, points: PackedVector2Array, color: Color, width := 1.0) -> void:
+	var n := points.size()
+	if n < 2:
+		return
+	for i in n - 1:
+		ci.draw_line(points[i], points[i + 1], color, width, true)
+	# Thick opaque lines get round joints so the corners don't show notches.
+	if width >= 3.0 and color.a >= 0.99:
+		for i in range(1, n - 1):
+			disc(ci, points[i], width * 0.5, color)
+
+
+## A filled circle that batches with lines (unlike draw_circle).
+static func disc(ci: CanvasItem, center: Vector2, radius: float, color: Color) -> void:
+	if radius <= 0.0 or color.a <= 0.0:
+		return
+	var n := clampi(int(radius * 0.35) * 2, 8, 72)
+	var cols := PackedColorArray([color])
+	var step := TAU / n
+	var prev := center + Vector2(radius, 0.0)
+	for q in n / 2:
+		var a := step * (2 * q)
+		var p1 := center + Vector2.from_angle(a + step) * radius
+		var p2 := center + Vector2.from_angle(a + step * 2.0) * radius
+		ci.draw_primitive(PackedVector2Array([center, prev, p1, p2]), cols, PackedVector2Array())
+		prev = p2
+
+
+## An arc (like draw_arc) that batches with lines.
+static func arc(ci: CanvasItem, center: Vector2, radius: float, from: float, to: float, segments: int,
+		color: Color, width := 1.0, _antialiased := true) -> void:
+	var pts := PackedVector2Array()
+	for i in segments + 1:
+		pts.append(center + Vector2.from_angle(lerpf(from, to, float(i) / segments)) * radius)
+	line(ci, pts, color, width)
+
+
+static var _dot_tex: Texture2D
+
+## A filled circle drawn from a texture: one quad, and dots next to each other batch together.
+## Best for things made only of dots (ink stains); next to lines, `disc` batches better.
+static func dot(ci: CanvasItem, center: Vector2, radius: float, color: Color) -> void:
+	if _dot_tex == null:
+		var n := 64
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n:
+				var d := Vector2(x + 0.5 - n * 0.5, y + 0.5 - n * 0.5).length()
+				img.set_pixel(x, y, Color(1, 1, 1, clampf(n * 0.5 - d, 0.0, 1.0)))
+		_dot_tex = ImageTexture.create_from_image(img)
+	ci.draw_texture_rect(_dot_tex, Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0), false, color)
+
+
+## A filled convex shape (like draw_colored_polygon) that batches with lines: a fan from the
+## first point. Only for convex shapes, or fans from a center point like a sword's sweep.
+static func fill(ci: CanvasItem, points: PackedVector2Array, color: Color) -> void:
+	var n := points.size()
+	if n < 3 or color.a <= 0.0:
+		return
+	var cols := PackedColorArray([color])
+	var i := 1
+	while i < n - 1:
+		var last := points[i + 2] if i + 2 < n else points[i + 1]
+		ci.draw_primitive(PackedVector2Array([points[0], points[i], points[i + 1], last]), cols, PackedVector2Array())
+		i += 2

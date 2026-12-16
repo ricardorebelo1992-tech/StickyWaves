@@ -85,7 +85,7 @@ static func draw_head(ci: CanvasItem, center: Vector2, head_r: float, strokes: A
 		var w := maxf(1.0, float(st.get("w", 0.3)) * head_r)
 		var flat: Array = st.get("p", [])
 		if flat.size() == 2:
-			ci.draw_circle(center + Vector2(flat[0], flat[1]) * span, w * 0.5, col)
+			Ink.disc(ci, center + Vector2(flat[0], flat[1]) * span, w * 0.5, col)
 			continue
 		var pts := PackedVector2Array()
 		for i in range(0, flat.size() - 1, 2):
@@ -117,7 +117,7 @@ static func draw_part(ci: CanvasItem, path: PackedVector2Array, part: String, st
 		for i in range(0, flat.size() - 1, 2):
 			pts.append(_on_bone(path, cum, total, across, float(flat[i]), float(flat[i + 1])))
 		if pts.size() == 1:
-			ci.draw_circle(pts[0], w * 0.5, col)
+			Ink.disc(ci, pts[0], w * 0.5, col)
 		else:
 			Ink.stroke(ci, pts, col, w, seed_value + k * 3, wobble, part_shown)
 
@@ -155,7 +155,7 @@ static func draw_free(ci: CanvasItem, feet: Vector2, height: float, strokes: Arr
 		for i in range(0, flat.size() - 1, 2):
 			pts.append(center + Vector2(float(flat[i]), float(flat[i + 1])) * half)
 		if pts.size() == 1:
-			ci.draw_circle(pts[0], w * 0.5, col)
+			Ink.disc(ci, pts[0], w * 0.5, col)
 		else:
 			Ink.stroke(ci, pts, col, w, seed_value + k * 3, wobble, part_shown)
 

@@ -184,7 +184,7 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 			Ink.stroke(ci, PackedVector2Array([Vector2(x, 0), Vector2(x + 4, -6)]), Color(ink, 0.6), 1.2, s + 20 + k, 0.3)
 		var bead := charge * (1.0 - anim)
 		if bead > 0.1:
-			ci.draw_circle(Vector2(24, 0), 1.5 + 3.0 * bead, Color(ink, 0.9))
+			Ink.disc(ci, Vector2(24, 0), 1.5 + 3.0 * bead, Color(ink, 0.9))
 	if type_id == "staff":
 		# The staff head is a ring; while it charges an ink ball gathers in its middle,
 		# fed by little streaks spiralling in. It leaves as the shot (anim = just fired).
@@ -200,31 +200,31 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 				var r0 := ring_r * (1.0 - 0.6 * ready)
 				var streak := PackedVector2Array([head + Vector2.from_angle(a0) * r0,
 					head + Vector2.from_angle(a0 + 0.9) * r0 * 0.55])
-				ci.draw_polyline(streak, Color(ink, 0.55 * ready), 1.4, true)
+				Ink.line(ci, streak, Color(ink, 0.55 * ready), 1.4)
 			var ball_r := 1.5 + 5.0 * ready
-			ci.draw_circle(head, ball_r, Color(glow_color.lerp(ink, 0.55), 0.95))
+			Ink.disc(ci, head, ball_r, Color(glow_color.lerp(ink, 0.55), 0.95))
 			Ink.circle(ci, head, ball_r, ink, 1.4, s + 9, 0.5)
 	# Little fills that make the new drawings read at a glance.
 	match type_id:
 		"laser":
-			ci.draw_circle(Vector2(17, 0), 2.5 + 1.5 * charge, Color("e83a3a"))
+			Ink.disc(ci, Vector2(17, 0), 2.5 + 1.5 * charge, Color("e83a3a"))
 		"magnifier":
-			ci.draw_circle(Vector2(12, 0), 10.0, Color(glow_color.lightened(0.6), 0.35))
+			Ink.disc(ci, Vector2(12, 0), 10.0, Color(glow_color.lightened(0.6), 0.35))
 			Ink.circle(ci, Vector2(12, 0), 10.0, ink, 2.4, s + 3, 0.6)
 		"icepack":
-			ci.draw_colored_polygon(PackedVector2Array([Vector2(-12, -9), Vector2(12, -10), Vector2(13, 9), Vector2(-11, 10)]), Color("cfe8ff", 0.8))
+			Ink.fill(ci, PackedVector2Array([Vector2(-12, -9), Vector2(12, -10), Vector2(13, 9), Vector2(-11, 10)]), Color("cfe8ff", 0.8))
 		"eraser":
-			ci.draw_colored_polygon(PackedVector2Array([Vector2(-14, -7), Vector2(-2, -7), Vector2(-2, 7), Vector2(-14, 7)]), Color("f4a6b8"))
-			ci.draw_colored_polygon(PackedVector2Array([Vector2(-2, -7), Vector2(14, -7), Vector2(14, 7), Vector2(-2, 7)]), Color("6d9fe0", 0.8))
+			Ink.fill(ci, PackedVector2Array([Vector2(-14, -7), Vector2(-2, -7), Vector2(-2, 7), Vector2(-14, 7)]), Color("f4a6b8"))
+			Ink.fill(ci, PackedVector2Array([Vector2(-2, -7), Vector2(14, -7), Vector2(14, 7), Vector2(-2, 7)]), Color("6d9fe0", 0.8))
 		"highlighter":
-			ci.draw_colored_polygon(PackedVector2Array([Vector2(10, -5), Vector2(20, -2), Vector2(18, 3), Vector2(10, 5)]), Color(ink, 0.7))
+			Ink.fill(ci, PackedVector2Array([Vector2(10, -5), Vector2(20, -2), Vector2(18, 3), Vector2(10, 5)]), Color(ink, 0.7))
 		"mousetrap":
-			ci.draw_colored_polygon(PackedVector2Array([Vector2(-14, -8), Vector2(14, -8), Vector2(14, 8), Vector2(-14, 8)]), Color("d9b380", 0.7))
-			ci.draw_colored_polygon(PackedVector2Array([Vector2(4, -3), Vector2(10, 0), Vector2(4, 3)]), Color("f5d142"))
+			Ink.fill(ci, PackedVector2Array([Vector2(-14, -8), Vector2(14, -8), Vector2(14, 8), Vector2(-14, 8)]), Color("d9b380", 0.7))
+			Ink.fill(ci, PackedVector2Array([Vector2(4, -3), Vector2(10, 0), Vector2(4, 3)]), Color("f5d142"))
 		"glue":
-			ci.draw_colored_polygon(PackedVector2Array([Vector2(-14, -7), Vector2(6, -7), Vector2(10, -3), Vector2(10, 3), Vector2(6, 7), Vector2(-14, 7)]), Color("f8f8f0", 0.9))
+			Ink.fill(ci, PackedVector2Array([Vector2(-14, -7), Vector2(6, -7), Vector2(10, -3), Vector2(10, 3), Vector2(6, 7), Vector2(-14, 7)]), Color("f8f8f0", 0.9))
 		"crayon":
-			ci.draw_colored_polygon(PackedVector2Array([Vector2(-20, -4), Vector2(10, -4), Vector2(18, 0), Vector2(10, 4), Vector2(-20, 4)]), Color(ink, 0.45))
+			Ink.fill(ci, PackedVector2Array([Vector2(-20, -4), Vector2(10, -4), Vector2(18, 0), Vector2(10, 4), Vector2(-20, 4)]), Color(ink, 0.45))
 		"shuriken", "plane":
 			pass
 	for k in shapes.size():

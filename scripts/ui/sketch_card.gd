@@ -51,5 +51,5 @@ func _draw() -> void:
 	for i in max_rank:
 		var c := Vector2(22 + i * step, size.y - 20)
 		if i < rank:
-			draw_circle(c, r - 0.5, Color(Ink.PLAYER, 0.85))
+			Ink.disc(self, c, r - 0.5, Color(Ink.PLAYER, 0.85))
 		Ink.circle(self, c, r, Ink.PLAYER, 2.0, _seed + i, 1.0)

@@ -191,7 +191,7 @@ func _draw() -> void:
 			Ink.stroke(self, PackedVector2Array([Vector2(-14, -10), Vector2(-2, -5), Vector2(12, -7)]), ink, 2.2, s + 1, 0.5)
 			Ink.circle(self, Vector2(17, -17), 7.0, ink, 2.4, s + 2, 0.6)
 			Ink.stroke(self, PackedVector2Array([Vector2(12, -21), Vector2(13, -29), Vector2(17, -23), Vector2(22, -29), Vector2(22, -20)]), ink, 2.0, s + 3, 0.4)
-			draw_circle(Vector2(19, -18), 1.4, ink)
+			Ink.disc(self, Vector2(19, -18), 1.4, ink)
 			var step := sin(_time * 14.0) * 4.0 if moving else 0.0
 			for x in [-11.0, -6.0, 7.0, 11.0]:
 				var swing: float = step if int(x) % 2 == 0 else -step
@@ -203,8 +203,8 @@ func _draw() -> void:
 			var y := sin(_time * 3.0) * 3.0 if not portrait else 0.0
 			draw_set_transform(Vector2(0, -20 + y), ang, Vector2.ONE)
 			# A folded paper plane: two wings and a centre crease.
-			draw_colored_polygon(PackedVector2Array([Vector2(16, 0), Vector2(-14, -11), Vector2(-9, 0)]), Color(1, 1, 1, 0.9))
-			draw_colored_polygon(PackedVector2Array([Vector2(16, 0), Vector2(-14, 9), Vector2(-9, 0)]), Color(0.92, 0.92, 0.92, 0.9))
+			Ink.fill(self, PackedVector2Array([Vector2(16, 0), Vector2(-14, -11), Vector2(-9, 0)]), Color(1, 1, 1, 0.9))
+			Ink.fill(self, PackedVector2Array([Vector2(16, 0), Vector2(-14, 9), Vector2(-9, 0)]), Color(0.92, 0.92, 0.92, 0.9))
 			Ink.stroke(self, PackedVector2Array([Vector2(16, 0), Vector2(-14, -11), Vector2(-9, 0), Vector2(-14, 9), Vector2(16, 0)]), ink, 2.0, s, 0.4)
 			Ink.stroke(self, PackedVector2Array([Vector2(16, 0), Vector2(-9, 0)]), ink, 1.4, s + 1, 0.3)
 			if _state == "dive":
@@ -215,15 +215,15 @@ func _draw() -> void:
 			draw_set_transform(Vector2.ZERO, sin(_time * 2.0) * 0.05, Vector2(squash, 2.0 - squash))
 			# A little ink bottle with a face; ink sloshes out when it heals.
 			var bottle := PackedVector2Array([Vector2(-11, 0), Vector2(-12, -16), Vector2(-6, -20), Vector2(-6, -26), Vector2(6, -26), Vector2(6, -20), Vector2(12, -16), Vector2(11, 0), Vector2(-11, 0)])
-			draw_colored_polygon(PackedVector2Array([Vector2(-10, -1), Vector2(-11, -11), Vector2(11, -11), Vector2(10, -1)]), Color("#2a3a8c"))
+			Ink.fill(self, PackedVector2Array([Vector2(-10, -1), Vector2(-11, -11), Vector2(11, -11), Vector2(10, -1)]), Color("#2a3a8c"))
 			Ink.stroke(self, bottle, ink, 2.4, s, 0.5)
-			draw_circle(Vector2(-4, -6), 1.6, Color.WHITE)
-			draw_circle(Vector2(4, -6), 1.6, Color.WHITE)
+			Ink.disc(self, Vector2(-4, -6), 1.6, Color.WHITE)
+			Ink.disc(self, Vector2(4, -6), 1.6, Color.WHITE)
 			Ink.stroke(self, PackedVector2Array([Vector2(-3, -3), Vector2(0, -1.5), Vector2(3, -3)]), Color.WHITE, 1.2, s + 1, 0.2)
 			if _bounce > 0.2:
 				for k in 3:
 					var d := Vector2.from_angle(-PI * 0.5 + (k - 1) * 0.5)
-					draw_circle(Vector2(0, -28) + d * 14.0 * (1.2 - _bounce), 3.0 * _bounce, Color("#2a3a8c"))
+					Ink.disc(self, Vector2(0, -28) + d * 14.0 * (1.2 - _bounce), 3.0 * _bounce, Color("#2a3a8c"))
 		"bookworm":
 			# A wiggly green worm with round glasses; it opens wide when it bites.
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2(_facing * 1.5, 1.5))
@@ -232,10 +232,10 @@ func _draw() -> void:
 				var x := -18.0 + k * 5.0
 				pts.append(Vector2(x, -5.0 + sin(_time * 6.0 + k * 0.9) * (3.0 if moving or portrait else 1.5)))
 			for k in pts.size():
-				draw_circle(pts[k], 5.5, Color("#9bd37a"))
+				Ink.disc(self, pts[k], 5.5, Color("#9bd37a"))
 			Ink.stroke(self, pts, ink, 1.6, s, 0.3)
 			var head := pts[pts.size() - 1] + Vector2(5, -3)
-			draw_circle(head, 7.0, Color("#9bd37a"))
+			Ink.disc(self, head, 7.0, Color("#9bd37a"))
 			Ink.circle(self, head, 7.0, ink, 2.0, s + 1, 0.4)
 			Ink.circle(self, head + Vector2(2, -2), 2.6, ink, 1.2, s + 2, 0.2)
 			Ink.circle(self, head + Vector2(-3, -2), 2.6, ink, 1.2, s + 3, 0.2)
@@ -245,10 +245,10 @@ func _draw() -> void:
 			var flap := sin(_time * (14.0 if moving else 5.0))
 			draw_set_transform(Vector2(0, -14), 0.0, Vector2(_facing * 1.6, 1.6))
 			# A round yellow sticky-note bird with a beak and flapping wings.
-			draw_circle(Vector2.ZERO, 9.0, Color("#ffe066"))
+			Ink.disc(self, Vector2.ZERO, 9.0, Color("#ffe066"))
 			Ink.circle(self, Vector2.ZERO, 9.0, ink, 2.0, s, 0.5)
-			draw_colored_polygon(PackedVector2Array([Vector2(8, -2), Vector2(15, 0), Vector2(8, 3)]), Color("#f08a24"))
-			draw_circle(Vector2(4, -3), 1.5, ink)
+			Ink.fill(self, PackedVector2Array([Vector2(8, -2), Vector2(15, 0), Vector2(8, 3)]), Color("#f08a24"))
+			Ink.disc(self, Vector2(4, -3), 1.5, ink)
 			Ink.stroke(self, PackedVector2Array([Vector2(-3, -2), Vector2(-12, -6 - flap * 8.0), Vector2(-6, 2)]), ink, 2.0, s + 1, 0.4)
 			Ink.stroke(self, PackedVector2Array([Vector2(-8, 4), Vector2(-14, 7), Vector2(-9, 8)]), ink, 1.6, s + 2, 0.3)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

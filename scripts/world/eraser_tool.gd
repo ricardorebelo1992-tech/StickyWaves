@@ -63,7 +63,7 @@ func _draw() -> void:
 	for p in _puffs:
 		var k: float = clampf(p["age"] / 0.8, 0.0, 1.0)
 		if k > 0.0:
-			draw_circle(p["pos"] - position + Vector2(0, -k * 20.0), p["size"] * (0.6 + k), Color(0.75, 0.7, 0.72, 0.35 * (1.0 - k)))
+			Ink.disc(self, p["pos"] - position + Vector2(0, -k * 20.0), p["size"] * (0.6 + k), Color(0.75, 0.7, 0.72, 0.35 * (1.0 - k)))
 	for c in _crumbs:
 		var p: Vector2 = c["pos"] - position
 		var a: float = (1.0 - smoothstep(0.6, 1.0, c["age"] / CRUMB_LIFE)) * 0.9

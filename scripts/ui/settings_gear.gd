@@ -29,5 +29,5 @@ func _gui_input(event: InputEvent) -> void:
 func _draw() -> void:
 	var c := Vector2(36, 40)
 	if active:
-		draw_circle(c, 30.0, Ink.HIGHLIGHT)
+		Ink.disc(self, c, 30.0, Ink.HIGHLIGHT)
 	StickyTab.draw_icon(self, "gear", c, 32.0, Ink.PLAYER)

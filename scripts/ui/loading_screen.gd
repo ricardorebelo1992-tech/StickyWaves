@@ -145,6 +145,6 @@ func _draw() -> void:
 	Ink.text(self, Vector2(size.x * 0.5, top + 76), "The Last Doodle", 68, Ink.PLAYER)
 	# A highlighter swipe under the title.
 	var swipe := PackedVector2Array([Vector2(size.x * 0.2, top + 92), Vector2(size.x * 0.8, top + 88)])
-	draw_polyline(swipe, Ink.HIGHLIGHT, 16.0)
+	Ink.line(self, swipe, Ink.HIGHLIGHT, 16.0)
 	var dots := ".".repeat(1 + int(_time * 3.0) % 3)
 	Ink.text(self, Vector2(size.x * 0.5, size.y * 0.82), "sharpening pencils" + dots, 30, Color(Ink.PLAYER, 0.6))

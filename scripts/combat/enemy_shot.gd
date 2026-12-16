@@ -46,6 +46,6 @@ func _draw() -> void:
 		return
 	var back := -velocity.normalized()
 	for i in 3:
-		draw_circle(back * (7.0 + i * 6.0), 3.0 - i * 0.8, Color(color, 0.55 - i * 0.15))
-	draw_circle(Vector2.ZERO, 7.0, color)
+		Ink.disc(self, back * (7.0 + i * 6.0), 3.0 - i * 0.8, Color(color, 0.55 - i * 0.15))
+	Ink.disc(self, Vector2.ZERO, 7.0, color)
 	Ink.circle(self, Vector2.ZERO, 7.5, color.darkened(0.4), 2.0, Ink.boil_seed(_seed), 1.5)

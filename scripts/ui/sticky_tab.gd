@@ -66,7 +66,7 @@ func _draw() -> void:
 	draw_icon(self, icon, Vector2(0, -20), 26.0, Ink.DARK_INK)
 	Ink.text(self, Vector2(0, 44), label, 21 if label.length() <= 10 else 19, Ink.DARK_INK)
 	if badge:
-		draw_circle(Vector2(r.end.x - 12, r.position.y + 12), 13, Ink.HIT)
+		Ink.disc(self, Vector2(r.end.x - 12, r.position.y + 12), 13, Ink.HIT)
 		Ink.text(self, Vector2(r.end.x - 12, r.position.y + 20), "!", 22, Color.WHITE)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
@@ -113,8 +113,8 @@ static func draw_icon(ci: CanvasItem, kind: String, c: Vector2, s: float, col: C
 			Ink.circle(ci, c + Vector2(0, 0.15) * s, 0.55 * s, col, w, seed_v, 0.8)
 			Ink.stroke(ci, PackedVector2Array([c + Vector2(-0.5, -0.15) * s, c + Vector2(-0.45, -0.8) * s, c + Vector2(-0.1, -0.38) * s]), col, w, seed_v + 1, 0.4)
 			Ink.stroke(ci, PackedVector2Array([c + Vector2(0.5, -0.15) * s, c + Vector2(0.45, -0.8) * s, c + Vector2(0.1, -0.38) * s]), col, w, seed_v + 2, 0.4)
-			ci.draw_circle(c + Vector2(-0.2, 0.05) * s, 2.5, col)
-			ci.draw_circle(c + Vector2(0.2, 0.05) * s, 2.5, col)
+			Ink.disc(ci, c + Vector2(-0.2, 0.05) * s, 2.5, col)
+			Ink.disc(ci, c + Vector2(0.2, 0.05) * s, 2.5, col)
 		"lens":
 			Ink.circle(ci, c + Vector2(-0.15, -0.15) * s, 0.45 * s, col, w, seed_v, 0.6)
 			Ink.stroke(ci, PackedVector2Array([c + Vector2(0.18, 0.18) * s, c + Vector2(0.7, 0.7) * s]), col, w + 2.0, seed_v + 1, 0.4)

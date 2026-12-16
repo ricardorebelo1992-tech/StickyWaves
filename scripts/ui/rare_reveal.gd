@@ -106,7 +106,7 @@ func _draw() -> void:
 		var dist := 90.0 + 150.0 * burst + k * 6.0
 		var r := (14.0 - k * 0.6) * (1.0 - clampf((_t - 1.6) / 1.2, 0.0, 1.0))
 		if r > 0.5:
-			draw_circle(center + Vector2.from_angle(ang) * dist, r, Color(col, 0.85 * a))
+			Ink.disc(self, center + Vector2.from_angle(ang) * dist, r, Color(col, 0.85 * a))
 	# A soft halo, then the weapon itself dropping in with a little overshoot.
 	Ink.glow_dot(self, center, 120.0, col, 1.4 * a)
 	var pop := clampf((_t - 0.1) / 0.35, 0.0, 1.0)

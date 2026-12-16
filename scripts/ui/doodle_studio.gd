@@ -477,7 +477,7 @@ class StudioCanvas extends Control:
 			var head_r := side * 0.5 / DoodleSkin.SPAN
 			for k in 24:
 				if k % 2 == 0:
-					draw_arc(c, head_r, TAU * k / 24.0, TAU * (k + 1) / 24.0, 4, Color(Ink.PLAYER, 0.3), 2.0, true)
+					Ink.arc(self, c, head_r, TAU * k / 24.0, TAU * (k + 1) / 24.0, 4, Color(Ink.PLAYER, 0.3), 2.0)
 			draw_line(c + Vector2(0, head_r), Vector2(c.x, box.end.y), guide, 3.0)
 			DoodleSkin.draw_head(self, c, head_r, studio.strokes(), Ink.PLAYER, 0.0, 77, 1.0, 0.0)
 		elif part == "free":
@@ -486,7 +486,7 @@ class StudioCanvas extends Control:
 			var feet := Vector2(c.x, box.end.y)
 			var hip := feet + Vector2(0, -0.46 * h)
 			var neck := hip + Vector2(0, -0.33 * h)
-			draw_arc(neck + Vector2(0, -0.115 * h), 0.1 * h, 0.0, TAU, 24, guide, 3.0, true)
+			Ink.arc(self, neck + Vector2(0, -0.115 * h), 0.1 * h, 0.0, TAU, 24, guide, 3.0)
 			draw_line(neck, hip, guide, 3.0)
 			for sgn in [-1.0, 1.0]:
 				draw_line(hip, feet + Vector2(sgn * 0.1 * h, 0), guide, 3.0)
@@ -501,7 +501,7 @@ class StudioCanvas extends Control:
 			if studio.keeps_line():
 				draw_line(top, bottom, guide, 5.0)
 			if part != "torso":
-				draw_circle(top.lerp(bottom, 0.5), 7.0, guide)
+				Ink.disc(self, top.lerp(bottom, 0.5), 7.0, guide)
 			var ends: Array = {"torso": ["neck", "hips"], "arm": ["shoulder", "hand"], "leg": ["hip", "foot"]}[part]
 			Ink.text(self, top + Vector2(0, 26), String(ends[0]), 22, Color(Ink.PLAYER, 0.45))
 			Ink.text(self, bottom + Vector2(0, -10), String(ends[1]), 22, Color(Ink.PLAYER, 0.45))
@@ -534,6 +534,6 @@ class Swatch extends Control:
 		var c := size * 0.5
 		var col := Ink.PLAYER if hex == "" or hex == "ink" else Color(hex)
 		if studio and studio.selected(group, hex):
-			draw_circle(c, 25.0, Ink.HIGHLIGHT)
-		draw_circle(c, 18.0, col)
-		draw_arc(c, 18.0, 0.0, TAU, 24, Ink.PLAYER, 2.0, true)
+			Ink.disc(self, c, 25.0, Ink.HIGHLIGHT)
+		Ink.disc(self, c, 18.0, col)
+		Ink.arc(self, c, 18.0, 0.0, TAU, 24, Ink.PLAYER, 2.0)

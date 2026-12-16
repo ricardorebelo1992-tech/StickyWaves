@@ -61,7 +61,7 @@ func _draw() -> void:
 		var fold := PackedVector2Array([Vector2(edge, 0), Vector2(edge - curl, h * 0.08),
 			Vector2(edge - curl, h * 0.92), Vector2(edge, h)])
 		draw_colored_polygon(fold, Color("fffdf6"))
-		draw_polyline(fold, Color(Ink.PLAYER, 0.35), 2.0, true)
+		Ink.line(self, fold, Color(Ink.PLAYER, 0.35), 2.0)
 	if _t > 0.35 and _t < 0.85:
 		var a := 1.0 - absf(_t - 0.6) / 0.25
 		Ink.text(self, Vector2(w * 0.5, h * 0.45), "Page %d" % Sketchbook.pages, 72, Color(Ink.PLAYER, clampf(a, 0.0, 1.0)))
