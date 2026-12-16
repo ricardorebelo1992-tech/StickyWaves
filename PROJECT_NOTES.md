@@ -459,6 +459,11 @@ design them in `The_Last_Doodle_GDD.md` before building.
   `items`: fields title, notes, category, status doing/todo/later/done, priority, where lower = first).
   When a task is finished, set its status to done there too.
 
+- **Skins, gear and names (Ricardo, Dec 16):** a premium **Doodle Studio** where players draw their
+  own Doodle (strokes per body part, so it animates; private to the player; cosmetic only).
+  **Gear** (helmet, armour, boots, charm) gives stats but is **not drawn** on the Doodle, so skins
+  stay clean. Guest by default; linking an account lets you pick a **Doodle name** (first free,
+  renames paid). Money rule: real-money prices, no premium currency, never sell gems.
 - **Big vision (Ricardo, Dec 16): `docs/big_vision_todo.md`.** Books and Pages with a map
   (every 10 Pages a new Book), many more themed worlds (incl. a digital retro-desktop world with
   a cursor instead of a pen), guns, missiles, bombs, flamethrowers and lightning with cool skills, a gem
