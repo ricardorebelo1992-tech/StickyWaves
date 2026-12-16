@@ -44,6 +44,10 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   (the Doodle sword-fights a red Scribble); tapping the open tab goes back to the Page; the
   game is called **The Last Doodle** everywhere (package `com.ricardo.thelastdoodle`).
   Debug: set `Enemy.show_hitboxes = true` to draw hit areas.
+- **Boss balance fix (session 2):** the sim's damage-by-type showed Blotters doing 50–70% of all
+  damage from Line 8, not the Eraser. Blotter damage 5 → 3.5, throw every 2.8 s (was 2.2), keep
+  range 220 (was 260). 15-min sims: all 4 active runs beat the first boss (3 at ~9 min, 1 at
+  13 min); idle still walls at Line 6–7. All tests pass again.
 - **Tests:** `tests/smoke_test.gd`, `tests/economy_test.gd`, `tests/progression_test.gd`, all headless.
 
 ## Early-game balance (first pass done)
@@ -95,20 +99,29 @@ For the Google Play Store (not set up yet):
   (Project > Install Android Build Template first).
 - Play currently requires a recent target SDK; check the requirement when publishing.
 
-## Next session: start here
+## Expanded scope (agreed)
 
-- **First thing:** go through this to-do list together and **widen the scope of the game**
-  (Ricardo's request at the end of the last session). Treat the list below as input to that
-  conversation, not a fixed plan.
+Chosen together at the start of session 2. These are the big pillars beyond the core idle loop;
+design them in `The_Last_Doodle_GDD.md` before building.
+
+- **Notebook worlds + story:** each world is a kind of paper with its own Scribble families and
+  boss: school notebook (now), math notebook (graph paper, number Scribbles), art sketchbook
+  (paint blobs), napkin, chalkboard. Beating a world's last boss opens the next notebook. Story:
+  a kid is cleaning out their notebook and the Doodle is the last one left; told through short
+  margin notes between worlds; at the end the kid keeps the Doodle.
+- **Doodle Friends:** collectible companion doodles placed in the ring (a cat that pounces, a
+  paper plane that dive-bombs, ...), a second collection next to weapons.
+- **Gear + crafting:** hats, capes and shoes with stats (cosmetic versions in the shop); merge 3
+  weapons of one rarity into 1 of the next rarity, so spare loot has a use.
+- **Modes + collection:** Daily Page challenge with a leaderboard, Boss Rush, an endless
+  "Last Page" mode for late game, a Scribble encyclopedia that fills in as you meet them, and
+  achievements with small rewards.
 
 ## To do
 
-- **Balance, still open (next session):** after feedback pass 1 (hp_growth 1.09, eraser HP 115 /
-  dmg 10, sword swipe range 85 / 110°), 15-min sims: idle walls at Line 6–7 (target 6–8, fine);
-  active players reach Line 9–12 but only 1 of 4 beat the first boss (at ~13 min). Target is
-  most active players beating it in 6–10 min, so the boss or Lines 8–10 still need softening.
-  `tests/economy_test.gd` currently FAILS its boss step (Line 10 not cleared with the test's
-  fixed loadout) for the same reason; fix together with the boss tuning.
+- **Balance past the first boss:** first boss now OK (see "Boss balance fix" under Done). Next,
+  check Lines 10–20 and Ink pacing; `Battlefield.damage_taken_by` + the sim's `damage_by` line
+  show which Scribble type does the damage.
 - **Scribbles with weapons:** new enemy types that carry their own gear, e.g. a sword Scribble
   that winds up (telegraphed) before it strikes, a shield Scribble that blocks arrows and orbs
   from the front (forcing the sword or a flank), maybe a bow Scribble. Draw the gear with
@@ -152,6 +165,14 @@ For the Google Play Store (not set up yet):
 - Balance past Line 15 (Ink pacing, Sketchbook costs, when a New Page pays off)
 
 ## Working notes
+
+- **Browser build, keep it current:** after every new feature, re-pack and republish the web
+  build at https://claude.ai/artifact/Y9woa7dBkEHERrCEQp9tCD (slug
+  fc4b05aa-b1c2-44b5-b2b7-4425f74f9306). The engine (`index.wasm.gz.b64.txt`) only changes with
+  a new Godot version, so normally: `godot --headless --export-pack Web build/web/index.pck`,
+  `base64 -w0 build/web/index.pck > build/web/index.pck.b64.txt`, update the pck size in
+  `"fileSizes"` in `build/web/index.html` (it holds a fetch shim that decodes the .b64.txt
+  files, so never overwrite it with a fresh export), then republish those two files.
 
 - Branch: `claude/confident-gates-rqmgco`.
 - Scripts that run with `-s` can't use `class_name` types or autoload names at compile time;

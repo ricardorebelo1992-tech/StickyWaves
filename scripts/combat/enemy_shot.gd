@@ -2,6 +2,7 @@ class_name EnemyShot
 extends Node2D
 ## An ink blot thrown by a ranged Scribble. It flies at the Doodle and splats on hit.
 
+var source := "" ## Which Scribble type threw it.
 var battlefield: Battlefield
 var velocity := Vector2.ZERO
 var damage := 1.0
@@ -18,7 +19,7 @@ func _process(delta: float) -> void:
 	_life += delta
 	position += velocity * delta
 	if position.distance_to(battlefield.ring.position) <= battlefield.player_radius + 6.0:
-		battlefield.hurt_player(damage)
+		battlefield.hurt_player(damage, source)
 		battlefield.spawn_splat(position, color, 9.0)
 		queue_free()
 		return

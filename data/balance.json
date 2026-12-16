@@ -106,8 +106,8 @@
       "weight": 5,
       "hp": 8,
       "speed": 50,
-      "damage": 5,
-      "attack_interval": 2.2,
+      "damage": 3.5,
+      "attack_interval": 2.8,
       "shavings": 2,
       "size": 50,
       "line_width": 2.8,
@@ -115,7 +115,7 @@
       "gait": "shamble",
       "knockback_taken": 1.0,
       "head": "scribble",
-      "keep_range": 260,
+      "keep_range": 220,
       "shot_speed": 260
     }
   },

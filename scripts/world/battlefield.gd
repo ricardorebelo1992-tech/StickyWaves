@@ -278,16 +278,23 @@ func enemy_attacks(e: Enemy) -> void:
 		shot.position = e.body_center()
 		shot.velocity = (ring.position - shot.position).normalized() * e.shot_speed
 		shot.damage = e.damage
+		shot.source = e.type_id
 		shot.color = e.ink_color
 		_shots.add_child(shot)
 		return
-	hurt_player(e.damage)
+	hurt_player(e.damage, e.type_id)
+
+
+## Damage the Doodle has taken this session, by Scribble type (for tuning).
+var damage_taken_by: Dictionary = {}
 
 
 ## Something reached the Doodle: an attack or an ink blot.
-func hurt_player(amount: float) -> void:
+func hurt_player(amount: float, source := "") -> void:
 	if _state == State.ERASED:
 		return
+	if source != "":
+		damage_taken_by[source] = float(damage_taken_by.get(source, 0.0)) + amount
 	GameState.damage_player(amount)
 	player.flinch()
 	shake(4.0)

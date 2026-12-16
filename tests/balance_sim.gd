@@ -39,6 +39,11 @@ func _process(_delta: float) -> bool:
 	if _frame >= _minutes * 3600:
 		print("  RESULT best=%d erased=%d erased_at=%s bosses=%d first_boss=%ss boss_attempts=%d" % [_gs.best_line, _erased,
 			_erased_at, _bosses, _first_boss_s, _boss_attempts])
+		var by: Dictionary = root.get_node("Main/Battlefield").damage_taken_by
+		var parts: Array[String] = []
+		for k: String in by:
+			parts.append("%s=%d" % [k, by[k]])
+		print("  RESULT damage_by " + " ".join(parts))
 		quit()
 		return true
 	return false
