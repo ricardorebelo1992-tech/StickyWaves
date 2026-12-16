@@ -6,6 +6,7 @@ signal ranks_changed
 signal met_changed
 signal achievements_changed
 signal friends_changed
+signal skin_changed
 
 var ink := 0
 var pages := 1 ## Which page this is (1 = first run).
@@ -20,6 +21,7 @@ var friends: Dictionary = {}
 var friend := "" ## The friend that comes along ("" = none).
 var hints_seen: Array = [] ## Tutorial hints already shown (each shows once, ever).
 var unread_guide := false ## A new Field Guide entry you haven't opened yet.
+var skin: Dictionary = {} ## The Doodle Studio drawing (see DoodleSkin). Kept forever, like Ink.
 
 
 func entries() -> Array:
@@ -177,13 +179,15 @@ func check_achievements() -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"ink": ink, "pages": pages, "best_line_ever": best_line_ever, "ranks": ranks, "met": met, "hints_seen": hints_seen, "stats": stats, "achieved": achieved, "friends": friends, "friend": friend}
+	return {"skin": skin, "ink": ink, "pages": pages, "best_line_ever": best_line_ever, "ranks": ranks, "met": met, "hints_seen": hints_seen, "stats": stats, "achieved": achieved, "friends": friends, "friend": friend}
 
 
 func from_dict(d: Dictionary) -> void:
 	ink = int(d.get("ink", 0))
 	pages = int(d.get("pages", 1))
 	best_line_ever = int(d.get("best_line_ever", 1))
+	skin = DoodleSkin.sanitize(d.get("skin", {}))
+	skin_changed.emit()
 	hints_seen = Array(d.get("hints_seen", []))
 	achieved = Array(d.get("achieved", []))
 	friends = {}

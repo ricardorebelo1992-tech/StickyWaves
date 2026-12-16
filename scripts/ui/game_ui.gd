@@ -42,7 +42,9 @@ func _ready() -> void:
 	sketchbook.new_page_requested.connect(_flip_page)
 	_screens["Sketchbook"] = _add_screen(sketchbook)
 	_screens["Field Guide"] = _add_screen(FieldGuideScreen.new())
-	_screens["Bookshop"] = _add_screen(BookshopScreen.new())
+	var shop := BookshopScreen.new()
+	shop.studio_requested.connect(open_studio)
+	_screens["Bookshop"] = _add_screen(shop)
 	_screens["Hall of Fame"] = _add_screen(HallOfFameScreen.new())
 	_screens["Settings"] = _add_screen(SettingsScreen.new())
 	# The page itself (the fight) is what's showing when no screen is open.
@@ -131,6 +133,15 @@ func _build_gear() -> void:
 	gear.tapped.connect(_show_screen.bind("Settings"))
 	add_child(gear)
 	_gear = gear
+
+
+## The Doodle Studio covers the whole screen (tabs too) and pauses the fight while it's open.
+func open_studio() -> void:
+	if get_node_or_null("DoodleStudio"):
+		return
+	var studio := DoodleStudio.new()
+	studio.name = "DoodleStudio"
+	add_child(studio)
 
 
 ## Tapping the tab that is already open closes it and goes back to the Page.

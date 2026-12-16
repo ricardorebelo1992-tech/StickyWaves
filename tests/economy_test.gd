@@ -138,6 +138,29 @@ func _initialize() -> void:
 	var spare_rares: int = _gs.spare_weapons().filter(func(p: Dictionary) -> bool: return p["rarity"] == "rare" and p["id"] != trio[0]["id"]).size()
 	_check(_gs.can_merge(trio[0]) == (spare_rares >= 2), "it merges exactly when 2 spare Rares are there")
 
+	print("Doodle Studio:")
+	var sbk: Node = root.get_node("Sketchbook")
+	var skin_script: GDScript = load("res://scripts/figures/doodle_skin.gd")
+	var dirty := {"on": true, "body": "not a colour", "head": [{"c": "#ff0000", "w": 99, "p": [0, 0, 5, -5]}, {"c": "<b>", "p": [0.1]}, "junk"]}
+	var clean: Dictionary = skin_script.sanitize(dirty)
+	_check(clean["body"] == "" and clean["head"].size() == 1 and float(clean["head"][0]["p"][2]) == 1.0 and float(clean["head"][0]["w"]) <= 1.5,
+		"a saved drawing is cleaned: bad colours dropped, points and widths clamped")
+	var keep_skin: Dictionary = sbk.skin
+	sbk.skin = clean
+	_check(skin_script.active(), "a drawing that's switched on is used")
+	var round_trip: Dictionary = sbk.to_dict()
+	sbk.skin = {}
+	sbk.from_dict(round_trip)
+	_check(sbk.skin.get("head", []).size() == 1 and skin_script.active(), "the drawing survives saving and loading")
+	var fig: Node = load("res://scripts/figures/player.gd").new()
+	skin_script.apply(fig, Color.BLACK)
+	_check(fig.head_style == "custom" and fig.custom_head.size() == 1, "the Doodle wears the drawing")
+	sbk.skin["on"] = false
+	skin_script.apply(fig, Color.BLACK)
+	_check(fig.head_style == "face", "switching it off brings the classic Doodle back")
+	fig.free()
+	sbk.skin = keep_skin
+
 	print("Stickers and skills:")
 	var sk: Dictionary = bal.section("skills")
 	for fam in ["blade", "bow", "staff", "pen", "throw", "beam", "aura", "trap"]:

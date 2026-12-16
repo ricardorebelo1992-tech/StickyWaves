@@ -87,6 +87,7 @@ func _place() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	DoodleSkin.apply(_doodle, Ink.PLAYER)
 	_doodle.animate(delta)
 	# Scribbles wander along the top and bottom of the cover, never near the middle.
 	for m in _marchers:

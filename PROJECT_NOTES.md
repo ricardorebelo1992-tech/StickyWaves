@@ -363,6 +363,15 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   - Bookshop: placeholder list of cosmetic items, nothing for sale (what to sell is Ricardo's call).
   - Hall of Fame: your records now; other players' best runs need online saves/backend (ties to the
     cloud-save decision).
+- **Doodle Studio v1 (Dec 16):** Bookshop → "Open the Doodle Studio". Players draw their Doodle's
+  head (10 pen colours, Fine/Medium/Bold, eraser, mirror, undo, clear) on a board whose dashed
+  circle is the usual head size; the drawing area reaches 3 head radii (`DoodleSkin.SPAN`), so
+  custom heads read as chunky cartoon heads even at fight size. Plus a body ink colour. Live
+  previews close up and at fight size. Saved as strokes in `Sketchbook.skin` (kept through New
+  Pages; `DoodleSkin.sanitize` cleans loads; caps 120 strokes / 6000 points). Shown on the fight
+  Doodle and the title screen. "Use the classic Doodle" switches back but keeps the drawing.
+  Labelled premium, free while the game is being made (no purchases exist yet). The fight pauses
+  while the Studio is open. Next (v2): draw the body and limbs too.
 - **Tests:** `tests/smoke_test.gd`, `tests/economy_test.gd`, `tests/progression_test.gd`, all headless.
 
 ## Early-game balance (first pass done)
@@ -453,6 +462,8 @@ design them in `The_Last_Doodle_GDD.md` before building.
 
 ## To do
 
+- **How to pick work (Ricardo, Dec 16):** "just do whatever you think is best, unless I tell you
+  otherwise." Claude chooses the next task with the board as a guide, not a strict order.
 - **Roadmap board (source of truth for priorities):** https://claude.ai/artifact/RH2B2z8wHR7r61js5DohtH
   (slug `c497f377-f3c6-4023-a353-63887630a72e`, page in `docs/roadmap/index.html`). Ricardo
   reorders and edits it; **read it before choosing the next task** (`db_list` on collection

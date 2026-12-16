@@ -18,7 +18,8 @@ var height := 48.0
 var ink_color := Ink.PLAYER
 var line_width := 3.0
 var gait: Gait = Gait.IDLE
-var head_style := "face" ## "face" (eyes), "scribble" or "block" (an eraser).
+var head_style := "face" ## "face" (eyes), "scribble", "block" (an eraser) or "custom" (a Doodle Studio drawing).
+var custom_head: Array = [] ## The Doodle Studio strokes, when head_style is "custom" (see DoodleSkin).
 var figure_seed := 0
 var fall_angle := 0.5 ## How far the figure slumps when it dies, in radians.
 
@@ -108,6 +109,10 @@ func _draw_erasing(col: Color, w: float, s: int) -> void:
 	for k in strokes.size():
 		var gone := clampf(stage - k, 0.0, 1.0)
 		if gone >= 1.0:
+			continue
+		if k == 0 and head_style == "custom" and not custom_head.is_empty():
+			# A drawn head fades out under the eraser instead of being rubbed along a path.
+			DoodleSkin.draw_head(self, _head, _head_r, custom_head, Color(col, col.a * (1.0 - gone)), 0.0, s + 1)
 			continue
 		var pts := strokes[k]
 		if gone > 0.0:
@@ -217,7 +222,9 @@ func _draw() -> void:
 		_draw_erasing(col, w, s)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
-	if head_style == "block":
+	if head_style == "custom" and not custom_head.is_empty():
+		DoodleSkin.draw_head(self, _head, _head_r, custom_head, col, hit_flash, s + 1, t)
+	elif head_style == "block":
 		_draw_block_head(col, w, s, t)
 	elif head_style in ["square", "note", "fold"]:
 		_draw_shape_head(col, w, s, t)

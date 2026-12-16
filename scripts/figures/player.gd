@@ -17,7 +17,7 @@ var redraw_speed := 1.1
 
 
 func _process(delta: float) -> void:
-	ink_color = Ink.PLAYER
+	DoodleSkin.apply(self, Ink.PLAYER) # the Doodle Studio drawing, if any
 	if not dying and reveal < 1.0:
 		reveal = minf(1.0, reveal + delta * redraw_speed)
 	animate(delta)
