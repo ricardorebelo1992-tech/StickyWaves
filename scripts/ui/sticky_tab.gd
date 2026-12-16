@@ -52,19 +52,18 @@ func _gui_input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	var center := Vector2(size.x * 0.5, LIFT + 10 + NOTE_SIZE.y * 0.5 - _lift)
-	var base := Transform2D(tilt, center)
-	draw_set_transform_matrix(base)
+	draw_set_transform(center, tilt, Vector2.ONE)
 	var r := Rect2(-NOTE_SIZE * 0.5, NOTE_SIZE)
 	draw_rect(Rect2(r.position + Vector2(4, 5), r.size), Color(0, 0, 0, 0.12))
-	draw_rect(r, color if active else color.lerp(Ink.PAPER, 0.25))
+	draw_rect(r, color if active else color.lerp(Color("f7f3e8"), 0.3))
 	# Folded corner and a strip of tape.
 	draw_colored_polygon(PackedVector2Array([r.end - Vector2(22, 0), r.end, r.end - Vector2(0, 22)]), color.darkened(0.12))
 	draw_rect(Rect2(Vector2(-22, r.position.y - 8), Vector2(44, 16)), Color(1, 1, 1, 0.55))
 	if active:
 		Ink.stroke(self, PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position]),
-			Color(Ink.PLAYER, 0.7), 2.4, Ink.boil_seed(label.length()), 0.5)
-	draw_icon(self, icon, Vector2(0, -20), 26.0, Ink.PLAYER, base)
-	Ink.text(self, Vector2(0, 46), label, 24, Ink.PLAYER)
+			Color(Ink.DARK_INK, 0.7), 2.4, Ink.boil_seed(label.length()), 0.5)
+	draw_icon(self, icon, Vector2(0, -20), 26.0, Ink.DARK_INK)
+	Ink.text(self, Vector2(0, 46), label, 24, Ink.DARK_INK)
 	if badge:
 		draw_circle(Vector2(r.end.x - 12, r.position.y + 12), 13, Ink.HIT)
 		Ink.text(self, Vector2(r.end.x - 12, r.position.y + 20), "!", 22, Color.WHITE)
@@ -72,10 +71,7 @@ func _draw() -> void:
 
 
 ## Small doodle icons for the tabs, drawn in ink around `c` at scale `s`.
-## `base` is the transform already in use when drawing (the note's tilt), so icons
-## that set their own transform can put it back afterwards.
-static func draw_icon(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color,
-		base := Transform2D.IDENTITY) -> void:
+static func draw_icon(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color) -> void:
 	var w := 3.0
 	var seed_v := Ink.boil_seed(kind.length() * 13)
 	match kind:
@@ -86,9 +82,13 @@ static func draw_icon(ci: CanvasItem, kind: String, c: Vector2, s: float, col: C
 				var y := -0.3 + k * 0.35
 				Ink.stroke(ci, PackedVector2Array([c + Vector2(-0.4, y) * s, c + Vector2(0.4, y) * s]), Color(col, 0.6), 2.0, seed_v + k, 0.4)
 		"sword":
-			ci.draw_set_transform_matrix(base * Transform2D(-0.8, Vector2.ONE * s / 18.0, 0.0, c))
-			WeaponArt.draw(ci, "sword", Color("#3fa9ff"), 0.6, 1.0, 0.0, seed_v)
-			ci.draw_set_transform_matrix(base)
+			# Blade, crossguard and grip, in the note's ink.
+			var d := Vector2.from_angle(-0.8)
+			var n := Vector2(-d.y, d.x)
+			var hilt := c - d * 0.35 * s
+			Ink.stroke(ci, PackedVector2Array([hilt, c + d * 0.85 * s]), col, w, seed_v, 0.4)
+			Ink.stroke(ci, PackedVector2Array([hilt - n * 0.3 * s, hilt + n * 0.3 * s]), col, w, seed_v + 1, 0.4)
+			Ink.stroke(ci, PackedVector2Array([hilt, hilt - d * 0.4 * s]), col, w + 1.5, seed_v + 2, 0.4)
 		"pencil":
 			var a := c + Vector2(-0.7, 0.6) * s
 			var b := c + Vector2(0.5, -0.6) * s

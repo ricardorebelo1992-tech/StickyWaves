@@ -17,6 +17,7 @@ var redraw_speed := 1.1
 
 
 func _process(delta: float) -> void:
+	ink_color = Ink.PLAYER
 	if not dying and reveal < 1.0:
 		reveal = minf(1.0, reveal + delta * redraw_speed)
 	animate(delta)

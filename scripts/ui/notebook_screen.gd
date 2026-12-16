@@ -24,6 +24,10 @@ func _init(title: String) -> void:
 	body.add_theme_constant_override("separation", 14)
 	scroll.add_child(body)
 	visibility_changed.connect(func() -> void: if visible: _rebuild_now())
+	# Follow the page theme: fresh paper box and rebuilt contents.
+	Settings.changed.connect(func() -> void:
+		add_theme_stylebox_override("panel", GameUI.paper_box())
+		mark_dirty())
 
 
 ## Marks the screen for rebuilding; it rebuilds right away only if it's showing.

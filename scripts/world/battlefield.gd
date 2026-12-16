@@ -432,12 +432,16 @@ func spawn_splat(pos: Vector2, color: Color, size: float) -> void:
 
 
 func spawn_damage_text(pos: Vector2, amount: float) -> void:
+	if not Settings.damage_numbers:
+		return
 	var fx := _effect(InkEffect.Kind.TEXT, pos + Vector2(randf_range(-8, 8), 0), 0.7)
 	fx.label = str(int(ceil(amount)))
 	fx.color = Ink.PLAYER
 
 
 func shake(amount: float) -> void:
+	if not Settings.screen_shake:
+		return
 	_shake = maxf(_shake, amount)
 
 

@@ -67,6 +67,11 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   colored note with a doodle icon; the open one sticks up with an outline; a red "!" flags boss
   loot waiting in the Pencil Case. It scrolls sideways when more tabs are added (add them to
   `GameUI.TABS`). Tapping the open tab goes back to the Page.
+- **Settings (session 2):** gear under the HUD (top right) opens Settings: Night page (dark-blue
+  paper, chalky ink), Screen shake, Damage numbers, and Music / Sound switches (greyed out until
+  there is audio), plus a note on saving. Stored in `user://settings.json` by the `Settings`
+  autoload, apart from progress. Page colors in `Ink` are static vars swapped by
+  `Ink.set_night()`; sticky notes always use `Ink.DARK_INK`.
 - **Tests:** `tests/smoke_test.gd`, `tests/economy_test.gd`, `tests/progression_test.gd`, all headless.
 
 ## Early-game balance (first pass done)
@@ -145,17 +150,13 @@ design them in `The_Last_Doodle_GDD.md` before building.
   that winds up (telegraphed) before it strikes, a shield Scribble that blocks arrows and orbs
   from the front (forcing the sword or a flank), maybe a bow Scribble. Draw the gear with
   `WeaponArt` in red ink.
-- **Settings gear:** the chosen bottom-bar design puts Settings behind a gear in the top HUD;
-  add the gear together with the Settings menu.
 - **Optional player movement:** drag on the screen to move the Doodle around the page; when left
   alone it stands and fights on its own, so the game stays idle-friendly. Needs: enemies chasing
   a moving target, the ring and aiming following the Doodle, keeping it inside the page, and a
   balance check (moving away from crowds makes it easier)
-- **Settings menu:**
-  - Dark theme ("night page")
-  - Sound and music mute (once there is audio)
-  - Cloud save. **Open question:** Google Play Games plus iCloud (free, but no Android↔iPhone
-    transfer) or our own server or backend (cross-platform, but needs accounts and has costs).
+- **Settings, still to do:** make the Music and Sound switches work once audio exists; decide
+  cloud save. **Open question:** Google Play Games plus iCloud (free, but no Android↔iPhone
+  transfer) or our own server or backend (cross-platform, but needs accounts and has costs).
 - **Monetization** (no forced ads, nothing pay-to-win):
   - *Optional rewarded ads*, each one a player choice, with a daily cap (e.g. 5–10):
     double the shavings earned while away; a free boss-loot reroll; a free Doodle Pack;

@@ -8,6 +8,7 @@ const MARGIN_X := 64.0
 
 func _ready() -> void:
 	get_viewport().size_changed.connect(queue_redraw)
+	Settings.changed.connect(queue_redraw)
 
 
 func _draw() -> void:
@@ -22,4 +23,4 @@ func _draw() -> void:
 	for f in [0.2, 0.5, 0.8]:
 		var c := Vector2(26, r.size.y * f)
 		draw_circle(c + Vector2(1.5, 2), 11.0, Color(0, 0, 0, 0.08))
-		draw_circle(c, 11.0, Color("e4ded0"))
+		draw_circle(c, 11.0, Ink.HOLE)

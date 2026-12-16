@@ -20,6 +20,7 @@ var _tab_buttons: Dictionary = {}
 var _current_tab := "Page"
 var _turn_only := Callable()
 var _page_flip: PageFlip
+var _gear: SettingsGear
 
 
 func _ready() -> void:
@@ -37,8 +38,11 @@ func _ready() -> void:
 	var sketchbook := SketchbookScreen.new()
 	sketchbook.new_page_requested.connect(_flip_page)
 	_screens["Sketchbook"] = _add_screen(sketchbook)
+	_screens["Settings"] = _add_screen(SettingsScreen.new())
 
 	_build_nav()
+	_build_gear()
+	Settings.changed.connect(func() -> void: theme = _build_theme())
 	_page_flip = PageFlip.new()
 	add_child(_page_flip)
 	_page_flip.covered.connect(_on_page_covered)
@@ -66,6 +70,7 @@ func _build_nav() -> void:
 	edge.offset_top = -NAV_HEIGHT
 	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(edge)
+	Settings.changed.connect(func() -> void: edge.color = Color(Ink.PAPER, 0.94))
 	var line := ColorRect.new()
 	line.color = Color(Ink.PLAYER, 0.45)
 	line.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -73,6 +78,7 @@ func _build_nav() -> void:
 	line.offset_bottom = -NAV_HEIGHT + 2
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(line)
+	Settings.changed.connect(func() -> void: line.color = Color(Ink.PLAYER, 0.45))
 
 	var scroll := ScrollContainer.new()
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -95,6 +101,19 @@ func _build_nav() -> void:
 		_tab_buttons[tab[0]] = note
 
 
+## The Settings gear, top right just under the HUD.
+func _build_gear() -> void:
+	var gear := SettingsGear.new()
+	gear.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	gear.offset_left = -84
+	gear.offset_right = -14
+	gear.offset_top = Hud.HEIGHT + 6
+	gear.offset_bottom = Hud.HEIGHT + 76
+	gear.tapped.connect(_show_screen.bind("Settings"))
+	add_child(gear)
+	_gear = gear
+
+
 ## Tapping the tab that is already open closes it and goes back to the Page.
 func _show_screen(tab: String) -> void:
 	if tab == _current_tab:
@@ -102,6 +121,7 @@ func _show_screen(tab: String) -> void:
 	_current_tab = tab
 	for key: String in _tab_buttons:
 		(_tab_buttons[key] as StickyTab).active = key == tab
+	_gear.active = tab == "Settings"
 	for key: String in _screens:
 		(_screens[key] as Control).visible = key == tab
 
@@ -160,10 +180,10 @@ func _build_theme() -> Theme:
 	normal.shadow_size = 0
 	normal.bg_color = Ink.PAPER
 	var pressed := normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color("fff07a")
+	pressed.bg_color = Color("fff07a") if not Ink.night else Color("6b5f1e")
 	pressed.set_border_width_all(4)
 	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color("fbf6dc")
+	hover.bg_color = Ink.PAPER.lerp(Color.WHITE, 0.25) if not Ink.night else Ink.PAPER.lightened(0.08)
 	t.set_stylebox("normal", "Button", normal)
 	t.set_stylebox("hover", "Button", hover)
 	t.set_stylebox("pressed", "Button", pressed)

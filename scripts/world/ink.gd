@@ -6,15 +6,40 @@ extends RefCounted
 ## changes BOIL_FPS times a second, so lines redraw slightly differently, like a
 ## hand-animated flipbook doodle.
 
-const PAPER := Color("f7f3e8")
-const RULE := Color(0.45, 0.62, 0.85, 0.32)
-const MARGIN := Color(0.86, 0.35, 0.35, 0.5)
-const PLAYER := Color("1d2340")
-const PENCIL := Color(0.28, 0.28, 0.34, 0.5)
+# Page colors. They are variables so the "night page" theme can swap them;
+# everything reads them every time it draws.
+static var PAPER := Color("f7f3e8")
+static var RULE := Color(0.45, 0.62, 0.85, 0.32)
+static var MARGIN := Color(0.86, 0.35, 0.35, 0.5)
+static var PLAYER := Color("1d2340") ## The Doodle's ink, and all text and outlines.
+static var PENCIL := Color(0.28, 0.28, 0.34, 0.5)
+static var HOLE := Color("e4ded0") ## Punched holes in the page.
+static var night := false
+## Dark ink for things printed on colored paper (sticky notes), the same in both themes.
+const DARK_INK := Color("1d2340")
 const HIT := Color("e0413a")
 const HIGHLIGHT := Color(1.0, 0.9, 0.2, 0.55)
 const BOIL_FPS := 8.0
 const FONT: FontFile = preload("res://assets/fonts/PatrickHand-Regular.ttf")
+
+
+## Day page (cream paper, navy ink) or night page (dark-blue paper, chalky ink).
+static func set_night(on: bool) -> void:
+	night = on
+	if on:
+		PAPER = Color("1c2233")
+		RULE = Color(0.45, 0.62, 0.85, 0.22)
+		MARGIN = Color(0.9, 0.4, 0.42, 0.45)
+		PLAYER = Color("ebe6d6")
+		PENCIL = Color(0.75, 0.76, 0.85, 0.45)
+		HOLE = Color("10141f")
+	else:
+		PAPER = Color("f7f3e8")
+		RULE = Color(0.45, 0.62, 0.85, 0.32)
+		MARGIN = Color(0.86, 0.35, 0.35, 0.5)
+		PLAYER = Color("1d2340")
+		PENCIL = Color(0.28, 0.28, 0.34, 0.5)
+		HOLE = Color("e4ded0")
 
 
 static func boil_seed(base: int) -> int:
