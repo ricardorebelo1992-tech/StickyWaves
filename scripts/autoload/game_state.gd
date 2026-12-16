@@ -179,13 +179,26 @@ func weapon_name(w: Dictionary) -> String:
 	return "%s %s" % [Balance.rarity(w["rarity"])["name"], String(w["type"]).capitalize()]
 
 
+## How far a weapon reaches: the type's base range; bows and staffs reach further with rarity.
+func weapon_range(w: Dictionary) -> float:
+	var base := float(Balance.weapon(w["type"])["range"])
+	if w["type"] == "sword":
+		return base
+	return base * float(Balance.rarity(w["rarity"]).get("range_mult", 1.0))
+
+
+## Seconds between attacks: the weapon type's base cooldown, shortened by rarity.
+func weapon_cooldown(w: Dictionary) -> float:
+	return float(Balance.weapon(w["type"])["cooldown"]) / float(Balance.rarity(w["rarity"]).get("speed_mult", 1.0))
+
+
 func weapon_damage(w: Dictionary) -> float:
 	return float(Balance.weapon(w["type"])["damage"]) * float(Balance.rarity(w["rarity"])["damage_mult"])
 
 
 ## Rough damage per second, used to sort weapons for "Equip best".
 func weapon_power(w: Dictionary) -> float:
-	return weapon_damage(w) / float(Balance.weapon(w["type"])["cooldown"])
+	return weapon_damage(w) / weapon_cooldown(w)
 
 
 ## Adds a weapon to the collection and puts it in an empty ring slot if there is one.

@@ -18,7 +18,7 @@ func _ready() -> void:
 	ui = GameUI.new()
 	layer.add_child(ui)
 	battlefield.enemies_left_changed.connect(ui.hud.set_enemies_left)
-	battlefield.redrawn.connect(func() -> void: ui.turn_page(battlefield.clear_stains))
+	battlefield.page_turn_needed.connect(func() -> void: ui.turn_page(battlefield.clear_stains))
 	# The animated launch card sits above everything and fades out on its own.
 	var top := CanvasLayer.new()
 	top.layer = 10

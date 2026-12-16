@@ -100,9 +100,11 @@ func _process(delta: float) -> void:
 		return
 	reveal = minf(1.0, reveal + delta * 2.5)
 
-	var to_player := -position
+	# Melee Scribbles can't get past the weapon ring: they stop at the dashed circle and
+	# scratch at it, so they are always in front of the weapons.
+	var to_player := battlefield.ring.position - body_center()
 	var dist := to_player.length()
-	var reach := keep_range if keep_range > 0.0 else battlefield.player_radius + hit_radius + 6.0
+	var reach := keep_range if keep_range > 0.0 else GameState.ring_radius + hit_radius + 30.0
 	_knockback = _knockback.move_toward(Vector2.ZERO, 700.0 * delta)
 	if dist > reach:
 		var dir := to_player / dist

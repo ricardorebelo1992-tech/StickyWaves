@@ -10,6 +10,7 @@ class Slot:
 	var cooldown := 0.0
 	var anim := 0.0 ## 1 right after attacking, fades to 0.
 	var seed_value := 0
+	var aim_offset := 0.0 ## Radians the weapon turned from straight-out to aim its last shot.
 
 var battlefield: Battlefield
 var radius := 92.0
@@ -30,7 +31,7 @@ func _rebuild() -> void:
 		s.weapon = w
 		s.seed_value = randi() % 100000
 		if not w.is_empty():
-			s.cooldown = float(Balance.weapon(w["type"])["cooldown"]) * randf()
+			s.cooldown = GameState.weapon_cooldown(w) * randf()
 		slots.append(s)
 
 
@@ -47,6 +48,7 @@ func _process(delta: float) -> void:
 	for i in slots.size():
 		var s := slots[i]
 		s.anim = move_toward(s.anim, 0.0, delta * 3.0)
+		s.aim_offset = move_toward(s.aim_offset, 0.0, delta * 1.5)
 		if s.weapon.is_empty() or not battlefield.combat_active():
 			continue
 		s.cooldown -= delta * GameState.attack_speed
@@ -54,7 +56,7 @@ func _process(delta: float) -> void:
 			continue
 		var dir := slot_direction(i)
 		if _try_attack(s, position + dir * radius, dir):
-			s.cooldown = float(Balance.weapon(s.weapon["type"])["cooldown"])
+			s.cooldown = GameState.weapon_cooldown(s.weapon)
 			s.anim = 1.0
 	queue_redraw()
 
@@ -69,34 +71,33 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 	var def := Balance.weapon(type_id)
 	var dmg := _weapon_damage(s.weapon)
 	var color := Balance.rarity_color(s.weapon["rarity"])
-	var reach := float(def["range"])
-	var center := position
+	var reach := GameState.weapon_range(s.weapon)
 	match type_id:
 		"sword":
-			# A swipe from the sword itself: it slashes toward the nearest Scribble within
-			# reach of the blade (inward or outward), hitting everything in that arc.
-			# The slash effect draws exactly that arc from the sword.
+			# A swipe from the sword itself, only in front of it: an arc ahead of the blade,
+			# pointing out from the ring. The slash effect draws exactly that arc.
 			var half := deg_to_rad(float(def["cone_degrees"])) * 0.5 * Sketchbook.mult("sword_cone")
-			var target := battlefield.nearest_in_cone(origin, dir, reach, PI)
+			var hits := battlefield.enemies_in_cone(origin, dir, reach, half)
+			if hits.is_empty():
+				return false
+			for e in hits:
+				e.take_hit(dmg, e.body_center() - origin, 170.0)
+			battlefield.spawn_slash(origin, dir, reach, half, color)
+			return true
+		"bow", "staff":
+			# Every projectile launches from its own weapon and flies straight out, never
+			# homing. It looses when a Scribble is roughly ahead and hits whatever it crosses.
+			# The weapon turns to aim at the nearest Scribble in its forward arc (never
+			# behind it) and fires a straight shot at where that Scribble is now.
+			var half_fire := deg_to_rad(float(def["fire_degrees"])) * 0.5
+			var target := battlefield.nearest_in_cone(origin, dir, reach, half_fire)
 			if target == null:
 				return false
 			var aim := (target.body_center() - origin).normalized()
-			var hits := battlefield.enemies_in_cone(origin, aim, reach, half)
-			for e in hits:
-				e.take_hit(dmg, e.body_center() - origin, 170.0)
-			battlefield.spawn_slash(origin, aim, reach, half, color)
-			return true
-		"bow", "staff":
-			# Every projectile flies straight, never homing: from the Doodle out through the
-			# weapon, so Scribbles inside the ring are still in the line of fire. It looses
-			# when a Scribble is roughly ahead; it hits whatever it actually crosses.
-			var half_fire := deg_to_rad(float(def["fire_degrees"])) * 0.5
-			if battlefield.nearest_in_cone(center, dir, radius + reach, half_fire) == null:
-				return false
-			var aim := dir
-			var start := center + dir * battlefield.player_radius
+			s.aim_offset = dir.angle_to(aim)
+			var start := origin
 			battlefield.spawn_projectile(type_id, start, aim * float(def["projectile_speed"]) * Sketchbook.mult("bow_speed"),
-				dmg, reach + radius, float(def.get("aoe_radius", 0.0)) * Sketchbook.mult("staff_aoe"), color, float(Balance.rarity(s.weapon["rarity"])["glow"]))
+				dmg, reach, float(def.get("aoe_radius", 0.0)) * Sketchbook.mult("staff_aoe"), color, float(Balance.rarity(s.weapon["rarity"])["glow"]))
 			return true
 	return false
 
@@ -126,11 +127,11 @@ func _draw() -> void:
 		var rarity := Balance.rarity(s.weapon["rarity"])
 		var color := Color(String(rarity["color"]))
 		var strength := float(rarity["glow"])
-		var charge := 1.0 - clampf(s.cooldown / float(Balance.weapon(type_id)["cooldown"]), 0.0, 1.0)
+		var charge := 1.0 - clampf(s.cooldown / GameState.weapon_cooldown(s.weapon), 0.0, 1.0)
 		var swing := 0.0
 		if type_id == "sword":
 			swing = sin((1.0 - s.anim) * TAU) * 0.9 * s.anim
-		draw_set_transform(pos, dir.angle() + swing, Vector2.ONE * WEAPON_SCALE)
+		draw_set_transform(pos, dir.angle() + swing + s.aim_offset, Vector2.ONE * WEAPON_SCALE)
 		WeaponArt.draw(self, type_id, color, strength, charge, s.anim, Ink.boil_seed(s.seed_value))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 

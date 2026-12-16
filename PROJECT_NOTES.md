@@ -48,6 +48,21 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   damage from Line 8, not the Eraser. Blotter damage 5 → 3.5, throw every 2.8 s (was 2.2), keep
   range 220 (was 260). 15-min sims: all 4 active runs beat the first boss (3 at ~9 min, 1 at
   13 min); idle still walls at Line 6–7. All tests pass again.
+- **Combat rework (session 2):** weapons only attack in front of them. Melee Scribbles can't
+  cross the weapon ring: they stop just outside the dashed circle and attack from there. Bows
+  and staffs launch from their own slot, turn to aim at the nearest Scribble in their forward
+  arc (90°, never behind) and fire a straight, non-homing shot; the weapon art turns with the
+  aim. The sword swipes a 120° arc ahead of its blade. Ring spin 1.6 rad/s.
+- **Erase sequence (session 2):** an eraser comes on and rubs the Doodle out (with crumbs), the
+  page turns to a fresh sheet, then the pen draws the Doodle back in while HP refills; Lines
+  restart after that.
+- **Walk fix (session 2):** knees now lift on the forward swing for every gait, so Scribbles no
+  longer look like they walk backwards.
+- **Weapon stats per rarity (session 2):** base attacks are slower (sword 1.1 s, bow 0.7 s,
+  staff 2.2 s) with bigger hits; each rarity adds attack speed (x1.0 to x1.5), damage
+  (x1.0 to x2.2) and, for bows and staffs, range (x1.0 to x1.35). Weapon cards show damage,
+  seconds per attack and range. Sims: active players beat the first boss in 5–8.5 min (3 of 4),
+  idle walls at Line 7.
 - **Tests:** `tests/smoke_test.gd`, `tests/economy_test.gd`, `tests/progression_test.gd`, all headless.
 
 ## Early-game balance (first pass done)

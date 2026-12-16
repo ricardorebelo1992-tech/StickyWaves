@@ -4,8 +4,8 @@ extends Node2D
 ## and answers the spatial queries weapons need. The Doodle stands at the origin.
 
 signal enemies_left_changed(count: int)
-## The pen finished redrawing the Doodle after an erase.
-signal redrawn
+## The eraser finished rubbing the Doodle out: turn to a fresh page.
+signal page_turn_needed
 
 enum State { PAUSED, SPAWNING, FIGHTING, ERASED }
 
@@ -26,6 +26,12 @@ const REDRAW_SPEED := 0.4
 
 var _state: State = State.PAUSED
 var _pen: RedrawPen
+var _eraser: EraserTool
+## After an erase: "rub" (eraser rubs the Doodle out), "turn" (fresh page), "draw" (pen redraws).
+var _erase_phase := ""
+## Seconds the eraser rubs, and how long the page turn takes before the pen starts.
+const RUB_TIME := 1.6
+const TURN_TIME := 1.5
 var _state_timer := 1.0
 var _spawn_queue: Array[String] = []
 var _spawn_timer := 0.0
@@ -67,6 +73,9 @@ func _on_page_started() -> void:
 		e.queue_free()
 	for n in _shots.get_children() + _stains.get_children() + _fx.get_children():
 		n.queue_free()
+	_erase_phase = ""
+	_eraser = null
+	_pen = null
 	player.redraw()
 	_redrawn = true
 	_pause(1.8)
@@ -102,27 +111,7 @@ func _process(delta: float) -> void:
 			if enemies.is_empty():
 				_line_cleared()
 		State.ERASED:
-			_state_timer -= delta
-			if _state_timer <= 0.0 and not _redrawn:
-				# A pen comes onto the page and redraws the Doodle stroke by stroke while
-				# the HP bar fills back up; the Lines only restart once it is finished.
-				_redrawn = true
-				GameState.apply_setback()
-				player.redraw(REDRAW_SPEED)
-				_pen = RedrawPen.new()
-				_pen.position = player.reveal_tip() + Vector2(160, -220)
-				_fx.add_child(_pen)
-			elif _redrawn:
-				GameState.set_hp(GameState.max_hp * player.reveal)
-				if _pen != null:
-					_pen.target = player.reveal_tip()
-				if player.reveal >= 1.0:
-					if _pen != null:
-						_pen.leave()
-						_pen = null
-					redrawn.emit()
-					GameState.announce("Redrawn. Back to Line %d" % GameState.line)
-					_pause(2.0)
+			_process_erase(delta)
 
 
 # --- Line loop --------------------------------------------------------------
@@ -178,16 +167,59 @@ func _line_cleared() -> void:
 
 func _erase_doodle() -> void:
 	_state = State.ERASED
-	_state_timer = 1.8
+	_erase_phase = "rub"
+	_state_timer = RUB_TIME
 	_redrawn = false
 	_spawn_queue.clear()
 	for e in enemies.duplicate():
 		e.die(false)
 	for shot in _shots.get_children():
 		shot.queue_free()
-	player.erase_out()
+	player.redraw_speed = 0.0
 	shake(10.0)
 	GameState.announce("Erased!")
+	_eraser = EraserTool.new()
+	_eraser.position = player.body_center() + Vector2(-240, -260)
+	_eraser.target = player.body_center()
+	_eraser.rubbing = true
+	_fx.add_child(_eraser)
+
+
+## The erase sequence: an eraser rubs the Doodle out, the page turns, then a pen
+## draws the Doodle back in while the HP bar refills. Lines restart after that.
+func _process_erase(delta: float) -> void:
+	_state_timer -= delta
+	match _erase_phase:
+		"rub":
+			# Strokes vanish in reverse order as the eraser rubs over them.
+			player.reveal = clampf(_state_timer / RUB_TIME, 0.0, 1.0)
+			if _state_timer <= 0.0:
+				player.reveal = 0.0
+				_eraser.leave()
+				_eraser = null
+				GameState.apply_setback()
+				page_turn_needed.emit()
+				_erase_phase = "turn"
+				_state_timer = TURN_TIME
+		"turn":
+			if _state_timer <= 0.0:
+				_erase_phase = "draw"
+				_redrawn = true
+				player.redraw(REDRAW_SPEED)
+				_pen = RedrawPen.new()
+				_pen.position = player.reveal_tip() + Vector2(160, -220)
+				_fx.add_child(_pen)
+		"draw":
+			GameState.set_hp(GameState.max_hp * player.reveal)
+			if _pen != null:
+				_pen.target = player.reveal_tip()
+			if player.reveal >= 1.0:
+				if _pen != null:
+					_pen.leave()
+					_pen = null
+				_erase_phase = ""
+				GameState.announce("Redrawn. Back to Line %d" % GameState.line)
+				_pause(1.6)
 
 
 # --- Spawning ---------------------------------------------------------------

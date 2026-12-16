@@ -92,7 +92,7 @@ func _flip_page() -> void:
 
 
 ## Plays the page turn without starting a New Page; `on_covered` runs while
-## the sheet hides the screen (used after the Doodle is redrawn).
+## the sheet hides the screen (used after the Doodle is erased).
 func turn_page(on_covered: Callable) -> void:
 	_turn_only = on_covered
 	_page_flip.play()

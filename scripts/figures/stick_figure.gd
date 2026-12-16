@@ -123,9 +123,11 @@ func _compute_pose() -> void:
 	for side in 2:
 		var off := PI * side
 		var sgn := 1.0 if side == 0 else -1.0
-		# Legs: swing from the hip, knee bends while the foot lifts.
+		# Legs: swing from the hip. The knee bends (foot lifted) while the leg swings
+		# forward, and the leg is straight while it pushes back on the ground, so the
+		# figure walks the way it faces.
 		var leg_a1 := sin(p + off) * stride * moving + 0.14 * sgn * (1.0 - moving)
-		var knee_bend := -maxf(0.0, -cos(p + off)) * 0.9 * moving - 0.3 * lunge
+		var knee_bend := -maxf(0.0, cos(p + off)) * 0.9 * moving - 0.3 * lunge
 		var leg := _limb(_hip, leg_a1, knee_bend, thigh, shin)
 		# Arms swing opposite to the legs.
 		var rest := arm_rest if gait != Gait.IDLE else 0.3 * sgn
