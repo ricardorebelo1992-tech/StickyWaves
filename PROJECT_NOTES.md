@@ -43,6 +43,12 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   bow for 1 s with a red "!", a creak (`bowdraw` sound) and a dotted aim line. The aim locks
   where the Doodle stood when it started drawing, so walking off the line dodges the arrow
   (`Enemy.aim_at`; `EnemyShot.kind = "arrow"`, 460 px/s, 7 damage).
+- **Field Guide (session 3):** a fifth sticky-note tab (magnifier icon) listing every Scribble
+  type. An entry fills in (name, description, tip, HP, damage, first Line, how many you've beaten)
+  the first time you meet that Scribble, and stays across New Pages (`Sketchbook.met`, saved).
+  Unmet ones show a grey silhouette and "???". Meeting a new type announces it and puts a "!"
+  badge on the tab. Names, descriptions and tips live in `balance.json` (`name`, `desc`, `tip`,
+  `guide_order`). Tabs shrank to 132 px so all five fit across the screen.
 - **Tap fix (session 3):** only a drag that starts on the open page moves the Doodle. Taps, and
   presses on the sticky-note bar, the gear or an open screen, never move it.
 - **Phase 1, core game:** the Doodle, 6-slot weapon ring (sword, bow, staff), basic, fast and
@@ -166,7 +172,7 @@ design them in `The_Last_Doodle_GDD.md` before building.
 - **Gear + crafting:** hats, capes and shoes with stats (cosmetic versions in the shop); merge 3
   weapons of one rarity into 1 of the next rarity, so spare loot has a use.
 - **Modes + collection:** Daily Page challenge with a leaderboard, Boss Rush, an endless
-  "Last Page" mode for late game, a Scribble encyclopedia that fills in as you meet them, and
+  "Last Page" mode for late game, a Scribble encyclopedia (done: the Field Guide), and
   achievements with small rewards.
 
 ## To do

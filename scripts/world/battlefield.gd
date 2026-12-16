@@ -338,17 +338,21 @@ func _place_enemy(e: Enemy, type_id: String, pos: Vector2) -> void:
 	e.died.connect(_on_enemy_died)
 	enemies.append(e)
 	_actors.add_child(e)
+	var first_time := Sketchbook.meet(type_id)
 	if type_id == "smudge":
 		GameState.announce("A Smudge appeared!")
 		shake(5.0)
 	elif type_id == "eraser":
 		GameState.announce("ERASER SPAWN!")
 		shake(12.0)
+	elif first_time and type_id != "basic":
+		GameState.announce("New Scribble: %s! (see the Field Guide)" % String(Balance.enemy(type_id).get("name", type_id)))
 
 
 func _on_enemy_died(e: Enemy, rewarded: bool) -> void:
 	enemies.erase(e)
 	if rewarded:
+		Sketchbook.count_kill(e.type_id)
 		GameState.earn_shavings(e.shavings)
 		spawn_splat(e.position + Vector2(0, -e.height * 0.3), e.ink_color, e.height * 0.25)
 		Audio.play("splat")

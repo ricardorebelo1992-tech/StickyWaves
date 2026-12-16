@@ -23,6 +23,7 @@ var is_special := false ## Smudges and Eraser Spawn: drop loot, show an HP bar.
 var gear := "" ## "sword" (Duelist: telegraphed strike) or "shield" (blocks shots from the front).
 var windup := 0.0 ## Seconds a Duelist holds its sword up before striking.
 var _windup_left := -1.0 ## >= 0 while winding up.
+var portrait := false ## Drawn in the Field Guide: walks in place, never fights.
 var aim_at := Vector2.ZERO ## Where a Bow Scribble locked its aim when it started drawing.
 
 var _attack_timer := 0.4
@@ -108,6 +109,11 @@ func die(rewarded: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	if portrait:
+		reveal = 1.0
+		animate(delta)
+		queue_redraw()
+		return
 	if dying:
 		move_speed = 0.0
 		animate(delta)
@@ -184,7 +190,7 @@ func _draw() -> void:
 		draw_line(seg[0] - position, seg[1] - position, Color(1, 0, 1, 0.25), w * 2.0)
 		draw_circle(seg[0] - position, w, Color(1, 0, 1, 0.25))
 		draw_circle(seg[1] - position, w, Color(1, 0, 1, 0.25))
-	if is_special and not dying and reveal >= 1.0:
+	if is_special and not dying and reveal >= 1.0 and not portrait:
 		var bar := Rect2(-height * 0.4, -height * 1.32, height * 0.8, 9)
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(hp / max_hp, 0.0, 1.0), bar.size.y)), Color(ink_color, 0.6))
 		draw_rect(bar, Ink.PLAYER, false, 2.0)
@@ -215,7 +221,9 @@ func _draw_gear() -> void:
 			# Held out toward the locked aim; the string pulls back as it draws, and a
 			# dotted line shows where the arrow will fly.
 			var drawing := _windup_left >= 0.0
-			var target := aim_at if drawing else battlefield.ring.position
+			var target := position + Vector2(facing * 200.0, -height * 0.5)
+			if battlefield != null:
+				target = aim_at if drawing else battlefield.ring.position
 			var local_target := target - position # Both in the battlefield's space.
 			var aim_dir := (local_target - hand_pos).normalized()
 			var charge := 0.2

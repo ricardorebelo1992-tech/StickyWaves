@@ -11,6 +11,7 @@ const TABS := [
 	["Margin", "sword", Color("#ffd1dc")],
 	["Pencil Case", "pencil", Color("#c9f0d2")],
 	["Sketchbook", "book", Color("#cfe3ff")],
+	["Field Guide", "lens", Color("#e6d4ff")],
 ]
 const TILTS := [-0.03, 0.025, -0.015, 0.03, -0.025, 0.02, -0.02]
 
@@ -38,6 +39,7 @@ func _ready() -> void:
 	var sketchbook := SketchbookScreen.new()
 	sketchbook.new_page_requested.connect(_flip_page)
 	_screens["Sketchbook"] = _add_screen(sketchbook)
+	_screens["Field Guide"] = _add_screen(FieldGuideScreen.new())
 	_screens["Settings"] = _add_screen(SettingsScreen.new())
 
 	_build_nav()
@@ -47,6 +49,7 @@ func _ready() -> void:
 	add_child(_page_flip)
 	_page_flip.covered.connect(_on_page_covered)
 	GameState.loot_changed.connect(_update_badges)
+	Sketchbook.met_changed.connect(_update_badges)
 	_update_badges()
 
 
@@ -88,7 +91,7 @@ func _build_nav() -> void:
 	scroll.scroll_deadzone = 12
 	add_child(scroll)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 6)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	scroll.add_child(row)
@@ -125,6 +128,9 @@ func _show_screen(tab: String) -> void:
 	_gear.active = tab == "Settings"
 	for key: String in _screens:
 		(_screens[key] as Control).visible = key == tab
+	if tab == "Field Guide" and Sketchbook.unread_guide:
+		Sketchbook.unread_guide = false
+		_update_badges()
 
 
 func _flip_page() -> void:
@@ -154,6 +160,7 @@ func _on_page_covered() -> void:
 ## Flags the Pencil Case tab while boss loot is waiting there.
 func _update_badges() -> void:
 	(_tab_buttons["Pencil Case"] as StickyTab).badge = not GameState.pending_loot.is_empty()
+	(_tab_buttons["Field Guide"] as StickyTab).badge = Sketchbook.unread_guide
 
 
 static func paper_box() -> StyleBoxFlat:

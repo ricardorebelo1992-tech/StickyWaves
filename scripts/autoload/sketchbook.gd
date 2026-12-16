@@ -3,11 +3,15 @@ extends Node
 
 signal ink_changed(total: int)
 signal ranks_changed
+signal met_changed
 
 var ink := 0
 var pages := 1 ## Which page this is (1 = first run).
 var best_line_ever := 1
 var ranks: Dictionary = {}
+## Field Guide: Scribble type -> how many you've beaten. A key means you've met it.
+var met: Dictionary = {}
+var unread_guide := false ## A new Field Guide entry you haven't opened yet.
 
 
 func entries() -> Array:
@@ -72,14 +76,33 @@ func boss_ink(line: int) -> int:
 	return maxi(1, int(round(float(loot["boss_ink_base"]) * pow(tier, float(loot["boss_ink_exponent"])) * mult("ink_mult"))))
 
 
+## Records meeting a Scribble type. Returns true the first time.
+func meet(type_id: String) -> bool:
+	if met.has(type_id):
+		return false
+	met[type_id] = 0
+	unread_guide = true
+	met_changed.emit()
+	return true
+
+
+func count_kill(type_id: String) -> void:
+	met[type_id] = int(met.get(type_id, 0)) + 1
+
+
 func to_dict() -> Dictionary:
-	return {"ink": ink, "pages": pages, "best_line_ever": best_line_ever, "ranks": ranks}
+	return {"ink": ink, "pages": pages, "best_line_ever": best_line_ever, "ranks": ranks, "met": met}
 
 
 func from_dict(d: Dictionary) -> void:
 	ink = int(d.get("ink", 0))
 	pages = int(d.get("pages", 1))
 	best_line_ever = int(d.get("best_line_ever", 1))
+	met = {}
+	var saved_met: Dictionary = d.get("met", {})
+	for id: String in saved_met:
+		met[id] = int(saved_met[id])
+	met_changed.emit()
 	ranks = {}
 	var saved: Dictionary = d.get("ranks", {})
 	for id: String in saved:

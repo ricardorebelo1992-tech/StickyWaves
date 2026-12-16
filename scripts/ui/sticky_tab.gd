@@ -5,7 +5,7 @@ extends Control
 
 signal tapped
 
-const NOTE_SIZE := Vector2(160, 124)
+const NOTE_SIZE := Vector2(132, 120) ## Five notes fit across a phone screen.
 const LIFT := 18.0
 
 var label := ""
@@ -64,7 +64,7 @@ func _draw() -> void:
 		Ink.stroke(self, PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position]),
 			Color(Ink.DARK_INK, 0.7), 2.4, Ink.boil_seed(label.length()), 0.5)
 	draw_icon(self, icon, Vector2(0, -20), 26.0, Ink.DARK_INK)
-	Ink.text(self, Vector2(0, 46), label, 24, Ink.DARK_INK)
+	Ink.text(self, Vector2(0, 44), label, 21, Ink.DARK_INK)
 	if badge:
 		draw_circle(Vector2(r.end.x - 12, r.position.y + 12), 13, Ink.HIT)
 		Ink.text(self, Vector2(r.end.x - 12, r.position.y + 20), "!", 22, Color.WHITE)
@@ -115,6 +115,9 @@ static func draw_icon(ci: CanvasItem, kind: String, c: Vector2, s: float, col: C
 			Ink.stroke(ci, PackedVector2Array([c + Vector2(0.5, -0.15) * s, c + Vector2(0.45, -0.8) * s, c + Vector2(0.1, -0.38) * s]), col, w, seed_v + 2, 0.4)
 			ci.draw_circle(c + Vector2(-0.2, 0.05) * s, 2.5, col)
 			ci.draw_circle(c + Vector2(0.2, 0.05) * s, 2.5, col)
+		"lens":
+			Ink.circle(ci, c + Vector2(-0.15, -0.15) * s, 0.45 * s, col, w, seed_v, 0.6)
+			Ink.stroke(ci, PackedVector2Array([c + Vector2(0.18, 0.18) * s, c + Vector2(0.7, 0.7) * s]), col, w + 2.0, seed_v + 1, 0.4)
 		"gear":
 			Ink.circle(ci, c, 0.45 * s, col, w, seed_v, 0.5)
 			Ink.circle(ci, c, 0.18 * s, col, w, seed_v + 1, 0.4)

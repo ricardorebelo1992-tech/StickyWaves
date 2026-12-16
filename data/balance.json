@@ -37,7 +37,11 @@
       "color": "#b83a3a",
       "gait": "shamble",
       "knockback_taken": 1.0,
-      "head": "scribble"
+      "head": "scribble",
+      "name": "Scribble",
+      "desc": "The most common doodle. Shambles up to your ring and scratches at it.",
+      "tip": "Anything takes it down.",
+      "guide_order": 0
     },
     "fast": {
       "first_line": 3,
@@ -52,7 +56,11 @@
       "color": "#2f8f5b",
       "gait": "sprint",
       "knockback_taken": 1.4,
-      "head": "scribble"
+      "head": "scribble",
+      "name": "Zigzag",
+      "desc": "A thin, hasty scrawl that sprints in before you notice it.",
+      "tip": "Bows catch it on the way in.",
+      "guide_order": 1
     },
     "tanky": {
       "first_line": 6,
@@ -67,7 +75,11 @@
       "color": "#6a3fa0",
       "gait": "stomp",
       "knockback_taken": 0.3,
-      "head": "scribble"
+      "head": "scribble",
+      "name": "Heavy Scrawl",
+      "desc": "Drawn with the pen pressed far too hard. Slow and very tough.",
+      "tip": "Upgrade your weapons; it takes a while.",
+      "guide_order": 4
     },
     "smudge": {
       "special": true,
@@ -83,7 +95,12 @@
       "color": "#3d3d46",
       "gait": "stomp",
       "knockback_taken": 0.25,
-      "head": "scribble"
+      "head": "scribble",
+      "name": "Smudge",
+      "desc": "A rare smear clutching a weapon. Shows up from Line 5.",
+      "tip": "Beat it to keep the weapon it carries.",
+      "guide_order": 3,
+      "guide_line": 5
     },
     "eraser": {
       "special": true,
@@ -99,7 +116,12 @@
       "color": "#d9667f",
       "gait": "stomp",
       "knockback_taken": 0.05,
-      "head": "block"
+      "head": "block",
+      "name": "Eraser Spawn",
+      "desc": "A boss that comes every 10 Lines. It rubs out everything it touches.",
+      "tip": "Beat it for Ink and rare loot.",
+      "guide_order": 8,
+      "guide_line": 10
     },
     "ranged": {
       "first_line": 8,
@@ -116,7 +138,11 @@
       "knockback_taken": 1.0,
       "head": "scribble",
       "keep_range": 220,
-      "shot_speed": 260
+      "shot_speed": 260,
+      "name": "Blotter",
+      "desc": "Keeps its distance and lobs ink blots.",
+      "tip": "Walk up to it, or let the bow handle it.",
+      "guide_order": 6
     },
     "duelist": {
       "first_line": 5,
@@ -133,7 +159,11 @@
       "gait": "stomp",
       "knockback_taken": 0.7,
       "head": "scribble",
-      "gear": "sword"
+      "gear": "sword",
+      "name": "Duelist",
+      "desc": "Carries a red-ink sword. Raises it with a \"!\" before it slashes.",
+      "tip": "Walk away while the \"!\" shows and the slash misses.",
+      "guide_order": 2
     },
     "shield": {
       "first_line": 8,
@@ -149,7 +179,11 @@
       "gait": "stomp",
       "knockback_taken": 0.4,
       "head": "scribble",
-      "gear": "shield"
+      "gear": "shield",
+      "name": "Shield-bearer",
+      "desc": "Its round shield blocks arrows and orbs from the front.",
+      "tip": "Use the sword, or hit it from above, below or behind.",
+      "guide_order": 7
     },
     "archer": {
       "first_line": 6,
@@ -168,7 +202,11 @@
       "head": "scribble",
       "gear": "bow",
       "keep_range": 300,
-      "shot_speed": 460
+      "shot_speed": 460,
+      "name": "Bow Scribble",
+      "desc": "Hangs back, draws its bow and aims a dotted line at you.",
+      "tip": "Step off the dotted line before the arrow flies.",
+      "guide_order": 5
     }
   },
   "weapons": {
