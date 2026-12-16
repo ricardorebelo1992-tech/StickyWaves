@@ -1,0 +1,213 @@
+class_name BookshelfScreen
+extends NotebookScreen
+## The Bookshelf: the map of the game. A shelf with one spine per Book (finished ones get a
+## gold ribbon, the current one sticks out, locked ones are grey with a "?"). Tap a spine to
+## open that Book: its 10 pages, its boss on the last page and the Scribbles met there.
+
+## Spine colors per paper, so each Book looks like its world.
+const SPINES := {"lined": "6d9fe0", "graph": "7fbf7a", "napkin": "c9a26b", "sticky": "f2d14b"}
+const BUILT_EXTRA := 1 ## Locked spines shown past the furthest Book.
+
+var _selected := -1 ## The Book being looked at (-1 = the one you're on).
+
+
+func _init() -> void:
+	super("The Bookshelf")
+	GameState.line_changed.connect(func(_l: int) -> void: mark_dirty())
+	GameState.page_started.connect(mark_dirty)
+	visibility_changed.connect(func() -> void:
+		if visible:
+			_selected = -1)
+
+
+static func best_line() -> int:
+	return maxi(Sketchbook.best_line_ever, GameState.best_line)
+
+
+## How many spines to show: every Book reached so far, every built world, and one locked one.
+static func shelf_size() -> int:
+	return maxi(GameState.book_of(best_line()), Balance.data.get("worlds", []).size()) + BUILT_EXTRA
+
+
+static func unlocked(book: int) -> bool:
+	return book <= GameState.book_of(best_line())
+
+
+func rebuild() -> void:
+	var book := _selected if _selected > 0 else GameState.book_of(GameState.line)
+	add_note("You're on %s · %s. Best ever: %s." % [GameState.page_words(GameState.line),
+		GameState.edition_name(Sketchbook.pages), GameState.page_words(best_line())], 1.0)
+	var shelf := Shelf.new()
+	shelf.selected = book
+	shelf.picked.connect(func(b: int) -> void:
+		Audio.play("page")
+		_selected = b
+		mark_dirty())
+	body.add_child(shelf)
+
+	var first_line := (book - 1) * GameState.PAGES_PER_BOOK + 1
+	var w := GameState.world(first_line)
+	var title := "Book %d: %s" % [book, String(w.get("name", "?"))]
+	if book > Balance.data.get("worlds", []).size() and unlocked(book):
+		title += ", continued"
+	add_section(title if unlocked(book) else "Book %d: ???" % book)
+	if not unlocked(book):
+		add_note("Locked. Beat the boss on the last page of Book %d to open it." % (book - 1))
+		return
+	var pages := PageGrid.new()
+	pages.book = book
+	pages.paper = String(w.get("paper", "lined"))
+	body.add_child(pages)
+
+	var boss_id := String(w.get("boss", ""))
+	var boss_line := book * GameState.PAGES_PER_BOOK
+	var boss_def := Balance.enemy(boss_id)
+	var boss_name := String(boss_def.get("name", "?")) if Sketchbook.met.has(boss_id) else "???"
+	var beaten := GameState.line > boss_line or Sketchbook.best_line_ever > boss_line
+	add_note("Boss on Page 10: %s%s" % [boss_name, "  (beaten)" if beaten else ""], 0.9)
+
+	# Scribbles that first turn up in this Book.
+	var names: Array[String] = []
+	var unknown := 0
+	for id: String in Balance.data.get("enemies", {}):
+		var def: Dictionary = Balance.data["enemies"][id]
+		if def.get("boss", false):
+			continue
+		var at := int(def.get("guide_line", def.get("first_line", 9999)))
+		if at < first_line or at > boss_line:
+			continue
+		if Sketchbook.met.has(id):
+			names.append(String(def.get("name", id)))
+		else:
+			unknown += 1
+	if names.is_empty() and unknown == 0:
+		add_note("No new Scribbles here: the ones from earlier Books just keep coming.")
+	else:
+		var text := "New Scribbles here: " + (", ".join(names) if not names.is_empty() else "")
+		if unknown > 0:
+			text += ("" if names.is_empty() else ", ") + ("%d not met yet" % unknown)
+		add_note(text)
+
+
+## The shelf: one spine per Book, drawn in ink. Tapping a spine picks that Book.
+class Shelf extends Control:
+	signal picked(book: int)
+	const SPINE_W := 52.0
+	const GAP := 10.0
+	var selected := 1
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(0, 262)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+
+	func _spine_rect(i: int) -> Rect2:
+		var n := BookshelfScreen.shelf_size()
+		var total := n * SPINE_W + (n - 1) * GAP
+		var x0 := maxf(8.0, (size.x - total) * 0.5)
+		var book := i + 1
+		var current := book == GameState.book_of(GameState.line)
+		var h := 170.0 + float((book * 37) % 3) * 12.0 + (16.0 if current else 0.0)
+		return Rect2(x0 + i * (SPINE_W + GAP), 226.0 - h, SPINE_W, h)
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+			for i in BookshelfScreen.shelf_size():
+				if _spine_rect(i).grow(4.0).has_point(event.position):
+					picked.emit(i + 1)
+					accept_event()
+					return
+
+	func _draw() -> void:
+		var ink := Ink.PLAYER
+		var s := 17
+		var worlds: Array = Balance.data.get("worlds", [])
+		for i in BookshelfScreen.shelf_size():
+			var book := i + 1
+			var r := _spine_rect(i)
+			var open := BookshelfScreen.unlocked(book)
+			var w := GameState.world((book - 1) * GameState.PAGES_PER_BOOK + 1)
+			var col := Color(String(SPINES.get(String(w.get("paper", "lined")), "aaaaaa")))
+			if not open:
+				col = Color(0.72, 0.72, 0.74)
+			elif book > worlds.size():
+				col = col.darkened(0.15)
+			draw_rect(r, Color(col, 0.85))
+			Ink.stroke(self, PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end,
+				Vector2(r.position.x, r.end.y), r.position]), ink, 2.2, s + i, 0.8)
+			# Two bands across the spine, like a real book.
+			for y in [r.position.y + 16.0, r.end.y - 22.0]:
+				Ink.stroke(self, PackedVector2Array([Vector2(r.position.x + 3, y), Vector2(r.end.x - 3, y)]), Color(ink, 0.5), 1.4, s + 30 + i, 0.6)
+			var label := str(book) if open else "?"
+			Ink.text(self, Vector2(r.get_center().x, r.get_center().y + 12.0), label, 34, ink)
+			var done := GameState.book_of(BookshelfScreen.best_line()) > book
+			if done:
+				# A gold bookmark ribbon hanging out of the top.
+				var rx := r.end.x - 14.0
+				Ink.fill(self, PackedVector2Array([Vector2(rx, r.position.y - 2), Vector2(rx + 9, r.position.y - 2),
+					Vector2(rx + 9, r.position.y + 30), Vector2(rx + 4.5, r.position.y + 24), Vector2(rx, r.position.y + 30)]), Color("e8b923"))
+			if book == selected:
+				# A little red arrow pointing down at the open Book.
+				var tip := Vector2(r.get_center().x, r.position.y - 8.0)
+				Ink.fill(self, PackedVector2Array([tip + Vector2(-11, -16), tip + Vector2(11, -16), tip]), Ink.HIT)
+		# The shelf board.
+		var board := Rect2(4, 226, size.x - 8, 12)
+		draw_rect(board, Color("b8875a", 0.9))
+		Ink.stroke(self, PackedVector2Array([board.position, Vector2(board.end.x, board.position.y), board.end,
+			Vector2(board.position.x, board.end.y), board.position]), ink, 2.0, s + 90, 0.8)
+
+
+## A Book's 10 pages as little sheets of its paper: ticked when done (this Edition), a bookmark
+## on the one you're on, the boss's face on the last.
+class PageGrid extends Control:
+	var book := 1
+	var paper := "lined"
+	const COLS := 5
+	const CELL := Vector2(96, 118)
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(0, CELL.y * 2 + 30)
+
+	func _draw() -> void:
+		var ink := Ink.PLAYER
+		var gap := (size.x - CELL.x * COLS) / (COLS - 1)
+		var now := GameState.line
+		for i in GameState.PAGES_PER_BOOK:
+			var line := (book - 1) * GameState.PAGES_PER_BOOK + i + 1
+			var r := Rect2(Vector2((i % COLS) * (CELL.x + gap), (i / COLS) * (CELL.y + 22)), CELL)
+			_paper(r)
+			Ink.stroke(self, PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end,
+				Vector2(r.position.x, r.end.y), r.position]), Color(ink, 0.8), 1.8, 200 + i, 0.6)
+			var c := r.get_center()
+			if i + 1 == GameState.PAGES_PER_BOOK:
+				# The boss page: an angry face (faded once it's beaten).
+				var face := Color(Ink.HIT, 0.3 if line < now else 1.0)
+				Ink.circle(self, c + Vector2(0, -6), 24.0, face, 2.4, 300 + book, 1.2)
+				draw_line(c + Vector2(-13, -16), c + Vector2(-4, -11), face, 2.2, true)
+				draw_line(c + Vector2(13, -16), c + Vector2(4, -11), face, 2.2, true)
+				draw_line(c + Vector2(-9, 4), c + Vector2(9, 4), face, 2.2, true)
+			Ink.text(self, Vector2(c.x, r.end.y - 10), str(i + 1), 24, Color(ink, 0.8))
+			if line < now:
+				Ink.stroke(self, PackedVector2Array([c + Vector2(-18, 2), c + Vector2(-5, 16), c + Vector2(20, -18)]), Color("2e8b57"), 4.0, 400 + i, 0.6)
+			elif line == now:
+				# A red bookmark ribbon hanging over the top edge.
+				var bx := r.end.x - 26.0
+				Ink.fill(self, PackedVector2Array([Vector2(bx, r.position.y - 8), Vector2(bx + 16, r.position.y - 8),
+					Vector2(bx + 16, r.position.y + 40), Vector2(bx + 8, r.position.y + 31), Vector2(bx, r.position.y + 40)]), Ink.HIT)
+
+	func _paper(r: Rect2) -> void:
+		match paper:
+			"graph":
+				draw_rect(r, Color("f4f7f0"))
+				for k in range(1, 8):
+					draw_line(Vector2(r.position.x, r.position.y + k * 14.5), Vector2(r.end.x, r.position.y + k * 14.5), Color("9cc59a", 0.5), 1.0)
+					draw_line(Vector2(r.position.x + k * 12.0, r.position.y), Vector2(r.position.x + k * 12.0, r.end.y), Color("9cc59a", 0.5), 1.0)
+			"napkin":
+				draw_rect(r, Color("faf6ee"))
+				Ink.circle(self, r.get_center() + Vector2(14, -18), 22.0, Color("8a5a2b", 0.18), 4.0, 55, 1.0)
+			"sticky":
+				draw_rect(r, Color("fbf1b0"))
+			_:
+				draw_rect(r, Color("fbfaf3"))
+				for k in range(1, 7):
+					draw_line(Vector2(r.position.x, r.position.y + k * 16.0), Vector2(r.end.x, r.position.y + k * 16.0), Color("9db8e0", 0.6), 1.0)
+				draw_line(Vector2(r.position.x + 14, r.position.y), Vector2(r.position.x + 14, r.end.y), Color("e07a7a", 0.6), 1.0)

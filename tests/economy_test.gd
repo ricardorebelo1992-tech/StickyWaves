@@ -81,6 +81,13 @@ func _initialize() -> void:
 	_check(_gs.book_of(41) == 5 and _gs.page_of(41) == 1, "past the last built world, Books keep counting")
 	_check(_gs.edition_name(1) == "1st Edition" and _gs.edition_name(2) == "2nd Edition" and _gs.edition_name(3) == "3rd Edition"
 		and _gs.edition_name(11) == "11th Edition" and _gs.edition_name(22) == "22nd Edition", "editions read naturally")
+	var shelf_script := load("res://scripts/ui/bookshelf_screen.gd")
+	_check(shelf_script.unlocked(1) and shelf_script.shelf_size() >= 5, "the Bookshelf shows every built Book plus a locked one")
+	var screen = shelf_script.new()
+	root.add_child(screen)
+	screen.rebuild()
+	_check(screen.body.get_child_count() >= 4, "the Bookshelf builds its shelf and the current Book")
+	screen.queue_free()
 	sb.pages = 2
 	_check(_gs.rarity_cap() == bal.rarity_count() - 1, "after a New Page and Line 30, Mythic is open")
 	var reveals := []

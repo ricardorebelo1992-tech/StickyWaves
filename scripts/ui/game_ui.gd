@@ -47,12 +47,25 @@ func _ready() -> void:
 	_screens["Bookshop"] = _add_screen(shop)
 	_screens["Hall of Fame"] = _add_screen(HallOfFameScreen.new())
 	_screens["Settings"] = _add_screen(SettingsScreen.new())
+	_screens["Bookshelf"] = _add_screen(BookshelfScreen.new())
 	# The page itself (the fight) is what's showing when no screen is open.
 	for key: String in _screens:
 		(_screens[key] as NotebookScreen).close_requested.connect(_show_screen.bind("Page"))
 
 	_build_nav()
 	_build_gear()
+	# Tapping the "Book 2 · Page 4" heading opens the Bookshelf.
+	var heading_tap := Control.new()
+	heading_tap.position = Vector2(80, 8)
+	heading_tap.size = Vector2(380, 100)
+	heading_tap.mouse_filter = Control.MOUSE_FILTER_STOP
+	heading_tap.tooltip_text = "Open the Bookshelf"
+	heading_tap.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+			Audio.play("page")
+			_show_screen("Bookshelf")
+			heading_tap.accept_event())
+	add_child(heading_tap)
 	_hint = HintNote.new()
 	add_child(_hint)
 	GameState.hint_requested.connect(func(_id: String, text: String) -> void: _hint.show_hint(text))

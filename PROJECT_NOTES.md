@@ -409,7 +409,13 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   keys), so no migration. HUD: "Book 2 · Page 4" heading and the Book's 10 pages as boxes next to
   "Scribbles left" (ticked, current circled, boss face last). Past the last built world its paper
   carries on but a new Book is still announced ("Book 5: Sticky Notes, continued"). Returning
-  players get a one-time note. Still to do: the Bookshelf map screen.
+  players get a one-time note.
+- **The Bookshelf (Dec 16, `bookshelf_screen.gd`):** the map screen. A shelf of Book spines in
+  each world's color (gold ribbon = finished, the current one sticks up, grey "?" = locked, one
+  locked spine past the furthest Book). Tap a spine: that Book's 10 pages on its own paper
+  (ticked = done this Edition, red bookmark = current, boss face on 10, faded once beaten), its
+  boss (??? until met) and the Scribbles that first turn up there. Opens by tapping the HUD's
+  "Book 2 · Page 4" heading, or "Open the Bookshelf" on the title screen.
 - **Smooth scrolling (Dec 16):** every notebook screen scrolls through `SmoothScroll`: the mouse
   wheel glides, a finger flick keeps going and slows to a stop, and the content fades into the
   paper at the top/bottom edges (only where there's more to scroll) instead of being cut off.

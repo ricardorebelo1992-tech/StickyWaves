@@ -14,6 +14,8 @@ var _marchers: Array[StickFigure] = []
 var _play: Control
 var _gear: SettingsGear
 var _settings: SettingsScreen
+var _shelf: BookshelfScreen
+var _shelf_link: Control
 var _leaving := 0.0 ## Counts up once Play is pressed; the cover fades out.
 
 
@@ -63,6 +65,34 @@ func _ready() -> void:
 	_settings.close_requested.connect(_toggle_settings)
 	add_child(_settings)
 
+	_shelf = BookshelfScreen.new()
+	_shelf.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_shelf.offset_top = 100
+	_shelf.offset_bottom = -40
+	_shelf.offset_left = 30
+	_shelf.offset_right = -30
+	_shelf.visible = false
+	_shelf.close_requested.connect(func() -> void: _shelf.visible = false)
+	add_child(_shelf)
+	# "Open the Bookshelf", under the records.
+	_shelf_link = Control.new()
+	_shelf_link.mouse_filter = Control.MOUSE_FILTER_STOP
+	_shelf_link.size = Vector2(300, 56)
+	_shelf_link.draw.connect(func() -> void:
+		var c := _shelf_link.size * 0.5
+		Ink.text(_shelf_link, c + Vector2(0, 10), "Open the Bookshelf", 30, Ink.PLAYER)
+		Ink.stroke(_shelf_link, PackedVector2Array([c + Vector2(-112, 20), c + Vector2(112, 18)]), Color(Ink.HIT, 0.8), 2.4, 9, 1.0))
+	_shelf_link.gui_input.connect(func(event: InputEvent) -> void:
+		if _settings.visible or _leaving > 0.0:
+			return
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+			Audio.play("page")
+			_shelf.visible = true
+			_shelf_link.accept_event())
+	add_child(_shelf_link)
+	move_child(_shelf, -1)
+	move_child(_settings, -1)
+
 	Settings.changed.connect(queue_redraw)
 	resized.connect(_place)
 	_place()
@@ -83,6 +113,8 @@ func _figure(color: Color, head: String, facing: float, height: float) -> StickF
 func _place() -> void:
 	_doodle.position = Vector2(size.x * 0.5, size.y * 0.47)
 	_play.position = Vector2(size.x * 0.5, size.y * 0.69) - _play.size * 0.5
+	if _shelf_link:
+		_shelf_link.position = Vector2(size.x * 0.5 - _shelf_link.size.x * 0.5, _play.position.y + _play.size.y + 108.0)
 
 
 func _process(delta: float) -> void:
@@ -110,7 +142,7 @@ func _process(delta: float) -> void:
 
 
 func _on_play_input(event: InputEvent) -> void:
-	if _leaving > 0.0 or _settings.visible:
+	if _leaving > 0.0 or _settings.visible or _shelf.visible:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		Audio.play("page")
@@ -130,6 +162,7 @@ func start() -> void:
 
 func _toggle_settings() -> void:
 	_settings.visible = not _settings.visible
+	_shelf.visible = false
 	_gear.active = _settings.visible
 
 
