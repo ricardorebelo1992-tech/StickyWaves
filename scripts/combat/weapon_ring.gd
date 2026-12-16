@@ -11,6 +11,7 @@ class Slot:
 	var anim := 0.0 ## 1 right after attacking, fades to 0.
 	var seed_value := 0
 	var aim_offset := 0.0 ## Radians the weapon turned from straight-out to aim its last shot.
+	var traps: Array[Trap] = [] ## Traps this weapon has on the page (oldest first).
 
 var battlefield: Battlefield
 var radius := 92.0
@@ -93,8 +94,13 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 			var hits := battlefield.enemies_in_cone(origin, dir, reach, half)
 			if hits.is_empty():
 				return false
+			var execute := float(def.get("execute", 0.0))
 			for e in hits:
-				e.take_hit(dmg, e.body_center() - origin, 170.0, element, bonus)
+				var hit := dmg
+				if execute > 0.0 and (e.hp - dmg * e.damage_taken_mult()) <= e.max_hp * execute and not e.is_special:
+					hit = e.hp + 1.0 # Paper Cutter: chops off anything nearly finished.
+					battlefield.spawn_combo_text(e.body_center() + Vector2(0, -e.height * 0.6), "CHOP!", Ink.HIT)
+				e.take_hit(hit, e.body_center() - origin, 170.0, element, bonus)
 			battlefield.spawn_slash(origin, dir, reach, half, color)
 			Audio.play("sword")
 			return true
@@ -117,6 +123,7 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 				dmg, reach, float(def.get("aoe_radius", 0.0)) * Sketchbook.mult("staff_aoe") * float(perk.get("aoe_mult", 1.0)),
 				color, float(Balance.rarity(s.weapon["rarity"])["glow"]))
 			shot.pierce = int(perk.get("pierce", 1))
+			shot.bounces = int(def.get("bounces", 0)) + int(perk.get("bounces_bonus", 0))
 			shot.element = element
 			shot.bonus = bonus
 			return true
@@ -139,7 +146,76 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 				drop.element = element
 				drop.bonus = bonus
 			return true
+		"throw":
+			# Thrown weapons fly as themselves, spinning: homing planes, boomerangs that
+			# come back and stars that bounce from Scribble to Scribble.
+			var half_fire := deg_to_rad(float(def.get("fire_degrees", 120.0))) * 0.5
+			var target := battlefield.nearest_in_cone(origin, dir, reach, half_fire)
+			if target == null:
+				return false
+			var aim := (target.body_center() - origin).normalized()
+			s.aim_offset = dir.angle_to(aim)
+			var perk := GameState.perk(s.weapon)
+			var shot := battlefield.spawn_projectile("thrown", origin, aim * float(def["projectile_speed"]),
+				dmg, reach, 0.0, color, float(Balance.rarity(s.weapon["rarity"])["glow"]))
+			shot.weapon_type = type_id
+			shot.element = element
+			shot.bonus = bonus
+			shot.homing = float(def.get("homing", 0.0))
+			shot.returns = bool(def.get("returns", false))
+			shot.bounces = int(def.get("bounces", 0)) + int(perk.get("bounces_bonus", 0))
+			shot.stun = float(def.get("stun", 0.0)) + float(perk.get("stun", 0.0))
+			Audio.play("bow")
+			return true
+		"beam":
+			# A straight beam out to its full range: it hits every Scribble along it.
+			var half_fire := deg_to_rad(float(def.get("fire_degrees", 60.0))) * 0.5
+			var target := battlefield.nearest_in_cone(origin, dir, reach, half_fire)
+			if target == null:
+				return false
+			var aim := (target.body_center() - origin).normalized()
+			s.aim_offset = dir.angle_to(aim)
+			var width := float(def.get("width", 10.0)) * float(GameState.perk(s.weapon).get("width_mult", 1.0))
+			battlefield.beam(origin, aim, reach, width, dmg, element, bonus, _beam_color(def, color))
+			Audio.play("blast")
+			return true
+		"aura":
+			# Pulses around the Doodle itself, whichever way the ring is facing.
+			var r := reach * float(GameState.perk(s.weapon).get("radius_mult", 1.0))
+			var blocks := bool(def.get("blocks_shots", false))
+			var any := battlefield.enemies_near(position, r).size() > 0
+			if not any and not (blocks and battlefield.enemy_shots_near(position, r) > 0):
+				return false
+			battlefield.pulse(position, r, dmg, element, bonus, _beam_color(def, color), blocks)
+			return true
+		"trap":
+			# Sets a trap down in the path of the nearest Scribble ahead.
+			var target := battlefield.nearest_in_cone(origin, dir, reach, PI * 0.6)
+			if target == null:
+				return false
+			var max_traps := int(def.get("max_traps", 2)) + int(GameState.perk(s.weapon).get("extra_traps", 0))
+			var alive: Array[Trap] = []
+			for t in s.traps:
+				if is_instance_valid(t) and not t.is_queued_for_deletion():
+					alive.append(t)
+			s.traps = alive
+			if s.traps.size() >= max_traps:
+				return false
+			var to := target.body_center() - position
+			var spot := position + to.normalized() * minf(to.length() * 0.55, reach)
+			var trap := battlefield.spawn_trap(String(def["trap"]), type_id, spot, dmg, element, bonus,
+				float(def.get("trap_radius", 26.0)), float(def.get("trap_life", 8.0)), color, float(Balance.rarity(s.weapon["rarity"])["glow"]))
+			s.traps.append(trap)
+			Audio.play("tap")
+			return true
 	return false
+
+
+## Beams and auras glow in their element's colour, or the rarity colour when plain.
+func _beam_color(def: Dictionary, rarity_color: Color) -> Color:
+	if def.has("element"):
+		return Color(String(Balance.element(String(def["element"])).get("color", "#ffffff")))
+	return rarity_color
 
 
 func _draw() -> void:

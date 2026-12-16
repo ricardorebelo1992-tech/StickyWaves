@@ -12,6 +12,13 @@ var glow_color := Color.WHITE
 var glow_strength := 0.5
 var element := "" ## Fire, frost, spark, ink...: applied to every Scribble it hits.
 var bonus := {} ## The weapon's hit extras (crit, vs bosses).
+var weapon_type := "" ## Thrown weapons are drawn as the weapon itself.
+var homing := 0.0 ## Radians per second it turns toward the nearest Scribble (Paper Plane).
+var returns := false ## Boomerang: flies out to its range, then back to the Doodle.
+var bounces := 0 ## Jumps to another Scribble after a hit, this many times.
+var stun := 0.0 ## Seconds a hit Scribble is stopped for.
+var _returning := false
+var _spin := 0.0
 var pierce := 1 ## How many Scribbles an arrow passes through (a Legendary bow: 3).
 var _travelled := 0.0
 var _hit: Dictionary = {}
@@ -23,6 +30,18 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_spin += delta * 14.0
+	if homing > 0.0 and not _returning:
+		var near := _nearest_unhit(position, 320.0)
+		if near != null:
+			var want := (near.body_center() - position).angle()
+			velocity = velocity.rotated(clampf(angle_difference(velocity.angle(), want), -homing * delta, homing * delta))
+	if _returning:
+		var home := battlefield.ring.position - position
+		if home.length() < 24.0:
+			queue_free()
+			return
+		velocity = home.normalized() * velocity.length()
 	var step := velocity * delta
 	position += step
 	_travelled += step.length()
@@ -45,13 +64,29 @@ func _process(delta: float) -> void:
 			battlefield.blast(position, aoe_radius, damage, glow_color, null, element, bonus)
 		else:
 			hit.take_hit(damage, velocity, 90.0, element, bonus)
+			if stun > 0.0 and not hit.dying:
+				hit.stuck = maxf(hit.stuck, stun)
 			battlefield.spawn_splat(hit.body_center(), hit.ink_color, 7.0)
 			_hit[hit] = true
+			if returns:
+				return # A boomerang cuts through everything, out and back.
+			if bounces > 0:
+				var next := _nearest_unhit(position, 230.0)
+				if next != null:
+					bounces -= 1
+					velocity = (next.body_center() - position).normalized() * velocity.length()
+					return
 			if _hit.size() < pierce:
 				return # A piercing arrow keeps flying.
 		queue_free()
 		return
-	if _travelled >= max_range:
+	if _travelled > max_range * 3.0:
+		queue_free() # A lost boomerang never hangs about.
+		return
+	if _travelled >= max_range and returns and not _returning:
+		_returning = true
+		_hit.clear() # It can hit the same Scribbles again on the way back.
+	elif _travelled >= max_range and not returns:
 		if aoe_radius > 0.0:
 			battlefield.blast(position, aoe_radius, damage, glow_color, null, element, bonus)
 		queue_free()
@@ -59,8 +94,28 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+func _nearest_unhit(from: Vector2, within: float) -> Enemy:
+	var best: Enemy = null
+	var best_d := within * within
+	for e in battlefield.enemies:
+		if _hit.has(e) or not e.is_targetable():
+			continue
+		var d := from.distance_squared_to(e.body_center())
+		if d < best_d:
+			best_d = d
+			best = e
+	return best
+
+
 func _draw() -> void:
 	var s := Ink.boil_seed(_seed)
+	if kind == "thrown":
+		# The weapon itself, spinning (planes fly nose first).
+		var rot := velocity.angle() if homing > 0.0 else _spin
+		draw_set_transform(Vector2.ZERO, rot, Vector2.ONE * 0.85)
+		WeaponArt.draw(self, weapon_type, glow_color, glow_strength, 1.0, 0.0, s)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
 	if kind == "bow":
 		draw_set_transform(Vector2.ZERO, velocity.angle(), Vector2.ONE)
 		var shaft := PackedVector2Array([Vector2(-18, 0), Vector2(6, 0)])

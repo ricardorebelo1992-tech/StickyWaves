@@ -209,6 +209,26 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
     bosses. Merges and upgrades add the missing ones; older saves get theirs on load.
   - Cards: weapon name in the rarity colour, a "Mythic · Fire" line, two traits per line.
   - 30-min sims after: idle 16–20, active 20, pro 28–30 (about the same as before).
+- **Weapons rework, Phase B (24 weapons, 8 families):** four new families, coded in
+  `weapon_ring._try_attack`:
+  - *throw* (`projectile kind "thrown"`, drawn as the weapon spinning): Paper Plane (`homing`
+    rad/s, flies nose first), Protractor (`returns`: boomerang, hits everything out and back;
+    perk = `stun`), Paper Shuriken (`bounces` 3). Perks `bounces_bonus`.
+  - *beam* (`battlefield.beam`, `InkEffect.Kind.BEAM`): hits every Scribble along a line out to
+    its range. Laser Pointer, Magnifying Glass (fire), Highlighter (spark). Perk `width_mult`.
+  - *aura* (`battlefield.pulse`, `InkEffect.Kind.PULSE`): pulses around the Doodle, radius =
+    weapon range. Ice Pack (frost), Eraser Shield (`blocks_shots`: rubs out enemy shots inside
+    it). Perk `radius_mult`.
+  - *trap* (`scripts/combat/trap.gd`, on the Stains layer so page turns clear them): placed
+    55% of the way to the nearest Scribble ahead; `max_traps` per slot (perk `extra_traps`).
+    Mouse Trap (`mine`: snaps once, small blast), Stapler Turret (`turret`: shoots every 0.8 s
+    within 300 px, 10 s), Glue Bottle (`puddle`: slows + ink poison, 6 s).
+  - Old families got new members: Ruler Blade (long narrow jab), Paper Cutter (slow huge chop,
+    `execute` 0.15 finishes Scribbles under 15% HP, not bosses), Rubber Band (fast bow shots
+    that bounce once), Crayon Staff (fire), Glitter Gel Pen (glitter).
+  - New drawings in `weapon_art.gd` (ruler, cutter, slingshot, crayon, plane, protractor,
+    shuriken, laser, magnifier, highlighter, icepack, eraser, stapler, mousetrap, glue).
+  - All 24 are in the shop pool. Tests cover every family and every new weapon attacking.
 - **World bosses:** each world's boss Line has its own boss (`worlds[].boss`; any enemy with
   `"boss": true` gets boss loot, Ink, the boss HP rules and its name in the announcements).
   Line 10 Eraser Spawn; Line 20 **The Compass** (`gear: compass`: stays back at 270 px, marks a
@@ -351,7 +371,11 @@ design them in `The_Last_Doodle_GDD.md` before building.
   reference tracks) and whether to keep generating music or use licensed / commissioned tracks.
 - **Audio, next steps:** the generated sounds are a first pass; listen on a phone and tune
   them in `tools/make_audio.py`, or swap in CC0 packs / commissioned music later.
-- More weapon types (a 5th?)
+- **Ricardo's next topics (raised during Phase B, see `docs/next_ideas.md`):** extra weapon
+  circles from perks (zoom out per circle), skins, new pets, what to gate behind rewards /
+  monetization, an animated HP bar, slower economy (Legendary/Mythic should feel earned),
+  juicier crits, bigger waves and many more Scribble types (flying papers, Scribbles on cars,
+  horses, riders, a slime-like Scribble that splits).
 
 ## Working notes
 

@@ -680,6 +680,71 @@ func chain_lightning(from: Enemy, damage: float) -> void:
 			e.apply_element("frost", 0.0)
 
 
+## Every Scribble within `radius` of `pos`.
+func enemies_near(pos: Vector2, radius: float) -> Array[Enemy]:
+	var out: Array[Enemy] = []
+	for e in enemies:
+		if e.is_targetable() and e.touches(pos, radius):
+			out.append(e)
+	return out
+
+
+func enemy_shots_near(pos: Vector2, radius: float) -> int:
+	var n := 0
+	for shot in _shots.get_children():
+		if shot is EnemyShot and shot.position.distance_to(pos) <= radius:
+			n += 1
+	return n
+
+
+## A beam from `origin` along `dir`: every Scribble it touches is hit.
+func beam(origin: Vector2, dir: Vector2, length: float, width: float, damage: float, element: String, bonus: Dictionary, color: Color) -> void:
+	var end := origin + dir * length
+	for e in enemies.duplicate():
+		if not e.is_targetable():
+			continue
+		var p := Geometry2D.get_closest_point_to_segment(e.body_center(), origin, end)
+		if e.touches(p, width):
+			e.take_hit(damage, dir, 60.0, element, bonus)
+	var fx := _effect(InkEffect.Kind.BEAM, origin, 0.22)
+	fx.direction = dir * length
+	fx.size = width
+	fx.color = color
+
+
+## An aura going off around the Doodle: hits everything in range, and an Eraser Shield
+## also rubs out enemy shots inside it.
+func pulse(pos: Vector2, radius: float, damage: float, element: String, bonus: Dictionary, color: Color, blocks_shots: bool) -> void:
+	for e in enemies_near(pos, radius):
+		e.take_hit(damage, e.body_center() - pos, 90.0, element, bonus)
+	if blocks_shots:
+		for shot in _shots.get_children():
+			if shot is EnemyShot and shot.position.distance_to(pos) <= radius:
+				spawn_block(shot.position)
+				shot.queue_free()
+	var fx := _effect(InkEffect.Kind.PULSE, pos, 0.4)
+	fx.size = radius
+	fx.color = color
+
+
+func spawn_trap(kind: String, weapon_type: String, pos: Vector2, damage: float, element: String, bonus: Dictionary,
+		radius: float, life: float, color: Color, glow: float) -> Trap:
+	var t := Trap.new()
+	t.battlefield = self
+	t.kind = kind
+	t.weapon_type = weapon_type
+	t.position = pos
+	t.damage = damage
+	t.element = element
+	t.bonus = bonus
+	t.radius = radius
+	t.life = life
+	t.color = color
+	t.glow = glow
+	_stains.add_child(t)
+	return t
+
+
 ## Ink: a poisoned Scribble that dies splashes its poison onto the nearest others.
 func spread_poison(from: Enemy) -> void:
 	var cfg := Balance.element("ink")

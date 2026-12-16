@@ -185,6 +185,99 @@ func _world_tests() -> void:
 		x.die(false)
 	_check(_gs.weapon_family(_gs.make_weapon("flamberge", "common")) == "blade" and _gs.weapon_element(_gs.make_weapon("flamberge", "common")) == "fire", "Crayon Flamberge is a fire blade")
 
+	print("Phase B weapons:")
+	var ring_script := load("res://scripts/combat/weapon_ring.gd")
+	var try_weapon := func(type_id: String, at: Vector2) -> Node2D:
+		var t: Node2D = mk.call("tanky", at)
+		var sl = ring_script.Slot.new()
+		sl.weapon = _gs.make_weapon(type_id, "rare")
+		var dir: Vector2 = at.normalized()
+		var fired: bool = bf.ring._try_attack(sl, bf.ring.position + dir * bf.ring.radius, dir)
+		_check(fired, "%s attacks a Scribble in reach" % type_id)
+		return t
+	for type_id in root.get_node("Balance").section("shop")["weapon_types"]:
+		_check(root.get_node("Balance").data["weapons"].has(type_id), "%s is a real weapon" % type_id)
+	# Beams hit everything along the line.
+	var b1: Node2D = mk.call("tanky", Vector2(150, 0))
+	var b2: Node2D = mk.call("tanky", Vector2(300, 0))
+	var b3: Node2D = mk.call("tanky", Vector2(150, 200))
+	bf.beam(bf.ring.position, Vector2.RIGHT, 400.0, 10.0, 20.0, "", {}, Color.RED)
+	_check(b1.hp < 1000.0 and b2.hp < 1000.0 and is_equal_approx(b3.hp, 1000.0), "a beam hits every Scribble on its line and none beside it")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	# Auras hit everything close, and the Eraser Shield rubs out shots.
+	var near_one: Node2D = mk.call("tanky", Vector2(60, 40))
+	var far_one: Node2D = mk.call("tanky", Vector2(400, 0))
+	var bolt_script := load("res://scripts/combat/enemy_shot.gd")
+	var bolt: Node2D = bolt_script.new()
+	bolt.position = bf.ring.position + Vector2(-50, 0)
+	bf.get_node("Projectiles").add_child(bolt)
+	bf.pulse(bf.ring.position, 110.0, 10.0, "frost", {}, Color.BLUE, true)
+	_check(near_one.hp < 1000.0 and near_one.chill > 0 and is_equal_approx(far_one.hp, 1000.0), "an Ice Pack aura chills what is close, not what is far")
+	_check(bolt.is_queued_for_deletion(), "the Eraser Shield rubs out enemy shots")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	# Traps: a mouse trap snaps once, glue slows.
+	var mine = bf.spawn_trap("mine", "mouse_trap", bf.ring.position + Vector2(200, 0), 30.0, "", {}, 22.0, 10.0, Color.WHITE, 0.5)
+	var victim: Node2D = mk.call("tanky", Vector2(200, 0) - Vector2(0, -40))
+	victim.position = mine.position + Vector2(0, victim.height * 0.4)
+	mine._process(0.05)
+	_check(victim.hp < 1000.0 and mine.is_queued_for_deletion(), "a mouse trap snaps on the first Scribble to step on it")
+	var glue = bf.spawn_trap("puddle", "glue_puddle", bf.ring.position + Vector2(-200, 0), 3.0, "ink", {}, 44.0, 10.0, Color.WHITE, 0.5)
+	var gummed: Node2D = mk.call("tanky", Vector2(-200, 0))
+	gummed.position = glue.position + Vector2(0, gummed.height * 0.4)
+	glue._process(0.05)
+	_check(gummed.chill > 0 and gummed.poison > 0, "glue slows and poisons what walks in it")
+	glue.queue_free()
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	# Thrown weapons: bouncing, homing, coming back.
+	var s1: Node2D = mk.call("tanky", Vector2(200, 0))
+	var s2: Node2D = mk.call("tanky", Vector2(200, 120))
+	var star = bf.spawn_projectile("thrown", bf.ring.position + Vector2(100, 0), Vector2(600, 0), 10.0, 400.0, 0.0, Color.WHITE, 0.5)
+	star.weapon_type = "shuriken"
+	star.bounces = 3
+	for i in 60:
+		if is_instance_valid(star) and not star.is_queued_for_deletion():
+			star._process(1.0 / 60.0)
+	_check(s1.hp < 1000.0 and s2.hp < 1000.0, "a shuriken bounces on to the next Scribble")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	var boom = bf.spawn_projectile("thrown", bf.ring.position, Vector2(480, 0), 10.0, 200.0, 0.0, Color.WHITE, 0.5)
+	boom.returns = true
+	for i in 120:
+		if is_instance_valid(boom) and not boom.is_queued_for_deletion():
+			boom._process(1.0 / 60.0)
+	_check(boom._returning and boom.is_queued_for_deletion(), "a protractor flies out and comes back to the Doodle")
+	var homer: Node2D = mk.call("tanky", Vector2(150, 150))
+	var plane = bf.spawn_projectile("thrown", bf.ring.position, Vector2(380, 0), 10.0, 520.0, 0.0, Color.WHITE, 0.5)
+	plane.homing = 4.0
+	for i in 90:
+		if is_instance_valid(plane) and not plane.is_queued_for_deletion():
+			plane._process(1.0 / 60.0)
+	_check(homer.hp < 1000.0, "a paper plane turns to chase a Scribble")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	# Every new weapon actually attacks from the ring.
+	for type_id in ["ruler_blade", "paper_cutter", "rubber_band", "crayon_staff", "gel_pen", "paper_plane", "protractor", "shuriken",
+			"laser_pointer", "magnifying_glass", "highlighter_beam", "ice_pack", "eraser_shield", "stapler_turret", "mouse_trap", "glue_puddle"]:
+		var reach: float = _gs.weapon_range(_gs.make_weapon(type_id, "rare"))
+		try_weapon.call(type_id, Vector2(0, -1) * minf(bf.ring.radius + reach * 0.5, reach * 0.8) if root.get_node("Balance").weapon_family(type_id) != "aura" else Vector2(0, -reach * 0.5))
+		for x in bf.enemies.duplicate():
+			x.die(false)
+	# Paper Cutter finishes off a nearly dead Scribble.
+	var weak: Node2D = mk.call("tanky", Vector2(0, -90))
+	weak.hp = 120.0
+	var sl2 = ring_script.Slot.new()
+	sl2.weapon = _gs.make_weapon("paper_cutter", "common")
+	bf.ring._try_attack(sl2, bf.ring.position + Vector2(0, -1) * bf.ring.radius, Vector2(0, -1))
+	_check(weak.dying or weak.hp <= 0.0, "the Paper Cutter chops off a Scribble under 15% HP")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	for n in bf.get_node("Projectiles").get_children() + bf.get_node("Stains").get_children():
+		if n.has_method("_nearest_unhit") or "weapon_type" in n:
+			n.free()
+
 	print("World bosses:")
 	_check([10, 20, 30, 40, 50].map(func(l): return bf.boss_for_line(l)) == ["eraser", "compass", "spill", "pad", "pad"], "each world has its own boss (Lines 10/20/30/40+)")
 	_gs.line = 20

@@ -608,6 +608,334 @@
       "element": "ink",
       "art": "quill",
       "ink": "#2a8c46"
+    },
+    "ruler_blade": {
+      "name": "Ruler Blade",
+      "family": "blade",
+      "art": "ruler",
+      "damage": 11,
+      "cooldown": 1.2,
+      "range": 130,
+      "cone_degrees": 50,
+      "desc": "Long, narrow jab.",
+      "epic": {
+        "perk": "Long sweep: +15% reach, +15\u00b0 swipe",
+        "reach_mult": 1.15,
+        "cone_bonus": 15
+      },
+      "legendary": {
+        "perk": "Wide sweep: +30% reach, +30\u00b0 swipe",
+        "reach_mult": 1.3,
+        "cone_bonus": 30
+      }
+    },
+    "paper_cutter": {
+      "name": "Paper Cutter",
+      "family": "blade",
+      "art": "cutter",
+      "damage": 30,
+      "cooldown": 2.4,
+      "range": 95,
+      "cone_degrees": 140,
+      "execute": 0.15,
+      "desc": "Slow, huge chop. Finishes Scribbles under 15% HP.",
+      "epic": {
+        "perk": "Long sweep: +15% reach, +15\u00b0 swipe",
+        "reach_mult": 1.15,
+        "cone_bonus": 15
+      },
+      "legendary": {
+        "perk": "Wide sweep: +30% reach, +30\u00b0 swipe",
+        "reach_mult": 1.3,
+        "cone_bonus": 30
+      }
+    },
+    "rubber_band": {
+      "name": "Rubber Band",
+      "family": "bow",
+      "art": "slingshot",
+      "damage": 6,
+      "cooldown": 0.45,
+      "range": 420,
+      "projectile_speed": 800,
+      "fire_degrees": 90,
+      "bounces": 1,
+      "desc": "Rapid shots that bounce once.",
+      "epic": {
+        "perk": "Piercing: each shot hits up to 2 Scribbles",
+        "pierce": 2
+      },
+      "legendary": {
+        "perk": "Piercing: each shot hits up to 3 Scribbles",
+        "pierce": 3
+      }
+    },
+    "crayon_staff": {
+      "name": "Crayon Staff",
+      "family": "staff",
+      "art": "crayon",
+      "element": "fire",
+      "ink": "#d9601c",
+      "damage": 9,
+      "cooldown": 2.1,
+      "range": 400,
+      "projectile_speed": 320,
+      "aoe_radius": 80,
+      "fire_degrees": 90,
+      "desc": "Fiery blots that set Scribbles burning.",
+      "epic": {
+        "perk": "Bigger blots: +20% blast size",
+        "aoe_mult": 1.2
+      },
+      "legendary": {
+        "perk": "Big blots: +40% blast size",
+        "aoe_mult": 1.4
+      }
+    },
+    "gel_pen": {
+      "name": "Glitter Gel Pen",
+      "family": "pen",
+      "art": "quill",
+      "element": "glitter",
+      "ink": "#b04fc4",
+      "damage": 4,
+      "cooldown": 0.8,
+      "range": 320,
+      "projectile_speed": 580,
+      "fire_degrees": 90,
+      "drops": 3,
+      "spread_degrees": 12,
+      "desc": "Sparkly drops that crit more.",
+      "epic": {
+        "perk": "Splash: 4 drops per flick",
+        "drops": 4
+      },
+      "legendary": {
+        "perk": "Splatter: 5 drops per flick",
+        "drops": 5
+      }
+    },
+    "paper_plane": {
+      "name": "Paper Plane",
+      "family": "throw",
+      "art": "plane",
+      "damage": 13,
+      "cooldown": 1.3,
+      "range": 520,
+      "projectile_speed": 380,
+      "fire_degrees": 140,
+      "homing": 4.0,
+      "desc": "Glides after the nearest Scribble.",
+      "epic": {
+        "perk": "Ricochet: +1 bounce",
+        "bounces_bonus": 1
+      },
+      "legendary": {
+        "perk": "Ricochet: +2 bounces",
+        "bounces_bonus": 2
+      }
+    },
+    "protractor": {
+      "name": "Protractor",
+      "family": "throw",
+      "art": "protractor",
+      "damage": 8,
+      "cooldown": 1.6,
+      "range": 300,
+      "projectile_speed": 480,
+      "fire_degrees": 120,
+      "returns": true,
+      "desc": "A boomerang: cuts through everything, out and back.",
+      "epic": {
+        "perk": "Dizzy: hits stop Scribbles for 0.3s",
+        "stun": 0.3
+      },
+      "legendary": {
+        "perk": "Dazed: hits stop Scribbles for 0.6s",
+        "stun": 0.6
+      }
+    },
+    "shuriken": {
+      "name": "Paper Shuriken",
+      "family": "throw",
+      "art": "shuriken",
+      "damage": 6,
+      "cooldown": 0.9,
+      "range": 380,
+      "projectile_speed": 620,
+      "fire_degrees": 120,
+      "bounces": 3,
+      "desc": "Bounces between 4 Scribbles.",
+      "epic": {
+        "perk": "Ricochet: +1 bounce",
+        "bounces_bonus": 1
+      },
+      "legendary": {
+        "perk": "Ricochet: +2 bounces",
+        "bounces_bonus": 2
+      }
+    },
+    "laser_pointer": {
+      "name": "Laser Pointer",
+      "family": "beam",
+      "art": "laser",
+      "damage": 7,
+      "cooldown": 1.0,
+      "range": 480,
+      "width": 8,
+      "fire_degrees": 60,
+      "desc": "A beam that hits every Scribble in a line.",
+      "epic": {
+        "perk": "Wide beam: +30% width",
+        "width_mult": 1.3
+      },
+      "legendary": {
+        "perk": "Broad beam: +60% width",
+        "width_mult": 1.6
+      }
+    },
+    "magnifying_glass": {
+      "name": "Magnifying Glass",
+      "family": "beam",
+      "art": "magnifier",
+      "element": "fire",
+      "ink": "#7a4a1a",
+      "damage": 10,
+      "cooldown": 1.8,
+      "range": 360,
+      "width": 14,
+      "fire_degrees": 60,
+      "desc": "Focused sunlight: a burning beam.",
+      "epic": {
+        "perk": "Wide beam: +30% width",
+        "width_mult": 1.3
+      },
+      "legendary": {
+        "perk": "Broad beam: +60% width",
+        "width_mult": 1.6
+      }
+    },
+    "highlighter_beam": {
+      "name": "Highlighter",
+      "family": "beam",
+      "art": "highlighter",
+      "element": "spark",
+      "ink": "#c9a800",
+      "damage": 8,
+      "cooldown": 1.4,
+      "range": 440,
+      "width": 16,
+      "fire_degrees": 60,
+      "desc": "A wide zappy stripe.",
+      "epic": {
+        "perk": "Wide beam: +30% width",
+        "width_mult": 1.3
+      },
+      "legendary": {
+        "perk": "Broad beam: +60% width",
+        "width_mult": 1.6
+      }
+    },
+    "ice_pack": {
+      "name": "Ice Pack",
+      "family": "aura",
+      "art": "icepack",
+      "element": "frost",
+      "ink": "#2f7fc4",
+      "damage": 4,
+      "cooldown": 1.5,
+      "range": 120,
+      "desc": "Chills everything close to the Doodle.",
+      "epic": {
+        "perk": "Big aura: +20% size",
+        "radius_mult": 1.2
+      },
+      "legendary": {
+        "perk": "Huge aura: +40% size",
+        "radius_mult": 1.4
+      }
+    },
+    "eraser_shield": {
+      "name": "Eraser Shield",
+      "family": "aura",
+      "art": "eraser",
+      "damage": 3,
+      "cooldown": 1.2,
+      "range": 110,
+      "blocks_shots": true,
+      "desc": "Rubs out enemy shots that come too close.",
+      "epic": {
+        "perk": "Big aura: +20% size",
+        "radius_mult": 1.2
+      },
+      "legendary": {
+        "perk": "Huge aura: +40% size",
+        "radius_mult": 1.4
+      }
+    },
+    "stapler_turret": {
+      "name": "Stapler Turret",
+      "family": "trap",
+      "art": "stapler",
+      "trap": "turret",
+      "damage": 5,
+      "cooldown": 3.0,
+      "range": 260,
+      "max_traps": 1,
+      "trap_life": 10,
+      "desc": "Sets down a stapler that shoots on its own.",
+      "epic": {
+        "perk": "Extra trap: +1 on the page",
+        "extra_traps": 1
+      },
+      "legendary": {
+        "perk": "Trapper: +2 on the page",
+        "extra_traps": 2
+      }
+    },
+    "mouse_trap": {
+      "name": "Mouse Trap",
+      "family": "trap",
+      "art": "mousetrap",
+      "trap": "mine",
+      "damage": 26,
+      "cooldown": 1.8,
+      "range": 220,
+      "max_traps": 3,
+      "trap_radius": 22,
+      "trap_life": 12,
+      "desc": "Snaps on the first Scribble to step on it.",
+      "epic": {
+        "perk": "Extra trap: +1 on the page",
+        "extra_traps": 1
+      },
+      "legendary": {
+        "perk": "Trapper: +2 on the page",
+        "extra_traps": 2
+      }
+    },
+    "glue_puddle": {
+      "name": "Glue Bottle",
+      "family": "trap",
+      "art": "glue",
+      "trap": "puddle",
+      "element": "ink",
+      "ink": "#3a7a50",
+      "damage": 3,
+      "cooldown": 2.5,
+      "range": 240,
+      "max_traps": 2,
+      "trap_radius": 44,
+      "trap_life": 6,
+      "desc": "A sticky, poisonous puddle that slows.",
+      "epic": {
+        "perk": "Extra trap: +1 on the page",
+        "extra_traps": 1
+      },
+      "legendary": {
+        "perk": "Trapper: +2 on the page",
+        "extra_traps": 2
+      }
     }
   },
   "rarities": [
@@ -754,7 +1082,23 @@
       "flamberge",
       "frost_wand",
       "storm_bow",
-      "green_marker"
+      "green_marker",
+      "ruler_blade",
+      "paper_cutter",
+      "rubber_band",
+      "crayon_staff",
+      "gel_pen",
+      "paper_plane",
+      "protractor",
+      "shuriken",
+      "laser_pointer",
+      "magnifying_glass",
+      "highlighter_beam",
+      "ice_pack",
+      "eraser_shield",
+      "stapler_turret",
+      "mouse_trap",
+      "glue_puddle"
     ]
   },
   "offline": {
