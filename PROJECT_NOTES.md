@@ -295,6 +295,10 @@ design them in `The_Last_Doodle_GDD.md` before building.
 
 ## To do
 
+- **Combat rethink (proposal, waiting on Ricardo):** `docs/combat_rethink.md`. About 50 weapons in
+  ~10 families, 6 rarities (adds Mythic), elements and status combos, Friends 2.0, wave
+  patterns and page events. Nothing is built until he answers the questions at the end.
+
 - **Balance past Line 25:** Lines 10–20 are tuned (see "Lines 10–20 balance" under Done).
   Next: Lines 20–40, Sketchbook costs at higher ranks, and the Quill's place among the weapons.
 - **Settings, still to do:** decide cloud save. **Open question:** Google Play Games plus iCloud (free, but no Android↔iPhone
