@@ -371,7 +371,15 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   Pages; `DoodleSkin.sanitize` cleans loads; caps 120 strokes / 6000 points). Shown on the fight
   Doodle and the title screen. "Use the classic Doodle" switches back but keeps the drawing.
   Labelled premium, free while the game is being made (no purchases exist yet). The fight pauses
-  while the Studio is open. Next (v2): draw the body and limbs too.
+  while the Studio is open.
+- **Doodle Studio v2 (Dec 16):** two modes. **Draw anything** (`mode: "free"`): one whole drawing
+  (a dog, a robot...) replaces the stick figure; it's a box as tall and wide as the figure,
+  standing on the bottom line, and moves as one piece (hops and sways when walking, breathes,
+  leans into attacks, squashes on hits, flips with facing, crossed out and fades when erased;
+  `StickFigure._draw_free`). **Dress the Doodle** (`mode: "parts"`): drawings on the head, body
+  (neck→hips), arms (shoulder→hand) and legs (hip→foot) ride on the bones and bend at elbows and
+  knees (`DoodleSkin.draw_part`); both arms share one drawing, as do both legs; "Stick line" per
+  part hides the plain line under it. The fight-size preview walks in place.
 - **Tests:** `tests/smoke_test.gd`, `tests/economy_test.gd`, `tests/progression_test.gd`, all headless.
 
 ## Early-game balance (first pass done)

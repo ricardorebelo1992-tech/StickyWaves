@@ -158,6 +158,12 @@ func _initialize() -> void:
 	sbk.skin["on"] = false
 	skin_script.apply(fig, Color.BLACK)
 	_check(fig.head_style == "face", "switching it off brings the classic Doodle back")
+	sbk.skin = skin_script.sanitize({"on": true, "mode": "free", "free": [{"c": "#8b5a2b", "w": 0.5, "p": [-0.5, 0.5, 0.5, 0.5]}], "head": [{"p": [0, 0, 0.1, 0.1]}]})
+	skin_script.apply(fig, Color.BLACK)
+	_check(fig.free_drawing.size() == 1 and fig.head_style == "face", "Draw anything replaces the whole figure (the head drawing waits in its mode)")
+	sbk.skin = skin_script.sanitize({"on": true, "mode": "parts", "torso": [{"c": "ink", "w": 0.3, "p": [-1, -1, 1, 1]}], "keep": {"torso": false}})
+	skin_script.apply(fig, Color.BLACK)
+	_check(fig.free_drawing.is_empty() and fig.custom_parts["torso"].size() == 1 and not fig.custom_parts["keep"]["torso"], "Dress the Doodle puts drawings on its bones")
 	fig.free()
 	sbk.skin = keep_skin
 

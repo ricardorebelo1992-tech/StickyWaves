@@ -20,6 +20,8 @@ var line_width := 3.0
 var gait: Gait = Gait.IDLE
 var head_style := "face" ## "face" (eyes), "scribble", "block" (an eraser) or "custom" (a Doodle Studio drawing).
 var custom_head: Array = [] ## The Doodle Studio strokes, when head_style is "custom" (see DoodleSkin).
+var custom_parts: Dictionary = {} ## Doodle Studio drawings on the bones: "torso", "arm", "leg" + "keep".
+var free_drawing: Array = [] ## A whole Doodle Studio drawing that replaces the stick figure.
 var figure_seed := 0
 var fall_angle := 0.5 ## How far the figure slumps when it dies, in radians.
 
@@ -114,6 +116,13 @@ func _draw_erasing(col: Color, w: float, s: int) -> void:
 			# A drawn head fades out under the eraser instead of being rubbed along a path.
 			DoodleSkin.draw_head(self, _head, _head_r, custom_head, Color(col, col.a * (1.0 - gone)), 0.0, s + 1)
 			continue
+		if k > 0:
+			var part: String = ["torso", "arm", "arm", "leg", "leg"][k - 1]
+			var drawn: Array = custom_parts.get(part, [])
+			if not drawn.is_empty():
+				DoodleSkin.draw_part(self, strokes[k], part, drawn, Color(col, col.a * (1.0 - gone)), 0.0, _head_r, s + 40 + (k - 1) * 11)
+				if not bool(custom_parts.get("keep", {}).get(part, true)):
+					continue
 		var pts := strokes[k]
 		if gone > 0.0:
 			# Keep only the end of the stroke the eraser hasn't reached yet.
@@ -218,6 +227,9 @@ func _draw() -> void:
 	var steps := 6.0
 
 	var t := clampf(reveal * steps, 0.0, 1.0)
+	if not free_drawing.is_empty():
+		_draw_free(col)
+		return
 	if erased > 0.0:
 		_draw_erasing(col, w, s)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -251,13 +263,36 @@ func _draw() -> void:
 	var strokes: Array[PackedVector2Array] = [
 		PackedVector2Array([_neck, _hip]), _arm_a, _arm_b, _leg_a, _leg_b,
 	]
+	var parts := ["torso", "arm", "arm", "leg", "leg"]
 	for k in strokes.size():
 		var tk := clampf(reveal * steps - (k + 1), 0.0, 1.0)
-		Ink.stroke(self, strokes[k], col, w, s + 10 + k * 7, 1.1, tk)
+		var drawn: Array = custom_parts.get(parts[k], [])
+		if drawn.is_empty() or bool(custom_parts.get("keep", {}).get(parts[k], true)):
+			Ink.stroke(self, strokes[k], col, w, s + 10 + k * 7, 1.1, tk)
+		if not drawn.is_empty():
+			DoodleSkin.draw_part(self, strokes[k], parts[k], drawn, col, hit_flash, _head_r, s + 40 + k * 11, tk)
 
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if dying:
 		_draw_cross_out(s)
+
+
+## A whole free drawing (Doodle Studio "Draw anything") moving as one piece: it hops and sways
+## when walking, breathes when idle, leans into attacks and hops when cheering. The hit squash,
+## facing flip and death tilt come from the transform already set in _draw.
+func _draw_free(col: Color) -> void:
+	var moving := clampf(move_speed / 30.0, 0.0, 1.0)
+	var hop := absf(sin(_walk_phase)) * 0.07 * height * moving + absf(sin(_time * 9.0)) * 0.12 * height * clampf(cheer * 2.0, 0.0, 1.0)
+	var sway := sin(_walk_phase) * 0.09 * moving + 0.3 * lunge - 0.25 * hit_flash
+	var breathe := 1.0 + sin(_time * 2.4) * 0.02 * (1.0 - moving)
+	var sx := 1.0 + 0.14 * hit_flash
+	draw_set_transform(Vector2(0, -hop), _tilt * facing + sway * facing, Vector2(facing * sx, breathe / sx))
+	var fade := 1.0 - clampf(erased, 0.0, 1.0)
+	DoodleSkin.draw_free(self, Vector2.ZERO, height, free_drawing, Color(col, col.a * fade), hit_flash,
+		Ink.boil_seed(figure_seed), clampf(reveal * 1.2, 0.0, 1.0))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if dying:
+		_draw_cross_out(Ink.boil_seed(figure_seed))
 
 
 ## Square, sticky-note and folded-paper heads for the world Scribbles.

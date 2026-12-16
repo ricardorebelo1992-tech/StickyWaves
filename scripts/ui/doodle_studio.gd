@@ -1,11 +1,19 @@
 class_name DoodleStudio
 extends Control
-## The Doodle Studio (premium): draw your Doodle's own head with pens and colours, pick its body
-## ink, and see it live, close up and at fight size. The fight waits while the Studio is open.
+## The Doodle Studio (premium). Two ways to make your Doodle your own:
+## - "Draw anything": draw a whole character (a dog, a robot...) that replaces the stick figure
+##   and moves as one piece.
+## - "Dress the Doodle": draw on the stick figure's head, body, arms and legs; the drawings ride
+##   on its bones, so they walk and swing with it.
+## Pens, colours, eraser, mirror, undo, body ink, and live previews close up and at fight size.
+## The fight waits while the Studio is open.
 
 signal closed
 
-var _strokes: Array = [] ## The drawing being edited (same format as DoodleSkin's "head").
+var _parts: Dictionary = {} ## part -> strokes, for every part in DoodleSkin.ALL_PARTS.
+var _keep: Dictionary = {"torso": true, "arm": true, "leg": true}
+var _mode := "free"
+var _part := "head" ## The part being drawn in "Dress the Doodle".
 var _body := ""
 var _undo: Array = []
 var _color := "ink"
@@ -24,7 +32,13 @@ func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var saved := DoodleSkin.sanitize(Sketchbook.skin)
-	_strokes = saved.get("head", []).duplicate(true)
+	for part: String in DoodleSkin.ALL_PARTS:
+		_parts[part] = saved.get(part, []).duplicate(true)
+	if not saved.is_empty():
+		_keep = saved["keep"].duplicate()
+		_mode = String(saved["mode"])
+	if _mode == "parts" and not DoodleSkin.has_drawing({"mode": "parts", "head": _parts["head"], "torso": _parts["torso"], "arm": _parts["arm"], "leg": _parts["leg"]}):
+		_mode = "free"
 	_body = String(saved.get("body", ""))
 
 
@@ -48,8 +62,29 @@ func _ready() -> void:
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note.add_theme_font_size_override("font_size", 21)
 	_note.modulate.a = 0.75
-	_note.text = "Draw your Doodle's head. The dashed circle is its usual size; go as big as the box. Premium: free while the game is being made."
 	col.add_child(_note)
+	var modes := HBoxContainer.new()
+	modes.add_theme_constant_override("separation", 8)
+	col.add_child(modes)
+	for m in [["free", "Draw anything"], ["parts", "Dress the Doodle"]]:
+		var b := _tool_button(m[1], func() -> void: _mode = m[0]; _changed_view())
+		b.set_meta("mode", m[0])
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		modes.add_child(b)
+	var parts_row := HFlowContainer.new()
+	parts_row.name = "PartsRow"
+	parts_row.add_theme_constant_override("h_separation", 8)
+	parts_row.add_theme_constant_override("v_separation", 8)
+	col.add_child(parts_row)
+	for p in [["head", "Head"], ["torso", "Body"], ["arm", "Arms"], ["leg", "Legs"]]:
+		var b := _tool_button(p[1], func() -> void: _part = p[0]; _changed_view())
+		b.set_meta("part", p[0])
+		parts_row.add_child(b)
+	var keep := _tool_button("Stick line", func() -> void:
+		if _part != "head":
+			_keep[_part] = not bool(_keep[_part])
+			_changed_view(), "keep")
+	parts_row.add_child(keep)
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
@@ -107,14 +142,15 @@ func _ready() -> void:
 	closer.offset_bottom = PageCloser.SIZE
 	closer.tapped.connect(close)
 	add_child(closer)
-	_refresh_tools()
-	_sync_previews()
+	_changed_view()
 
 
 func _process(delta: float) -> void:
 	_time += delta
 	for f in [_big, _small]:
 		f.animate(delta)
+	# The fight-size preview walks in place, so you can see how the drawing moves.
+	_small.move_speed = 45.0 if fmod(_time, 5.0) < 3.0 else 0.0
 	if fmod(_time, 4.0) < delta:
 		_big.cheer = 1.0
 	queue_redraw()
@@ -197,26 +233,62 @@ func _refresh_tools() -> void:
 			on = _eraser
 		elif String(b.get_meta("tag", "")) == "mirror":
 			on = _mirror
-		(b as Button).modulate = Color(1, 1, 1) if not (b.has_meta("width") or b.has_meta("tag")) or on else Color(1, 1, 1, 0.45)
+		elif String(b.get_meta("tag", "")) == "keep":
+			on = _part != "head" and bool(_keep.get(_part, true))
+			(b as Button).disabled = _part == "head"
+			(b as Button).text = "Stick line: " + ("on" if on else "off")
+		elif b.has_meta("mode"):
+			on = _mode == String(b.get_meta("mode"))
+		elif b.has_meta("part"):
+			on = _part == String(b.get_meta("part"))
+		var toggles := b.has_meta("width") or b.has_meta("tag") or b.has_meta("mode") or b.has_meta("part")
+		(b as Button).modulate = Color(1, 1, 1) if not toggles or on else Color(1, 1, 1, 0.45)
 	for sw in find_children("*", "Swatch", true, false):
 		(sw as Control).queue_redraw()
 
 
 # --- editing -----------------------------------------------------------------
 
+## The part the canvas is drawing right now ("free" in Draw anything).
+func current() -> String:
+	return "free" if _mode == "free" else _part
+
+
+func _changed_view() -> void:
+	var row := find_child("PartsRow", true, false)
+	if row:
+		(row as Control).visible = _mode == "parts"
+	if _note:
+		_note.text = {
+			"free": "Draw anything: a dog, a robot, a wizard... It replaces the stick figure and hops around as one piece. Stand it on the bottom line.",
+			"head": "Draw the head. The dashed circle is its usual size; go as big as the box.",
+			"torso": "Draw the body, from the neck (top) to the hips (bottom): a shirt, armour, a cape...",
+			"arm": "Draw an arm, from the shoulder (top) to the hand (bottom). Both arms wear it and bend at the elbow.",
+			"leg": "Draw a leg, from the hip (top) to the foot (bottom). Both legs wear it and bend at the knee.",
+		}[current()] + "  Premium: free while the game is being made."
+	_refresh_tools()
+	_sync_previews()
+
+
+func _draft() -> Dictionary:
+	var d := {"on": true, "mode": _mode, "body": _body, "keep": _keep.duplicate()}
+	for part: String in DoodleSkin.ALL_PARTS:
+		d[part] = _parts[part]
+	return d
+
 func push_undo() -> void:
-	_undo.append(_strokes.duplicate(true))
+	_undo.append(_parts.duplicate(true))
 	if _undo.size() > 40:
 		_undo.pop_front()
 
 
 func begin_stroke(u: Vector2) -> Dictionary:
-	if _strokes.size() >= DoodleSkin.MAX_STROKES or _point_count() >= DoodleSkin.MAX_POINTS:
+	if _stroke_count() >= DoodleSkin.MAX_STROKES or _point_count() >= DoodleSkin.MAX_POINTS:
 		_note.text = "That's a full page! Erase or undo something to keep drawing."
 		return {}
 	push_undo()
 	var st := {"c": _color, "w": _width, "p": [snappedf(u.x, 0.001), snappedf(u.y, 0.001)]}
-	_strokes.append(st)
+	strokes().append(st)
 	return st
 
 
@@ -227,14 +299,14 @@ func end_stroke(st: Dictionary) -> void:
 		for i in range(0, flat.size() - 1, 2):
 			m.append(-float(flat[i]))
 			m.append(flat[i + 1])
-		_strokes.append({"c": st["c"], "w": st["w"], "p": m})
+		strokes().append({"c": st["c"], "w": st["w"], "p": m})
 	_sync_previews()
 
 
 func erase_at(u: Vector2) -> void:
 	var r := 0.07
 	var kept: Array = []
-	for st: Dictionary in _strokes:
+	for st: Dictionary in strokes():
 		var hit := false
 		var flat: Array = st["p"]
 		for i in range(0, flat.size() - 1, 2):
@@ -243,38 +315,50 @@ func erase_at(u: Vector2) -> void:
 				break
 		if not hit:
 			kept.append(st)
-	if kept.size() != _strokes.size():
-		_strokes = kept
+	if kept.size() != strokes().size():
+		_parts[current()] = kept
 		_sync_previews()
 
 
 func strokes() -> Array:
-	return _strokes
+	return _parts[current()]
 
 
 func eraser_on() -> bool:
 	return _eraser
 
 
+func keeps_line() -> bool:
+	return bool(_keep.get(_part, true))
+
+
 func _point_count() -> int:
 	var n := 0
-	for st: Dictionary in _strokes:
-		n += (st["p"] as Array).size() / 2
+	for part: String in _parts:
+		for st: Dictionary in _parts[part]:
+			n += (st["p"] as Array).size() / 2
+	return n
+
+
+func _stroke_count() -> int:
+	var n := 0
+	for part: String in _parts:
+		n += (_parts[part] as Array).size()
 	return n
 
 
 func _on_undo() -> void:
 	if _undo.is_empty():
 		return
-	_strokes = _undo.pop_back()
+	_parts = _undo.pop_back()
 	_sync_previews()
 
 
 func _on_clear() -> void:
-	if _strokes.is_empty():
+	if strokes().is_empty():
 		return
 	push_undo()
-	_strokes = []
+	_parts[current()] = []
 	_sync_previews()
 
 
@@ -282,15 +366,15 @@ func _sync_previews() -> void:
 	for f: StickFigure in [_big, _small]:
 		if f == null:
 			continue
-		f.head_style = "custom" if not _strokes.is_empty() else "face"
-		f.custom_head = _strokes
-		f.ink_color = Ink.PLAYER if _body == "" else Color(_body)
+		DoodleSkin.wear(f, _draft(), Ink.PLAYER)
 	if _canvas:
 		_canvas.queue_redraw()
 
 
 func _on_save() -> void:
-	Sketchbook.skin = DoodleSkin.sanitize({"on": not _strokes.is_empty(), "body": _body, "head": _strokes})
+	var d := _draft()
+	d["on"] = DoodleSkin.has_drawing(d)
+	Sketchbook.skin = DoodleSkin.sanitize(d)
 	Sketchbook.skin_changed.emit()
 	Audio.play("upgrade")
 	GameState.announce("Your Doodle is redrawn!" if DoodleSkin.active() else "Back to the classic Doodle.")
@@ -299,8 +383,9 @@ func _on_save() -> void:
 
 func _on_classic() -> void:
 	# Keeps the drawing for later; just switches back to the classic look.
-	var keep := DoodleSkin.sanitize({"on": false, "body": _body, "head": _strokes})
-	Sketchbook.skin = keep
+	var d := _draft()
+	d["on"] = false
+	Sketchbook.skin = DoodleSkin.sanitize(d)
 	Sketchbook.skin_changed.emit()
 	Audio.play("page")
 	close()
@@ -335,9 +420,21 @@ class StudioCanvas extends Control:
 	func _center() -> Vector2:
 		return Vector2(size.x * 0.5, _side() * 0.5)
 
+	## The drawing area for the current part: a square for the head and Draw anything, a band
+	## around the bone for body parts.
+	func _region() -> Rect2:
+		var side := _side()
+		var part := studio.current()
+		var c := _center()
+		if part == "head" or part == "free":
+			return Rect2(c - Vector2(side, side) * 0.5, Vector2(side, side))
+		var h := side * 0.96
+		var w := minf(side, 2.0 * float(DoodleSkin.ACROSS[part]) * h)
+		return Rect2(c - Vector2(w, h) * 0.5, Vector2(w, h))
+
 	func _to_unit(p: Vector2) -> Vector2:
-		var half := _side() * 0.5
-		return ((p - _center()) / half).clamp(Vector2(-1, -1), Vector2(1, 1))
+		var r := _region()
+		return ((p - r.get_center()) / (r.size * 0.5)).clamp(Vector2(-1, -1), Vector2(1, 1))
 
 	func _gui_input(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
@@ -373,15 +470,45 @@ class StudioCanvas extends Control:
 		var c := _center()
 		var box := Rect2(c - Vector2(side, side) * 0.5, Vector2(side, side))
 		draw_rect(box, Color(1, 1, 1, 0.55) if not Ink.night else Color(1, 1, 1, 0.06))
-		var head_r := side * 0.5 / DoodleSkin.SPAN
-		# The template: the usual head size (dashed) and where the neck goes.
-		for k in 24:
-			if k % 2 == 0:
-				draw_arc(c, head_r, TAU * k / 24.0, TAU * (k + 1) / 24.0, 4, Color(Ink.PLAYER, 0.3), 2.0, true)
-		draw_line(c + Vector2(0, head_r), Vector2(c.x, box.end.y), Color(Ink.PLAYER, 0.18), 3.0)
+		var guide := Color(Ink.PLAYER, 0.22)
+		var part := studio.current()
+		var r := _region()
+		if part == "head":
+			var head_r := side * 0.5 / DoodleSkin.SPAN
+			for k in 24:
+				if k % 2 == 0:
+					draw_arc(c, head_r, TAU * k / 24.0, TAU * (k + 1) / 24.0, 4, Color(Ink.PLAYER, 0.3), 2.0, true)
+			draw_line(c + Vector2(0, head_r), Vector2(c.x, box.end.y), guide, 3.0)
+			DoodleSkin.draw_head(self, c, head_r, studio.strokes(), Ink.PLAYER, 0.0, 77, 1.0, 0.0)
+		elif part == "free":
+			# A faint stick Doodle for scale, and the ground line to stand the drawing on.
+			var h := side
+			var feet := Vector2(c.x, box.end.y)
+			var hip := feet + Vector2(0, -0.46 * h)
+			var neck := hip + Vector2(0, -0.33 * h)
+			draw_arc(neck + Vector2(0, -0.115 * h), 0.1 * h, 0.0, TAU, 24, guide, 3.0, true)
+			draw_line(neck, hip, guide, 3.0)
+			for sgn in [-1.0, 1.0]:
+				draw_line(hip, feet + Vector2(sgn * 0.1 * h, 0), guide, 3.0)
+				draw_line(hip.lerp(neck, 0.88), hip + Vector2(sgn * 0.16 * h, -0.02 * h), guide, 3.0)
+			draw_line(Vector2(box.position.x, box.end.y - 2), Vector2(box.end.x, box.end.y - 2), Color(Ink.PLAYER, 0.5), 4.0)
+			DoodleSkin.draw_free(self, feet, h, studio.strokes(), Ink.PLAYER, 0.0, 77, 1.0, 0.0)
+		else:
+			# The bone runs down the middle; arms and legs bend halfway.
+			var top := Vector2(r.get_center().x, r.position.y)
+			var bottom := Vector2(r.get_center().x, r.end.y)
+			draw_rect(r, Color(Ink.PLAYER, 0.06))
+			if studio.keeps_line():
+				draw_line(top, bottom, guide, 5.0)
+			if part != "torso":
+				draw_circle(top.lerp(bottom, 0.5), 7.0, guide)
+			var ends: Array = {"torso": ["neck", "hips"], "arm": ["shoulder", "hand"], "leg": ["hip", "foot"]}[part]
+			Ink.text(self, top + Vector2(0, 26), String(ends[0]), 22, Color(Ink.PLAYER, 0.45))
+			Ink.text(self, bottom + Vector2(0, -10), String(ends[1]), 22, Color(Ink.PLAYER, 0.45))
+			var head_r := r.size.y * 0.1 / float(DoodleSkin.LENGTH[part])
+			DoodleSkin.draw_part(self, PackedVector2Array([top, bottom]), part, studio.strokes(), Ink.PLAYER, 0.0, head_r, 77, 1.0, 0.0)
 		if studio.strokes().is_empty():
-			Ink.text(self, c + Vector2(0, head_r + 60), "draw here", 30, Color(Ink.PLAYER, 0.35))
-		DoodleSkin.draw_head(self, c, head_r, studio.strokes(), Ink.PLAYER, 0.0, 77, 1.0, 0.0)
+			Ink.text(self, c + Vector2(0, side * 0.32), "draw here", 30, Color(Ink.PLAYER, 0.35))
 		draw_rect(box, Ink.PLAYER, false, 3.0)
 
 
