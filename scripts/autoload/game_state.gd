@@ -18,6 +18,7 @@ var welcome_message := ""
 
 var line := 1
 var best_line := 1
+var page_best := 1 ## Furthest Line reached on this page; sets the New Page Ink payout.
 var shavings := 0
 var max_hp := 100.0
 var hp := 100.0
@@ -43,6 +44,7 @@ func _ready() -> void:
 ## Starts a fresh page: Line 1, starting weapons, and any head starts from the Sketchbook.
 func start_page() -> void:
 	line = 1
+	page_best = 1
 	shavings = int(Sketchbook.bonus("start_shavings"))
 	weapons.clear()
 	pending_loot.clear()
@@ -63,6 +65,9 @@ func start_page() -> void:
 
 ## Flips to a New Page (prestige): the run resets, Ink and Sketchbook upgrades stay.
 func new_page() -> void:
+	var ink := new_page_ink()
+	if ink > 0:
+		Sketchbook.add_ink(ink)
 	Sketchbook.pages += 1
 	start_page()
 
@@ -122,6 +127,7 @@ func heal(amount: float) -> void:
 func complete_line() -> void:
 	line += 1
 	best_line = maxi(best_line, line)
+	page_best = maxi(page_best, line)
 	Sketchbook.best_line_ever = maxi(Sketchbook.best_line_ever, line)
 	line_changed.emit(line)
 
@@ -336,17 +342,28 @@ func boss_loot_weights() -> Array:
 
 # --- Saving ----------------------------------------------------------------
 
+## Ink paid out for flipping to a New Page now: nothing before Line 10, then it grows
+## with how far this page got, so pushing further before flipping pays more.
+func new_page_ink() -> int:
+	var np := Balance.section("new_page")
+	var past := page_best - int(np["min_line"]) + 1
+	if past <= 0:
+		return 0
+	return int(round(float(np["ink_base"]) * pow(past, float(np["ink_exponent"])) * Sketchbook.mult("ink_mult")))
+
+
 func to_dict() -> Dictionary:
 	var slots: Array = []
 	for w in equipped:
 		slots.append(-1 if w.is_empty() else int(w["id"]))
-	return {"line": line, "best_line": best_line, "shavings": shavings, "hp": hp,
+	return {"line": line, "best_line": best_line, "page_best": page_best, "shavings": shavings, "hp": hp,
 		"weapons": weapons, "equipped": slots, "pending_loot": pending_loot, "next_weapon_id": _next_weapon_id}
 
 
 func from_dict(d: Dictionary) -> void:
 	line = int(d.get("line", 1))
 	best_line = int(d.get("best_line", line))
+	page_best = int(d.get("page_best", line))
 	shavings = int(d.get("shavings", 0))
 	_next_weapon_id = int(d.get("next_weapon_id", 1))
 	weapons.clear()

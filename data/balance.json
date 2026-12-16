@@ -562,5 +562,10 @@
       "growth": 1.7,
       "per_rank": 20
     }
-  ]
+  ],
+  "new_page": {
+    "min_line": 10,
+    "ink_base": 1.0,
+    "ink_exponent": 1.5
+  }
 }

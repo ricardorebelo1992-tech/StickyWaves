@@ -14,15 +14,20 @@ func _init() -> void:
 	Sketchbook.ink_changed.connect(func(_i: int) -> void: mark_dirty())
 	Sketchbook.ranks_changed.connect(mark_dirty)
 	GameState.line_changed.connect(func(_l: int) -> void: mark_dirty())
+	GameState.page_started.connect(mark_dirty)
 
 
 func rebuild() -> void:
-	add_note("You have %d Ink. Beat Eraser Spawn (every 10 Lines) for more.\nUpgrades last forever, across every page." % Sketchbook.ink, 1.0)
+	add_note("You have %d Ink. Beat Eraser Spawn (every 10 Lines) or flip to a New Page for more.\nUpgrades last forever, across every page." % Sketchbook.ink, 1.0)
 
 	add_section("New Page")
-	add_note("This is page %d. You're on Line %d (best ever: Line %d).\nFlipping back to Line 1 resets shavings and weapons, but keeps your Ink and upgrades." % [
-		Sketchbook.pages, GameState.line, Sketchbook.best_line_ever])
-	var flip := make_button("Tap again to flip the page" if _confirming else "Flip to a New Page", _on_flip)
+	var payout := GameState.new_page_ink()
+	var min_line := int(Balance.section("new_page")["min_line"])
+	add_note("This is page %d. Furthest on this page: Line %d (best ever: Line %d).\nFlipping back to Line 1 resets shavings and weapons, but keeps your Ink and upgrades. %s" % [
+		Sketchbook.pages, GameState.page_best, Sketchbook.best_line_ever,
+		"The further this page gets, the more Ink the flip pays." if payout > 0 else "Reach Line %d on this page and flipping pays Ink." % min_line])
+	var label := "Flip to a New Page" + (": +%d Ink" % payout if payout > 0 else "")
+	var flip := make_button("Tap again to flip the page" if _confirming else label, _on_flip)
 	if _confirming:
 		flip.add_theme_color_override("font_color", Ink.HIT)
 	body.add_child(flip)

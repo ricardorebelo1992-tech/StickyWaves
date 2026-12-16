@@ -47,7 +47,9 @@ func _process(_delta: float) -> bool:
 		_sketch()
 	if not _reached.has(_gs.line):
 		_reached[_gs.line] = _frame / 60
-	_page_best = maxi(_page_best, _gs.line)
+	if _gs.line > _page_best:
+		_page_best = _gs.line
+		_page_erasures = 0 # Still making progress on this page.
 	if _frame % 3600 == 0:
 		var m := _frame / 3600
 		print("  min %2d  line %2d  best %2d  hp %3d/%d  shavings %5d  erased %d  weapons %s" % [m, _gs.line, _gs.best_line,
@@ -124,7 +126,8 @@ func _sketch() -> void:
 				best_id = id
 		if best_id != "" and _sb.cost(best_id) <= _sb.ink:
 			bought = _sb.buy(best_id)
-	if _page_erasures >= 3 and _page_best >= 10:
+	# Flip once this page is stuck (3 erasures without a new best on it) and the flip pays.
+	if _page_erasures >= 3 and _gs.new_page_ink() >= 8:
 		_new_pages.append(_frame / 60)
 		_page_erasures = 0
 		_page_best = 0
