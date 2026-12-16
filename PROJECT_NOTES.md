@@ -66,6 +66,8 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   - Unlocking announces it, auto-brings your first friend, and is saved in `Sketchbook.friends` /
     `Sketchbook.friend`. Data in `balance.json → friends, friend_levels`. Code:
     `DoodleFriend` (behaviour + drawing), `FriendCard`, `Battlefield._sync_friend()`.
+  - *Balance (45-min sim, Cat along from the first boss):* pro players now all beat the Line 20
+    boss (27–40 min) and reach Lines 21–28; active players without New Page still wall at 19–20.
   - *Next ideas:* more friends (a bookworm that eats ink blots, a sticky-note bird), a second
     friend slot from the Sketchbook, friend skins in the shop.
 - **Lines 10–20 balance (session 3):** the 40-minute sim showed a New Page made you *weaker*
