@@ -82,7 +82,7 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   colored note with a doodle icon; the open one sticks up with an outline; a red "!" flags boss
   loot waiting in the Pencil Case. It scrolls sideways when more tabs are added (add them to
   `GameUI.TABS`). Tapping the open tab goes back to the Page.
-- **Settings (session 2):** gear under the HUD (top right) opens Settings: Night page (dark-blue
+- **Settings (session 2):** gear in the top-left corner (in the margin) opens Settings: Night page (dark-blue
   paper, chalky ink), Screen shake, Damage numbers, and Music / Sound switches (greyed out until
   there is audio), plus a note on saving. Stored in `user://settings.json` by the `Settings`
   autoload, apart from progress. Page colors in `Ink` are static vars swapped by

@@ -104,11 +104,12 @@ func _build_nav() -> void:
 ## The Settings gear, top right just under the HUD.
 func _build_gear() -> void:
 	var gear := SettingsGear.new()
-	gear.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	gear.offset_left = -84
-	gear.offset_right = -14
-	gear.offset_top = Hud.HEIGHT + 6
-	gear.offset_bottom = Hud.HEIGHT + 76
+	# Top-left corner, in the page's margin left of the red line.
+	gear.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	gear.offset_left = 6
+	gear.offset_right = 62
+	gear.offset_top = 10
+	gear.offset_bottom = 66
 	gear.tapped.connect(_show_screen.bind("Settings"))
 	add_child(gear)
 	_gear = gear
