@@ -71,6 +71,17 @@ Balance beyond Line 15 (Ink pacing, Sketchbook costs, when a New Page pays off) 
   - Sound and music mute (once there is audio)
   - Cloud save. **Open question:** Google Play Games plus iCloud (free, but no Android↔iPhone
     transfer) or our own server or backend (cross-platform, but needs accounts and has costs).
+- **Monetization** (no forced ads, nothing pay-to-win):
+  - *Optional rewarded ads*, each one a player choice, with a daily cap (e.g. 5–10):
+    double the shavings earned while away; a free boss-loot reroll; a free Doodle Pack;
+    a "Touch-Up" that saves the Doodle from being erased once per page
+  - *Store page* ("The Stationery Shop"): Doodle skins (hats, scarves, pen colors), ink colors,
+    paper styles (graph paper, napkin, sticky note, chalkboard), weapon glow trails, ring decorations
+  - *One-time "Supporter" purchase:* skip the ad and keep the bonus, plus a cosmetic badge
+  - *Maybe later:* a cosmetic-only season pass
+  - *Tech to choose:* an AdMob plugin for Godot 4 (rewarded ads), Google Play Billing and StoreKit
+    plugins for purchases; ad consent screens (GDPR, ATT on iOS); store purchases saved with the
+    player's account so they can't be lost (ties into the cloud-save question)
 - Android export setup, then playtesting on a real phone
 - Sound effects and music
 - Tutorial for the first page

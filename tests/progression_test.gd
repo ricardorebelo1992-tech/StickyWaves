@@ -100,7 +100,7 @@ func _unit_tests() -> void:
 	e10.setup("eraser", 10)
 	var e30: Node2D = enemy_script.new()
 	e30.setup("eraser", 30)
-	var growth := pow(1.12, 20)
+	var growth := pow(float(root.get_node("Balance").section("lines")["hp_growth"]), 20)
 	_check(e30.max_hp > e10.max_hp * growth * 1.4, "Eraser Spawn on Line 30 has the milestone HP bonus")
 	e10.free()
 	e30.free()
