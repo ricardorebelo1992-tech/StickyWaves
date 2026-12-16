@@ -91,6 +91,13 @@ func _sync_friend() -> void:
 	_actors.add_child(friend)
 
 
+## Puts the Doodle back in the middle of the page (called while a page turn hides it).
+func recenter() -> void:
+	player.position = Vector2.ZERO
+	_move_target = Vector2.ZERO
+	ring.position = player.position + Vector2(0, -player.height * 0.5)
+
+
 func _on_page_started() -> void:
 	_spawn_queue.clear()
 	for e in enemies.duplicate():

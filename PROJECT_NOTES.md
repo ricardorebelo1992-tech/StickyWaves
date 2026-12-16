@@ -176,7 +176,8 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   Lines 1–10 lined notebook, 11–20 graph paper, 21–30 a napkin (embossed diamonds, a coffee ring),
   31+ a yellow sticky-note pad. `Paper.set_style()` draws each one; `main.gd` watches
   `line_changed` and, on moving forward into a new world mid-fight, plays the page turn and
-  announces "A new page: …". Going back (an erasure or New Page) just swaps the paper. Each world
+  announces "A new page: …". Every page turn (new world or after an erasure) puts the Doodle back
+  in the middle of the page while the turning page hides it. Going back (an erasure or New Page) just swaps the paper. Each world
   has a one-time story sticky note (`GameState.show_note_once`, remembered in `hints_seen`).
   Not done yet: world bosses (every boss is still the Eraser Spawn), and the ending. Night mode keeps
   the dark paper and only changes the pattern.
