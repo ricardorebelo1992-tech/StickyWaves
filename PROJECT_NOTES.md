@@ -213,7 +213,8 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
 - **Epic perks:** Epic weapons now get a half-strength version of the Legendary perk
   (`weapons.<type>.epic` in balance.json): sword +15% reach and +15° swipe, bow pierces 1,
   staff +20% blast, quill 4 drops. Bow `pierce` counts Scribbles hit in total
-  (1 = no piercing): Epic 2, Legendary 3. `GameState.perk()` returns it for Epic and Legendary.
+  (1 = no piercing): Epic 2, Legendary 3. Ricardo felt arrows were strong but chose to keep
+  Legendary at 3 (Dec 16). `GameState.perk()` returns it for Epic and Legendary.
 - **Late-game Ink sink:** 75-minute pro sims maxed every Sketchbook upgrade and sat on 28–113
   unspent Ink while stuck at Lines 27–29. The core upgrades now go higher: Sharper Lines, Quick
   Hand, Thicker Ink and More Shavings to rank 10; Laminated to rank 8. Cards with more than 6
