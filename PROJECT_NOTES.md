@@ -191,7 +191,10 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   red circle of 125 px around the Doodle for 1.4 s, then digs in; only hurts if the Doodle is
   still inside, so dragging out dodges it); Line 30 **The Big Spill** (shakes loose 3 Crumbs every
   7 s via `Battlefield.summon`, slowly soaks back up); Lines 40+ **Old Sticky** (3 sticky notes
-  that grow back every 4.5 s, folds 160 px closer every 6 s). Not sim-tuned yet.
+  that grow back every 4.5 s, folds 160 px closer every 6 s).
+  Sims (75 min, the bot never drags so it eats every Compass circle): The Compass was the top
+  damage source and active players stalled at Line 20, so it now hits for 9 (was 14) every 3.2 s
+  (was 2.6). Pro players reach 22–30. Not re-simmed after that nerf.
 - **World Scribbles:** two per new world. They spawn only on their own paper (`"world"` in their
   balance.json entry), mixed in with the older Scribbles:
   - *Graph paper:* **Ruler Scribble** (`grid_walk`: only moves straight across or straight
