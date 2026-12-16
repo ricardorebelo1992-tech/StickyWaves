@@ -24,6 +24,14 @@ func _process(delta: float) -> void:
 	_travelled += step.length()
 	var hit := battlefield.first_enemy_hit(position, 6.0 if kind == "bow" else 10.0)
 	if hit != null:
+		if hit.blocks(velocity):
+			# Blocked by a shield: arrows glance off, orbs burst on the shield and splash
+			# everyone else nearby.
+			battlefield.spawn_block(position)
+			if aoe_radius > 0.0:
+				battlefield.blast(position, aoe_radius, damage, glow_color, hit)
+			queue_free()
+			return
 		if aoe_radius > 0.0:
 			battlefield.blast(position, aoe_radius, damage, glow_color)
 		else:

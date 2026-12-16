@@ -99,13 +99,26 @@ func combat_active() -> bool:
 	return _state != State.ERASED
 
 
+## Only a drag that starts on the open page moves the Doodle: taps do nothing, and
+## presses on the sticky-note bar, the gear or an open screen are left to the UI.
+const DRAG_START := 14.0
+var _press_pos := Vector2.ZERO
+var _pressed_on_page := false
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		_dragging = event.pressed
 		if event.pressed:
+			_pressed_on_page = get_viewport().gui_get_hovered_control() == null
+			_press_pos = event.position
+		else:
+			_pressed_on_page = false
+			_dragging = false
+	elif event is InputEventMouseMotion and _pressed_on_page:
+		if not _dragging and event.position.distance_to(_press_pos) >= DRAG_START:
+			_dragging = true
+		if _dragging:
 			_set_move_target(event.position)
-	elif event is InputEventMouseMotion and _dragging:
-		_set_move_target(event.position)
 
 
 func _set_move_target(screen_pos: Vector2) -> void:
@@ -448,9 +461,9 @@ func first_enemy_hit(pos: Vector2, radius: float) -> Enemy:
 	return null
 
 
-func blast(pos: Vector2, radius: float, damage: float, color: Color) -> void:
+func blast(pos: Vector2, radius: float, damage: float, color: Color, spared: Enemy = null) -> void:
 	for e in enemies.duplicate():
-		if e.is_targetable() and e.touches(pos, radius):
+		if e != spared and e.is_targetable() and e.touches(pos, radius):
 			e.take_hit(damage, e.body_center() - pos, 220.0)
 	Audio.play("blast")
 	var fx := _effect(InkEffect.Kind.BLAST, pos, 0.45)
@@ -472,6 +485,14 @@ func spawn_projectile(kind: String, origin: Vector2, velocity: Vector2, damage: 
 	p.glow_color = color
 	p.glow_strength = glow
 	_shots.add_child(p)
+
+
+## A shot glancing off a shield: a little star of ink sparks.
+func spawn_block(pos: Vector2) -> void:
+	Audio.play("block")
+	var fx := _effect(InkEffect.Kind.TEXT, pos + Vector2(0, -10), 0.5)
+	fx.label = "blocked"
+	fx.color = Ink.PLAYER
 
 
 func spawn_slash(origin: Vector2, dir: Vector2, reach: float, half_angle: float, color: Color) -> void:

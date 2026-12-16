@@ -20,6 +20,9 @@ var hit_radius := 14.0
 var keep_range := 0.0 ## Ranged Scribbles stop this far away and throw ink.
 var shot_speed := 0.0
 var is_special := false ## Smudges and Eraser Spawn: drop loot, show an HP bar.
+var gear := "" ## "sword" (Duelist: telegraphed strike) or "shield" (blocks shots from the front).
+var windup := 0.0 ## Seconds a Duelist holds its sword up before striking.
+var _windup_left := -1.0 ## >= 0 while winding up.
 
 var _attack_timer := 0.4
 var _knockback := Vector2.ZERO
@@ -48,6 +51,8 @@ func setup(id: String, line: int) -> void:
 	is_special = bool(def.get("special", false))
 	keep_range = float(def.get("keep_range", 0.0))
 	shot_speed = float(def.get("shot_speed", 0.0))
+	gear = String(def.get("gear", ""))
+	windup = float(def.get("windup", 0.0))
 	hit_radius = height * 0.26
 	reveal = 0.0
 
@@ -67,6 +72,15 @@ func touches(point: Vector2, radius: float) -> bool:
 	var seg := body_segment()
 	var closest := Geometry2D.get_closest_point_to_segment(point, seg[0], seg[1])
 	return closest.distance_to(point) <= body_width() + radius
+
+
+## A shield-bearer blocks a shot travelling toward its front (from within about
+## 60 degrees of the way it faces). Shots from above, below or behind get through.
+func blocks(shot_velocity: Vector2) -> bool:
+	if gear != "shield" or dying:
+		return false
+	var incoming := -shot_velocity.normalized()
+	return incoming.dot(Vector2(facing, 0.0)) > 0.5
 
 
 func is_targetable() -> bool:
@@ -126,16 +140,37 @@ func _process(delta: float) -> void:
 		if absf(to_player.x) > 2.0:
 			facing = signf(to_player.x)
 		_attack_timer -= delta
-		if _attack_timer <= 0.0:
+		if _attack_timer <= 0.0 and _windup_left < 0.0:
 			_attack_timer = attack_interval
+			if windup > 0.0:
+				_windup_left = windup # Raise the sword first: the Doodle can walk away.
+				Audio.play("windup")
+			else:
+				lunge = 1.0
+				battlefield.enemy_attacks(self)
+	if _windup_left >= 0.0:
+		_windup_left -= delta
+		if _windup_left < 0.0:
 			lunge = 1.0
-			battlefield.enemy_attacks(self)
+			_strike(dist <= reach + 25.0)
 	position += _knockback * delta
 	animate(delta)
 
 
+## The Duelist's slash lands only if the Doodle is still in reach.
+func _strike(in_reach: bool) -> void:
+	var dir := (battlefield.ring.position - body_center()).normalized()
+	battlefield.spawn_slash(body_center() + dir * height * 0.3, dir, height * 0.9, 0.7, ink_color)
+	if in_reach:
+		battlefield.enemy_attacks(self)
+	else:
+		Audio.play("sword")
+
+
 func _draw() -> void:
 	super()
+	if not dying and reveal >= 1.0:
+		_draw_gear()
 	if show_hitboxes:
 		# Debug: the capsule weapons actually test against, in local coordinates.
 		var seg := body_segment()
@@ -147,3 +182,39 @@ func _draw() -> void:
 		var bar := Rect2(-height * 0.4, -height * 1.32, height * 0.8, 9)
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(hp / max_hp, 0.0, 1.0), bar.size.y)), Color(ink_color, 0.6))
 		draw_rect(bar, Ink.PLAYER, false, 2.0)
+
+
+## Draws the Duelist's sword or the shield-bearer's shield in red ink.
+func _draw_gear() -> void:
+	if _arm_a.is_empty():
+		return
+	var hand: Vector2 = _arm_a[_arm_a.size() - 1]
+	var hand_pos := Vector2(hand.x * facing, hand.y)
+	match gear:
+		"sword":
+			# Angle above horizontal: resting forward, raised high while winding up,
+			# slashing down on the strike.
+			var raise := -0.4
+			if _windup_left >= 0.0:
+				raise = lerpf(-0.4, -2.3, clampf(1.0 - _windup_left / maxf(windup, 0.01), 0.0, 1.0) * 3.0)
+			raise = lerpf(raise, 0.7, lunge)
+			var angle := raise if facing > 0.0 else PI - raise
+			var glow := 0.25
+			if _windup_left >= 0.0:
+				glow = 0.6 + 0.4 * sin(Time.get_ticks_msec() / 40.0)
+			draw_set_transform(hand_pos, angle, Vector2.ONE * height / 48.0)
+			WeaponArt.draw(self, "sword", Ink.HIT, glow, 1.0, 0.0, Ink.boil_seed(figure_seed), ink_color.darkened(0.3))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			if _windup_left >= 0.0:
+				# A warning "!" over its head.
+				var top := Vector2(0, -height * 1.15)
+				draw_circle(top, 14.0, Color(Ink.HIT, 0.9))
+				Ink.text(self, top + Vector2(0, 8), "!", 24, Color.WHITE)
+		"shield":
+			var c := Vector2(facing * height * 0.2, -height * 0.55)
+			var r := height * 0.2
+			draw_circle(c, r, Color(0.93, 0.86, 0.7, 0.95))
+			var s := Ink.boil_seed(figure_seed + 3)
+			Ink.circle(self, c, r, ink_color.darkened(0.3), 3.0, s, 0.8)
+			Ink.stroke(self, PackedVector2Array([c + Vector2(0, -r * 0.7), c + Vector2(0, r * 0.7)]), ink_color.darkened(0.3), 2.4, s + 1, 0.4)
+			Ink.stroke(self, PackedVector2Array([c + Vector2(-r * 0.7, 0), c + Vector2(r * 0.7, 0)]), ink_color.darkened(0.3), 2.4, s + 2, 0.4)

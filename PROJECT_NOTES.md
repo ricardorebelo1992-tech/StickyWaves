@@ -30,6 +30,17 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
 
 ## Done
 
+- **Scribbles with weapons (session 3):** two armed Scribbles; gear is drawn with `WeaponArt` in
+  their own ink (new `ink_override` argument).
+  - *Duelist* (orange, from Line 5): raises its sword with a red "!" for 0.8 s, then slashes. The
+    hit only lands if the Doodle is still within reach, so walking away dodges it.
+  - *Shield-bearer* (brown, from Line 8): a round shield blocks arrows and staff orbs coming at
+    its front (`Enemy.blocks(velocity)`, "blocked" text + tink sound). Orbs still splash the
+    others nearby. Sword swipes and shots from above, below or behind get through.
+  - New sounds: `block`, `windup`. Sim: active players beat the first boss in 5–14 min; idle
+    walls at Lines 6–7 (the bot never dodges).
+- **Tap fix (session 3):** only a drag that starts on the open page moves the Doodle. Taps, and
+  presses on the sticky-note bar, the gear or an open screen, never move it.
 - **Phase 1, core game:** the Doodle, 6-slot weapon ring (sword, bow, staff), basic, fast and
   tanky Scribbles, the Line loop with shavings, erase-and-redraw on death (back 5 Lines), HUD and tabs.
 - **Phase 2, weapons and loot:** Smudges (Line 5+) drop a weapon; Eraser Spawn every 10 Lines drop
@@ -159,10 +170,7 @@ design them in `The_Last_Doodle_GDD.md` before building.
 - **Balance past the first boss:** first boss now OK (see "Boss balance fix" under Done). Next,
   check Lines 10–20 and Ink pacing; `Battlefield.damage_taken_by` + the sim's `damage_by` line
   show which Scribble type does the damage.
-- **Scribbles with weapons:** new enemy types that carry their own gear, e.g. a sword Scribble
-  that winds up (telegraphed) before it strikes, a shield Scribble that blocks arrows and orbs
-  from the front (forcing the sword or a flank), maybe a bow Scribble. Draw the gear with
-  `WeaponArt` in red ink.
+- **Bow Scribble:** a third armed Scribble that shoots arrows (Duelist and Shield-bearer are done).
 - **Settings, still to do:** decide cloud save. **Open question:** Google Play Games plus iCloud (free, but no Android↔iPhone
   transfer) or our own server or backend (cross-platform, but needs accounts and has costs).
 - **Monetization** (no forced ads, nothing pay-to-win):

@@ -7,9 +7,11 @@ extends RefCounted
 ## Draws one weapon in the canvas item's current transform, pointing along +x.
 ## `charge` (0..1) shows the bow being drawn and the staff orb growing;
 ## `anim` (0..1) is the burst right after an attack.
+## `ink_override` recolors the ink lines (a Scribble's red sword); leave it clear for
+## the Doodle's own ink.
 static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: float,
-		charge: float, anim: float, s: int) -> void:
-	var ink := Ink.PLAYER
+		charge: float, anim: float, s: int, ink_override := Color(0, 0, 0, 0)) -> void:
+	var ink := Ink.PLAYER if ink_override.a == 0.0 else ink_override
 	var shapes: Array[PackedVector2Array] = []
 	var widths: Array[float] = []
 	match type_id:

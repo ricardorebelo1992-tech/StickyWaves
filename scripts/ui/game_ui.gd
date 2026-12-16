@@ -68,7 +68,7 @@ func _build_nav() -> void:
 	edge.color = Color(Ink.PAPER, 0.94)
 	edge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	edge.offset_top = -NAV_HEIGHT
-	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	edge.mouse_filter = Control.MOUSE_FILTER_STOP # Taps on the bar never reach the page.
 	add_child(edge)
 	Settings.changed.connect(func() -> void: edge.color = Color(Ink.PAPER, 0.94))
 	var line := ColorRect.new()

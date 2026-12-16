@@ -117,6 +117,39 @@
       "head": "scribble",
       "keep_range": 220,
       "shot_speed": 260
+    },
+    "duelist": {
+      "first_line": 5,
+      "weight": 3,
+      "hp": 16,
+      "speed": 50,
+      "damage": 8,
+      "attack_interval": 2.2,
+      "windup": 0.8,
+      "shavings": 2,
+      "size": 64,
+      "line_width": 3.4,
+      "color": "#c4572a",
+      "gait": "stomp",
+      "knockback_taken": 0.7,
+      "head": "scribble",
+      "gear": "sword"
+    },
+    "shield": {
+      "first_line": 8,
+      "weight": 2,
+      "hp": 18,
+      "speed": 42,
+      "damage": 3,
+      "attack_interval": 1.6,
+      "shavings": 2,
+      "size": 62,
+      "line_width": 3.4,
+      "color": "#7a5c2e",
+      "gait": "stomp",
+      "knockback_taken": 0.4,
+      "head": "scribble",
+      "gear": "shield"
     }
   },
   "weapons": {

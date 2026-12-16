@@ -217,6 +217,17 @@ def make_sfx():
         out[s:s + len(p)] += p
     sfx("loot", out, 0.4)
 
+    # Shield block: a bright little "tink".
+    d = 0.2
+    tk = tone(1900, d) * env(int(d * SR), 0.001, d, 5) + tone(2870, d) * env(int(d * SR), 0.001, d, 7) * 0.5
+    sfx("block", tk + highpass(noise(d), 3000) * env(int(d * SR), 0.001, 0.03, 6) * 0.3, 0.45)
+
+    # Duelist winding up: a metallic scrape rising in pitch.
+    d = 0.6
+    sc = highpass(lowpass(noise(d), np.linspace(1500, 6000, int(d * SR))), 900)
+    ring_ = tone(np.linspace(500, 900, int(d * SR)), d, "tri") * 0.25
+    sfx("windup", (sc + ring_) * env(int(d * SR), 0.3, 0.3, 1.2), 0.45)
+
     # UI tap: a soft paper tap.
     d = 0.05
     sfx("tap", lowpass(noise(d), 1800) * env(int(d * SR), 0.001, d, 5), 0.35)
