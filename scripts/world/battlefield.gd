@@ -541,6 +541,11 @@ func spawn_ink_drip(pos: Vector2) -> void:
 	fx.color = Ink.PLAYER
 
 
+## Enemy ink blots and arrows currently in flight (for the Bookworm).
+func incoming_shots() -> Array:
+	return _shots.get_children().filter(func(n: Node) -> bool: return n is EnemyShot and not n.is_queued_for_deletion())
+
+
 ## The Ink Pot healing the Doodle: a "+N" in fresh ink.
 func spawn_heal(pos: Vector2, amount: float) -> void:
 	var fx := _effect(InkEffect.Kind.TEXT, pos, 1.0)

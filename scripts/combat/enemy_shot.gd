@@ -22,6 +22,7 @@ func _process(delta: float) -> void:
 	position += velocity * delta
 	if position.distance_to(battlefield.ring.position) <= battlefield.player_radius + 6.0:
 		battlefield.hurt_player(damage, source)
+		Sketchbook.bump("shots_taken")
 		battlefield.spawn_splat(position, color, 9.0)
 		queue_free()
 		return

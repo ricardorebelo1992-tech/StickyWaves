@@ -73,7 +73,12 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
     `DoodleFriend` (behaviour + drawing), `FriendCard`, `Battlefield._sync_friend()`.
   - *Balance (45-min sim, Cat along from the first boss):* pro players now all beat the Line 20
     boss (27–40 min) and reach Lines 21–28; active players without New Page still wall at 19–20.
-  - *Next ideas:* more friends (a bookworm that eats ink blots, a sticky-note bird), a second
+  - *Bookworm* (unlocks after 20 ink blots or arrows hit you, stat `shots_taken`): gobbles an
+    enemy shot within 170 px of the Doodle every 2.2 s (faster with levels).
+  - *Sticky Bird* (unlocks after meeting 6 kinds of Scribble): slaps a sticky note on the
+    nearest unfrozen Scribble (not bosses/Smudges), freezing it 2 s (longer with levels): no
+    moving, no attacks, wind-ups cancelled (`Enemy.stuck`).
+  - *Next ideas:* a
     friend slot from the Sketchbook, friend skins in the shop.
 - **Lines 10–20 balance (session 3):** the 40-minute sim showed a New Page made you *weaker*
   (all gear lost for 1–2 Sketchbook ranks). Fixes:

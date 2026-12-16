@@ -4,6 +4,8 @@ extends Node2D
 ##   cat:    pounces on a nearby Scribble and scratches it, then trots back
 ##   plane:  circles overhead, then dive-bombs straight through a line of Scribbles
 ##   inkpot: sits beside the Doodle and splashes it with fresh ink to heal it
+##   bookworm: wriggles beside the Doodle and gobbles an incoming ink blot or arrow
+##   bird:   flies to a Scribble and slaps a sticky note on it, freezing it
 ## With `portrait` set it only idles in place (for the Margin's cards).
 
 var friend_id := "cat"
@@ -92,6 +94,40 @@ func _process(delta: float) -> void:
 					if _dive_left <= 0.0 or not fighting:
 						_state = "idle"
 						_timer = float(def["cooldown"])
+		"bookworm":
+			_go_toward(p + Vector2(-56 * battlefield.player.facing, 14), 220.0, delta)
+			if _timer <= 0.0 and fighting:
+				for shot in battlefield.incoming_shots():
+					if shot.position.distance_to(battlefield.ring.position) < float(def["range"]):
+						battlefield.spawn_splat(shot.position, shot.color, 6.0)
+						shot.queue_free()
+						position = position.lerp(shot.position, 0.5) # Lunges at it.
+						_bounce = 1.0
+						_timer = float(def["cooldown"])
+						Audio.play("block")
+						_timer = float(def["cooldown"]) / Sketchbook.friend_power(friend_id) # Bites more often as it levels.
+						break
+		"bird":
+			match _state:
+				"idle", "return":
+					var t := _time * 2.0
+					_go_toward(p + Vector2(40.0 * cos(t * 0.7), -150.0 + 10.0 * sin(t)), 320.0, delta)
+					if fighting and _timer <= 0.0:
+						_target = _nearest_unstuck(p, float(def["range"]))
+						if _target != null:
+							_state = "fly"
+				"fly":
+					if not is_instance_valid(_target) or _target.dying or not fighting:
+						_state = "return"
+						return
+					var aim := _target.position + Vector2(0, -_target.height * 0.55)
+					_go_toward(aim, 560.0, delta)
+					if position.distance_to(aim) < 20.0:
+						_target.stuck = float(def["freeze"]) * _power()
+						_bounce = 1.0
+						Audio.play("page")
+						_state = "return"
+						_timer = float(def["cooldown"])
 		"inkpot":
 			_go_toward(p + Vector2(62 * battlefield.player.facing, 10), 260.0, delta)
 			if _timer <= 0.0:
@@ -120,6 +156,19 @@ func _nearest(from: Vector2, reach: float) -> Enemy:
 	var best_d := reach
 	for e in battlefield.enemies:
 		if not e.is_targetable():
+			continue
+		var d := from.distance_to(e.position)
+		if d < best_d:
+			best_d = d
+			best = e
+	return best
+
+
+func _nearest_unstuck(from: Vector2, reach: float) -> Enemy:
+	var best: Enemy = null
+	var best_d := reach
+	for e in battlefield.enemies:
+		if not e.is_targetable() or e.stuck > 0.0 or e.is_special:
 			continue
 		var d := from.distance_to(e.position)
 		if d < best_d:
@@ -175,4 +224,31 @@ func _draw() -> void:
 				for k in 3:
 					var d := Vector2.from_angle(-PI * 0.5 + (k - 1) * 0.5)
 					draw_circle(Vector2(0, -28) + d * 14.0 * (1.2 - _bounce), 3.0 * _bounce, Color("#2a3a8c"))
+		"bookworm":
+			# A wiggly green worm with round glasses; it opens wide when it bites.
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2(_facing * 1.5, 1.5))
+			var pts := PackedVector2Array()
+			for k in 7:
+				var x := -18.0 + k * 5.0
+				pts.append(Vector2(x, -5.0 + sin(_time * 6.0 + k * 0.9) * (3.0 if moving or portrait else 1.5)))
+			for k in pts.size():
+				draw_circle(pts[k], 5.5, Color("#9bd37a"))
+			Ink.stroke(self, pts, ink, 1.6, s, 0.3)
+			var head := pts[pts.size() - 1] + Vector2(5, -3)
+			draw_circle(head, 7.0, Color("#9bd37a"))
+			Ink.circle(self, head, 7.0, ink, 2.0, s + 1, 0.4)
+			Ink.circle(self, head + Vector2(2, -2), 2.6, ink, 1.2, s + 2, 0.2)
+			Ink.circle(self, head + Vector2(-3, -2), 2.6, ink, 1.2, s + 3, 0.2)
+			var bite := 2.0 + 4.0 * _bounce
+			Ink.stroke(self, PackedVector2Array([head + Vector2(3, 3), head + Vector2(7, 2 + bite * 0.5)]), ink, 1.6, s + 4, 0.2)
+		"bird":
+			var flap := sin(_time * (14.0 if moving else 5.0))
+			draw_set_transform(Vector2(0, -14), 0.0, Vector2(_facing * 1.6, 1.6))
+			# A round yellow sticky-note bird with a beak and flapping wings.
+			draw_circle(Vector2.ZERO, 9.0, Color("#ffe066"))
+			Ink.circle(self, Vector2.ZERO, 9.0, ink, 2.0, s, 0.5)
+			draw_colored_polygon(PackedVector2Array([Vector2(8, -2), Vector2(15, 0), Vector2(8, 3)]), Color("#f08a24"))
+			draw_circle(Vector2(4, -3), 1.5, ink)
+			Ink.stroke(self, PackedVector2Array([Vector2(-3, -2), Vector2(-12, -6 - flap * 8.0), Vector2(-6, 2)]), ink, 2.0, s + 1, 0.4)
+			Ink.stroke(self, PackedVector2Array([Vector2(-8, 4), Vector2(-14, 7), Vector2(-9, 8)]), ink, 1.6, s + 2, 0.3)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

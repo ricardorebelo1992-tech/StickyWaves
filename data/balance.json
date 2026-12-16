@@ -713,6 +713,25 @@
       "unlock_text": "Flip to a New Page",
       "heal_pct": 0.05,
       "cooldown": 6.0
+    },
+    "bookworm": {
+      "name": "Bookworm",
+      "desc": "Munches ink blots and arrows flying at the Doodle.",
+      "unlock_stat": "shots_taken",
+      "unlock_goal": 20,
+      "unlock_text": "Get hit by 20 ink blots or arrows",
+      "cooldown": 2.2,
+      "range": 170
+    },
+    "bird": {
+      "name": "Sticky Bird",
+      "desc": "Slaps a sticky note on a Scribble, freezing it for a moment.",
+      "unlock_stat": "met",
+      "unlock_goal": 6,
+      "unlock_text": "Meet 6 kinds of Scribbles",
+      "cooldown": 3.0,
+      "range": 320,
+      "freeze": 2.0
     }
   },
   "friend_levels": {

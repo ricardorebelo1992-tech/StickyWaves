@@ -23,6 +23,7 @@ var is_special := false ## Smudges and Eraser Spawn: drop loot, show an HP bar.
 var gear := "" ## "sword" (Duelist: telegraphed strike) or "shield" (blocks shots from the front).
 var windup := 0.0 ## Seconds a Duelist holds its sword up before striking.
 var _windup_left := -1.0 ## >= 0 while winding up.
+var stuck := 0.0 ## Seconds left frozen under a Sticky Bird's note.
 var portrait := false ## Drawn in the Field Guide: walks in place, never fights.
 var aim_at := Vector2.ZERO ## Where a Bow Scribble locked its aim when it started drawing.
 
@@ -121,6 +122,15 @@ func _process(delta: float) -> void:
 			queue_free()
 		return
 	reveal = minf(1.0, reveal + delta * 2.5)
+	if stuck > 0.0:
+		# Frozen under a sticky note: no moving, no attacking, a wind-up is cancelled.
+		stuck -= delta
+		_windup_left = -1.0
+		move_speed = 0.0
+		_knockback = _knockback.move_toward(Vector2.ZERO, 700.0 * delta)
+		position += _knockback * delta
+		animate(delta)
+		return
 
 	# Melee Scribbles can't get past the weapon ring: they stop at the dashed circle and
 	# scratch at it, so they are always in front of the weapons.
@@ -182,6 +192,13 @@ func _strike(in_reach: bool) -> void:
 
 func _draw() -> void:
 	super()
+	if stuck > 0.0 and not dying:
+		# The sticky note slapped across its middle.
+		draw_set_transform(Vector2(0, -height * 0.55), 0.2, Vector2.ONE)
+		var r := Rect2(Vector2(-height * 0.22, -height * 0.18), Vector2(height * 0.44, height * 0.36))
+		draw_rect(r, Color("#fff3a6", minf(1.0, stuck * 2.0)))
+		draw_rect(Rect2(r.position + Vector2(r.size.x * 0.3, -3), Vector2(r.size.x * 0.4, 7)), Color(1, 1, 1, 0.6 * minf(1.0, stuck * 2.0)))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if not dying and reveal >= 1.0:
 		_draw_gear()
 	if show_hitboxes:
