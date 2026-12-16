@@ -1,0 +1,59 @@
+class_name Projectile
+extends Node2D
+## An arrow (bow) or an ink orb that bursts on impact (staff).
+
+var battlefield: Battlefield
+var kind := "bow"
+var velocity := Vector2.ZERO
+var damage := 1.0
+var max_range := 500.0
+var aoe_radius := 0.0
+var glow_color := Color.WHITE
+var glow_strength := 0.5
+var _travelled := 0.0
+var _seed := 0
+
+
+func _ready() -> void:
+	_seed = randi() % 100000
+
+
+func _process(delta: float) -> void:
+	var step := velocity * delta
+	position += step
+	_travelled += step.length()
+	var hit := battlefield.first_enemy_hit(position, 6.0 if kind == "bow" else 10.0)
+	if hit != null:
+		if aoe_radius > 0.0:
+			battlefield.blast(position, aoe_radius, damage, glow_color)
+		else:
+			hit.take_hit(damage, velocity, 90.0)
+			battlefield.spawn_splat(hit.body_center(), hit.ink_color, 7.0)
+		queue_free()
+		return
+	if _travelled >= max_range:
+		if aoe_radius > 0.0:
+			battlefield.blast(position, aoe_radius, damage, glow_color)
+		queue_free()
+		return
+	queue_redraw()
+
+
+func _draw() -> void:
+	var s := Ink.boil_seed(_seed)
+	if kind == "bow":
+		draw_set_transform(Vector2.ZERO, velocity.angle(), Vector2.ONE)
+		var shaft := PackedVector2Array([Vector2(-18, 0), Vector2(6, 0)])
+		Ink.glow(self, shaft, glow_color, 2.0, glow_strength)
+		Ink.stroke(self, shaft, Ink.PLAYER, 2.2, s, 0.6)
+		Ink.stroke(self, PackedVector2Array([Vector2(0, -4), Vector2(6, 0), Vector2(0, 4)]), Ink.PLAYER, 2.2, s + 3, 0.4)
+		Ink.stroke(self, PackedVector2Array([Vector2(-18, 0), Vector2(-22, -4)]), Ink.PLAYER, 1.6, s + 5, 0.3)
+		Ink.stroke(self, PackedVector2Array([Vector2(-18, 0), Vector2(-22, 4)]), Ink.PLAYER, 1.6, s + 7, 0.3)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		var back := -velocity.normalized()
+		for i in 3:
+			draw_circle(back * (8.0 + i * 7.0), 3.5 - i, Color(glow_color, 0.5 - i * 0.12))
+		Ink.glow_dot(self, Vector2.ZERO, 7.0, glow_color, glow_strength + 0.3)
+		draw_circle(Vector2.ZERO, 6.0, Color(Ink.PLAYER, 0.85))
+		Ink.circle(self, Vector2.ZERO, 7.0, Ink.PLAYER, 2.0, s, 1.2)

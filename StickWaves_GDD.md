@@ -208,11 +208,13 @@ Gold is earned every wave and has three uses:
 
 | Layer | Technology |
 |---|---|
-| Framework | Flutter |
-| Rendering | Flutter CustomPainter |
-| IDE | Android Studio |
-| Mobile packaging | Native — no wrapper needed |
-| Language | Dart |
+| Engine | Godot 4.6 (GL Compatibility renderer, for the widest phone support) |
+| Language | GDScript |
+| Rendering | Everything drawn in code as wobbly "boiling" ink (`scripts/world/ink.gd`) |
+| Animation | Procedural stick-figure skeletons (`scripts/figures/stick_figure.gd`) |
+| Balance data | `data/balance.json`: all tuning numbers, no code changes needed |
+| Font | Patrick Hand (SIL Open Font License) |
+| Mobile packaging | Godot export to Android and iOS |
 
 ### Build Phases
 
@@ -240,16 +242,7 @@ Gold is earned every wave and has three uses:
 
 ## Building & Publishing
 
-Flutter compiles natively to Android and iOS with no wrapper needed.
+Godot exports to Android and iOS from the editor (Project > Export) after installing the export templates.
 
-**Android (APK / Play Store):**
-```bash
-flutter build apk
-```
-
-**iOS (App Store):**
-```bash
-flutter build ios
-```
-
-Open the project in Android Studio for Android builds. Use Xcode on Mac for iOS builds.
+- **Android:** needs the Android SDK and a keystore configured in Editor Settings.
+- **iOS:** export the Xcode project from Godot, then build and sign it in Xcode on a Mac.

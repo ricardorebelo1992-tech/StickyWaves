@@ -1,0 +1,182 @@
+class_name StickFigure
+extends Node2D
+## A stick figure built from a skeleton of joints and drawn as wobbly ink.
+##
+## Animation is procedural: a walk cycle driven by `move_speed`, plus layered
+## reactions (hit flinch, attack lunge, cheer, death cross-out, draw-in).
+## Subclasses set the inputs and call `animate(delta)` every frame.
+## The node's origin is at the figure's feet.
+
+enum Gait { IDLE, SHAMBLE, SPRINT, STOMP }
+
+const GAIT_BY_NAME := {
+	"idle": Gait.IDLE, "shamble": Gait.SHAMBLE, "sprint": Gait.SPRINT, "stomp": Gait.STOMP,
+}
+
+# Look
+var height := 48.0
+var ink_color := Ink.PLAYER
+var line_width := 3.0
+var gait: Gait = Gait.IDLE
+var scribble_head := false
+var figure_seed := 0
+var fall_angle := 0.5 ## How far the figure slumps when it dies, in radians.
+
+# Animation inputs
+var move_speed := 0.0 ## Current ground speed in px/s; drives the walk cycle.
+var facing := 1.0 ## 1 = facing right, -1 = facing left.
+var reveal := 1.0 ## 0..1, strokes are drawn in one after another.
+var hit_flash := 0.0 ## 1 on hit, fades out: red tint, flinch and squash.
+var lunge := 0.0 ## 1 on attack, fades out: lean and reach forward.
+var cheer := 0.0 ## 1 on celebrate, fades out: arms up and hop.
+var dying := false
+var death := 0.0 ## 0..1 once dying: crossed out, slumps and fades.
+
+var _walk_phase := 0.0
+var _time := 0.0
+var _tilt := 0.0
+
+# Skeleton, recomputed every frame in local coordinates (facing right).
+var _hip := Vector2.ZERO
+var _neck := Vector2.ZERO
+var _head := Vector2.ZERO
+var _head_r := 5.0
+var _leg_a := PackedVector2Array()
+var _leg_b := PackedVector2Array()
+var _arm_a := PackedVector2Array()
+var _arm_b := PackedVector2Array()
+
+
+func _init() -> void:
+	figure_seed = randi() % 100000
+	_time = randf() * 10.0
+
+
+func animate(delta: float) -> void:
+	_time += delta
+	var stride_len := height * (0.9 if gait == Gait.SPRINT else 0.55)
+	_walk_phase += move_speed * delta / stride_len * PI
+	hit_flash = move_toward(hit_flash, 0.0, delta * 5.0)
+	lunge = move_toward(lunge, 0.0, delta * 4.0)
+	cheer = move_toward(cheer, 0.0, delta * 0.7)
+	if dying:
+		death = minf(1.0, death + delta * 1.4)
+	_compute_pose()
+	queue_redraw()
+
+
+## Center of the torso, for aiming and hit tests.
+func body_center() -> Vector2:
+	return position + Vector2(0, -height * 0.5)
+
+
+func _compute_pose() -> void:
+	var h := height
+	var moving := clampf(move_speed / 30.0, 0.0, 1.0)
+	var stride := 0.0
+	var bob := 0.0
+	var lean := 0.0
+	var arm_swing := 0.0
+	var arm_rest := 0.3
+	match gait:
+		Gait.SHAMBLE: # arms reaching forward, zombie-ish
+			stride = 0.45; bob = 0.03; lean = 0.15; arm_swing = 0.25; arm_rest = 1.25
+		Gait.SPRINT: # leaning, big pumping arms
+			stride = 0.85; bob = 0.05; lean = 0.4; arm_swing = 1.1; arm_rest = 0.1
+		Gait.STOMP: # short heavy steps
+			stride = 0.35; bob = 0.07; lean = 0.08; arm_swing = 0.35; arm_rest = 0.55
+	var p := _walk_phase
+	var breathe := sin(_time * 2.4) * 0.012 * h * (1.0 - moving)
+	var hop := absf(sin(_time * 9.0)) * 0.12 * h * clampf(cheer * 2.0, 0.0, 1.0)
+	var cheer_pose := clampf(cheer * 3.0, 0.0, 1.0)
+
+	_hip = Vector2(0, -0.46 * h - absf(sin(p)) * bob * h * moving - hop + breathe * 0.5)
+	var body_lean := lean * moving + 0.45 * lunge - 0.5 * hit_flash
+	var up := Vector2(sin(body_lean), -cos(body_lean))
+	_neck = _hip + up * (0.33 * h) + Vector2(0, breathe)
+	_head_r = 0.1 * h
+	_head = _neck + up * (_head_r * 1.15)
+	var shoulder := _hip.lerp(_neck, 0.88)
+
+	var thigh := 0.24 * h
+	var shin := 0.23 * h
+	var upper := 0.18 * h
+	var fore := 0.17 * h
+	for side in 2:
+		var off := PI * side
+		var sgn := 1.0 if side == 0 else -1.0
+		# Legs: swing from the hip, knee bends while the foot lifts.
+		var leg_a1 := sin(p + off) * stride * moving + 0.14 * sgn * (1.0 - moving)
+		var knee_bend := -maxf(0.0, -cos(p + off)) * 0.9 * moving - 0.3 * lunge
+		var leg := _limb(_hip, leg_a1, knee_bend, thigh, shin)
+		# Arms swing opposite to the legs.
+		var rest := arm_rest if gait != Gait.IDLE else 0.3 * sgn
+		var arm_a1 := sin(p + off + PI) * arm_swing * moving + rest + sin(_time * 2.4 + side) * 0.05
+		var elbow := 0.5
+		arm_a1 = lerpf(arm_a1, 1.7, lunge)
+		elbow = lerpf(elbow, 0.1, lunge)
+		arm_a1 = lerp_angle(arm_a1, 2.6 * sgn, cheer_pose)
+		elbow = lerpf(elbow, 0.3 * sgn, cheer_pose)
+		arm_a1 += sin(_time * 30.0 + side * 2.0) * 0.6 * hit_flash
+		var arm := _limb(shoulder, arm_a1, elbow, upper, fore)
+		if side == 0:
+			_leg_a = leg
+			_arm_a = arm
+		else:
+			_leg_b = leg
+			_arm_b = arm
+	_tilt = -fall_angle * death
+
+
+## Two-bone limb. Angles are measured from straight down; positive points forward.
+func _limb(root: Vector2, angle1: float, bend: float, len1: float, len2: float) -> PackedVector2Array:
+	var mid := root + Vector2(sin(angle1), cos(angle1)) * len1
+	var angle2 := angle1 + bend
+	var end := mid + Vector2(sin(angle2), cos(angle2)) * len2
+	return PackedVector2Array([root, mid, end])
+
+
+func _draw() -> void:
+	if reveal <= 0.0:
+		return
+	# Pencil-smudge shadow under the feet.
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.32))
+	draw_circle(Vector2.ZERO, height * 0.24, Color(0.2, 0.2, 0.3, 0.12 * reveal * (1.0 - death)))
+
+	var sx := 1.0 + 0.14 * hit_flash
+	draw_set_transform(Vector2.ZERO, _tilt * facing, Vector2(facing * sx, 1.0 / sx))
+	var col := ink_color.lerp(Ink.HIT, hit_flash * 0.8)
+	col.a *= 1.0 - smoothstep(0.45, 1.0, death)
+	var s := Ink.boil_seed(figure_seed)
+	var w := line_width
+	var steps := 6.0
+
+	var t := clampf(reveal * steps, 0.0, 1.0)
+	Ink.circle(self, _head, _head_r, col, w, s + 1, 0.8, t)
+	if t >= 1.0:
+		if scribble_head:
+			Ink.scribble_fill(self, _head, _head_r * 0.75, col, maxf(1.2, w * 0.55), s + 2)
+		else:
+			draw_circle(_head + Vector2(_head_r * 0.2, -_head_r * 0.15), w * 0.45, col)
+			draw_circle(_head + Vector2(_head_r * 0.6, -_head_r * 0.15), w * 0.45, col)
+	var strokes: Array[PackedVector2Array] = [
+		PackedVector2Array([_neck, _hip]), _arm_a, _arm_b, _leg_a, _leg_b,
+	]
+	for k in strokes.size():
+		var tk := clampf(reveal * steps - (k + 1), 0.0, 1.0)
+		Ink.stroke(self, strokes[k], col, w, s + 10 + k * 7, 1.1, tk)
+
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if dying:
+		_draw_cross_out(s)
+
+
+## Two quick red-pen strokes that cross the figure out.
+func _draw_cross_out(s: int) -> void:
+	var pen := Color(Ink.HIT, 0.9 * (1.0 - smoothstep(0.7, 1.0, death)))
+	var a := Vector2(-0.35, -0.95) * height
+	var b := Vector2(0.35, -0.05) * height
+	var c := Vector2(0.35, -0.95) * height
+	var d := Vector2(-0.35, -0.05) * height
+	Ink.stroke(self, PackedVector2Array([a, b]), pen, line_width + 0.5, s + 50, 2.0, clampf(death * 4.0, 0.0, 1.0))
+	Ink.stroke(self, PackedVector2Array([c, d]), pen, line_width + 0.5, s + 60, 2.0, clampf(death * 4.0 - 1.0, 0.0, 1.0))

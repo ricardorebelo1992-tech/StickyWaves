@@ -1,0 +1,304 @@
+class_name Battlefield
+extends Node2D
+## The page where the fight happens. Runs the Line (wave) loop, spawns Scribbles,
+## and answers the spatial queries weapons need. The Doodle stands at the origin.
+
+signal enemies_left_changed(count: int)
+
+enum State { PAUSED, SPAWNING, FIGHTING, ERASED }
+
+## Visible play area in this node's local coordinates, set by Main on resize.
+var play_rect := Rect2(-360, -500, 720, 1000)
+var player_radius := 20.0
+var enemies: Array[Enemy] = []
+
+var player: Player
+var ring: WeaponRing
+var _stains: Node2D
+var _actors: Node2D
+var _shots: Node2D
+var _fx: Node2D
+
+var _state: State = State.PAUSED
+var _state_timer := 1.0
+var _to_spawn := 0
+var _spawn_timer := 0.0
+var _shake := 0.0
+var _redrawn := false
+var base_position := Vector2.ZERO
+
+
+func _ready() -> void:
+	player_radius = float(Balance.section("player")["body_radius"])
+	_stains = _layer("Stains")
+	_actors = _layer("Actors")
+	_actors.y_sort_enabled = true
+	player = Player.new()
+	player.name = "Doodle"
+	_actors.add_child(player)
+	ring = WeaponRing.new()
+	ring.name = "WeaponRing"
+	ring.battlefield = self
+	ring.position = Vector2(0, -player.height * 0.5)
+	_shots = _layer("Projectiles")
+	add_child(ring)
+	_fx = _layer("Effects")
+	_pause(1.2)
+
+
+func _layer(layer_name: String) -> Node2D:
+	var n := Node2D.new()
+	n.name = layer_name
+	add_child(n)
+	return n
+
+
+func combat_active() -> bool:
+	return _state != State.ERASED
+
+
+func _process(delta: float) -> void:
+	_shake = move_toward(_shake, 0.0, delta * 30.0)
+	position = base_position + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake
+	match _state:
+		State.PAUSED:
+			_state_timer -= delta
+			if _state_timer <= 0.0:
+				_start_line()
+		State.SPAWNING:
+			_spawn_timer -= delta
+			if _spawn_timer <= 0.0 and _to_spawn > 0:
+				_spawn_enemy()
+				_to_spawn -= 1
+				_spawn_timer = _spawn_interval()
+			if _to_spawn <= 0:
+				_state = State.FIGHTING
+		State.FIGHTING:
+			if enemies.is_empty():
+				_line_cleared()
+		State.ERASED:
+			_state_timer -= delta
+			if _state_timer <= 0.0 and not _redrawn:
+				_redrawn = true
+				GameState.apply_setback()
+				player.redraw()
+				GameState.announce("Redrawn. Back to Line %d" % GameState.line)
+				_pause(2.2)
+
+
+# --- Line loop --------------------------------------------------------------
+
+func _pause(seconds: float) -> void:
+	_state = State.PAUSED
+	_state_timer = seconds
+
+
+func _start_line() -> void:
+	var cfg := Balance.section("lines")
+	_to_spawn = mini(int(cfg["enemies_base"]) + int(cfg["enemies_per_line"]) * (GameState.line - 1), int(cfg["enemies_max"]))
+	_spawn_timer = 0.0
+	_state = State.SPAWNING
+	GameState.announce("Line %d" % GameState.line)
+	enemies_left_changed.emit(_to_spawn)
+
+
+func _spawn_interval() -> float:
+	var cfg := Balance.section("lines")
+	return maxf(float(cfg["spawn_interval_min"]),
+		float(cfg["spawn_interval"]) - float(cfg["spawn_interval_per_line"]) * (GameState.line - 1))
+
+
+func _line_cleared() -> void:
+	var cfg := Balance.section("lines")
+	var reward := int(round(float(cfg["shavings_per_line_base"]) * pow(float(cfg["shavings_per_line_growth"]), GameState.line - 1)))
+	GameState.add_shavings(reward)
+	GameState.heal(GameState.max_hp * float(Balance.section("player")["regen_per_line_pct"]))
+	GameState.announce("Line %d cleared!  +%d shavings" % [GameState.line, reward])
+	GameState.complete_line()
+	player.celebrate()
+	_pause(float(cfg["pause_between_lines"]))
+
+
+func _erase_doodle() -> void:
+	_state = State.ERASED
+	_state_timer = 1.8
+	_redrawn = false
+	_to_spawn = 0
+	for e in enemies.duplicate():
+		e.die(false)
+	for shot in _shots.get_children():
+		shot.queue_free()
+	player.erase_out()
+	shake(10.0)
+	GameState.announce("Erased!")
+
+
+# --- Spawning ---------------------------------------------------------------
+
+func _pick_enemy_type() -> String:
+	var pool: Array[String] = []
+	var weights: Array[float] = []
+	var total := 0.0
+	var defs: Dictionary = Balance.data["enemies"]
+	for id: String in defs:
+		if int(defs[id]["first_line"]) <= GameState.line:
+			pool.append(id)
+			weights.append(float(defs[id]["weight"]))
+			total += weights[-1]
+	var roll := randf() * total
+	for i in pool.size():
+		roll -= weights[i]
+		if roll <= 0.0:
+			return pool[i]
+	return pool[0]
+
+
+## Scribbles crawl in from just inside the edges of the page.
+func _spawn_enemy() -> void:
+	var r := play_rect.grow(-30.0)
+	var perimeter := 2.0 * (r.size.x + r.size.y)
+	var d := randf() * perimeter
+	var pos: Vector2
+	if d < r.size.x:
+		pos = Vector2(r.position.x + d, r.position.y)
+	elif d < r.size.x * 2.0:
+		pos = Vector2(r.position.x + d - r.size.x, r.end.y)
+	elif d < r.size.x * 2.0 + r.size.y:
+		pos = Vector2(r.position.x, r.position.y + d - r.size.x * 2.0)
+	else:
+		pos = Vector2(r.end.x, r.position.y + d - r.size.x * 2.0 - r.size.y)
+	var e := Enemy.new()
+	e.battlefield = self
+	e.setup(_pick_enemy_type(), GameState.line)
+	e.position = pos
+	e.died.connect(_on_enemy_died)
+	enemies.append(e)
+	_actors.add_child(e)
+
+
+func _on_enemy_died(e: Enemy, rewarded: bool) -> void:
+	enemies.erase(e)
+	if rewarded:
+		GameState.add_shavings(e.shavings)
+		spawn_splat(e.position + Vector2(0, -e.height * 0.3), e.ink_color, e.height * 0.25)
+	enemies_left_changed.emit(enemies.size() + _to_spawn)
+
+
+# --- Called by enemies and weapons -----------------------------------------
+
+func enemy_attacks(e: Enemy) -> void:
+	if _state == State.ERASED:
+		return
+	GameState.damage_player(e.damage)
+	player.flinch()
+	shake(4.0)
+	if GameState.hp <= 0.0:
+		_erase_doodle()
+
+
+## Pushes overlapping Scribbles apart so they crowd around instead of stacking.
+func separation(e: Enemy) -> Vector2:
+	var push := Vector2.ZERO
+	for o in enemies:
+		if o == e:
+			continue
+		var d := e.position - o.position
+		var min_d := (e.hit_radius + o.hit_radius) * 1.1
+		var dist := d.length()
+		if dist < min_d and dist > 0.01:
+			push += d / dist * (min_d - dist) * 6.0
+	return push
+
+
+func enemies_in_cone(origin: Vector2, dir: Vector2, reach: float, half_angle: float) -> Array[Enemy]:
+	var out: Array[Enemy] = []
+	for e in enemies:
+		if not e.is_targetable():
+			continue
+		var to := e.body_center() - origin
+		var d := to.length()
+		if d > reach + e.hit_radius:
+			continue
+		if d < e.hit_radius or absf(dir.angle_to(to)) <= half_angle:
+			out.append(e)
+	return out
+
+
+func nearest_in_cone(origin: Vector2, dir: Vector2, reach: float, half_angle: float) -> Enemy:
+	var best: Enemy = null
+	var best_d := INF
+	for e in enemies_in_cone(origin, dir, reach, half_angle):
+		var d := origin.distance_squared_to(e.body_center())
+		if d < best_d:
+			best_d = d
+			best = e
+	return best
+
+
+func first_enemy_hit(pos: Vector2, radius: float) -> Enemy:
+	for e in enemies:
+		if e.is_targetable() and e.body_center().distance_to(pos) <= e.hit_radius + radius:
+			return e
+	return null
+
+
+func blast(pos: Vector2, radius: float, damage: float, color: Color) -> void:
+	for e in enemies.duplicate():
+		if e.is_targetable() and e.body_center().distance_to(pos) <= radius + e.hit_radius:
+			e.take_hit(damage, e.body_center() - pos, 220.0)
+	var fx := _effect(InkEffect.Kind.BLAST, pos, 0.45)
+	fx.size = radius
+	fx.color = color
+	shake(3.0)
+
+
+func spawn_projectile(kind: String, origin: Vector2, velocity: Vector2, damage: float, reach: float,
+		aoe: float, color: Color, glow: float) -> void:
+	var p := Projectile.new()
+	p.battlefield = self
+	p.kind = kind
+	p.position = origin
+	p.velocity = velocity
+	p.damage = damage
+	p.max_range = reach
+	p.aoe_radius = aoe
+	p.glow_color = color
+	p.glow_strength = glow
+	_shots.add_child(p)
+
+
+func spawn_slash(origin: Vector2, dir: Vector2, reach: float, half_angle: float, color: Color) -> void:
+	var fx := _effect(InkEffect.Kind.SLASH, origin - dir * 20.0, 0.25)
+	fx.direction = dir
+	fx.size = reach
+	fx.spread = half_angle
+	fx.color = color
+
+
+func spawn_splat(pos: Vector2, color: Color, size: float) -> void:
+	var fx := InkEffect.new()
+	fx.kind = InkEffect.Kind.SPLAT
+	fx.position = pos
+	fx.duration = 3.5
+	fx.color = color
+	fx.size = size
+	_stains.add_child(fx)
+
+
+func spawn_damage_text(pos: Vector2, amount: float) -> void:
+	var fx := _effect(InkEffect.Kind.TEXT, pos + Vector2(randf_range(-8, 8), 0), 0.7)
+	fx.label = str(int(ceil(amount)))
+	fx.color = Ink.PLAYER
+
+
+func shake(amount: float) -> void:
+	_shake = maxf(_shake, amount)
+
+
+func _effect(kind: InkEffect.Kind, pos: Vector2, duration: float) -> InkEffect:
+	var fx := InkEffect.new()
+	fx.kind = kind
+	fx.position = pos
+	fx.duration = duration
+	_fx.add_child(fx)
+	return fx
