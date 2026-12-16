@@ -207,8 +207,15 @@ func weapon_name(w: Dictionary) -> String:
 func weapon_range(w: Dictionary) -> float:
 	var base := float(Balance.weapon(w["type"])["range"])
 	if w["type"] == "sword":
-		return base
+		return base * float(perk(w).get("reach_mult", 1.0))
 	return base * float(Balance.rarity(w["rarity"]).get("range_mult", 1.0))
+
+
+## A Legendary weapon's special perk numbers ({} for every other rarity).
+func perk(w: Dictionary) -> Dictionary:
+	if w.is_empty() or w["rarity"] != "legendary":
+		return {}
+	return Balance.weapon(w["type"]).get("legendary", {})
 
 
 ## Seconds between attacks: the weapon type's base cooldown, shortened by rarity.

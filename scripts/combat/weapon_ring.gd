@@ -76,7 +76,7 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 		"sword":
 			# A swipe from the sword itself, only in front of it: an arc ahead of the blade,
 			# pointing out from the ring. The slash effect draws exactly that arc.
-			var half := deg_to_rad(float(def["cone_degrees"])) * 0.5 * Sketchbook.mult("sword_cone")
+			var half := deg_to_rad(float(def["cone_degrees"]) + float(GameState.perk(s.weapon).get("cone_bonus", 0.0))) * 0.5 * Sketchbook.mult("sword_cone")
 			var hits := battlefield.enemies_in_cone(origin, dir, reach, half)
 			if hits.is_empty():
 				return false
@@ -98,8 +98,11 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 			s.aim_offset = dir.angle_to(aim)
 			var start := origin
 			Audio.play(type_id)
-			battlefield.spawn_projectile(type_id, start, aim * float(def["projectile_speed"]) * Sketchbook.mult("bow_speed"),
-				dmg, reach, float(def.get("aoe_radius", 0.0)) * Sketchbook.mult("staff_aoe"), color, float(Balance.rarity(s.weapon["rarity"])["glow"]))
+			var perk := GameState.perk(s.weapon)
+			var shot := battlefield.spawn_projectile(type_id, start, aim * float(def["projectile_speed"]) * Sketchbook.mult("bow_speed"),
+				dmg, reach, float(def.get("aoe_radius", 0.0)) * Sketchbook.mult("staff_aoe") * float(perk.get("aoe_mult", 1.0)),
+				color, float(Balance.rarity(s.weapon["rarity"])["glow"]))
+			shot.pierce = int(perk.get("pierce", 1))
 			return true
 		"quill":
 			# Flicks a fan of ink drops at the nearest Scribble ahead: short range, but the
@@ -110,7 +113,7 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 				return false
 			var aim := (target.body_center() - origin).normalized()
 			s.aim_offset = dir.angle_to(aim)
-			var drops := int(def["drops"])
+			var drops := int(GameState.perk(s.weapon).get("drops", def["drops"]))
 			var spread := deg_to_rad(float(def["spread_degrees"]))
 			Audio.play("quill")
 			for k in drops:

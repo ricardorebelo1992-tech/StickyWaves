@@ -10,7 +10,9 @@ var max_range := 500.0
 var aoe_radius := 0.0
 var glow_color := Color.WHITE
 var glow_strength := 0.5
+var pierce := 1 ## How many Scribbles an arrow passes through (a Legendary bow: 3).
 var _travelled := 0.0
+var _hit: Dictionary = {}
 var _seed := 0
 
 
@@ -22,7 +24,12 @@ func _process(delta: float) -> void:
 	var step := velocity * delta
 	position += step
 	_travelled += step.length()
-	var hit := battlefield.first_enemy_hit(position, 10.0 if kind == "staff" else 6.0)
+	var hit: Enemy = null
+	var radius := 10.0 if kind == "staff" else 6.0
+	for e in battlefield.enemies:
+		if not _hit.has(e) and e.is_targetable() and e.touches(position, radius):
+			hit = e
+			break
 	if hit != null:
 		if hit.blocks(velocity):
 			# Blocked by a shield: arrows glance off, orbs burst on the shield and splash
@@ -37,6 +44,9 @@ func _process(delta: float) -> void:
 		else:
 			hit.take_hit(damage, velocity, 90.0)
 			battlefield.spawn_splat(hit.body_center(), hit.ink_color, 7.0)
+			_hit[hit] = true
+			if _hit.size() < pierce:
+				return # A piercing arrow keeps flying.
 		queue_free()
 		return
 	if _travelled >= max_range:

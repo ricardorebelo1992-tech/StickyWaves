@@ -12,7 +12,7 @@ func _init(w: Dictionary = {}, caption := "") -> void:
 	weapon = w
 	toggle_mode = true
 	focus_mode = Control.FOCUS_NONE
-	custom_minimum_size = Vector2(176, 168)
+	custom_minimum_size = Vector2(176, 196) # Room for name, stats, range and a Legendary perk.
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -46,7 +46,10 @@ func _refresh(caption: String) -> void:
 		return
 	_name.text = GameState.weapon_name(weapon)
 	_name.add_theme_color_override("font_color", Balance.rarity_color(weapon["rarity"]).darkened(0.35))
-	var drops := int(Balance.weapon(weapon["type"]).get("drops", 1))
+	var drops := int(GameState.perk(weapon).get("drops", Balance.weapon(weapon["type"]).get("drops", 1)))
 	_stats.text = ("%d×" % drops if drops > 1 else "") + "%d dmg · %.2fs" % [roundi(GameState.weapon_damage(weapon)), GameState.weapon_cooldown(weapon)]
 	if weapon["type"] != "sword":
 		_stats.text += "\n%d range" % roundi(GameState.weapon_range(weapon))
+	var perk := GameState.perk(weapon)
+	if perk.has("perk"):
+		_stats.text += "\n★ " + String(perk["perk"]).get_slice(":", 0) # e.g. "★ Piercing"

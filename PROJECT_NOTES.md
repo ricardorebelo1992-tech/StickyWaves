@@ -49,6 +49,11 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   Unmet ones show a grey silhouette and "???". Meeting a new type announces it and puts a "!"
   badge on the tab. Names, descriptions and tips live in `balance.json` (`name`, `desc`, `tip`,
   `guide_order`). Tabs shrank to 132 px so all five fit across the screen.
+- **Legendary perks (session 3):** each Legendary weapon gets a perk, shown as "★ …" on its
+  card: Sword *Wide sweep* (+30% reach, +30° swipe), Bow *Piercing* (arrows pass through 3
+  Scribbles), Staff *Big blots* (+40% blast), Quill *Splatter* (5 drops). Data in
+  `balance.json → weapons.<type>.legendary`; `GameState.perk(w)`; `Projectile.pierce`.
+  Weapon cards are 196 px tall to fit the extra line.
 - **Volume sliders (session 3):** Music and Sound effects each get a 0–100% slider (default
   80%) under their On/Off switch: thick highlighter track, big round handle. Saved in
   `settings.json` (`music_volume`, `sounds_volume`); `Settings.volume_changed` updates the music
@@ -259,7 +264,7 @@ design them in `The_Last_Doodle_GDD.md` before building.
   reference tracks) and whether to keep generating music or use licensed / commissioned tracks.
 - **Audio, next steps:** the generated sounds are a first pass; listen on a phone and tune
   them in `tools/make_audio.py`, or swap in CC0 packs / commissioned music later.
-- More weapon types (a 5th?); special stats per rarity
+- More weapon types (a 5th?); perks for Epic too, maybe
 
 ## Working notes
 

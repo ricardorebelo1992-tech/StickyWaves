@@ -503,7 +503,7 @@ func blast(pos: Vector2, radius: float, damage: float, color: Color, spared: Ene
 
 
 func spawn_projectile(kind: String, origin: Vector2, velocity: Vector2, damage: float, reach: float,
-		aoe: float, color: Color, glow: float) -> void:
+		aoe: float, color: Color, glow: float) -> Projectile:
 	var p := Projectile.new()
 	p.battlefield = self
 	p.kind = kind
@@ -515,6 +515,7 @@ func spawn_projectile(kind: String, origin: Vector2, velocity: Vector2, damage: 
 	p.glow_color = color
 	p.glow_strength = glow
 	_shots.add_child(p)
+	return p
 
 
 ## A shot glancing off a shield: a little star of ink sparks.
