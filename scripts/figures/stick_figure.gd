@@ -26,6 +26,9 @@ var fall_angle := 0.5 ## How far the figure slumps when it dies, in radians.
 var move_speed := 0.0 ## Current ground speed in px/s; drives the walk cycle.
 var facing := 1.0 ## 1 = facing right, -1 = facing left.
 var reveal := 1.0 ## 0..1, strokes are drawn in one after another.
+## 0..1 while an eraser rubs the figure out from the top: strokes vanish in drawing order
+## (head first, legs last), each from its start, so the eraser works down the figure.
+var erased := 0.0
 var hit_flash := 0.0 ## 1 on hit, fades out: red tint, flinch and squash.
 var lunge := 0.0 ## 1 on attack, fades out: lean and reach forward.
 var cheer := 0.0 ## 1 on celebrate, fades out: arms up and hop.
@@ -81,6 +84,42 @@ func reveal_tip() -> Vector2:
 		var pts := Ink.trim(strokes[k], maxf(stage - (k + 1), 0.01))
 		tip = pts[pts.size() - 1]
 	return position + Vector2(tip.x * facing, tip.y)
+
+
+## Where the eraser's corner is while `erased` runs: the start of what is still left.
+func erase_tip() -> Vector2:
+	var strokes := _drawing_order()
+	var stage := clampf(erased, 0.0, 1.0) * strokes.size()
+	var k := mini(int(stage), strokes.size() - 1)
+	var pts := Ink.trim(strokes[k], clampf(stage - k, 0.01, 1.0))
+	var tip := pts[pts.size() - 1]
+	return position + Vector2(tip.x * facing, tip.y)
+
+
+## Every stroke of the figure in the order the pen draws it.
+func _drawing_order() -> Array[PackedVector2Array]:
+	return [Ink.circle_points(_head, _head_r, Ink.boil_seed(figure_seed) + 1, 0.8),
+		PackedVector2Array([_neck, _hip]), _arm_a, _arm_b, _leg_a, _leg_b]
+
+
+func _draw_erasing(col: Color, w: float, s: int) -> void:
+	var strokes := _drawing_order()
+	var stage := clampf(erased, 0.0, 1.0) * strokes.size()
+	for k in strokes.size():
+		var gone := clampf(stage - k, 0.0, 1.0)
+		if gone >= 1.0:
+			continue
+		var pts := strokes[k]
+		if gone > 0.0:
+			# Keep only the end of the stroke the eraser hasn't reached yet.
+			pts = pts.duplicate()
+			pts.reverse()
+			pts = Ink.trim(pts, 1.0 - gone)
+			pts.reverse()
+		Ink.stroke(self, pts, col, w, s + 1 if k == 0 else s + 10 + (k - 1) * 7, 0.8 if k == 0 else 1.1)
+		if k == 0 and gone < 0.35 and head_style == "face":
+			draw_circle(_head + Vector2(_head_r * 0.2, -_head_r * 0.15), w * 0.45, col)
+			draw_circle(_head + Vector2(_head_r * 0.6, -_head_r * 0.15), w * 0.45, col)
 
 
 ## Center of the torso, for aiming and hit tests.
@@ -174,6 +213,10 @@ func _draw() -> void:
 	var steps := 6.0
 
 	var t := clampf(reveal * steps, 0.0, 1.0)
+	if erased > 0.0:
+		_draw_erasing(col, w, s)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
 	if head_style == "block":
 		_draw_block_head(col, w, s, t)
 	elif head_style in ["square", "note", "fold"]:

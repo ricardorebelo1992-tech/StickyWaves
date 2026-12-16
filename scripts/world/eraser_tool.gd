@@ -30,7 +30,7 @@ func leave() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	if _leaving:
-		position += Vector2(280, 300) * delta
+		position += Vector2(-280, -320) * delta
 		_alpha = move_toward(_alpha, 0.0, delta * 2.5)
 	else:
 		_alpha = move_toward(_alpha, 1.0, delta * 4.0)
@@ -71,10 +71,10 @@ func _draw() -> void:
 		draw_line(p - Vector2(r, 0), p + Vector2(r, 0.5), Color(0.8, 0.42, 0.5, a), r * 0.9)
 		draw_line(p - Vector2(r, 0), p + Vector2(r, 0.5), Color(0.45, 0.4, 0.45, a * 0.5), 1.0)
 	var ink := Color(Ink.PLAYER, _alpha)
-	# Held at a slant from below-right, its worn top-left corner on the page (at the origin),
-	# so the block hangs below the part of the Doodle still left to rub out.
-	var tilt := 0.55 + sin(_time * 34.0) * (0.07 if rubbing else 0.0)
-	draw_set_transform_matrix(Transform2D(tilt, Vector2.ONE * SCALE, 0.0, Vector2.ZERO) * Transform2D(0.0, Vector2(46, 26)))
+	# Held at a slant from above, its worn bottom-left corner on the page (at the origin),
+	# so the block stays above the part of the Doodle still left to rub out.
+	var tilt := -0.65 + sin(_time * 34.0) * (0.07 if rubbing else 0.0)
+	draw_set_transform_matrix(Transform2D(tilt, Vector2.ONE * SCALE, 0.0, Vector2.ZERO) * Transform2D(0.0, Vector2(46, -18)))
 	# Pink rubber block with a blue paper sleeve, like a classic school eraser.
 	var body := Rect2(-46, -26, 92, 44)
 	draw_rect(body, Color(0.93, 0.55, 0.62, 0.95 * _alpha))
@@ -83,6 +83,6 @@ func _draw() -> void:
 	var outline := PackedVector2Array([Vector2(-46, -26), Vector2(46, -26), Vector2(46, 18), Vector2(-46, 18), Vector2(-46, -26)])
 	Ink.stroke(self, outline, ink, 2.6, s, 0.6)
 	# Worn, rounded rubbing corner.
-	draw_rect(Rect2(-46, -26, 30, 6), Color(0.8, 0.38, 0.46, _alpha))
-	draw_rect(Rect2(-46, -26, 6, 22), Color(0.8, 0.38, 0.46, _alpha))
+	draw_rect(Rect2(-46, 12, 30, 6), Color(0.8, 0.38, 0.46, _alpha))
+	draw_rect(Rect2(-46, -4, 6, 22), Color(0.8, 0.38, 0.46, _alpha))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
