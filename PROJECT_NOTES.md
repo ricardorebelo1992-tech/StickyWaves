@@ -434,6 +434,12 @@ design them in `The_Last_Doodle_GDD.md` before building.
 
 ## To do
 
+- **Big vision (Ricardo, Dec 16): `docs/big_vision_todo.md`.** Books and Pages with a map
+  (every 10 Pages a new Book), many more themed worlds (incl. a digital retro-desktop world with
+  a cursor instead of a pen), guns, missiles, bombs, flamethrowers and lightning with cool skills, a gem
+  system, Google/Apple sign-in with cloud save, an online Hall of Fame, optional-only rewarded ads.
+  The investigation goes in `docs/big_vision.md`.
+
 - **Combat rethink (proposal, waiting on Ricardo):** `docs/combat_rethink.md`. About 50 weapons in
   ~10 families, 6 rarities (adds Mythic), elements and status combos, Friends 2.0, wave
   patterns and page events. Nothing is built until he answers the questions at the end.
