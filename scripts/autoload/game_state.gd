@@ -170,9 +170,49 @@ func announce(text: String) -> void:
 # --- Weapons ---------------------------------------------------------------
 
 func make_weapon(type_id: String, rarity_id: String) -> Dictionary:
-	var w := {"id": _next_weapon_id, "type": type_id, "rarity": rarity_id, "rerolls": 0}
+	var w := {"id": _next_weapon_id, "type": type_id, "rarity": rarity_id, "rerolls": 0, "traits": []}
 	_next_weapon_id += 1
+	fill_traits(w)
 	return w
+
+
+## Rolls random traits until the weapon has as many as its rarity allows (a merge or an
+## upgrade keeps the old ones and adds new). No trait is rolled twice on one weapon.
+func fill_traits(w: Dictionary) -> void:
+	var cfg := Balance.section("traits")
+	var want := int(cfg["counts"].get(w["rarity"], 0))
+	var traits: Array = w.get("traits", [])
+	var have := traits.map(func(t: Dictionary) -> String: return String(t["id"]))
+	var pool: Array = (cfg["list"] as Array).filter(func(t: Dictionary) -> bool: return not String(t["id"]) in have)
+	pool.shuffle()
+	while traits.size() < want and not pool.is_empty():
+		var t: Dictionary = pool.pop_back()
+		traits.append({"id": String(t["id"]), "v": randi_range(int(t["min"]), int(t["max"]))})
+	w["traits"] = traits
+
+
+## The total of trait `id` on a weapon, as a fraction (12% → 0.12).
+func trait_value(w: Dictionary, id: String) -> float:
+	var total := 0.0
+	for t: Dictionary in w.get("traits", []):
+		if t["id"] == id:
+			total += float(t["v"]) / 100.0
+	return total
+
+
+## Short text for a weapon's traits, e.g. "+12% dmg · +6% crit".
+func traits_text(w: Dictionary) -> String:
+	var parts: Array[String] = []
+	for t: Dictionary in w.get("traits", []):
+		for def: Dictionary in Balance.section("traits")["list"]:
+			if def["id"] == t["id"]:
+				parts.append(String(def["short"]).replace("{v}", str(int(t["v"]))))
+	return " · ".join(parts)
+
+
+## Extras every hit from this weapon carries: crit chance and bonus damage to bosses.
+func hit_bonus(w: Dictionary) -> Dictionary:
+	return {"crit": trait_value(w, "crit"), "boss": trait_value(w, "boss")}
 
 
 ## Leans rarity weights toward higher tiers: tier i is multiplied by 1 + amount × i.
@@ -200,31 +240,50 @@ func roll_weapon(weights: Array) -> Dictionary:
 
 
 func weapon_name(w: Dictionary) -> String:
-	return "%s %s" % [Balance.rarity(w["rarity"])["name"], String(w["type"]).capitalize()]
+	return "%s %s" % [Balance.rarity(w["rarity"])["name"], weapon_type_name(String(w["type"]))]
+
+
+func weapon_type_name(type_id: String) -> String:
+	return String(Balance.weapon(type_id).get("name", type_id.capitalize()))
+
+
+func weapon_family(w: Dictionary) -> String:
+	return Balance.weapon_family(String(w["type"]))
+
+
+## The weapon's element ("" for plain ink).
+func weapon_element(w: Dictionary) -> String:
+	return String(Balance.weapon(String(w["type"])).get("element", ""))
 
 
 ## How far a weapon reaches: the type's base range; bows and staffs reach further with rarity.
 func weapon_range(w: Dictionary) -> float:
 	var base := float(Balance.weapon(w["type"])["range"])
-	if w["type"] == "sword":
-		return base * float(perk(w).get("reach_mult", 1.0))
-	return base * float(Balance.rarity(w["rarity"]).get("range_mult", 1.0))
+	var extra := 1.0 + trait_value(w, "range")
+	if weapon_family(w) == "blade":
+		return base * float(perk(w).get("reach_mult", 1.0)) * extra
+	return base * float(Balance.rarity(w["rarity"]).get("range_mult", 1.0)) * extra
 
 
 ## An Epic or Legendary weapon's special perk numbers ({} for lower rarities). Epic perks are half-strength.
 func perk(w: Dictionary) -> Dictionary:
-	if w.is_empty() or not w["rarity"] in ["epic", "legendary"]:
+	if w.is_empty() or not w["rarity"] in ["epic", "legendary", "mythic"]:
 		return {}
-	return Balance.weapon(w["type"]).get(w["rarity"], {})
+	var def := Balance.weapon(w["type"])
+	if w["rarity"] == "mythic":
+		return def.get("mythic", def.get("legendary", {}))
+	return def.get(w["rarity"], {})
 
 
 ## Seconds between attacks: the weapon type's base cooldown, shortened by rarity.
 func weapon_cooldown(w: Dictionary) -> float:
-	return float(Balance.weapon(w["type"])["cooldown"]) / float(Balance.rarity(w["rarity"]).get("speed_mult", 1.0))
+	return float(Balance.weapon(w["type"])["cooldown"]) / float(Balance.rarity(w["rarity"]).get("speed_mult", 1.0)) \
+		/ (1.0 + trait_value(w, "speed"))
 
 
 func weapon_damage(w: Dictionary) -> float:
-	return float(Balance.weapon(w["type"])["damage"]) * float(Balance.rarity(w["rarity"])["damage_mult"])
+	return float(Balance.weapon(w["type"])["damage"]) * float(Balance.rarity(w["rarity"])["damage_mult"]) \
+		* (1.0 + trait_value(w, "dmg"))
 
 
 ## Rough damage per second, used to sort weapons for "Equip best".
@@ -319,6 +378,7 @@ func upgrade(w: Dictionary) -> bool:
 	if cost < 0 or not spend(cost):
 		return false
 	w["rarity"] = Balance.rarity_at(Balance.rarity_index(w["rarity"]) + 1)["id"]
+	fill_traits(w)
 	loadout_changed.emit()
 	Audio.play("upgrade", 0.0)
 	return true
@@ -347,6 +407,7 @@ func merge(w: Dictionary) -> bool:
 	for other in merge_partners(w):
 		weapons.erase(other)
 	w["rarity"] = Balance.rarity_at(Balance.rarity_index(w["rarity"]) + 1)["id"]
+	fill_traits(w)
 	loadout_changed.emit()
 	Audio.play("upgrade", 0.0)
 	announce("Merged into a %s!" % weapon_name(w))
@@ -486,7 +547,13 @@ func from_dict(d: Dictionary) -> void:
 
 ## JSON turns ints into floats; put weapon fields back in shape.
 func _clean_weapon(w: Dictionary) -> Dictionary:
-	return {"id": int(w["id"]), "type": String(w["type"]), "rarity": String(w["rarity"]), "rerolls": int(w.get("rerolls", 0))}
+	var clean := {"id": int(w["id"]), "type": String(w["type"]), "rarity": String(w["rarity"]), "rerolls": int(w.get("rerolls", 0)), "traits": []}
+	for t: Dictionary in w.get("traits", []):
+		clean["traits"].append({"id": String(t["id"]), "v": int(t["v"])})
+	if not Balance.data["weapons"].has(clean["type"]):
+		clean["type"] = "sword" # A weapon from a newer save that this build doesn't know.
+	fill_traits(clean) # Weapons saved before traits existed get theirs now.
+	return clean
 
 
 ## Shavings for the Line reward at `at_line`, before the Sketchbook bonus.

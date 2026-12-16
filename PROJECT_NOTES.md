@@ -191,6 +191,24 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   puff and a faint grey smear are left when it lifts away. Tried and dropped: wiping a band with
   the whole block (covered the Doodle), and un-drawing in reverse, feet first (Ricardo preferred
   top down).
+- **Weapons rework, Phase A (see `docs/combat_rethink.md`):**
+  - *Families:* every weapon has a `family` (blade, bow, staff, pen) that decides how it attacks;
+    the weapons themselves are data in `balance.json → weapons` (`name`, `element`, `art` = which
+    drawing to reuse, `ink` = crayon colour). Old saves keep working (ids unchanged).
+  - *Elements* (`balance.json → elements`): fire (burn over time), frost (chill stacks slow;
+    5 freeze), spark (chains to 2 nearby), ink (stacking poison that splashes on death),
+    graphite (smudge: takes more damage), glitter (more crits). Combos: **Melt** (fire on frozen,
+    ×2.5) and **Shatter** (spark on a Scribble with 3+ chill spreads the chill). Statuses are
+    drawn on the Scribble (flames, frost ticks, ice block, green drips, grey smears).
+  - *Crits:* 5% base for ×2, "!!" on the number.
+  - *First elemental weapons:* Crayon Flamberge (fire blade), Frost Wand (frost staff),
+    Storm Bow (spark bow), Green Marker (ink pen). All in the shop pool.
+  - *Mythic:* 6th rarity, only by merging 3 Legendaries; rainbow-shifting colour; keeps the
+    Legendary perk (`mythic` key overrides).
+  - *Traits:* rolled per weapon by rarity (0/1/1/2/2/3): +dmg, +speed, +range, +crit, +vs
+    bosses. Merges and upgrades add the missing ones; older saves get theirs on load.
+  - Cards: weapon name in the rarity colour, a "Mythic · Fire" line, two traits per line.
+  - 30-min sims after: idle 16–20, active 20, pro 28–30 (about the same as before).
 - **World bosses:** each world's boss Line has its own boss (`worlds[].boss`; any enemy with
   `"boss": true` gets boss loot, Ink, the boss HP rules and its name in the announcements).
   Line 10 Eraser Spawn; Line 20 **The Compass** (`gear: compass`: stays back at 270 px, marks a

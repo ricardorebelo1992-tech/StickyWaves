@@ -410,6 +410,8 @@ func _on_enemy_died(e: Enemy, rewarded: bool) -> void:
 		spawn_splat(e.position + Vector2(0, -e.height * 0.3), e.ink_color, e.height * 0.25)
 		Audio.play("splat")
 		_drop_loot(e)
+		if e.poison > 0:
+			spread_poison(e)
 		var def := Balance.enemy(e.type_id)
 		if def.has("splits_into") and _state != State.ERASED:
 			# Long Division: two smaller halves pop out on either side.
@@ -562,10 +564,10 @@ func first_enemy_hit(pos: Vector2, radius: float) -> Enemy:
 	return null
 
 
-func blast(pos: Vector2, radius: float, damage: float, color: Color, spared: Enemy = null) -> void:
+func blast(pos: Vector2, radius: float, damage: float, color: Color, spared: Enemy = null, element := "", bonus := {}) -> void:
 	for e in enemies.duplicate():
 		if e != spared and e.is_targetable() and e.touches(pos, radius):
-			e.take_hit(damage, e.body_center() - pos, 220.0)
+			e.take_hit(damage, e.body_center() - pos, 220.0, element, bonus)
 	Audio.play("blast")
 	var fx := _effect(InkEffect.Kind.BLAST, pos, 0.45)
 	fx.size = radius
@@ -636,12 +638,60 @@ func spawn_splat(pos: Vector2, color: Color, size: float) -> void:
 	_stains.add_child(fx)
 
 
-func spawn_damage_text(pos: Vector2, amount: float) -> void:
+func spawn_damage_text(pos: Vector2, amount: float, color := Color(0, 0, 0, 0), crit := false) -> void:
 	if not Settings.damage_numbers:
 		return
-	var fx := _effect(InkEffect.Kind.TEXT, pos + Vector2(randf_range(-8, 8), 0), 0.7)
-	fx.label = str(int(ceil(amount)))
-	fx.color = Ink.PLAYER
+	var fx := _effect(InkEffect.Kind.TEXT, pos + Vector2(randf_range(-8, 8), 0), 0.8 if crit else 0.7)
+	fx.label = str(int(ceil(amount))) + ("!!" if crit else "")
+	fx.color = Ink.PLAYER if color.a == 0.0 else color
+	if crit:
+		fx.size = 34.0
+
+
+## A word over a Scribble when a combo goes off ("MELT!", "SHATTER!").
+func spawn_combo_text(pos: Vector2, text: String, color: Color) -> void:
+	var fx := _effect(InkEffect.Kind.TEXT, pos, 0.9)
+	fx.label = text
+	fx.color = color
+	fx.size = 30.0
+
+
+## Spark: the hit jumps to the nearest other Scribbles, drawn as a highlighter zig-zag.
+## A Scribble already chilled enough shatters the cold onto them too.
+func chain_lightning(from: Enemy, damage: float) -> void:
+	var cfg := Balance.element("spark")
+	var shatter := from.chill >= int(cfg.get("shatter_at", 3))
+	var others: Array[Enemy] = []
+	for e in enemies:
+		if e != from and e.is_targetable() and e.body_center().distance_to(from.body_center()) <= float(cfg["chain_range"]):
+			others.append(e)
+	others.sort_custom(func(a: Enemy, b: Enemy) -> bool:
+		return a.body_center().distance_squared_to(from.body_center()) < b.body_center().distance_squared_to(from.body_center()))
+	var col := Color(String(cfg["color"]))
+	if shatter:
+		spawn_combo_text(from.body_center() + Vector2(0, -from.height * 0.6), "SHATTER!", Color(String(Balance.element("frost")["color"])).darkened(0.2))
+	for e in others.slice(0, int(cfg["chain_count"])):
+		var fx := _effect(InkEffect.Kind.ZAP, from.body_center(), 0.3)
+		fx.direction = e.body_center() - from.body_center()
+		fx.color = col
+		e.take_hit(damage * float(cfg["chain_pct"]), e.body_center() - from.body_center(), 40.0)
+		if shatter and not e.dying:
+			e.apply_element("frost", 0.0)
+			e.apply_element("frost", 0.0)
+
+
+## Ink: a poisoned Scribble that dies splashes its poison onto the nearest others.
+func spread_poison(from: Enemy) -> void:
+	var cfg := Balance.element("ink")
+	var n := 0
+	for e in enemies:
+		if n >= int(cfg["spread"]):
+			break
+		if e != from and e.is_targetable() and e.body_center().distance_to(from.body_center()) <= float(cfg["spread_range"]):
+			e.poison = maxi(e.poison, from.poison / 2)
+			e.poison_dps = maxf(e.poison_dps, from.poison_dps)
+			e.poison_time = float(cfg["poison_time"])
+			n += 1
 
 
 func shake(amount: float) -> void:

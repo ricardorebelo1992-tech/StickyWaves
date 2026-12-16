@@ -42,6 +42,20 @@ var armor_regen := 0.0 ## Old Sticky: seconds for a peeled note to grow back.
 var _armor_timer := 0.0
 var slam_radius := 0.0 ## The Compass: size of the circle it marks.
 
+# Element statuses (see balance.json → elements).
+var burn_time := 0.0 ## Fire: seconds of burning left.
+var burn_dps := 0.0
+var chill := 0 ## Frost: stacks, each slowing it; enough of them freeze it.
+var chill_time := 0.0
+var frozen := 0.0 ## Seconds left frozen solid.
+var poison := 0 ## Ink: stacks of poison.
+var poison_time := 0.0
+var poison_dps := 0.0 ## Per stack.
+var shred := 0 ## Graphite: stacks of smudge, each making it take more damage.
+var shred_time := 0.0
+var _dot := 0.0 ## Burn and poison damage waiting to be shown as one number.
+var _dot_tick := 0.0
+
 var _attack_timer := 0.4
 var _knockback := Vector2.ZERO
 
@@ -118,7 +132,7 @@ func is_targetable() -> bool:
 	return not dying and reveal > 0.5
 
 
-func take_hit(amount: float, from_dir: Vector2, knock := 120.0) -> void:
+func take_hit(amount: float, from_dir: Vector2, knock := 120.0, element := "", bonus := {}) -> void:
 	if dying:
 		return
 	if armor_hits > 0:
@@ -130,12 +144,101 @@ func take_hit(amount: float, from_dir: Vector2, knock := 120.0) -> void:
 		queue_redraw()
 		return
 	Audio.play("hit")
+	var combat := Balance.section("combat")
+	var crit_chance := float(combat.get("crit_chance", 0.05)) + float(bonus.get("crit", 0.0))
+	if is_special and Balance.enemy(type_id).get("boss", false):
+		amount *= 1.0 + float(bonus.get("boss", 0.0))
+	if element == "glitter":
+		crit_chance += float(Balance.element("glitter").get("crit_bonus", 0.0))
+	var crit := randf() < crit_chance
+	if crit:
+		amount *= float(combat.get("crit_mult", 2.0))
+	if element == "fire" and frozen > 0.0:
+		# Melt: fire on a frozen Scribble.
+		amount *= float(Balance.element("fire").get("melt_mult", 2.0))
+		frozen = 0.0
+		stuck = 0.0
+		battlefield.spawn_combo_text(body_center() + Vector2(0, -height * 0.7), "MELT!", Color(String(Balance.element("fire")["color"])))
+	amount *= damage_taken_mult()
 	hp -= amount
 	hit_flash = 1.0
 	_knockback += from_dir.normalized() * knock * knockback_taken
-	battlefield.spawn_damage_text(body_center() + Vector2(0, -height * 0.5), amount)
+	battlefield.spawn_damage_text(body_center() + Vector2(0, -height * 0.5), amount, Color(0, 0, 0, 0), crit)
 	if hp <= 0.0:
 		die(true)
+		return
+	if element != "":
+		apply_element(element, amount)
+
+
+## Graphite smudges make it take more from every hit.
+func damage_taken_mult() -> float:
+	return 1.0 + shred * float(Balance.element("graphite").get("shred_per", 0.0))
+
+
+## Puts an element's status on this Scribble. `amount` is the hit that carried it.
+func apply_element(element: String, amount: float) -> void:
+	var cfg := Balance.element(element)
+	match element:
+		"fire":
+			var add := amount * float(cfg["burn_pct"])
+			burn_dps = minf(burn_dps + add, add * float(cfg["burn_max_mult"]))
+			burn_time = float(cfg["burn_time"])
+		"frost":
+			chill += 1
+			chill_time = float(cfg["chill_time"])
+			if chill >= int(cfg["freeze_at"]):
+				chill = 0
+				frozen = float(cfg["freeze_time"])
+				stuck = maxf(stuck, frozen)
+				_windup_left = -1.0
+		"spark":
+			battlefield.chain_lightning(self, amount)
+		"ink":
+			poison = mini(poison + 1, int(cfg["poison_max"]))
+			poison_dps = maxf(poison_dps, amount * float(cfg["poison_pct"]))
+			poison_time = float(cfg["poison_time"])
+		"graphite":
+			shred = mini(shred + 1, int(cfg["shred_max"]))
+			shred_time = float(cfg["shred_time"])
+
+
+## Burn and poison tick down; chill and smudge wear off. Damage is shown twice a second.
+func _tick_statuses(delta: float) -> void:
+	if burn_time > 0.0:
+		burn_time -= delta
+		_dot += burn_dps * delta
+		if burn_time <= 0.0:
+			burn_dps = 0.0
+	if poison > 0:
+		poison_time -= delta
+		_dot += poison * poison_dps * delta
+		if poison_time <= 0.0:
+			poison = 0
+			poison_dps = 0.0
+	if chill > 0:
+		chill_time -= delta
+		if chill_time <= 0.0:
+			chill = 0
+	frozen = maxf(0.0, frozen - delta)
+	if shred > 0:
+		shred_time -= delta
+		if shred_time <= 0.0:
+			shred = 0
+	_dot_tick += delta
+	if _dot_tick >= 0.5 and _dot > 0.0:
+		_dot_tick = 0.0
+		var dmg := _dot * damage_taken_mult()
+		_dot = 0.0
+		hp -= dmg
+		var col := Color(String(Balance.element("fire" if burn_time > 0.0 else "ink")["color"])).darkened(0.2)
+		battlefield.spawn_damage_text(body_center() + Vector2(0, -height * 0.4), dmg, col)
+		if hp <= 0.0:
+			die(true)
+
+
+func _speed_mult() -> float:
+	return maxf(0.2, 1.0 - chill * float(Balance.element("frost").get("chill_slow", 0.0)))
 
 
 func die(rewarded: bool) -> void:
@@ -158,6 +261,9 @@ func _process(delta: float) -> void:
 			queue_free()
 		return
 	reveal = minf(1.0, reveal + delta * 2.5)
+	_tick_statuses(delta)
+	if dying:
+		return
 	if regen_pct > 0.0 and hp < max_hp:
 		hp = minf(max_hp, hp + max_hp * regen_pct * delta)
 	if armor_regen > 0.0 and armor_hits < max_armor:
@@ -208,7 +314,7 @@ func _process(delta: float) -> void:
 			elif _grid_axis == 1 and ay < 8.0:
 				_grid_axis = 0
 			dir = Vector2(signf(to_player.x), 0.0) if _grid_axis == 0 else Vector2(0.0, signf(to_player.y))
-		var vel := dir * speed * (0.3 if reveal < 1.0 else 1.0) + battlefield.separation(self)
+		var vel := dir * speed * _speed_mult() * (0.3 if reveal < 1.0 else 1.0) + battlefield.separation(self)
 		position += vel * delta
 		move_speed = vel.length()
 		if absf(dir.x) > 0.15:
@@ -277,7 +383,9 @@ func _strike(in_reach: bool) -> void:
 
 func _draw() -> void:
 	super()
-	if stuck > 0.0 and not dying:
+	if not dying and reveal >= 1.0 and not portrait:
+		_draw_statuses()
+	if stuck > 0.0 and frozen <= 0.0 and not dying:
 		# The sticky note slapped across its middle.
 		draw_set_transform(Vector2(0, -height * 0.55), 0.2, Vector2.ONE)
 		var r := Rect2(Vector2(-height * 0.22, -height * 0.18), Vector2(height * 0.44, height * 0.36))
@@ -305,6 +413,45 @@ func _draw() -> void:
 		var bar := Rect2(-height * 0.4, -height * 1.32, height * 0.8, 9)
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(hp / max_hp, 0.0, 1.0), bar.size.y)), Color(ink_color, 0.6))
 		draw_rect(bar, Ink.PLAYER, false, 2.0)
+
+
+## Little crayon marks for each status: flames, frost ticks, an ice block, green drips, smudges.
+func _draw_statuses() -> void:
+	var t := Time.get_ticks_msec() / 1000.0
+	var s := Ink.boil_seed(figure_seed + 40)
+	if burn_time > 0.0:
+		var col := Color(String(Balance.element("fire")["color"]))
+		for k in 3:
+			var x := (k - 1) * height * 0.12
+			var base := Vector2(x, -height * 1.02)
+			var h := height * (0.16 + 0.06 * sin(t * 12.0 + k * 2.0))
+			var flame := PackedVector2Array([base + Vector2(-4, 0), base + Vector2(sin(t * 9.0 + k) * 3.0, -h), base + Vector2(4, 0)])
+			draw_colored_polygon(flame, Color(col, 0.75))
+			Ink.stroke(self, flame, col.darkened(0.3), 1.6, s + k, 0.3)
+	if chill > 0 and frozen <= 0.0:
+		var col := Color(String(Balance.element("frost")["color"]))
+		for k in chill:
+			var a := TAU * k / 5.0 + 0.4
+			var c := Vector2(0, -height * 0.55) + Vector2.from_angle(a) * height * 0.32
+			Ink.stroke(self, PackedVector2Array([c - Vector2(4, 0), c + Vector2(4, 0)]), col.darkened(0.2), 2.0, s + 10 + k, 0.2)
+			Ink.stroke(self, PackedVector2Array([c - Vector2(0, 4), c + Vector2(0, 4)]), col.darkened(0.2), 2.0, s + 20 + k, 0.2)
+	if frozen > 0.0:
+		var col := Color(String(Balance.element("frost")["color"]))
+		var r := Rect2(-height * 0.3, -height * 1.15, height * 0.6, height * 1.15)
+		draw_rect(r, Color(col, 0.35))
+		Ink.stroke(self, PackedVector2Array([r.position, r.position + Vector2(r.size.x, 0), r.end, r.position + Vector2(0, r.size.y), r.position]), Color(col.darkened(0.3), 0.9), 2.2, s + 30, 1.0)
+		Ink.stroke(self, PackedVector2Array([r.position + Vector2(6, 10), r.position + Vector2(16, 0)]), Color(1, 1, 1, 0.8), 2.0, s + 31, 0.3)
+	if poison > 0:
+		var col := Color(String(Balance.element("ink")["color"]))
+		for k in mini(poison, 4):
+			var x := (k - 1.5) * height * 0.1
+			var y := fmod(t * 30.0 + k * 13.0, height * 0.35)
+			draw_circle(Vector2(x, -height * 0.45 + y), 2.6, Color(col, 0.85 * (1.0 - y / (height * 0.35))))
+	if shred > 0:
+		var col := Color(String(Balance.element("graphite")["color"]))
+		for k in shred:
+			var y := -height * (0.35 + 0.1 * k)
+			Ink.stroke(self, PackedVector2Array([Vector2(-height * 0.2, y), Vector2(height * 0.2, y - 6)]), Color(col, 0.6), 3.0, s + 50 + k, 0.5)
 
 
 ## Draws the Duelist's sword or the shield-bearer's shield in red ink.

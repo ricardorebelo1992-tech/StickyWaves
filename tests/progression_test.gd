@@ -146,6 +146,45 @@ func _world_tests() -> void:
 	_check(is_equal_approx(shell.hp, shell.max_hp) and shell.armor_hits == 0, "a Note-Shell's first two hits only peel notes")
 	shell.take_hit(5.0, Vector2.RIGHT)
 	_check(shell.hp < shell.max_hp, "the third hit does damage")
+	print("Elements:")
+	_gs.line = 12
+	var mk := func(id: String, at: Vector2) -> Node2D:
+		var x: Node2D = enemy_script.new()
+		bf._place_enemy(x, id, bf.ring.position + at)
+		x.reveal = 1.0
+		x.max_hp = 1000.0
+		x.hp = 1000.0
+		return x
+	var burner: Node2D = mk.call("tanky", Vector2(300, -200))
+	burner.take_hit(10.0, Vector2.LEFT, 0.0, "fire")
+	var hp_after: float = burner.hp
+	for i in 30:
+		burner._tick_statuses(0.05)
+	_check(burner.hp < hp_after, "fire keeps burning after the hit")
+	var cold: Node2D = mk.call("tanky", Vector2(-300, -200))
+	for i in 5:
+		cold.take_hit(1.0, Vector2.LEFT, 0.0, "frost")
+	_check(cold.frozen > 0.0 and cold.stuck > 0.0, "5 frost hits freeze a Scribble")
+	var before_melt: float = cold.hp
+	cold.take_hit(10.0, Vector2.LEFT, 0.0, "fire")
+	_check(before_melt - cold.hp >= 20.0 and cold.frozen == 0.0, "fire on a frozen Scribble melts it for extra damage")
+	var a1: Node2D = mk.call("tanky", Vector2(300, 250))
+	var a2: Node2D = mk.call("tanky", Vector2(340, 250))
+	a1.take_hit(10.0, Vector2.LEFT, 0.0, "spark")
+	_check(a2.hp < a2.max_hp, "spark chains to a Scribble next to it")
+	var p1: Node2D = mk.call("basic", Vector2(-300, 250))
+	var p2: Node2D = mk.call("tanky", Vector2(-340, 250))
+	p1.take_hit(1.0, Vector2.LEFT, 0.0, "ink")
+	p1.take_hit(1.0, Vector2.LEFT, 0.0, "ink")
+	p1.take_hit(5000.0, Vector2.LEFT, 0.0, "")
+	_check(p2.poison > 0, "a poisoned Scribble splashes its poison when it dies")
+	var g: Node2D = mk.call("tanky", Vector2(0, 300))
+	g.take_hit(1.0, Vector2.LEFT, 0.0, "graphite")
+	_check(g.damage_taken_mult() > 1.0, "graphite smudges make it take more damage")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	_check(_gs.weapon_family(_gs.make_weapon("flamberge", "common")) == "blade" and _gs.weapon_element(_gs.make_weapon("flamberge", "common")) == "fire", "Crayon Flamberge is a fire blade")
+
 	print("World bosses:")
 	_check([10, 20, 30, 40, 50].map(func(l): return bf.boss_for_line(l)) == ["eraser", "compass", "spill", "pad", "pad"], "each world has its own boss (Lines 10/20/30/40+)")
 	_gs.line = 20

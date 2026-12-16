@@ -2,7 +2,7 @@ class_name InkEffect
 extends Node2D
 ## Short-lived ink effects: splats, sword slashes, staff blasts and damage numbers.
 
-enum Kind { SPLAT, SLASH, BLAST, TEXT }
+enum Kind { SPLAT, SLASH, BLAST, TEXT, ZAP }
 
 var kind: Kind = Kind.SPLAT
 var duration := 0.5
@@ -67,4 +67,14 @@ func _draw() -> void:
 			Ink.circle(self, Vector2.ZERO, r, Color(Ink.PLAYER, 1.0 - t), 2.5, Ink.boil_seed(_seed), 3.0)
 			Ink.circle(self, Vector2.ZERO, r * 0.7, Color(color, 1.0 - t), 2.0, Ink.boil_seed(_seed + 1), 4.0)
 		Kind.TEXT:
-			Ink.text(self, Vector2.ZERO, label, 26, Color(color, 1.0 - t * t))
+			Ink.text(self, Vector2.ZERO, label, int(size) if size > 12.0 else 26, Color(color, 1.0 - t * t))
+		Kind.ZAP:
+			# A highlighter zig-zag from here to `direction` (the other end, relative).
+			var n := 6
+			var pts := PackedVector2Array()
+			var side := direction.orthogonal().normalized()
+			for j in n + 1:
+				var off := 0.0 if j == 0 or j == n else (Ink.rand_signed(_seed, j) * 12.0)
+				pts.append(direction * (float(j) / n) + side * off)
+			Ink.glow(self, pts, color, 3.0, 1.2 * (1.0 - t))
+			draw_polyline(pts, Color(color.darkened(0.3), 1.0 - t), 2.2, true)

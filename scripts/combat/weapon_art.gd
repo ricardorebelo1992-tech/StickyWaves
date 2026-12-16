@@ -12,6 +12,12 @@ extends RefCounted
 static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: float,
 		charge: float, anim: float, s: int, ink_override := Color(0, 0, 0, 0)) -> void:
 	var ink := Ink.PLAYER if ink_override.a == 0.0 else ink_override
+	if Balance.data["weapons"].has(type_id):
+		# Weapons of a family share a drawing; elemental ones are drawn in their crayon colour.
+		var def := Balance.weapon(type_id)
+		if ink_override.a == 0.0 and def.has("ink"):
+			ink = Color(String(def["ink"]))
+		type_id = String(def.get("art", type_id))
 	var shapes: Array[PackedVector2Array] = []
 	var widths: Array[float] = []
 	match type_id:

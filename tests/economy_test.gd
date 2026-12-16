@@ -33,6 +33,18 @@ func _initialize() -> void:
 	_check(int(_gs.perk(_gs.make_weapon("bow", "epic")).get("pierce", 0)) == 2, "epic bow arrows hit up to 2 Scribbles")
 	_check(int(_gs.perk(_gs.make_weapon("bow", "legendary")).get("pierce", 0)) == 3, "legendary bow arrows hit up to 3 Scribbles")
 	_check(_gs.perk(_gs.make_weapon("bow", "rare")).is_empty(), "rare weapons have no perk")
+	_check(int(_gs.perk(_gs.make_weapon("bow", "mythic")).get("pierce", 0)) >= 3, "mythic weapons keep the Legendary perk")
+	_check(_gs.upgrade_cost(_gs.make_weapon("bow", "legendary")) == -1, "Mythic only comes from merging, not shavings")
+	var epic: Dictionary = _gs.make_weapon("staff", "epic")
+	_check(epic["traits"].size() == 2 and epic["traits"][0]["id"] != epic["traits"][1]["id"], "an Epic rolls 2 different traits")
+	_check(_gs.make_weapon("staff", "common")["traits"].is_empty(), "a Common has no traits")
+	var plain: Dictionary = _gs.make_weapon("sword", "rare")
+	plain["traits"] = [{"id": "dmg", "v": 10}]
+	var bal := root.get_node("Balance")
+	_check(is_equal_approx(_gs.weapon_damage(plain), float(bal.weapon("sword")["damage"]) * float(bal.rarity("rare")["damage_mult"]) * 1.1), "a damage trait raises the weapon's damage")
+	_check(is_equal_approx(_gs.trait_value(plain, "dmg"), 0.1), "a +10% dmg trait reads as 0.1")
+	var old_save: Dictionary = _gs._clean_weapon({"id": 9, "type": "bow", "rarity": "epic"})
+	_check(old_save["traits"].size() == 2, "weapons from older saves get their traits")
 
 	print("Equipping:")
 	for i in 4:

@@ -10,6 +10,8 @@ var max_range := 500.0
 var aoe_radius := 0.0
 var glow_color := Color.WHITE
 var glow_strength := 0.5
+var element := "" ## Fire, frost, spark, ink...: applied to every Scribble it hits.
+var bonus := {} ## The weapon's hit extras (crit, vs bosses).
 var pierce := 1 ## How many Scribbles an arrow passes through (a Legendary bow: 3).
 var _travelled := 0.0
 var _hit: Dictionary = {}
@@ -36,13 +38,13 @@ func _process(delta: float) -> void:
 			# everyone else nearby.
 			battlefield.spawn_block(position)
 			if aoe_radius > 0.0:
-				battlefield.blast(position, aoe_radius, damage, glow_color, hit)
+				battlefield.blast(position, aoe_radius, damage, glow_color, hit, element, bonus)
 			queue_free()
 			return
 		if aoe_radius > 0.0:
-			battlefield.blast(position, aoe_radius, damage, glow_color)
+			battlefield.blast(position, aoe_radius, damage, glow_color, null, element, bonus)
 		else:
-			hit.take_hit(damage, velocity, 90.0)
+			hit.take_hit(damage, velocity, 90.0, element, bonus)
 			battlefield.spawn_splat(hit.body_center(), hit.ink_color, 7.0)
 			_hit[hit] = true
 			if _hit.size() < pierce:
@@ -51,7 +53,7 @@ func _process(delta: float) -> void:
 		return
 	if _travelled >= max_range:
 		if aoe_radius > 0.0:
-			battlefield.blast(position, aoe_radius, damage, glow_color)
+			battlefield.blast(position, aoe_radius, damage, glow_color, null, element, bonus)
 		queue_free()
 		return
 	queue_redraw()

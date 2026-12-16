@@ -46,7 +46,7 @@ func rebuild() -> void:
 	if not _selected.is_empty() and GameState.can_merge(_selected):
 		var next: Dictionary = Balance.rarity_at(Balance.rarity_index(_selected["rarity"]) + 1)
 		var merge := make_button("Merge with 2 spare %ss → %s %s" % [GameState.weapon_name(_selected),
-			next["name"], String(_selected["type"]).capitalize()], _on_merge)
+			next["name"], GameState.weapon_type_name(String(_selected["type"]))], _on_merge)
 		merge.add_theme_color_override("font_color", Color(String(next["color"])).darkened(0.35))
 		body.add_child(merge)
 	elif _selected.is_empty() and not GameState.any_mergeable().is_empty():

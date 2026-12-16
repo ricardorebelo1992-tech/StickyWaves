@@ -467,7 +467,9 @@
         "perk": "Long sweep: +15% reach, +15\u00b0 swipe",
         "reach_mult": 1.15,
         "cone_bonus": 15
-      }
+      },
+      "family": "blade",
+      "name": "Pencil Sword"
     },
     "bow": {
       "damage": 9,
@@ -482,7 +484,9 @@
       "epic": {
         "perk": "Piercing: each arrow hits up to 2 Scribbles",
         "pierce": 2
-      }
+      },
+      "family": "bow",
+      "name": "Doodle Bow"
     },
     "staff": {
       "damage": 11,
@@ -498,7 +502,9 @@
       "epic": {
         "perk": "Bigger blots: +20% blast size",
         "aoe_mult": 1.2
-      }
+      },
+      "family": "staff",
+      "name": "Doodle Staff"
     },
     "quill": {
       "damage": 5,
@@ -515,7 +521,93 @@
       "epic": {
         "perk": "Splash: 4 drops per flick",
         "drops": 4
-      }
+      },
+      "family": "pen",
+      "name": "Quill"
+    },
+    "flamberge": {
+      "damage": 9,
+      "cooldown": 1.1,
+      "range": 85,
+      "cone_degrees": 110,
+      "legendary": {
+        "perk": "Wide sweep: +30% reach, +30\u00b0 swipe",
+        "reach_mult": 1.3,
+        "cone_bonus": 30
+      },
+      "epic": {
+        "perk": "Long sweep: +15% reach, +15\u00b0 swipe",
+        "reach_mult": 1.15,
+        "cone_bonus": 15
+      },
+      "family": "blade",
+      "name": "Crayon Flamberge",
+      "element": "fire",
+      "art": "sword",
+      "ink": "#c4421a"
+    },
+    "frost_wand": {
+      "damage": 9,
+      "cooldown": 2.0,
+      "range": 420,
+      "projectile_speed": 300,
+      "aoe_radius": 85,
+      "fire_degrees": 90,
+      "legendary": {
+        "perk": "Big blots: +40% blast size",
+        "aoe_mult": 1.4
+      },
+      "epic": {
+        "perk": "Bigger blots: +20% blast size",
+        "aoe_mult": 1.2
+      },
+      "family": "staff",
+      "name": "Frost Wand",
+      "element": "frost",
+      "art": "staff",
+      "ink": "#2f7fc4"
+    },
+    "storm_bow": {
+      "damage": 7,
+      "cooldown": 0.75,
+      "range": 540,
+      "projectile_speed": 760,
+      "fire_degrees": 90,
+      "legendary": {
+        "perk": "Piercing: each arrow hits up to 3 Scribbles",
+        "pierce": 3
+      },
+      "epic": {
+        "perk": "Piercing: each arrow hits up to 2 Scribbles",
+        "pierce": 2
+      },
+      "family": "bow",
+      "name": "Storm Bow",
+      "element": "spark",
+      "art": "bow",
+      "ink": "#b38f00"
+    },
+    "green_marker": {
+      "damage": 4,
+      "cooldown": 0.9,
+      "range": 300,
+      "projectile_speed": 560,
+      "fire_degrees": 90,
+      "drops": 3,
+      "spread_degrees": 14,
+      "legendary": {
+        "perk": "Splatter: 5 drops per flick",
+        "drops": 5
+      },
+      "epic": {
+        "perk": "Splash: 4 drops per flick",
+        "drops": 4
+      },
+      "family": "pen",
+      "name": "Green Marker",
+      "element": "ink",
+      "art": "quill",
+      "ink": "#2a8c46"
     }
   },
   "rarities": [
@@ -563,6 +655,15 @@
       "glow": 1.0,
       "speed_mult": 1.5,
       "range_mult": 1.35
+    },
+    {
+      "id": "mythic",
+      "name": "Mythic",
+      "color": "#ff5fd2",
+      "damage_mult": 2.8,
+      "glow": 1.0,
+      "speed_mult": 1.65,
+      "range_mult": 1.25
     }
   ],
   "starting_loadout": [
@@ -649,7 +750,11 @@
       "sword",
       "bow",
       "staff",
-      "quill"
+      "quill",
+      "flamberge",
+      "frost_wand",
+      "storm_bow",
+      "green_marker"
     ]
   },
   "offline": {
@@ -1054,5 +1159,98 @@
       "story": "Line 31: a pad of sticky notes. Everything is a little yellow and a little sticky. The Scribbles don't seem to mind.",
       "boss": "pad"
     }
-  ]
+  ],
+  "elements": {
+    "fire": {
+      "name": "Fire",
+      "color": "#ff7a1a",
+      "burn_pct": 0.2,
+      "burn_time": 3.0,
+      "burn_max_mult": 3.0,
+      "melt_mult": 2.5
+    },
+    "frost": {
+      "name": "Frost",
+      "color": "#7cc8ff",
+      "chill_slow": 0.12,
+      "chill_time": 3.0,
+      "freeze_at": 5,
+      "freeze_time": 1.6
+    },
+    "spark": {
+      "name": "Spark",
+      "color": "#ffd21a",
+      "chain_count": 2,
+      "chain_range": 160,
+      "chain_pct": 0.5,
+      "shatter_at": 3
+    },
+    "ink": {
+      "name": "Ink",
+      "color": "#3bb862",
+      "poison_pct": 0.12,
+      "poison_time": 5.0,
+      "poison_max": 10,
+      "spread": 2,
+      "spread_range": 140
+    },
+    "glitter": {
+      "name": "Glitter",
+      "color": "#ff8ff0",
+      "crit_bonus": 0.25
+    },
+    "graphite": {
+      "name": "Graphite",
+      "color": "#7a7a86",
+      "shred_per": 0.08,
+      "shred_time": 4.0,
+      "shred_max": 5
+    }
+  },
+  "combat": {
+    "crit_chance": 0.05,
+    "crit_mult": 2.0
+  },
+  "traits": {
+    "counts": {
+      "common": 0,
+      "uncommon": 1,
+      "rare": 1,
+      "epic": 2,
+      "legendary": 2,
+      "mythic": 3
+    },
+    "list": [
+      {
+        "id": "dmg",
+        "short": "+{v}% dmg",
+        "min": 8,
+        "max": 15
+      },
+      {
+        "id": "speed",
+        "short": "+{v}% spd",
+        "min": 6,
+        "max": 12
+      },
+      {
+        "id": "range",
+        "short": "+{v}% rng",
+        "min": 10,
+        "max": 20
+      },
+      {
+        "id": "crit",
+        "short": "+{v}% crit",
+        "min": 4,
+        "max": 9
+      },
+      {
+        "id": "boss",
+        "short": "+{v}% boss",
+        "min": 20,
+        "max": 35
+      }
+    ]
+  }
 }

@@ -65,7 +65,7 @@ func _process(delta: float) -> void:
 			turn = dir.angle_to(inward)
 			dir = inward
 		if _try_attack(s, origin, dir):
-			s.aim_offset = s.aim_offset + turn if s.weapon["type"] != "sword" else turn
+			s.aim_offset = s.aim_offset + turn if GameState.weapon_family(s.weapon) != "blade" else turn
 			s.cooldown = GameState.weapon_cooldown(s.weapon)
 			s.anim = 1.0
 	queue_redraw()
@@ -78,12 +78,15 @@ func _weapon_damage(w: Dictionary) -> float:
 ## `origin` (the weapon) and `dir` are in battlefield coordinates.
 func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 	var type_id: String = s.weapon["type"]
+	var family := Balance.weapon_family(type_id)
 	var def := Balance.weapon(type_id)
+	var element := GameState.weapon_element(s.weapon)
+	var bonus := GameState.hit_bonus(s.weapon)
 	var dmg := _weapon_damage(s.weapon)
 	var color := Balance.rarity_color(s.weapon["rarity"])
 	var reach := GameState.weapon_range(s.weapon)
-	match type_id:
-		"sword":
+	match family:
+		"blade":
 			# A swipe from the sword itself, only in front of it: an arc ahead of the blade,
 			# pointing out from the ring. The slash effect draws exactly that arc.
 			var half := deg_to_rad(float(def["cone_degrees"]) + float(GameState.perk(s.weapon).get("cone_bonus", 0.0))) * 0.5 * Sketchbook.mult("sword_cone")
@@ -91,11 +94,12 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 			if hits.is_empty():
 				return false
 			for e in hits:
-				e.take_hit(dmg, e.body_center() - origin, 170.0)
+				e.take_hit(dmg, e.body_center() - origin, 170.0, element, bonus)
 			battlefield.spawn_slash(origin, dir, reach, half, color)
 			Audio.play("sword")
 			return true
 		"bow", "staff":
+			var kind := family
 			# Every projectile launches from its own weapon and flies straight out, never
 			# homing. It looses when a Scribble is roughly ahead and hits whatever it crosses.
 			# The weapon turns to aim at the nearest Scribble in its forward arc (never
@@ -107,14 +111,16 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 			var aim := (target.body_center() - origin).normalized()
 			s.aim_offset = dir.angle_to(aim)
 			var start := origin
-			Audio.play(type_id)
+			Audio.play(kind)
 			var perk := GameState.perk(s.weapon)
-			var shot := battlefield.spawn_projectile(type_id, start, aim * float(def["projectile_speed"]) * Sketchbook.mult("bow_speed"),
+			var shot := battlefield.spawn_projectile(kind, start, aim * float(def["projectile_speed"]) * Sketchbook.mult("bow_speed"),
 				dmg, reach, float(def.get("aoe_radius", 0.0)) * Sketchbook.mult("staff_aoe") * float(perk.get("aoe_mult", 1.0)),
 				color, float(Balance.rarity(s.weapon["rarity"])["glow"]))
 			shot.pierce = int(perk.get("pierce", 1))
+			shot.element = element
+			shot.bonus = bonus
 			return true
-		"quill":
+		"pen":
 			# Flicks a fan of ink drops at the nearest Scribble ahead: short range, but the
 			# spread catches the ones bunched up beside it.
 			var half_fire := deg_to_rad(float(def["fire_degrees"])) * 0.5
@@ -128,8 +134,10 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 			Audio.play("quill")
 			for k in drops:
 				var a := (k - (drops - 1) * 0.5) * spread
-				battlefield.spawn_projectile("quill", origin, aim.rotated(a) * float(def["projectile_speed"]),
+				var drop := battlefield.spawn_projectile("quill", origin, aim.rotated(a) * float(def["projectile_speed"]),
 					dmg, reach, 0.0, color, float(Balance.rarity(s.weapon["rarity"])["glow"]))
+				drop.element = element
+				drop.bonus = bonus
 			return true
 	return false
 
@@ -161,7 +169,7 @@ func _draw() -> void:
 		var strength := float(rarity["glow"])
 		var charge := 1.0 - clampf(s.cooldown / GameState.weapon_cooldown(s.weapon), 0.0, 1.0)
 		var swing := 0.0
-		if type_id == "sword":
+		if Balance.weapon_family(type_id) == "blade":
 			swing = sin((1.0 - s.anim) * TAU) * 0.9 * s.anim
 		draw_set_transform(pos, dir.angle() + swing + s.aim_offset, Vector2.ONE * WEAPON_SCALE)
 		WeaponArt.draw(self, type_id, color, strength, charge, s.anim, Ink.boil_seed(s.seed_value))
