@@ -10,7 +10,7 @@ var _leaving := false
 var _time := 0.0
 var _crumbs: Array[Dictionary] = [] ## {pos, vel, age, floor, size}
 var _puffs: Array[Dictionary] = [] ## {pos, age, size}: dust left when it lifts off.
-const SCALE := 1.45
+const SCALE := 1.1
 const CRUMB_LIFE := 1.4
 
 
@@ -34,11 +34,11 @@ func _process(delta: float) -> void:
 	else:
 		_alpha = move_toward(_alpha, 1.0, delta * 4.0)
 		# Hard scrubbing strokes side to side, with a little up-and-down jitter.
-		var rub := Vector2(sin(_time * 22.0) * 46.0, sin(_time * 44.0) * 6.0) if rubbing else Vector2.ZERO
-		position = position.lerp(target + rub + Vector2(0, -18), minf(1.0, delta * 20.0))
+		var rub := Vector2(sin(_time * 22.0) * 34.0, sin(_time * 44.0) * 6.0) if rubbing else Vector2.ZERO
+		position = position.lerp(target + rub + Vector2(0, -10), minf(1.0, delta * 20.0))
 		if rubbing and randf() < 0.85:
 			# Rolled-up eraser crumbs flick off the edge and drop to the page.
-			var from := position + Vector2(randf_range(-55, 55), 20)
+			var from := position + Vector2(randf_range(-42, 42), 16)
 			_crumbs.append({"pos": from, "vel": Vector2(randf_range(-130, 130), randf_range(-120, 0)), "age": 0.0,
 				"floor": from.y + randf_range(20, 70), "size": randf_range(2.0, 4.2)})
 	for c in _crumbs:
