@@ -49,6 +49,10 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   Unmet ones show a grey silhouette and "???". Meeting a new type announces it and puts a "!"
   badge on the tab. Names, descriptions and tips live in `balance.json` (`name`, `desc`, `tip`,
   `guide_order`). Tabs shrank to 132 px so all five fit across the screen.
+- **Volume sliders (session 3):** Music and Sound effects each get a 0–100% slider (default
+  80%) under their On/Off switch: thick highlighter track, big round handle. Saved in
+  `settings.json` (`music_volume`, `sounds_volume`); `Settings.volume_changed` updates the music
+  live while dragging, and only saves when the slider is let go.
 - **Weapon merging (session 3, first part of "Gear + crafting"):** pick up a weapon in the
   Margin; with 2 spare copies of the same type and rarity, a "Merge with 2 spare … → Epic Bow"
   button uses them up and raises it one rarity, for free (the shavings upgrade still exists).
@@ -254,8 +258,7 @@ design them in `The_Last_Doodle_GDD.md` before building.
   not what he wants. Before replacing them, ask what he has in mind (mood, instruments,
   reference tracks) and whether to keep generating music or use licensed / commissioned tracks.
 - **Audio, next steps:** the generated sounds are a first pass; listen on a phone and tune
-  them in `tools/make_audio.py`, or swap in CC0 packs / commissioned music later. Separate
-  music and effects volume sliders (now on/off switches).
+  them in `tools/make_audio.py`, or swap in CC0 packs / commissioned music later.
 - More weapon types (a 5th?); special stats per rarity
 
 ## Working notes

@@ -58,7 +58,7 @@ func _process(_delta: float) -> bool:
 		print("  RESULT best=%d erased=%d erased_at=%s bosses=%d first_boss=%ss boss_attempts=%d" % [_gs.best_line, _erased,
 			_erased_at, _bosses, _first_boss_s, _boss_attempts])
 		var marks: Array[String] = []
-		for l in [11, 13, 15, 17, 20, 21, 25, 30, 31]:
+		for l in [11, 15, 20, 21, 25, 30, 31, 35, 40, 41]:
 			if _reached.has(l):
 				marks.append("L%d@%dm" % [l, _reached[l] / 60])
 		print("  RESULT reached %s ink_left=%d pages_at=%s ranks=%s" % [" ".join(marks), _sb.ink,

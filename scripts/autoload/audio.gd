@@ -39,6 +39,7 @@ func _ready() -> void:
 		add_child(p)
 		_music[track] = p
 	Settings.changed.connect(_apply_settings)
+	Settings.volume_changed.connect(_apply_volume)
 	play_music("calm")
 
 
@@ -54,7 +55,7 @@ func play(id: String, pitch_spread := 0.08) -> void:
 	var p := _pool[_next]
 	_next = (_next + 1) % _pool.size()
 	p.stream = _streams[id]
-	p.volume_db = float(mix[0])
+	p.volume_db = float(mix[0]) + linear_to_db(maxf(Settings.sounds_volume, 0.001))
 	p.pitch_scale = 1.0 + randf_range(-pitch_spread, pitch_spread)
 	p.play()
 
@@ -74,6 +75,17 @@ func play_music(track: String) -> void:
 func _apply_settings() -> void:
 	for key: String in _music:
 		var p: AudioStreamPlayer = _music[key]
-		var goal := MUSIC_DB if (Settings.music and key == _track) else -80.0
 		var tw := create_tween()
-		tw.tween_property(p, "volume_db", goal, 1.2)
+		tw.tween_property(p, "volume_db", _music_goal(key), 1.2)
+
+
+func _music_goal(key: String) -> float:
+	if not Settings.music or key != _track or Settings.music_volume <= 0.01:
+		return -80.0
+	return MUSIC_DB + linear_to_db(Settings.music_volume)
+
+
+## A slider moved: follow it right away (no crossfade).
+func _apply_volume() -> void:
+	for key: String in _music:
+		(_music[key] as AudioStreamPlayer).volume_db = _music_goal(key)
