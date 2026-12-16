@@ -683,5 +683,46 @@
       "goal": 1,
       "ink": 1
     }
-  ]
+  ],
+  "friends": {
+    "cat": {
+      "name": "Cat",
+      "desc": "Pounces on a nearby Scribble and scratches it.",
+      "unlock_stat": "bosses",
+      "unlock_goal": 1,
+      "unlock_text": "Beat an Eraser Spawn",
+      "damage": 14,
+      "cooldown": 1.8,
+      "range": 280
+    },
+    "plane": {
+      "name": "Paper Plane",
+      "desc": "Circles you, then dive-bombs straight through a line of Scribbles.",
+      "unlock_stat": "best_line",
+      "unlock_goal": 15,
+      "unlock_text": "Reach Line 15",
+      "damage": 12,
+      "cooldown": 4.0,
+      "range": 460
+    },
+    "inkpot": {
+      "name": "Ink Pot",
+      "desc": "Splashes the Doodle with fresh ink to heal it.",
+      "unlock_stat": "pages",
+      "unlock_goal": 1,
+      "unlock_text": "Flip to a New Page",
+      "heal_pct": 0.05,
+      "cooldown": 6.0
+    }
+  },
+  "friend_levels": {
+    "max": 5,
+    "per_level": 0.3,
+    "costs": [
+      3,
+      6,
+      12,
+      24
+    ]
+  }
 }

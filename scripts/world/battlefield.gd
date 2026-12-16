@@ -16,6 +16,7 @@ var enemies: Array[Enemy] = []
 
 var player: Player
 var ring: WeaponRing
+var friend: DoodleFriend ## The Doodle Friend that came along, if any.
 var _stains: Node2D
 var _actors: Node2D
 var _shots: Node2D
@@ -61,6 +62,8 @@ func _ready() -> void:
 	add_child(ring)
 	_fx = _layer("Effects")
 	GameState.page_started.connect(_on_page_started)
+	Sketchbook.friends_changed.connect(_sync_friend)
+	_sync_friend.call_deferred()
 	_pause(1.2)
 
 
@@ -71,6 +74,23 @@ func clear_stains() -> void:
 
 
 ## A New Page (or a loaded save): clear the page and redraw the Doodle.
+## Swaps in the chosen Doodle Friend next to the Doodle.
+func _sync_friend() -> void:
+	var want := Sketchbook.friend
+	if friend != null and friend.friend_id == want:
+		return
+	if friend != null:
+		friend.queue_free()
+		friend = null
+	if want == "":
+		return
+	friend = DoodleFriend.new()
+	friend.friend_id = want
+	friend.battlefield = self
+	friend.position = player.position + Vector2(-70, 10)
+	_actors.add_child(friend)
+
+
 func _on_page_started() -> void:
 	_spawn_queue.clear()
 	for e in enemies.duplicate():
@@ -519,6 +539,14 @@ func spawn_ink_drip(pos: Vector2) -> void:
 	var fx := _effect(InkEffect.Kind.TEXT, pos + Vector2(0, -40), 1.6)
 	fx.label = "+Ink"
 	fx.color = Ink.PLAYER
+
+
+## The Ink Pot healing the Doodle: a "+N" in fresh ink.
+func spawn_heal(pos: Vector2, amount: float) -> void:
+	var fx := _effect(InkEffect.Kind.TEXT, pos, 1.0)
+	fx.label = "+%d" % int(round(amount))
+	fx.color = Color("#2a6cbf")
+	Audio.play("blot")
 
 
 func spawn_splat(pos: Vector2, color: Color, size: float) -> void:

@@ -1,6 +1,6 @@
 class_name MarginScreen
 extends NotebookScreen
-## The Margin: the six ring slots and every spare weapon.
+## The Margin: your Doodle Friend, the six ring slots and every spare weapon.
 ## Tap a weapon to pick it up, then tap a ring slot to put it there.
 
 var _selected: Dictionary = {}
@@ -9,6 +9,8 @@ var _selected: Dictionary = {}
 func _init() -> void:
 	super("The Margin")
 	GameState.loadout_changed.connect(_on_loadout_changed)
+	Sketchbook.friends_changed.connect(mark_dirty)
+	Sketchbook.ink_changed.connect(func(_i: int) -> void: mark_dirty())
 
 
 func _on_loadout_changed() -> void:
@@ -18,6 +20,7 @@ func _on_loadout_changed() -> void:
 
 
 func rebuild() -> void:
+	_friends()
 	add_section("Your ring")
 	var hint := "Tap a ring slot to put the %s there." % GameState.weapon_name(_selected) \
 		if not _selected.is_empty() else "Tap a weapon to pick it up, then tap a ring slot."
@@ -52,6 +55,28 @@ func rebuild() -> void:
 		card.button_pressed = _is_selected(w)
 		card.pressed.connect(_on_spare_pressed.bind(w))
 		grid.add_child(card)
+
+
+## Doodle Friends: tap one to bring it along (tap again to go alone); level it up with Ink.
+func _friends() -> void:
+	add_section("Doodle Friend")
+	if Sketchbook.friends.is_empty():
+		add_note("Friends tag along and help. Your first one shows up when you beat an Eraser Spawn.")
+	var grid := add_grid()
+	for id: String in Balance.data.get("friends", {}):
+		var card := FriendCard.new(id)
+		card.pressed.connect(func() -> void:
+			Sketchbook.set_friend("" if Sketchbook.friend == id else id))
+		grid.add_child(card)
+	var id := Sketchbook.friend
+	if id == "":
+		return
+	var def: Dictionary = Balance.data["friends"][id]
+	var level := int(Sketchbook.friends[id])
+	add_note("%s, level %d: %s (%d%% strength)" % [def["name"], level, def["desc"], roundi(Sketchbook.friend_power(id) * 100.0)])
+	var cost := Sketchbook.friend_level_cost(id)
+	var text := "Max level" if cost < 0 else "Level up: %d Ink (you have %d)" % [cost, Sketchbook.ink]
+	body.add_child(make_button(text, func() -> void: Sketchbook.level_friend(id), cost >= 0 and cost <= Sketchbook.ink))
 
 
 func _is_selected(w: Dictionary) -> bool:

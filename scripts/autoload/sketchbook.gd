@@ -5,6 +5,7 @@ signal ink_changed(total: int)
 signal ranks_changed
 signal met_changed
 signal achievements_changed
+signal friends_changed
 
 var ink := 0
 var pages := 1 ## Which page this is (1 = first run).
@@ -14,6 +15,9 @@ var ranks: Dictionary = {}
 var met: Dictionary = {}
 var stats: Dictionary = {} ## Lifetime counts for achievements: kills, bosses, erased, legendary.
 var achieved: Array = [] ## Achievement ids already earned.
+## Doodle Friends: id -> level (a key means unlocked). Kept across every page.
+var friends: Dictionary = {}
+var friend := "" ## The friend that comes along ("" = none).
 var hints_seen: Array = [] ## Tutorial hints already shown (each shows once, ever).
 var unread_guide := false ## A new Field Guide entry you haven't opened yet.
 
@@ -111,8 +115,57 @@ func stat_value(stat: String) -> int:
 	return int(stats.get(stat, 0))
 
 
+## Unlocks any Doodle Friend whose milestone is reached. The first one comes along at once.
+func check_friends() -> void:
+	var defs: Dictionary = Balance.data.get("friends", {})
+	for id: String in defs:
+		var f: Dictionary = defs[id]
+		if friends.has(id) or stat_value(f["unlock_stat"]) < int(f["unlock_goal"]):
+			continue
+		friends[id] = 1
+		if friend == "":
+			friend = id
+		Audio.play("discover")
+		GameState.announce("New Doodle Friend: %s! (see the Margin)" % f["name"])
+		friends_changed.emit()
+
+
+## How much stronger a friend is than at level 1.
+func friend_power(id: String) -> float:
+	var lv := Balance.section("friend_levels")
+	return 1.0 + float(lv["per_level"]) * (int(friends.get(id, 1)) - 1)
+
+
+## Ink to raise a friend one level, or -1 at max level / locked.
+func friend_level_cost(id: String) -> int:
+	if not friends.has(id):
+		return -1
+	var costs: Array = Balance.section("friend_levels")["costs"]
+	var level := int(friends[id])
+	return -1 if level - 1 >= costs.size() else int(costs[level - 1])
+
+
+func level_friend(id: String) -> bool:
+	var c := friend_level_cost(id)
+	if c < 0 or c > ink:
+		return false
+	ink -= c
+	friends[id] = int(friends[id]) + 1
+	Audio.play("upgrade")
+	ink_changed.emit(ink)
+	friends_changed.emit()
+	return true
+
+
+func set_friend(id: String) -> void:
+	if friends.has(id) or id == "":
+		friend = id
+		friends_changed.emit()
+
+
 ## Earns any achievement whose goal is reached: a little Ink and an announcement.
 func check_achievements() -> void:
+	check_friends()
 	for a: Dictionary in Balance.data.get("achievements", []):
 		if a["id"] in achieved or stat_value(a["stat"]) < int(a["goal"]):
 			continue
@@ -124,7 +177,7 @@ func check_achievements() -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"ink": ink, "pages": pages, "best_line_ever": best_line_ever, "ranks": ranks, "met": met, "hints_seen": hints_seen, "stats": stats, "achieved": achieved}
+	return {"ink": ink, "pages": pages, "best_line_ever": best_line_ever, "ranks": ranks, "met": met, "hints_seen": hints_seen, "stats": stats, "achieved": achieved, "friends": friends, "friend": friend}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -133,6 +186,12 @@ func from_dict(d: Dictionary) -> void:
 	best_line_ever = int(d.get("best_line_ever", 1))
 	hints_seen = Array(d.get("hints_seen", []))
 	achieved = Array(d.get("achieved", []))
+	friends = {}
+	var saved_friends: Dictionary = d.get("friends", {})
+	for id: String in saved_friends:
+		friends[id] = int(saved_friends[id])
+	friend = String(d.get("friend", ""))
+	friends_changed.emit()
 	stats = {}
 	var saved_stats: Dictionary = d.get("stats", {})
 	for k: String in saved_stats:
