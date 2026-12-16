@@ -224,6 +224,7 @@ func _line_cleared() -> void:
 
 
 func _erase_doodle() -> void:
+	GameState.request_hint("erased")
 	_state = State.ERASED
 	_erase_phase = "rub"
 	_state_timer = RUB_TIME

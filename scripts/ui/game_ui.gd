@@ -22,6 +22,7 @@ var _current_tab := "Page"
 var _turn_only := Callable()
 var _page_flip: PageFlip
 var _gear: SettingsGear
+var _hint: HintNote
 
 
 func _ready() -> void:
@@ -44,6 +45,11 @@ func _ready() -> void:
 
 	_build_nav()
 	_build_gear()
+	_hint = HintNote.new()
+	add_child(_hint)
+	GameState.hint_requested.connect(func(_id: String, text: String) -> void: _hint.show_hint(text))
+	# The first tip, once the launch card has faded.
+	get_tree().create_timer(4.5).timeout.connect(GameState.request_hint.bind("move"))
 	Settings.changed.connect(func() -> void: theme = _build_theme())
 	_page_flip = PageFlip.new()
 	add_child(_page_flip)
@@ -109,10 +115,11 @@ func _build_gear() -> void:
 	var gear := SettingsGear.new()
 	# Top-left corner, in the page's margin left of the red line.
 	gear.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	gear.offset_left = 6
-	gear.offset_right = 62
-	gear.offset_top = 10
-	gear.offset_bottom = 66
+	# An 80 px tap area: easy to hit with a thumb, even though the gear is drawn smaller.
+	gear.offset_left = 0
+	gear.offset_right = 80
+	gear.offset_top = 0
+	gear.offset_bottom = 80
 	gear.tapped.connect(_show_screen.bind("Settings"))
 	add_child(gear)
 	_gear = gear

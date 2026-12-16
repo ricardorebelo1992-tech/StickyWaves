@@ -154,6 +154,7 @@ func _process(delta: float) -> void:
 				_windup_left = windup
 				aim_at = battlefield.ring.position
 				Audio.play("bowdraw" if gear == "bow" else "windup")
+				GameState.request_hint("windup")
 			else:
 				lunge = 1.0
 				battlefield.enemy_attacks(self)

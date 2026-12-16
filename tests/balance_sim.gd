@@ -120,10 +120,14 @@ func _sketch() -> void:
 	while bought:
 		bought = false
 		var best_id := ""
-		for id: String in SKETCH_PRIORITY:
-			var c: int = _sb.cost(id)
-			if c >= 0 and (best_id == "" or c < _sb.cost(best_id)):
-				best_id = id
+		# Core upgrades first (cheapest of them); the rest only once those are maxed.
+		for group in [SKETCH_PRIORITY.slice(0, 5), SKETCH_PRIORITY]:
+			for id: String in group:
+				var c: int = _sb.cost(id)
+				if c >= 0 and (best_id == "" or c < _sb.cost(best_id)):
+					best_id = id
+			if best_id != "":
+				break
 		if best_id != "" and _sb.cost(best_id) <= _sb.ink:
 			bought = _sb.buy(best_id)
 	# Flip once this page is stuck (3 erasures without a new best on it) and the flip pays.

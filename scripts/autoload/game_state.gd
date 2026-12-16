@@ -12,6 +12,17 @@ signal loadout_changed
 signal loot_changed
 signal announced(text: String)
 signal page_started
+signal hint_requested(id: String, text: String)
+
+## First-page tips, each shown once ever, when it's useful.
+const HINTS := {
+	"move": "Drag on the page to walk. Your weapons spin around you and hit what's in front of them.",
+	"windup": "A red \"!\" means a big hit is coming. Walk away, or step off the dotted line!",
+	"pack": "You have 40 shavings: buy a Doodle Pack in the Pencil Case for another weapon.",
+	"loot": "Boss loot is waiting in the Pencil Case: keep it, or reroll it for something better.",
+	"erased": "Erased! You lose 5 Lines. Upgrade weapons, or spend Ink in the Sketchbook.",
+	"new_page": "Past Line 10, a New Page (Sketchbook) pays Ink. The further you got, the more.",
+}
 
 ## Shown once by the HUD when the game opens, e.g. shavings earned while away.
 var welcome_message := ""
@@ -101,6 +112,8 @@ func earn_shavings(base: float) -> int:
 
 
 func add_shavings(amount: int) -> void:
+	if shavings + amount >= 40 and shavings < 40:
+		request_hint("pack")
 	shavings += amount
 	shavings_changed.emit(shavings)
 
@@ -128,6 +141,8 @@ func complete_line() -> void:
 	line += 1
 	best_line = maxi(best_line, line)
 	page_best = maxi(page_best, line)
+	if page_best == int(Balance.section("new_page")["min_line"]) + 2:
+		request_hint("new_page")
 	Sketchbook.best_line_ever = maxi(Sketchbook.best_line_ever, line)
 	line_changed.emit(line)
 
@@ -303,6 +318,7 @@ func add_boss_loot(count: int, weights: Array) -> void:
 	for i in count:
 		pending_loot.append(roll_weapon(weights))
 	loot_changed.emit()
+	request_hint("loot")
 
 
 func reroll_cost(w: Dictionary) -> int:
@@ -350,6 +366,14 @@ func new_page_ink() -> int:
 	if past <= 0:
 		return 0
 	return int(round(float(np["ink_base"]) * pow(past, float(np["ink_exponent"])) * Sketchbook.mult("ink_mult")))
+
+
+## Shows a tutorial hint the first time it applies.
+func request_hint(id: String) -> void:
+	if id in Sketchbook.hints_seen or not HINTS.has(id):
+		return
+	Sketchbook.hints_seen.append(id)
+	hint_requested.emit(id, HINTS[id])
 
 
 func to_dict() -> Dictionary:

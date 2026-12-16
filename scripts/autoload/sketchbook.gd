@@ -11,6 +11,7 @@ var best_line_ever := 1
 var ranks: Dictionary = {}
 ## Field Guide: Scribble type -> how many you've beaten. A key means you've met it.
 var met: Dictionary = {}
+var hints_seen: Array = [] ## Tutorial hints already shown (each shows once, ever).
 var unread_guide := false ## A new Field Guide entry you haven't opened yet.
 
 
@@ -81,7 +82,7 @@ func meet(type_id: String) -> bool:
 	if met.has(type_id):
 		return false
 	met[type_id] = 0
-	unread_guide = true
+	unread_guide = unread_guide or type_id != "basic" # Everyone meets the basic one.
 	met_changed.emit()
 	return true
 
@@ -91,13 +92,14 @@ func count_kill(type_id: String) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"ink": ink, "pages": pages, "best_line_ever": best_line_ever, "ranks": ranks, "met": met}
+	return {"ink": ink, "pages": pages, "best_line_ever": best_line_ever, "ranks": ranks, "met": met, "hints_seen": hints_seen}
 
 
 func from_dict(d: Dictionary) -> void:
 	ink = int(d.get("ink", 0))
 	pages = int(d.get("pages", 1))
 	best_line_ever = int(d.get("best_line_ever", 1))
+	hints_seen = Array(d.get("hints_seen", []))
 	met = {}
 	var saved_met: Dictionary = d.get("met", {})
 	for id: String in saved_met:
