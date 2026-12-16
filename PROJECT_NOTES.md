@@ -95,6 +95,12 @@ For the Google Play Store (not set up yet):
   (Project > Install Android Build Template first).
 - Play currently requires a recent target SDK; check the requirement when publishing.
 
+## Next session: start here
+
+- **First thing:** go through this to-do list together and **widen the scope of the game**
+  (Ricardo's request at the end of the last session). Treat the list below as input to that
+  conversation, not a fixed plan.
+
 ## To do
 
 - **Balance, still open (next session):** after feedback pass 1 (hp_growth 1.09, eraser HP 115 /
