@@ -1,6 +1,6 @@
 class_name HallOfFameScreen
 extends NotebookScreen
-## Hall of Fame: the furthest Lines players have reached. For now it shows your own
+## Hall of Fame: the furthest pages players have reached. For now it shows your own
 ## records; other players' best runs need online saves, which aren't decided yet.
 
 func _init() -> void:
@@ -12,9 +12,9 @@ func rebuild() -> void:
 	add_section("Your best")
 	var best := maxi(Sketchbook.best_line_ever, GameState.best_line)
 	var rows := [
-		["Furthest Line", "Line %d" % best],
-		["This page", "Page %d · Line %d" % [Sketchbook.pages, GameState.line]],
-		["Pages filled", str(Sketchbook.pages - 1)],
+		["Furthest page", "%s (page %d)" % [GameState.page_words(best), best]],
+		["Now", "%s · %s" % [GameState.edition_name(Sketchbook.pages), GameState.page_words(GameState.line)]],
+		["Editions finished", str(Sketchbook.pages - 1)],
 		["Scribbles erased", str(Sketchbook.stat_value("kills"))],
 	]
 	for r in rows:

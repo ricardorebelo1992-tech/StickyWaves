@@ -64,4 +64,4 @@ func _draw() -> void:
 		Ink.line(self, fold, Color(Ink.PLAYER, 0.35), 2.0)
 	if _t > 0.35 and _t < 0.85:
 		var a := 1.0 - absf(_t - 0.6) / 0.25
-		Ink.text(self, Vector2(w * 0.5, h * 0.45), "Page %d" % Sketchbook.pages, 72, Color(Ink.PLAYER, clampf(a, 0.0, 1.0)))
+		Ink.text(self, Vector2(w * 0.5, h * 0.45), GameState.edition_name(Sketchbook.pages), 72, Color(Ink.PLAYER, clampf(a, 0.0, 1.0)))

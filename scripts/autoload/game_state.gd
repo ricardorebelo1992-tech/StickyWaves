@@ -22,8 +22,8 @@ const HINTS := {
 	"sticker": "You found a sticker! Pick a weapon in the Margin and stick it on.",
 	"pack": "You have 60 shavings: push a weapon up a rarity in the Pencil Case.",
 	"loot": "The boss dropped weapons into your Margin. Feed 2 spares of the same rarity to a weapon to merge it up a rarity.",
-	"erased": "Erased! You lose 5 Lines. Upgrade weapons, or spend Ink in the Sketchbook.",
-	"new_page": "Past Line 10, a New Page (Sketchbook) pays Ink. The further you got, the more.",
+	"erased": "Erased! You go back 5 pages. Upgrade weapons, or spend Ink in the Sketchbook.",
+	"new_page": "Past Page 10, a New Edition (Sketchbook) pays Ink. The further you got, the more.",
 }
 
 ## Shown once by the HUD when the game opens, e.g. shavings earned while away.
@@ -246,9 +246,9 @@ func rarity_lock_reason(tier: int) -> String:
 	var id := String(r["id"])
 	var gates := Balance.section("rarity_gates")
 	if id == "mythic" and bool(gates.get("mythic_needs_new_page", false)) and Sketchbook.pages < 2:
-		return "%s after your first New Page" % r["name"]
+		return "%s after your first New Edition" % r["name"]
 	if page_best < rarity_unlock_line(id):
-		return "%s from Line %d" % [r["name"], rarity_unlock_line(id)]
+		return "%s from %s" % [r["name"], page_words(rarity_unlock_line(id))]
 	return ""
 
 
@@ -648,6 +648,36 @@ func world_index(at_line: int) -> int:
 		if at_line >= int(worlds[i]["from_line"]):
 			idx = i
 	return idx
+
+
+## Books and Pages: the code counts Lines (1, 2, 3...), the player sees Books of 10 Pages.
+## Line 14 is "Book 2 · Page 4". Every Book's last page (10, 20...) is its boss.
+const PAGES_PER_BOOK := 10
+
+static func book_of(at_line: int) -> int:
+	return (maxi(at_line, 1) - 1) / PAGES_PER_BOOK + 1
+
+
+static func page_of(at_line: int) -> int:
+	return (maxi(at_line, 1) - 1) % PAGES_PER_BOOK + 1
+
+
+## "Book 2 · Page 4"
+static func page_label(at_line: int) -> String:
+	return "Book %d · Page %d" % [book_of(at_line), page_of(at_line)]
+
+
+## "Book 2, Page 4", for inside a sentence.
+static func page_words(at_line: int) -> String:
+	return "Book %d, Page %d" % [book_of(at_line), page_of(at_line)]
+
+
+## The prestige run count as a book edition: 1 -> "1st Edition", 2 -> "2nd Edition".
+static func edition_name(n: int) -> String:
+	var suffix := "th"
+	if n % 100 < 11 or n % 100 > 13:
+		suffix = {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+	return "%d%s Edition" % [n, suffix]
 
 
 func world(at_line := -1) -> Dictionary:

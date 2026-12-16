@@ -69,12 +69,18 @@ func _initialize() -> void:
 	_gs.weapons.append(e1)
 	_gs.weapons.append(_gs.make_weapon("sword", "epic"))
 	_gs.weapons.append(_gs.make_weapon("sword", "epic"))
-	_check(not _gs.can_merge(e1) and _gs.next_rarity_lock(e1) == "Legendary from Line 30", "3 Epics can't merge into a Legendary before Line 30")
+	_check(not _gs.can_merge(e1) and _gs.next_rarity_lock(e1) == "Legendary from Book 3, Page 10", "3 Epics can't merge into a Legendary before Line 30")
 	_check(_gs.upgrade_cost(e1) == -1, "nor can shavings buy one")
 	_gs.page_best = 30
 	_check(_gs.can_merge(e1), "from Line 30 they can")
 	var l1: Dictionary = _gs.make_weapon("bow", "legendary")
-	_check(_gs.next_rarity_lock(l1) == "Mythic after your first New Page", "Mythic waits for a New Page")
+	_check(_gs.next_rarity_lock(l1) == "Mythic after your first New Edition", "Mythic waits for a New Page")
+	# Books and Pages: Lines on screen are Books of 10 Pages.
+	_check(_gs.page_label(1) == "Book 1 · Page 1" and _gs.page_label(10) == "Book 1 · Page 10", "Lines 1-10 are Book 1")
+	_check(_gs.page_label(14) == "Book 2 · Page 4" and _gs.page_words(40) == "Book 4, Page 10", "Line 14 is Book 2, Page 4")
+	_check(_gs.book_of(41) == 5 and _gs.page_of(41) == 1, "past the last built world, Books keep counting")
+	_check(_gs.edition_name(1) == "1st Edition" and _gs.edition_name(2) == "2nd Edition" and _gs.edition_name(3) == "3rd Edition"
+		and _gs.edition_name(11) == "11th Edition" and _gs.edition_name(22) == "22nd Edition", "editions read naturally")
 	sb.pages = 2
 	_check(_gs.rarity_cap() == bal.rarity_count() - 1, "after a New Page and Line 30, Mythic is open")
 	var reveals := []

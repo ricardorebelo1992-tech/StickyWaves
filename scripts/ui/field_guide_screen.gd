@@ -98,10 +98,10 @@ func _entry(id: String) -> Control:
 	if known:
 		text.add_child(_line(String(def.get("desc", "")), 22, 0.85))
 		text.add_child(_line("Tip: " + String(def.get("tip", "")), 22, 0.85))
-		text.add_child(_line("%d HP · hits for %s · from Line %d · beaten %d" % [int(def["hp"]),
-			_num(float(def["damage"])), first, int(Sketchbook.met[id])], 20, 0.6))
+		text.add_child(_line("%d HP · hits for %s · from %s · beaten %d" % [int(def["hp"]),
+			_num(float(def["damage"])), GameState.page_words(first), int(Sketchbook.met[id])], 20, 0.6))
 	else:
-		text.add_child(_line("Not met yet. Shows up around Line %d." % first, 22, 0.6))
+		text.add_child(_line("Not met yet. Shows up around %s." % GameState.page_words(first), 22, 0.6))
 	return row
 
 

@@ -400,6 +400,19 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   at the same distance all round (`waves.spawn_radius` 560, or the page edge if nearer).
   Swarms and rows take the next side from a shuffled bag of all 4 sides each burst ("swarms
   from every side!"). Measured: even over all 4 sides in portrait and wide windows.
+- **Books and Pages, part 1 (Dec 16):** on screen, Lines are now Pages and every 10 make a
+  Book: Line 14 shows as "Book 2 · Page 4", and the boss is the Book's last page. The prestige
+  reset "New Page" is now **New Edition** ("3rd Edition"). Decided by Claude with the doc's
+  recommendations (Ricardo can still change them): New Edition, always 10 pages per Book, no
+  replaying pages for now. The code still counts `line`; helpers `GameState.book_of/page_of/
+  page_label/page_words/edition_name`, `PAGES_PER_BOOK`. Saves are unchanged (same numbers, same
+  keys), so no migration. HUD: "Book 2 · Page 4" heading and the Book's 10 pages as boxes next to
+  "Scribbles left" (ticked, current circled, boss face last). Past the last built world its paper
+  carries on but a new Book is still announced ("Book 5: Sticky Notes, continued"). Returning
+  players get a one-time note. Still to do: the Bookshelf map screen.
+- **Smooth scrolling (Dec 16):** every notebook screen scrolls through `SmoothScroll`: the mouse
+  wheel glides, a finger flick keeps going and slows to a stop, and the content fades into the
+  paper at the top/bottom edges (only where there's more to scroll) instead of being cut off.
 - **Tests:** `tests/smoke_test.gd`, `tests/economy_test.gd`, `tests/progression_test.gd`, all headless.
 
 ## Early-game balance (first pass done)

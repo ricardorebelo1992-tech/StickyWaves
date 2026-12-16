@@ -35,14 +35,14 @@ func _init(title: String) -> void:
 	closer.offset_bottom = PageCloser.SIZE - 28
 	closer.tapped.connect(func() -> void: close_requested.emit())
 	overlay.add_child(closer)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	outer.add_child(scroll)
+	# Smooth scrolling, with the content fading softly at the edges instead of being cut off.
+	var page := SmoothScroll.new()
+	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.add_child(page)
 	body = VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 14)
-	scroll.add_child(body)
+	page.scroll.add_child(body)
 	visibility_changed.connect(func() -> void: if visible: _rebuild_now())
 	# Follow the page theme: fresh paper box and rebuilt contents.
 	Settings.changed.connect(func() -> void:

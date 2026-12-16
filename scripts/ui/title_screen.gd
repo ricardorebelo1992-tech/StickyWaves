@@ -178,8 +178,8 @@ func _draw() -> void:
 
 	# Records, under the Play note.
 	var rec_y := _play.position.y + _play.size.y + 54.0
-	Ink.text(self, Vector2(size.x * 0.5, rec_y), "Best: Line %d" % maxi(Sketchbook.best_line_ever, GameState.best_line), 40, Ink.PLAYER)
-	Ink.text(self, Vector2(size.x * 0.5, rec_y + 46.0), "Now on Page %d · Line %d" % [Sketchbook.pages, GameState.line], 30, Color(Ink.PLAYER, 0.65))
+	Ink.text(self, Vector2(size.x * 0.5, rec_y), "Best: %s" % GameState.page_words(maxi(Sketchbook.best_line_ever, GameState.best_line)), 40, Ink.PLAYER)
+	Ink.text(self, Vector2(size.x * 0.5, rec_y + 46.0), "Now on %s · %s" % [GameState.page_words(GameState.line), GameState.edition_name(Sketchbook.pages)], 30, Color(Ink.PLAYER, 0.65))
 
 
 func _draw_star(c: Vector2, r: float, col: Color) -> void:

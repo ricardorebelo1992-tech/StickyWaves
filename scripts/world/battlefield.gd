@@ -223,7 +223,7 @@ func _start_line() -> void:
 		wave_pattern = "trickle"
 		var boss_id := boss_for_line(GameState.line)
 		_spawn_queue.insert(mini(2, _spawn_queue.size()), boss_id)
-		GameState.announce("Line %d: %s is coming!" % [GameState.line, _boss_name(boss_id)])
+		GameState.announce("Last page of Book %d! %s is coming!" % [GameState.book_of(GameState.line), _boss_name(boss_id)])
 		Audio.play("boss", 0.0)
 		Audio.play_music("boss")
 	else:
@@ -238,9 +238,9 @@ func _start_line() -> void:
 		_pick_wave_pattern()
 		var how := {"trickle": "", "swarm": ": swarms from every side!",
 			"rows": ": here come lines of them!", "ring": ": they're closing in from every side!"}
-		GameState.announce("Line %d%s" % [GameState.line, how[wave_pattern]])
+		GameState.announce("Page %d%s" % [GameState.page_of(GameState.line), how[wave_pattern]])
 		if elite:
-			GameState.announce("An Elite is leading this Line!")
+			GameState.announce("An Elite is leading this page!")
 	_spawn_timer = 0.0
 	_state = State.SPAWNING
 	enemies_left_changed.emit(_spawn_queue.size())
@@ -271,7 +271,7 @@ func _line_cleared() -> void:
 	var reward := GameState.earn_shavings(GameState.line_reward(GameState.line))
 	var regen := float(Balance.section("player")["regen_per_line_pct"]) + Sketchbook.bonus("regen") / 100.0
 	GameState.heal(GameState.max_hp * regen)
-	GameState.announce("Line %d cleared!  +%d shavings" % [GameState.line, reward])
+	GameState.announce("Page %d done!  +%d shavings" % [GameState.page_of(GameState.line), reward])
 	Audio.play("line_clear", 0.0)
 	Audio.play_music("calm")
 	GameState.complete_line()
@@ -341,7 +341,7 @@ func _process_erase(delta: float) -> void:
 					_pen.leave()
 					_pen = null
 				_erase_phase = ""
-				GameState.announce("Redrawn. Back to Line %d" % GameState.line)
+				GameState.announce("Redrawn. Back to %s" % GameState.page_words(GameState.line))
 				_pause(1.6)
 
 

@@ -61,9 +61,19 @@ func _layout() -> void:
 var _world := -1
 
 ## Moving into a new notebook world turns the page to its paper and tells its story once.
+var _book := -1
+
 func _on_line_changed(at_line: int) -> void:
+	if _book < 0 and maxi(Sketchbook.best_line_ever, GameState.best_line) > 1:
+		GameState.show_note_once("books_and_pages", "Lines are now Pages: 10 Pages make a Book, with a boss on the last one. New Page is now New Edition.")
+	var book := GameState.book_of(at_line)
+	var new_book := _book >= 0 and book > _book
+	_book = book
 	var idx := GameState.world_index(at_line)
 	if idx == _world:
+		# Past the last world built so far, its paper carries on, but it's still a new Book.
+		if new_book and battlefield.combat_active():
+			GameState.announce("Book %d: %s, continued" % [book, String(GameState.world(at_line).get("name", ""))])
 		return
 	var forward := _world >= 0 and idx > _world
 	_world = idx
@@ -75,7 +85,7 @@ func _on_line_changed(at_line: int) -> void:
 			paper.set_style(String(w["paper"]))
 			battlefield.clear_stains()
 			battlefield.recenter())
-		GameState.announce("A new page: %s" % w["name"])
+		GameState.announce("Book %d: %s" % [GameState.book_of(GameState.line), w["name"]])
 	else:
 		paper.set_style(String(w["paper"]))
 	GameState.show_note_once("story_" + String(w["id"]), String(w["story"]))

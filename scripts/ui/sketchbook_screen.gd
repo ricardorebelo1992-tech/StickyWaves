@@ -1,6 +1,6 @@
 class_name SketchbookScreen
 extends NotebookScreen
-## The Sketchbook: spend Ink on permanent upgrades, and flip to a New Page.
+## The Sketchbook: spend Ink on permanent upgrades, and start a New Edition (the prestige reset).
 
 signal new_page_requested
 
@@ -18,16 +18,16 @@ func _init() -> void:
 
 
 func rebuild() -> void:
-	add_note("You have %d Ink. Beat a boss (every 10 Lines) or flip to a New Page for more.\nUpgrades last forever, across every page." % Sketchbook.ink, 1.0)
+	add_note("You have %d Ink. Beat a boss (the last page of every Book) or start a New Edition for more.\nUpgrades last forever, across every Edition." % Sketchbook.ink, 1.0)
 
-	add_section("New Page")
+	add_section("New Edition")
 	var payout := GameState.new_page_ink()
 	var min_line := int(Balance.section("new_page")["min_line"])
-	add_note("This is page %d. Furthest on this page: Line %d (best ever: Line %d).\nFlipping back to Line 1 resets shavings and weapons, but keeps your Ink and upgrades. %s" % [
-		Sketchbook.pages, GameState.page_best, Sketchbook.best_line_ever,
-		"The further this page gets, the more Ink the flip pays." if payout > 0 else "Reach Line %d on this page and flipping pays Ink." % min_line])
-	var label := "Flip to a New Page" + (": +%d Ink" % payout if payout > 0 else "")
-	var flip := make_button("Tap again to flip the page" if _confirming else label, _on_flip)
+	add_note("You're on the %s. Furthest in this Edition: %s (best ever: %s).\nA New Edition starts again from Book 1, Page 1: it resets shavings and weapons, but keeps your Ink and upgrades. %s" % [
+		GameState.edition_name(Sketchbook.pages), GameState.page_words(GameState.page_best), GameState.page_words(Sketchbook.best_line_ever),
+		"The further this Edition gets, the more Ink the new one pays." if payout > 0 else "Reach %s in this Edition and a New Edition pays Ink." % GameState.page_words(min_line)])
+	var label := "Start a New Edition" + (": +%d Ink" % payout if payout > 0 else "")
+	var flip := make_button("Tap again to start it" if _confirming else label, _on_flip)
 	if _confirming:
 		flip.add_theme_color_override("font_color", Ink.HIT)
 	body.add_child(flip)
