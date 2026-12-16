@@ -2,7 +2,8 @@
 
 A mobile idle game about a stick figure doodled in the margin of a notebook,
 surviving endless waves of scribbles with a ring of orbiting weapons.
-See [StickWaves_GDD.md](StickWaves_GDD.md) for the full design.
+See [StickWaves_GDD.md](StickWaves_GDD.md) for the full design and
+[PROJECT_NOTES.md](PROJECT_NOTES.md) for decisions, progress and the to-do list.
 
 ## Running it
 
@@ -33,6 +34,9 @@ godot --headless --fixed-fps 60 -s res://tests/progression_test.gd
 
 Headless runs never read or write your save file.
 
+To check balance, `tests/balance_sim.gd` plays the game with a scripted idle or active player
+and prints a log for each minute (see PROJECT_NOTES.md).
+
 ## Status
 
 **Phase 1 (core game):** the Doodle, a 6-slot weapon ring with sword, bow and staff,
@@ -57,5 +61,12 @@ loop with shavings, and erase-and-redraw on death (back 5 Lines).
 
 - More weapon types and special stats per rarity
 - Sound effects and music
+- **Settings menu** (a gear or tab), with:
+  - Dark theme: a "night page" look, e.g. dark paper with light chalk-style ink
+  - Sound and music mute/unmute (once there is audio)
+  - Cloud save. Open question: where saves live. Options are Google Play Games
+    Saved Games plus iCloud (free, but separate per platform, so no Android↔iPhone
+    transfer) or our own server or a backend service (works across platforms, but
+    needs accounts and has running costs)
 - A tutorial for the first page
 - Balance pass with real play sessions

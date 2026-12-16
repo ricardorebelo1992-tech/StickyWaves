@@ -2,22 +2,22 @@
   "player": {
     "max_hp": 100,
     "body_radius": 26,
-    "regen_per_line_pct": 0.0
+    "regen_per_line_pct": 0.25
   },
   "ring": {
     "slots": 6,
     "radius": 118,
-    "rotation_speed": 1.1
+    "rotation_speed": 1.4
   },
   "lines": {
-    "enemies_base": 6,
-    "enemies_per_line": 2,
+    "enemies_base": 7,
+    "enemies_per_line": 1,
     "enemies_max": 60,
     "spawn_interval": 0.9,
-    "spawn_interval_per_line": 0.04,
+    "spawn_interval_per_line": 0.03,
     "spawn_interval_min": 0.25,
-    "hp_growth": 1.12,
-    "damage_growth": 1.07,
+    "hp_growth": 1.11,
+    "damage_growth": 1.06,
     "pause_between_lines": 2.0,
     "death_setback": 5,
     "shavings_per_line_base": 10,
@@ -29,7 +29,7 @@
       "weight": 10,
       "hp": 10,
       "speed": 55,
-      "damage": 4,
+      "damage": 3,
       "attack_interval": 1.0,
       "shavings": 1,
       "size": 58,
@@ -89,9 +89,9 @@
       "special": true,
       "first_line": 9999,
       "weight": 0,
-      "hp": 200,
+      "hp": 140,
       "speed": 28,
-      "damage": 18,
+      "damage": 12,
       "attack_interval": 1.5,
       "shavings": 60,
       "size": 130,
@@ -124,20 +124,20 @@
       "damage": 6,
       "cooldown": 0.7,
       "range": 120,
-      "cone_degrees": 80
+      "cone_degrees": 100
     },
     "bow": {
       "damage": 4,
       "cooldown": 0.45,
       "range": 560,
-      "aim_degrees": 30,
+      "aim_degrees": 80,
       "projectile_speed": 720
     },
     "staff": {
       "damage": 7,
       "cooldown": 1.6,
       "range": 420,
-      "aim_degrees": 24,
+      "aim_degrees": 64,
       "projectile_speed": 300,
       "aoe_radius": 80
     }
