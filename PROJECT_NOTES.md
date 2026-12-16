@@ -229,6 +229,23 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   - New drawings in `weapon_art.gd` (ruler, cutter, slingshot, crayon, plane, protractor,
     shuriken, laser, magnifier, highlighter, icepack, eraser, stapler, mousetrap, glue).
   - All 24 are in the shop pool. Tests cover every family and every new weapon attacking.
+- **Economy and rarity gates (Ricardo: "a Legendary should feel like a reward"):**
+  - `balance.json → rarity_gates`: the Line *this page* must reach before a rarity can drop,
+    merge or be bought with shavings: Rare 5, Epic 10, Legendary 30, Mythic 30 **and** a New
+    Page done. One rule in `GameState.rarity_cap()` / `gated_weights()` covers packs, Smudge
+    drops, boss loot, rerolls, merges and upgrades. The Pencil Case shows locked tiers as "?"
+    and lists "Locked for now: …"; upgrade rows and the Margin say when a merge opens.
+  - **Showcase drops:** the first time ever each world boss is beaten it leaves one extra
+    guaranteed drop (`showcase` on the boss: Eraser and Compass Epic, Spill and Old Sticky
+    Legendary). Lifetime flag `Sketchbook.stats["showcase_<boss>"]`.
+  - **Slower shavings:** `economy.shavings_scale` 0.65 on every shavings reward; Doodle Pack
+    40 → 30; upgrade costs 60 / 220 / 900 / 3200 (was 60 / 180 / 500 / 1400).
+  - **The reveal** (`scripts/ui/rare_reveal.gd`, canvas layer 9): every Legendary and Mythic
+    (and the first Epic ever) gets a full-screen moment: the page darkens, rays and blots in the
+    rarity colour, the weapon drops in big, the pen writes its name, then its element, perk and
+    traits. Tap after 0.7 s or it goes by itself after 3.6 s; finds queue up. The fight pauses
+    underneath (not in headless runs). `GameState.rare_find` signal, `GameState.celebrate()`.
+  - The balance sim prints `RESULT firsts rare@… epic@… legendary@… mythic@…`.
 - **World bosses:** each world's boss Line has its own boss (`worlds[].boss`; any enemy with
   `"boss": true` gets boss loot, Ink, the boss HP rules and its name in the announcements).
   Line 10 Eraser Spawn; Line 20 **The Compass** (`gear: compass`: stays back at 270 px, marks a

@@ -34,7 +34,14 @@ func rebuild() -> void:
 		body.add_child(make_button("Keep all", GameState.keep_loot))
 
 	add_section("Weapon packs")
-	add_note("A random sword, bow or staff. Pricier packs roll better rarities.")
+	add_note("A random weapon. Pricier packs roll better rarities.")
+	var locks: Array[String] = []
+	for t in range(1, Balance.rarity_count()):
+		var why := GameState.rarity_lock_reason(t)
+		if why != "":
+			locks.append(why)
+	if not locks.is_empty():
+		add_note("Locked for now: " + ", ".join(locks) + ".", 0.75)
 	var packs: Array = Balance.section("shop")["packs"]
 	for i in packs.size():
 		var pack: Dictionary = packs[i]
@@ -65,7 +72,9 @@ func rebuild() -> void:
 		var cost := GameState.upgrade_cost(w)
 		if cost < 0:
 			var maxed := Label.new()
-			maxed.text = "Max"
+			var lock := GameState.next_rarity_lock(w)
+			maxed.text = "Max" if lock == "" else lock
+			maxed.add_theme_font_size_override("font_size", 18)
 			row.add_child(maxed)
 		else:
 			var next_name: String = Balance.rarity_at(Balance.rarity_index(w["rarity"]) + 1)["name"]
@@ -98,7 +107,9 @@ func _buy(index: int) -> void:
 		mark_dirty()
 
 
-func _odds(weights: Array) -> String:
+## A pack's odds on this page: locked rarities show as "?" and don't count.
+func _odds(raw: Array) -> String:
+	var weights := GameState.gated_weights(raw)
 	var total := 0.0
 	for x in weights:
 		total += float(x)
@@ -106,4 +117,6 @@ func _odds(weights: Array) -> String:
 	for i in weights.size():
 		if float(weights[i]) > 0.0:
 			parts.append("%s %d%%" % [Balance.rarity_at(i)["name"], roundi(100.0 * float(weights[i]) / total)])
+		elif float(raw[i]) > 0.0:
+			parts.append("%s ?" % Balance.rarity_at(i)["name"])
 	return ", ".join(parts)

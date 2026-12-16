@@ -49,6 +49,8 @@ func rebuild() -> void:
 			next["name"], GameState.weapon_type_name(String(_selected["type"]))], _on_merge)
 		merge.add_theme_color_override("font_color", Color(String(next["color"])).darkened(0.35))
 		body.add_child(merge)
+	elif not _selected.is_empty() and GameState.merge_partners(_selected).size() == 2 and GameState.next_rarity_lock(_selected) != "":
+		add_note("Merging these unlocks later: %s." % GameState.next_rarity_lock(_selected), 0.9)
 	elif _selected.is_empty() and not GameState.any_mergeable().is_empty():
 		add_note("You have 3 matching weapons: pick one up to merge them into the next rarity.", 0.9)
 

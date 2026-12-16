@@ -432,6 +432,9 @@ func _drop_loot(e: Enemy) -> void:
 		if randf() < Sketchbook.bonus("boss_extra_loot") / 100.0:
 			drops += 1
 		GameState.add_boss_loot(drops, GameState.boss_loot_weights())
+		var showcase := GameState.showcase_drop(e.type_id)
+		if not showcase.is_empty():
+			GameState.announce("First time beaten: a %s for you!" % GameState.weapon_name(showcase))
 		var ink := Sketchbook.boss_ink(GameState.line)
 		Sketchbook.add_ink(ink)
 		spawn_ink_drip(e.position + Vector2(0, -e.height * 0.5))
@@ -446,6 +449,7 @@ func _drop_loot(e: Enemy) -> void:
 			var w := GameState.roll_weapon(loot["miniboss_weights"])
 			GameState.add_weapon(w)
 			GameState.announce("The Smudge dropped a %s!" % GameState.weapon_name(w))
+			GameState.celebrate(w)
 			Audio.play("loot", 0.0)
 			shake(6.0)
 

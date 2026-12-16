@@ -46,6 +46,47 @@ func _initialize() -> void:
 	var old_save: Dictionary = _gs._clean_weapon({"id": 9, "type": "bow", "rarity": "epic"})
 	_check(old_save["traits"].size() == 2, "weapons from older saves get their traits")
 
+	print("Rarity gates:")
+	var sb := root.get_node("Sketchbook")
+	var keep_best: int = _gs.page_best
+	var keep_pages: int = sb.pages
+	_gs.page_best = 1
+	sb.pages = 1
+	_check(_gs.rarity_cap() == 1, "a fresh page only rolls Common and Uncommon")
+	var ok_low := true
+	for i in 200:
+		if bal.rarity_index(_gs.roll_weapon([0, 0, 10, 30, 60])["rarity"]) > 1:
+			ok_low = false
+	_check(ok_low, "locked rarities never roll, even from a Masterpiece-style table")
+	_gs.page_best = 10
+	_check(_gs.rarity_cap() == bal.rarity_index("epic"), "Epic opens at Line 10")
+	var e1: Dictionary = _gs.make_weapon("sword", "epic")
+	_gs.weapons.append(e1)
+	_gs.weapons.append(_gs.make_weapon("sword", "epic"))
+	_gs.weapons.append(_gs.make_weapon("sword", "epic"))
+	_check(not _gs.can_merge(e1) and _gs.next_rarity_lock(e1) == "Legendary from Line 30", "3 Epics can't merge into a Legendary before Line 30")
+	_check(_gs.upgrade_cost(e1) == -1, "nor can shavings buy one")
+	_gs.page_best = 30
+	_check(_gs.can_merge(e1), "from Line 30 they can")
+	var l1: Dictionary = _gs.make_weapon("bow", "legendary")
+	_check(_gs.next_rarity_lock(l1) == "Mythic after your first New Page", "Mythic waits for a New Page")
+	sb.pages = 2
+	_check(_gs.rarity_cap() == bal.rarity_count() - 1, "after a New Page and Line 30, Mythic is open")
+	var reveals := []
+	_gs.rare_find.connect(func(w: Dictionary) -> void: reveals.append(w))
+	_check(_gs.merge(e1) and reveals.size() == 1, "merging a Legendary gets the big reveal")
+	sb.stats.erase("showcase_compass")
+	var before_loot: int = _gs.pending_loot.size()
+	var sc: Dictionary = _gs.showcase_drop("compass")
+	_check(sc["rarity"] == "epic" and _gs.pending_loot.size() == before_loot + 1, "the first Compass win leaves a showcase Epic")
+	_check(_gs.showcase_drop("compass").is_empty(), "only the first time")
+	_gs.pending_loot.clear()
+	for x in [e1]:
+		_gs.weapons.erase(x)
+	_gs.weapons = _gs.weapons.filter(func(x: Dictionary) -> bool: return x["rarity"] != "epic")
+	_gs.page_best = maxi(keep_best, 30) # The merge tests below need Rare and up open.
+	sb.pages = keep_pages
+
 	print("Equipping:")
 	for i in 4:
 		_gs.buy_pack(0)

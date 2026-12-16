@@ -28,6 +28,9 @@ const SKETCH_PRIORITY := ["damage", "attack_speed", "max_hp", "armor", "ink_mult
 	"sword_cone", "staff_aoe", "boss_extra_loot", "smudge_rate", "reroll_discount", "seventh_slot"]
 
 
+var _first_rarity := {} ## Rarity id -> second it first turned up (owned or as loot).
+
+
 func _process(_delta: float) -> bool:
 	_frame += 1
 	if _frame == 1:
@@ -45,6 +48,10 @@ func _process(_delta: float) -> bool:
 		_shop()
 	if _strategy == "pro" and _frame % 30 == 0:
 		_sketch()
+	if _frame % 60 == 0:
+		for w in _gs.weapons + _gs.pending_loot:
+			if not _first_rarity.has(w["rarity"]):
+				_first_rarity[w["rarity"]] = _frame / 60
 	if not _reached.has(_gs.line):
 		_reached[_gs.line] = _frame / 60
 	if _gs.line > _page_best:
@@ -68,6 +75,10 @@ func _process(_delta: float) -> bool:
 		for k: String in by:
 			parts.append("%s=%d" % [k, by[k]])
 		print("  RESULT damage_by " + " ".join(parts))
+		var firsts: Array[String] = []
+		for r in ["rare", "epic", "legendary", "mythic"]:
+			firsts.append("%s@%s" % [r, ("%.1fm" % (_first_rarity[r] / 60.0)) if _first_rarity.has(r) else "-"])
+		print("  RESULT firsts " + " ".join(firsts))
 		quit()
 		return true
 	return false

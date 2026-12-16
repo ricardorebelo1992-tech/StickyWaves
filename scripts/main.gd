@@ -23,6 +23,13 @@ func _ready() -> void:
 		battlefield.recenter()))
 	GameState.line_changed.connect(_on_line_changed)
 	_on_line_changed.call_deferred(GameState.line)
+	# Big finds (Legendary, Mythic, a first Epic) get their own moment over everything.
+	var reveal_layer := CanvasLayer.new()
+	reveal_layer.layer = 9
+	add_child(reveal_layer)
+	var reveal := RareReveal.new()
+	reveal.name = "RareReveal"
+	reveal_layer.add_child(reveal)
 	# The animated launch card sits above everything and fades out on its own.
 	var top := CanvasLayer.new()
 	top.layer = 10

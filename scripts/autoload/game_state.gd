@@ -12,6 +12,7 @@ signal loadout_changed
 signal loot_changed
 signal announced(text: String)
 signal page_started
+signal rare_find(w: Dictionary) ## A Legendary or Mythic (or a first Epic) just turned up.
 signal hint_requested(id: String, text: String)
 
 ## First-page tips, each shown once ever, when it's useful.
@@ -108,7 +109,7 @@ func recalculate() -> void:
 
 ## Shavings from kills and cleared Lines, boosted by the Sketchbook.
 func earn_shavings(base: float) -> int:
-	var amount := int(round(base * shavings_mult))
+	var amount := int(round(base * shavings_mult * float(Balance.section("economy").get("shavings_scale", 1.0))))
 	add_shavings(amount)
 	return amount
 
@@ -223,12 +224,54 @@ static func shift_weights(weights: Array, amount: float) -> Array:
 	return out
 
 
+# --- Rarity gates ---------------------------------------------------------
+
+## The Line this page must reach before rarity `id` can drop, merge or upgrade.
+func rarity_unlock_line(id: String) -> int:
+	return int(Balance.section("rarity_gates").get(id, 1))
+
+
+## Why rarity tier `tier` is still locked on this page, or "" if it's open.
+func rarity_lock_reason(tier: int) -> String:
+	var r := Balance.rarity_at(tier)
+	var id := String(r["id"])
+	var gates := Balance.section("rarity_gates")
+	if id == "mythic" and bool(gates.get("mythic_needs_new_page", false)) and Sketchbook.pages < 2:
+		return "%s after your first New Page" % r["name"]
+	if page_best < rarity_unlock_line(id):
+		return "%s from Line %d" % [r["name"], rarity_unlock_line(id)]
+	return ""
+
+
+## The rarest tier that can turn up on this page right now.
+func rarity_cap() -> int:
+	var cap := 0
+	for i in range(1, Balance.rarity_count()):
+		if rarity_lock_reason(i) != "":
+			break
+		cap = i
+	return cap
+
+
+## `weights` with the still-locked rarities taken out (the rest keep their odds).
+func gated_weights(weights: Array) -> Array:
+	var cap := rarity_cap()
+	var out := []
+	for i in weights.size():
+		out.append(float(weights[i]) if i <= cap else 0.0)
+	return out
+
+
 ## A random weapon type with a rarity picked from `weights` (one per rarity tier).
+## Rarities this page hasn't unlocked yet never roll.
 func roll_weapon(weights: Array) -> Dictionary:
 	var types: Array = Balance.section("shop")["weapon_types"]
+	weights = gated_weights(weights)
 	var total := 0.0
 	for x in weights:
 		total += float(x)
+	if total <= 0.0:
+		return make_weapon(types.pick_random(), Balance.rarity_at(rarity_cap())["id"])
 	var roll := randf() * total
 	var tier := 0
 	for i in weights.size():
@@ -360,6 +403,7 @@ func buy_pack(index: int) -> Dictionary:
 		return {}
 	var w := roll_weapon(shift_weights(pack["weights"], Sketchbook.bonus("pack_luck") / 100.0))
 	add_weapon(w)
+	celebrate(w)
 	Audio.play("buy", 0.0)
 	return w
 
@@ -368,7 +412,7 @@ func buy_pack(index: int) -> Dictionary:
 func upgrade_cost(w: Dictionary) -> int:
 	var costs: Array = Balance.section("shop")["upgrade_costs"]
 	var tier := Balance.rarity_index(w["rarity"])
-	if tier >= costs.size() or tier >= Balance.rarity_count() - 1:
+	if tier >= costs.size() or tier >= Balance.rarity_count() - 1 or tier + 1 > rarity_cap():
 		return -1
 	return int(round(float(costs[tier]) * (1.0 - Sketchbook.bonus("upgrade_discount") / 100.0)))
 
@@ -381,7 +425,16 @@ func upgrade(w: Dictionary) -> bool:
 	fill_traits(w)
 	loadout_changed.emit()
 	Audio.play("upgrade", 0.0)
+	celebrate(w)
 	return true
+
+
+## Why `w` can't go up a rarity yet ("" if it can, or if it's simply at the top).
+func next_rarity_lock(w: Dictionary) -> String:
+	var next := Balance.rarity_index(w["rarity"]) + 1
+	if next >= Balance.rarity_count():
+		return ""
+	return rarity_lock_reason(next)
 
 
 ## Two spare weapons of the same type and rarity as `w` (not `w` itself), or fewer.
@@ -397,7 +450,7 @@ func merge_partners(w: Dictionary) -> Array[Dictionary]:
 
 func can_merge(w: Dictionary) -> bool:
 	return not w.is_empty() and Balance.rarity_index(w["rarity"]) < Balance.rarity_count() - 1 \
-		and merge_partners(w).size() == 2
+		and next_rarity_lock(w) == "" and merge_partners(w).size() == 2
 
 
 ## Merges `w` with two matching spares: they're used up and `w` goes up one rarity.
@@ -411,6 +464,7 @@ func merge(w: Dictionary) -> bool:
 	loadout_changed.emit()
 	Audio.play("upgrade", 0.0)
 	announce("Merged into a %s!" % weapon_name(w))
+	celebrate(w)
 	if w["rarity"] == "legendary" and Sketchbook.stat_value("legendary") == 0:
 		Sketchbook.bump("legendary")
 	return true
@@ -429,6 +483,7 @@ func add_boss_loot(count: int, weights: Array) -> void:
 	keep_loot()
 	for i in count:
 		pending_loot.append(roll_weapon(weights))
+		celebrate(pending_loot.back())
 	loot_changed.emit()
 	request_hint("loot")
 
@@ -447,6 +502,7 @@ func reroll_loot(index: int) -> bool:
 	var fresh := roll_weapon(boss_loot_weights())
 	fresh["rerolls"] = int(old["rerolls"]) + 1
 	pending_loot[index] = fresh
+	celebrate(fresh)
 	loot_changed.emit()
 	return true
 
@@ -459,6 +515,35 @@ func keep_loot() -> void:
 		add_weapon(w)
 	pending_loot.clear()
 	loot_changed.emit()
+
+
+## A world boss beaten for the first time ever leaves one guaranteed showcase drop of
+## its rarity (`showcase` on the boss). Returns it, or {} if it was already given.
+func showcase_drop(boss_id: String) -> Dictionary:
+	var rarity := String(Balance.enemy(boss_id).get("showcase", ""))
+	var key := "showcase_" + boss_id
+	if rarity == "" or Sketchbook.stat_value(key) > 0:
+		return {}
+	Sketchbook.bump(key)
+	var types: Array = Balance.section("shop")["weapon_types"]
+	var w := make_weapon(types.pick_random(), rarity)
+	w["rerolls"] = 0
+	w["showcase"] = true
+	pending_loot.append(w)
+	loot_changed.emit()
+	celebrate(w)
+	return w
+
+
+## A big find: Legendary and Mythic always get the full-screen reveal, an Epic only the
+## first time ever.
+func celebrate(w: Dictionary) -> void:
+	var tier := Balance.rarity_index(w["rarity"])
+	if tier >= Balance.rarity_index("legendary"):
+		rare_find.emit(w)
+	elif w["rarity"] == "epic" and Sketchbook.stat_value("epic") == 0:
+		Sketchbook.bump("epic")
+		rare_find.emit(w)
 
 
 ## Boss loot rarity odds: deeper milestones lean toward rarer tiers.

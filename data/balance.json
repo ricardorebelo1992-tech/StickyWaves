@@ -125,7 +125,8 @@
       "boss": true,
       "attack_range": 9999,
       "keep_range": 190,
-      "shot_speed": 330
+      "shot_speed": 330,
+      "showcase": "epic"
     },
     "ranged": {
       "first_line": 8,
@@ -392,7 +393,8 @@
       "tip": "When the red circle shows up, drag the Doodle out of it.",
       "guide_order": 16,
       "guide_line": 20,
-      "attack_range": 9999
+      "attack_range": 9999,
+      "showcase": "epic"
     },
     "spill": {
       "special": true,
@@ -420,7 +422,8 @@
       "guide_line": 30,
       "attack_range": 9999,
       "keep_range": 190,
-      "shot_speed": 280
+      "shot_speed": 280,
+      "showcase": "legendary"
     },
     "pad": {
       "special": true,
@@ -449,7 +452,8 @@
       "guide_line": 40,
       "attack_range": 9999,
       "keep_range": 190,
-      "shot_speed": 360
+      "shot_speed": 360,
+      "showcase": "legendary"
     }
   },
   "weapons": {
@@ -1034,7 +1038,7 @@
     "packs": [
       {
         "name": "Doodle Pack",
-        "cost": 40,
+        "cost": 30,
         "weights": [
           70,
           25,
@@ -1068,9 +1072,9 @@
     ],
     "upgrade_costs": [
       60,
-      180,
-      500,
-      1400
+      220,
+      900,
+      3200
     ],
     "reroll_cost": 30,
     "reroll_cost_growth": 1.6,
@@ -1596,5 +1600,18 @@
         "max": 35
       }
     ]
+  },
+  "rarity_gates": {
+    "_doc": "Line this page must reach before a rarity can drop, be merged or upgraded into. Mythic also needs a New Page.",
+    "uncommon": 1,
+    "rare": 5,
+    "epic": 10,
+    "legendary": 30,
+    "mythic": 30,
+    "mythic_needs_new_page": true
+  },
+  "economy": {
+    "_doc": "shavings_scale multiplies every shavings reward (kills, Lines, time away).",
+    "shavings_scale": 0.65
   }
 }
