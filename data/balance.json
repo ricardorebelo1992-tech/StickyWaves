@@ -109,7 +109,7 @@
       "hp": 130,
       "speed": 28,
       "damage": 9,
-      "attack_interval": 1.5,
+      "attack_interval": 1.8,
       "shavings": 60,
       "size": 130,
       "line_width": 7.0,
@@ -118,11 +118,14 @@
       "knockback_taken": 0.05,
       "head": "block",
       "name": "Eraser Spawn",
-      "desc": "A boss that comes every 10 Lines. It rubs out everything it touches.",
-      "tip": "Beat it for Ink and rare loot.",
+      "desc": "A giant eraser with a grudge. Flings rubber crumbs at you from across the page.",
+      "tip": "It starts throwing as soon as it shows up: kill it fast, or drag the Doodle out of the way.",
       "guide_order": 8,
       "guide_line": 10,
-      "boss": true
+      "boss": true,
+      "attack_range": 9999,
+      "keep_range": 190,
+      "shot_speed": 330
     },
     "ranged": {
       "first_line": 8,
@@ -381,14 +384,15 @@
       "color": "#2f5fa8",
       "head": "square",
       "gear": "compass",
-      "keep_range": 270,
+      "keep_range": 190,
       "windup": 1.4,
       "slam_radius": 125,
       "name": "The Compass",
       "desc": "Boss of the graph paper. Stays back and marks a circle around you with its compass, then digs the point in.",
       "tip": "When the red circle shows up, drag the Doodle out of it.",
       "guide_order": 16,
-      "guide_line": 20
+      "guide_line": 20,
+      "attack_range": 9999
     },
     "spill": {
       "special": true,
@@ -399,7 +403,7 @@
       "knockback_taken": 0.05,
       "gait": "stomp",
       "line_width": 7.0,
-      "attack_interval": 1.5,
+      "attack_interval": 2.0,
       "hp": 150,
       "speed": 24,
       "damage": 10,
@@ -410,10 +414,13 @@
       "summon_interval": 7.0,
       "regen_pct": 0.008,
       "name": "The Big Spill",
-      "desc": "Boss of the napkin. A walking coffee spill that keeps shaking Crumbs loose.",
+      "desc": "Boss of the napkin. A walking coffee spill that flings hot drops and keeps shaking Crumbs loose.",
       "tip": "Kill the Crumbs fast, then focus the Spill; it slowly soaks back up.",
       "guide_order": 17,
-      "guide_line": 30
+      "guide_line": 30,
+      "attack_range": 9999,
+      "keep_range": 190,
+      "shot_speed": 280
     },
     "pad": {
       "special": true,
@@ -424,7 +431,7 @@
       "knockback_taken": 0.05,
       "gait": "stomp",
       "line_width": 7.0,
-      "attack_interval": 1.5,
+      "attack_interval": 1.7,
       "hp": 110,
       "speed": 30,
       "damage": 11,
@@ -436,10 +443,13 @@
       "blink_interval": 6.0,
       "blink_distance": 160,
       "name": "Old Sticky",
-      "desc": "Boss of the sticky-note pad. Three notes thick, and new ones keep growing back.",
+      "desc": "Boss of the sticky-note pad. Three notes thick, new ones keep growing back, and it flicks notes at you from anywhere.",
       "tip": "Many quick hits beat it; one big hit only peels a single note.",
       "guide_order": 18,
-      "guide_line": 40
+      "guide_line": 40,
+      "attack_range": 9999,
+      "keep_range": 190,
+      "shot_speed": 360
     }
   },
   "weapons": {

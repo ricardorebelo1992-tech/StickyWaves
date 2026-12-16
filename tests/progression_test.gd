@@ -165,6 +165,16 @@ func _world_tests() -> void:
 	pad.stuck = 10.0 # Frozen, so it only regrows notes.
 	pad._process(5.0)
 	_check(pad.armor_hits == 3, "Old Sticky grows a peeled note back")
+	var shots_before: int = bf.get_node("Projectiles").get_child_count()
+	var far: Node2D = enemy_script.new()
+	bf._place_enemy(far, "eraser", bf.ring.position + Vector2(0, 600))
+	far.reveal = 1.0
+	far._attack_timer = 0.0
+	far._process(0.05)
+	_check(bf.get_node("Projectiles").get_child_count() > shots_before, "a boss attacks from across the page while still walking in")
+	for n in bf.get_node("Projectiles").get_children():
+		n.free()
+	_gs.hp = _gs.max_hp
 	var before: int = bf.enemies.size()
 	var spill: Node2D = enemy_script.new()
 	bf._place_enemy(spill, "spill", bf.ring.position + Vector2(-300, 300))

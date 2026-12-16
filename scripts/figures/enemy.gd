@@ -18,6 +18,7 @@ var shavings := 1
 var knockback_taken := 1.0
 var hit_radius := 14.0
 var keep_range := 0.0 ## Ranged Scribbles stop this far away and throw ink.
+var attack_range := 0.0 ## Bosses: attack from this far away, even while still walking in (0 = only once stopped).
 var shot_speed := 0.0
 var is_special := false ## Smudges and Eraser Spawn: drop loot, show an HP bar.
 var gear := "" ## "sword" (Duelist: telegraphed strike) or "shield" (blocks shots from the front).
@@ -67,6 +68,7 @@ func setup(id: String, line: int) -> void:
 	head_style = String(def.get("head", "scribble"))
 	is_special = bool(def.get("special", false))
 	keep_range = float(def.get("keep_range", 0.0))
+	attack_range = float(def.get("attack_range", 0.0))
 	shot_speed = float(def.get("shot_speed", 0.0))
 	gear = String(def.get("gear", ""))
 	windup = float(def.get("windup", 0.0))
@@ -190,6 +192,7 @@ func _process(delta: float) -> void:
 		_blink_timer -= delta
 		if _blink_timer <= 0.0:
 			_blink(to_player / dist, minf(blink_distance, dist - reach - 20.0))
+	var stopped := false # In place at its range, so it can attack (bosses attack on the move too).
 	if dist > reach:
 		var dir := to_player / dist
 		if grid_walk:
@@ -218,9 +221,11 @@ func _process(delta: float) -> void:
 		if absf(to_player.x) > 2.0:
 			facing = signf(to_player.x)
 	else:
+		stopped = true
 		move_speed = move_toward(move_speed, 0.0, 300.0 * delta)
 		if absf(to_player.x) > 2.0:
 			facing = signf(to_player.x)
+	if stopped or (attack_range > 0.0 and dist <= attack_range and reveal >= 1.0):
 		_attack_timer -= delta
 		if _attack_timer <= 0.0 and _windup_left < 0.0:
 			_attack_timer = attack_interval
