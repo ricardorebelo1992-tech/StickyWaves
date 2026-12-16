@@ -146,6 +146,30 @@ func _world_tests() -> void:
 	_check(is_equal_approx(shell.hp, shell.max_hp) and shell.armor_hits == 0, "a Note-Shell's first two hits only peel notes")
 	shell.take_hit(5.0, Vector2.RIGHT)
 	_check(shell.hp < shell.max_hp, "the third hit does damage")
+	print("World bosses:")
+	_check([10, 20, 30, 40, 50].map(func(l): return bf.boss_for_line(l)) == ["eraser", "compass", "spill", "pad", "pad"], "each world has its own boss (Lines 10/20/30/40+)")
+	_gs.line = 20
+	var compass: Node2D = enemy_script.new()
+	bf._place_enemy(compass, "compass", bf.ring.position + Vector2(0, -300))
+	var hp0: float = _gs.hp
+	compass.aim_at = bf.ring.position + Vector2(400, 0)
+	compass._compass_strike()
+	_check(is_equal_approx(_gs.hp, hp0), "The Compass misses if the Doodle left the circle")
+	compass.aim_at = bf.ring.position
+	compass._compass_strike()
+	_check(_gs.hp < hp0, "The Compass hurts inside the circle")
+	_gs.hp = _gs.max_hp
+	var pad: Node2D = enemy_script.new()
+	bf._place_enemy(pad, "pad", bf.ring.position + Vector2(300, 300))
+	pad.take_hit(1.0, Vector2.LEFT)
+	pad.stuck = 10.0 # Frozen, so it only regrows notes.
+	pad._process(5.0)
+	_check(pad.armor_hits == 3, "Old Sticky grows a peeled note back")
+	var before: int = bf.enemies.size()
+	var spill: Node2D = enemy_script.new()
+	bf._place_enemy(spill, "spill", bf.ring.position + Vector2(-300, 300))
+	bf.summon(spill, "crumbs")
+	_check(bf.enemies.size() == before + 4, "The Big Spill shakes loose three Crumbs")
 	for x in bf.enemies.duplicate():
 		x.die(false)
 	_gs.line = saved_line

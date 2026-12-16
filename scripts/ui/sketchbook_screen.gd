@@ -18,7 +18,7 @@ func _init() -> void:
 
 
 func rebuild() -> void:
-	add_note("You have %d Ink. Beat Eraser Spawn (every 10 Lines) or flip to a New Page for more.\nUpgrades last forever, across every page." % Sketchbook.ink, 1.0)
+	add_note("You have %d Ink. Beat a boss (every 10 Lines) or flip to a New Page for more.\nUpgrades last forever, across every page." % Sketchbook.ink, 1.0)
 
 	add_section("New Page")
 	var payout := GameState.new_page_ink()

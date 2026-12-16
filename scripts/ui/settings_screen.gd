@@ -14,7 +14,7 @@ func rebuild() -> void:
 	_toggle("Screen shake", "screen_shake", "The page shakes on big hits and erases.")
 	_toggle("Damage numbers", "damage_numbers", "Little numbers pop up when a weapon hits.")
 	add_section("Sound")
-	_toggle("Music", "music", "A calm doodling-in-class loop, and a tenser one on Eraser Spawn Lines.")
+	_toggle("Music", "music", "A calm doodling-in-class loop, and a tenser one on boss Lines.")
 	_slider("music_volume", Settings.music)
 	_toggle("Sound effects", "sounds", "Pencil swipes, paper thwips, ink splats and page turns.")
 	_slider("sounds_volume", Settings.sounds)

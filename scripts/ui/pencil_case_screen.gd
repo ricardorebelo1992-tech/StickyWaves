@@ -19,7 +19,7 @@ func rebuild() -> void:
 	add_note("You have %d shavings." % GameState.shavings, 1.0).name = "Wallet"
 
 	if not GameState.pending_loot.is_empty():
-		add_section("Eraser Spawn loot")
+		add_section("Boss loot")
 		add_note("Reroll any drop you don't like, then keep them all.")
 		var grid := add_grid()
 		for i in GameState.pending_loot.size():

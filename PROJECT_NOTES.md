@@ -180,6 +180,13 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   has a one-time story sticky note (`GameState.show_note_once`, remembered in `hints_seen`).
   Not done yet: world bosses (every boss is still the Eraser Spawn), and the ending. Night mode keeps
   the dark paper and only changes the pattern.
+- **World bosses:** each world's boss Line has its own boss (`worlds[].boss`; any enemy with
+  `"boss": true` gets boss loot, Ink, the boss HP rules and its name in the announcements).
+  Line 10 Eraser Spawn; Line 20 **The Compass** (`gear: compass`: stays back at 270 px, marks a
+  red circle of 125 px around the Doodle for 1.4 s, then digs in; only hurts if the Doodle is
+  still inside, so dragging out dodges it); Line 30 **The Big Spill** (shakes loose 3 Crumbs every
+  7 s via `Battlefield.summon`, slowly soaks back up); Lines 40+ **Old Sticky** (3 sticky notes
+  that grow back every 4.5 s, folds 160 px closer every 6 s). Not sim-tuned yet.
 - **World Scribbles:** two per new world. They spawn only on their own paper (`"world"` in their
   balance.json entry), mixed in with the older Scribbles:
   - *Graph paper:* **Ruler Scribble** (`grid_walk`: only moves straight across or straight
@@ -197,7 +204,8 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
     4.5%), and Remainders now hit for 2 instead of 3. Not re-simmed after those nerfs.
 - **Epic perks:** Epic weapons now get a half-strength version of the Legendary perk
   (`weapons.<type>.epic` in balance.json): sword +15% reach and +15° swipe, bow pierces 1,
-  staff +20% blast, quill 4 drops. `GameState.perk()` returns it for Epic and Legendary.
+  staff +20% blast, quill 4 drops. Bow `pierce` counts Scribbles hit in total
+  (1 = no piercing): Epic 2, Legendary 3. `GameState.perk()` returns it for Epic and Legendary.
 - **Late-game Ink sink:** 75-minute pro sims maxed every Sketchbook upgrade and sat on 28–113
   unspent Ink while stuck at Lines 27–29. The core upgrades now go higher: Sharper Lines, Quick
   Hand, Thicker Ink and More Shavings to rank 10; Laminated to rank 8. Cards with more than 6

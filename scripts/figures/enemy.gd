@@ -33,6 +33,13 @@ var armor_hits := 0 ## Note-Shell: sticky notes left; each hit peels one off ins
 var blink_interval := 0.0 ## Folded Note: seconds between folds.
 var blink_distance := 0.0
 var _blink_timer := 0.0
+var summon_id := "" ## The Big Spill: what it shakes loose, every `summon_interval` seconds.
+var summon_interval := 0.0
+var _summon_timer := 0.0
+var max_armor := 0
+var armor_regen := 0.0 ## Old Sticky: seconds for a peeled note to grow back.
+var _armor_timer := 0.0
+var slam_radius := 0.0 ## The Compass: size of the circle it marks.
 
 var _attack_timer := 0.4
 var _knockback := Vector2.ZERO
@@ -43,7 +50,7 @@ func setup(id: String, line: int) -> void:
 	var lines := Balance.section("lines")
 	type_id = id
 	max_hp = float(def["hp"]) * pow(float(lines["hp_growth"]), line - 1)
-	if id == "eraser":
+	if def.get("boss", false):
 		var loot := Balance.section("loot")
 		var tier := maxi(1, line / int(loot["boss_every"]))
 		max_hp *= 1.0 + float(loot["boss_tier_hp_bonus"]) * (tier - 1)
@@ -69,6 +76,12 @@ func setup(id: String, line: int) -> void:
 	blink_interval = float(def.get("blink_interval", 0.0))
 	blink_distance = float(def.get("blink_distance", 0.0))
 	_blink_timer = blink_interval * randf_range(0.6, 1.0)
+	summon_id = String(def.get("summon", ""))
+	summon_interval = float(def.get("summon_interval", 0.0))
+	_summon_timer = summon_interval * 0.5
+	max_armor = armor_hits
+	armor_regen = float(def.get("armor_regen", 0.0))
+	slam_radius = float(def.get("slam_radius", 0.0))
 	hit_radius = height * 0.26
 	reveal = 0.0
 
@@ -145,6 +158,18 @@ func _process(delta: float) -> void:
 	reveal = minf(1.0, reveal + delta * 2.5)
 	if regen_pct > 0.0 and hp < max_hp:
 		hp = minf(max_hp, hp + max_hp * regen_pct * delta)
+	if armor_regen > 0.0 and armor_hits < max_armor:
+		_armor_timer += delta
+		if _armor_timer >= armor_regen:
+			_armor_timer = 0.0
+			armor_hits += 1
+			queue_redraw()
+	if summon_id != "" and reveal >= 1.0 and stuck <= 0.0:
+		_summon_timer -= delta
+		if _summon_timer <= 0.0:
+			_summon_timer = summon_interval
+			lunge = 1.0
+			battlefield.summon(self, summon_id)
 	if stuck > 0.0:
 		# Frozen under a sticky note: no moving, no attacking, a wind-up is cancelled.
 		stuck -= delta
@@ -214,6 +239,8 @@ func _process(delta: float) -> void:
 			lunge = 1.0
 			if gear == "sword":
 				_strike(dist <= reach + 25.0)
+			elif gear == "compass":
+				_compass_strike()
 			else:
 				battlefield.enemy_attacks(self)
 	position += _knockback * delta
@@ -229,6 +256,15 @@ func _blink(dir: Vector2, distance: float) -> void:
 	position += dir * distance
 	reveal = 0.35 # Quickly drawn back in at the new spot.
 	Audio.play("page")
+
+
+## The Compass digs in: it only hurts if the Doodle is still inside the marked circle.
+func _compass_strike() -> void:
+	battlefield.spawn_splat(aim_at, Color(ink_color, 0.5), slam_radius * 0.35)
+	battlefield.shake(6.0)
+	Audio.play("blast")
+	if battlefield.ring.position.distance_to(aim_at) <= slam_radius:
+		battlefield.hurt_player(damage, type_id)
 
 
 ## The Duelist's slash lands only if the Doodle is still in reach.
@@ -315,6 +351,24 @@ func _draw_gear() -> void:
 			draw_set_transform(hand_pos, aim_dir.angle(), Vector2.ONE * height / 46.0)
 			WeaponArt.draw(self, "bow", Ink.HIT, 0.25 + 0.5 * charge, charge, 0.0, Ink.boil_seed(figure_seed), ink_color.darkened(0.3))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		"compass":
+			# A drawing compass in its hand: two legs, a pencil on one.
+			var top := hand_pos + Vector2(0, -height * 0.18)
+			var spread := 0.35 if _windup_left < 0.0 else 0.6
+			var leg_len := height * 0.34
+			var cs := Ink.boil_seed(figure_seed + 5)
+			var leg_a := top + Vector2(sin(spread), cos(spread)) * leg_len
+			var leg_b := top + Vector2(-sin(spread), cos(spread)) * leg_len
+			Ink.stroke(self, PackedVector2Array([top, leg_a]), ink_color.darkened(0.3), 3.0, cs, 0.4)
+			Ink.stroke(self, PackedVector2Array([top, leg_b]), ink_color.darkened(0.3), 3.0, cs + 1, 0.4)
+			draw_circle(top, 5.0, ink_color.darkened(0.3))
+			Ink.stroke(self, PackedVector2Array([leg_b, leg_b + (leg_b - top).normalized() * 10.0]), Color("e0b040"), 4.0, cs + 2, 0.3)
+			if _windup_left >= 0.0 and battlefield != null:
+				# The circle it is marking around the Doodle, drawn in as it charges.
+				var charge := clampf(1.0 - _windup_left / maxf(windup, 0.01), 0.0, 1.0)
+				var c := aim_at - position
+				draw_circle(c, slam_radius, Color(Ink.HIT, 0.08 + 0.12 * charge))
+				Ink.stroke(self, Ink.trim(Ink.circle_points(c, slam_radius, cs + 3, 1.5, 32), charge), Color(Ink.HIT, 0.75), 3.0, cs + 3, 0.0)
 		"shield":
 			var c := Vector2(facing * height * 0.2, -height * 0.55)
 			var r := height * 0.2

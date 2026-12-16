@@ -206,8 +206,9 @@ func _start_line() -> void:
 	for i in count:
 		_spawn_queue.append(_pick_enemy_type())
 	if boss_line:
-		_spawn_queue.insert(mini(2, _spawn_queue.size()), "eraser")
-		GameState.announce("Line %d: an Eraser Spawn is coming!" % GameState.line)
+		var boss_id := boss_for_line(GameState.line)
+		_spawn_queue.insert(mini(2, _spawn_queue.size()), boss_id)
+		GameState.announce("Line %d: %s is coming!" % [GameState.line, _boss_name(boss_id)])
 		Audio.play("boss", 0.0)
 		Audio.play_music("boss")
 	else:
@@ -218,6 +219,16 @@ func _start_line() -> void:
 	_spawn_timer = 0.0
 	_state = State.SPAWNING
 	enemies_left_changed.emit(_spawn_queue.size())
+
+
+## Each notebook world has its own boss: Eraser Spawn, The Compass, The Big Spill, Old Sticky.
+static func boss_for_line(line: int) -> String:
+	return String(GameState.world(line).get("boss", "eraser"))
+
+
+func _boss_name(id: String) -> String:
+	var n := String(Balance.enemy(id).get("name", id))
+	return n if n.begins_with("The ") else ("an " + n if id == "eraser" else n)
 
 
 func is_boss_line(line: int) -> bool:
@@ -372,8 +383,8 @@ func _place_enemy(e: Enemy, type_id: String, pos: Vector2) -> void:
 	if type_id == "smudge":
 		GameState.announce("A Smudge appeared!")
 		shake(5.0)
-	elif type_id == "eraser":
-		GameState.announce("ERASER SPAWN!")
+	elif Balance.enemy(type_id).get("boss", false):
+		GameState.announce(String(Balance.enemy(type_id).get("name", type_id)).to_upper() + "!")
 		shake(12.0)
 	elif first_time and type_id != "basic":
 		Audio.play("discover")
@@ -403,6 +414,20 @@ func _on_enemy_died(e: Enemy, rewarded: bool) -> void:
 
 func _drop_loot(e: Enemy) -> void:
 	var loot := Balance.section("loot")
+	if Balance.enemy(e.type_id).get("boss", false):
+		var drops := randi_range(int(loot["boss_drops_min"]), int(loot["boss_drops_max"]))
+		if randf() < Sketchbook.bonus("boss_extra_loot") / 100.0:
+			drops += 1
+		GameState.add_boss_loot(drops, GameState.boss_loot_weights())
+		var ink := Sketchbook.boss_ink(GameState.line)
+		Sketchbook.add_ink(ink)
+		spawn_ink_drip(e.position + Vector2(0, -e.height * 0.5))
+		GameState.announce("%s beaten! +%d Ink" % [String(Balance.enemy(e.type_id).get("name", "Boss")), ink])
+		Sketchbook.bump("bosses")
+		Audio.play("boss_beaten", 0.0)
+		Audio.play_music("calm")
+		GameState.announce("Loot is waiting in the Pencil Case")
+		shake(14.0)
 	match e.type_id:
 		"smudge":
 			var w := GameState.roll_weapon(loot["miniboss_weights"])
@@ -410,20 +435,6 @@ func _drop_loot(e: Enemy) -> void:
 			GameState.announce("The Smudge dropped a %s!" % GameState.weapon_name(w))
 			Audio.play("loot", 0.0)
 			shake(6.0)
-		"eraser":
-			var drops := randi_range(int(loot["boss_drops_min"]), int(loot["boss_drops_max"]))
-			if randf() < Sketchbook.bonus("boss_extra_loot") / 100.0:
-				drops += 1
-			GameState.add_boss_loot(drops, GameState.boss_loot_weights())
-			var ink := Sketchbook.boss_ink(GameState.line)
-			Sketchbook.add_ink(ink)
-			spawn_ink_drip(e.position + Vector2(0, -e.height * 0.5))
-			GameState.announce("Eraser Spawn beaten! +%d Ink" % ink)
-			Sketchbook.bump("bosses")
-			Audio.play("boss_beaten", 0.0)
-			Audio.play_music("calm")
-			GameState.announce("Loot is waiting in the Pencil Case")
-			shake(14.0)
 
 
 # --- Called by enemies and weapons -----------------------------------------
@@ -443,6 +454,18 @@ func enemy_attacks(e: Enemy) -> void:
 		_shots.add_child(shot)
 		return
 	hurt_player(e.damage, e.type_id)
+
+
+## A boss calls in helpers (The Big Spill shakes Crumbs loose).
+func summon(from: Enemy, type_id: String) -> void:
+	if enemies.size() >= 40 or _state == State.ERASED:
+		return
+	for i in int(Balance.enemy(type_id).get("group", 1)):
+		var e := Enemy.new()
+		_place_enemy(e, type_id, from.position + Vector2(randf_range(-60, 60), randf_range(-30, 40)))
+		e.reveal = 0.3
+	Audio.play("splat")
+	enemies_left_changed.emit(enemies.size() + _spawn_queue.size())
 
 
 ## Damage the Doodle has taken this session, by Scribble type (for tuning).

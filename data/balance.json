@@ -121,7 +121,8 @@
       "desc": "A boss that comes every 10 Lines. It rubs out everything it touches.",
       "tip": "Beat it for Ink and rare loot.",
       "guide_order": 8,
-      "guide_line": 10
+      "guide_line": 10,
+      "boss": true
     },
     "ranged": {
       "first_line": 8,
@@ -362,6 +363,83 @@
       "tip": "Watch for the fold: it appears closer every few seconds.",
       "guide_order": 15,
       "guide_line": 32
+    },
+    "compass": {
+      "special": true,
+      "boss": true,
+      "first_line": 9999,
+      "weight": 0,
+      "shavings": 60,
+      "knockback_taken": 0.05,
+      "gait": "stomp",
+      "line_width": 7.0,
+      "attack_interval": 2.6,
+      "hp": 120,
+      "speed": 34,
+      "damage": 14,
+      "size": 130,
+      "color": "#2f5fa8",
+      "head": "square",
+      "gear": "compass",
+      "keep_range": 270,
+      "windup": 1.4,
+      "slam_radius": 125,
+      "name": "The Compass",
+      "desc": "Boss of the graph paper. Stays back and marks a circle around you with its compass, then digs the point in.",
+      "tip": "When the red circle shows up, drag the Doodle out of it.",
+      "guide_order": 16,
+      "guide_line": 20
+    },
+    "spill": {
+      "special": true,
+      "boss": true,
+      "first_line": 9999,
+      "weight": 0,
+      "shavings": 60,
+      "knockback_taken": 0.05,
+      "gait": "stomp",
+      "line_width": 7.0,
+      "attack_interval": 1.5,
+      "hp": 150,
+      "speed": 24,
+      "damage": 10,
+      "size": 140,
+      "color": "#6b4423",
+      "head": "drip",
+      "summon": "crumbs",
+      "summon_interval": 7.0,
+      "regen_pct": 0.008,
+      "name": "The Big Spill",
+      "desc": "Boss of the napkin. A walking coffee spill that keeps shaking Crumbs loose.",
+      "tip": "Kill the Crumbs fast, then focus the Spill; it slowly soaks back up.",
+      "guide_order": 17,
+      "guide_line": 30
+    },
+    "pad": {
+      "special": true,
+      "boss": true,
+      "first_line": 9999,
+      "weight": 0,
+      "shavings": 60,
+      "knockback_taken": 0.05,
+      "gait": "stomp",
+      "line_width": 7.0,
+      "attack_interval": 1.5,
+      "hp": 110,
+      "speed": 30,
+      "damage": 11,
+      "size": 135,
+      "color": "#b8862b",
+      "head": "note",
+      "armor_hits": 3,
+      "armor_regen": 4.5,
+      "blink_interval": 6.0,
+      "blink_distance": 160,
+      "name": "Old Sticky",
+      "desc": "Boss of the sticky-note pad. Three notes thick, and new ones keep growing back.",
+      "tip": "Many quick hits beat it; one big hit only peels a single note.",
+      "guide_order": 18,
+      "guide_line": 40
     }
   },
   "weapons": {
@@ -388,12 +466,12 @@
       "projectile_speed": 720,
       "fire_degrees": 90,
       "legendary": {
-        "perk": "Piercing: arrows go through 3 Scribbles",
+        "perk": "Piercing: each arrow hits up to 3 Scribbles",
         "pierce": 3
       },
       "epic": {
-        "perk": "Piercing: arrows go through 1 Scribble",
-        "pierce": 1
+        "perk": "Piercing: each arrow hits up to 2 Scribbles",
+        "pierce": 2
       }
     },
     "staff": {
@@ -939,28 +1017,32 @@
       "name": "The Notebook",
       "from_line": 1,
       "paper": "lined",
-      "story": "Someone left the notebook open, and the Scribbles got loose. Every other doodle has been rubbed out. You're the last one left: the Last Doodle."
+      "story": "Someone left the notebook open, and the Scribbles got loose. Every other doodle has been rubbed out. You're the last one left: the Last Doodle.",
+      "boss": "eraser"
     },
     {
       "id": "graph",
       "name": "Graph Paper",
       "from_line": 11,
       "paper": "graph",
-      "story": "Line 11: the page turns to graph paper. The Scribbles here march in straight lines... mostly."
+      "story": "Line 11: the page turns to graph paper. The Scribbles here march in straight lines... mostly.",
+      "boss": "compass"
     },
     {
       "id": "napkin",
       "name": "The Napkin",
       "from_line": 21,
       "paper": "napkin",
-      "story": "Line 21: a coffee-stained napkin. Someone was doodling at lunch, and the Scribbles followed you here."
+      "story": "Line 21: a coffee-stained napkin. Someone was doodling at lunch, and the Scribbles followed you here.",
+      "boss": "spill"
     },
     {
       "id": "sticky",
       "name": "Sticky Notes",
       "from_line": 31,
       "paper": "sticky",
-      "story": "Line 31: a pad of sticky notes. Everything is a little yellow and a little sticky. The Scribbles don't seem to mind."
+      "story": "Line 31: a pad of sticky notes. Everything is a little yellow and a little sticky. The Scribbles don't seem to mind.",
+      "boss": "pad"
     }
   ]
 }

@@ -55,7 +55,7 @@ func rebuild() -> void:
 	var spares := GameState.spare_weapons()
 	add_section("Spare weapons (%d)" % spares.size())
 	if spares.is_empty():
-		add_note("Nothing here yet. Beat Smudges and Eraser Spawn, or buy packs in the Pencil Case.")
+		add_note("Nothing here yet. Beat Smudges and bosses, or buy packs in the Pencil Case.")
 		return
 	spares.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return GameState.weapon_power(a) > GameState.weapon_power(b))
 	var grid := add_grid()
@@ -70,7 +70,7 @@ func rebuild() -> void:
 func _friends() -> void:
 	add_section("Doodle Friend")
 	if Sketchbook.friends.is_empty():
-		add_note("Friends tag along and help. Your first one shows up when you beat an Eraser Spawn.")
+		add_note("Friends tag along and help. Your first one shows up when you beat your first boss.")
 	var grid := add_grid()
 	for id: String in Balance.data.get("friends", {}):
 		var card := FriendCard.new(id)
