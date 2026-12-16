@@ -272,8 +272,8 @@ func _erase_doodle() -> void:
 	Audio.play("erase", 0.0)
 	Audio.play_music("calm")
 	_eraser = EraserTool.new()
-	_eraser.position = player.body_center() + Vector2(-240, -260)
-	_eraser.target = player.body_center()
+	_eraser.position = player.reveal_tip() + Vector2(240, 260)
+	_eraser.target = player.reveal_tip()
 	_eraser.rubbing = true
 	_fx.add_child(_eraser)
 
@@ -284,16 +284,12 @@ func _process_erase(delta: float) -> void:
 	_state_timer -= delta
 	match _erase_phase:
 		"rub":
-			# The eraser scrubs back and forth from the head down; the Doodle is wiped out
-			# exactly where it has rubbed.
-			var k := clampf(1.0 - _state_timer / RUB_TIME, 0.0, 1.0)
-			var top := -player.height * 1.15
-			var cut := lerpf(top, player.height * 0.05, smoothstep(0.1, 0.95, k))
-			player.erase_cut = cut
-			_eraser.target = player.position + Vector2(0, cut)
+			# The pen's drawing in reverse: the eraser's corner follows the line it is
+			# rubbing out, last stroke first, until only the head is left and then nothing.
+			player.reveal = clampf(_state_timer / RUB_TIME, 0.0, 1.0)
+			_eraser.target = player.reveal_tip()
 			if _state_timer <= 0.0:
 				player.reveal = 0.0
-				player.erase_cut = -INF
 				spawn_splat(player.position + Vector2(0, -player.height * 0.5), Color(0.55, 0.5, 0.55, 0.22), player.height * 0.35)
 				_eraser.leave()
 				_eraser = null

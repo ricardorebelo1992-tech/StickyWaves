@@ -26,8 +26,6 @@ var fall_angle := 0.5 ## How far the figure slumps when it dies, in radians.
 var move_speed := 0.0 ## Current ground speed in px/s; drives the walk cycle.
 var facing := 1.0 ## 1 = facing right, -1 = facing left.
 var reveal := 1.0 ## 0..1, strokes are drawn in one after another.
-## While an eraser rubs the figure out: everything above this local y is gone (-INF = nothing erased).
-var erase_cut := -INF
 var hit_flash := 0.0 ## 1 on hit, fades out: red tint, flinch and squash.
 var lunge := 0.0 ## 1 on attack, fades out: lean and reach forward.
 var cheer := 0.0 ## 1 on celebrate, fades out: arms up and hop.
@@ -176,10 +174,6 @@ func _draw() -> void:
 	var steps := 6.0
 
 	var t := clampf(reveal * steps, 0.0, 1.0)
-	if erase_cut > -INF:
-		_draw_erased(col, w, s)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		return
 	if head_style == "block":
 		_draw_block_head(col, w, s, t)
 	elif head_style in ["square", "note", "fold"]:
@@ -214,46 +208,6 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if dying:
 		_draw_cross_out(s)
-
-
-## The figure half rubbed out: only the parts below `erase_cut` are left, with a grey
-## rubbed smear where the eraser just passed.
-func _draw_erased(col: Color, w: float, s: int) -> void:
-	var strokes: Array[PackedVector2Array] = [
-		Ink.circle_points(_head, _head_r, s + 1, 0.8),
-		PackedVector2Array([_neck, _hip]), _arm_a, _arm_b, _leg_a, _leg_b,
-	]
-	for k in strokes.size():
-		for piece in clip_below(strokes[k], erase_cut):
-			Ink.stroke(self, piece, col, w, s + 10 + k * 7, 1.1)
-	if _head.y - _head_r * 0.2 > erase_cut and head_style == "face":
-		draw_circle(_head + Vector2(_head_r * 0.2, -_head_r * 0.15), w * 0.45, col)
-		draw_circle(_head + Vector2(_head_r * 0.6, -_head_r * 0.15), w * 0.45, col)
-	# Smudge band right under the eraser.
-	var band := Rect2(-height * 0.32, erase_cut - height * 0.12, height * 0.64, height * 0.14)
-	if band.end.y > -height * 1.1:
-		draw_rect(band, Color(col, 0.08))
-
-
-## The parts of a polyline at or below local `y` (larger y), split where it crosses.
-static func clip_below(pts: PackedVector2Array, y: float) -> Array[PackedVector2Array]:
-	var out: Array[PackedVector2Array] = []
-	var cur := PackedVector2Array()
-	for i in pts.size():
-		var p := pts[i]
-		if i > 0:
-			var a := pts[i - 1]
-			if (a.y < y) != (p.y < y):
-				var cross := a.lerp(p, (y - a.y) / (p.y - a.y))
-				cur.append(cross)
-				if p.y < y:
-					out.append(cur)
-					cur = PackedVector2Array()
-		if p.y >= y:
-			cur.append(p)
-	if cur.size() >= 2:
-		out.append(cur)
-	return out.filter(func(c: PackedVector2Array) -> bool: return c.size() >= 2)
 
 
 ## Square, sticky-note and folded-paper heads for the world Scribbles.
