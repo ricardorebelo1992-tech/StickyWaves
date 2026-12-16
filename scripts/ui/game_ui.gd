@@ -10,6 +10,7 @@ const TABS := ["Page", "Margin", "Pencil Case", "Sketchbook"]
 var hud: Hud
 var _screens: Dictionary = {}
 var _tab_buttons: Dictionary = {}
+var _page_flip: PageFlip
 
 
 func _ready() -> void:
@@ -24,15 +25,14 @@ func _ready() -> void:
 
 	_screens["Margin"] = _add_screen(MarginScreen.new())
 	_screens["Pencil Case"] = _add_screen(PencilCaseScreen.new())
-	var sketchbook := NotebookScreen.new("The Sketchbook")
-	var note := Label.new()
-	note.text = "Spend Ink on permanent upgrades that carry over to every New Page.\n\nComing in Phase 3."
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.custom_minimum_size = Vector2(400, 0)
-	sketchbook.body.add_child(note)
+	var sketchbook := SketchbookScreen.new()
+	sketchbook.new_page_requested.connect(_flip_page)
 	_screens["Sketchbook"] = _add_screen(sketchbook)
 
 	_build_nav()
+	_page_flip = PageFlip.new()
+	add_child(_page_flip)
+	_page_flip.covered.connect(_on_page_covered)
 	GameState.loot_changed.connect(_update_badges)
 	_update_badges()
 
@@ -74,6 +74,18 @@ func _build_nav() -> void:
 func _show_screen(tab: String) -> void:
 	for key: String in _screens:
 		(_screens[key] as Control).visible = key == tab
+
+
+func _flip_page() -> void:
+	_page_flip.play()
+
+
+## The sheet covers the screen: reset the run underneath and go back to the fight.
+func _on_page_covered() -> void:
+	GameState.new_page()
+	(_tab_buttons["Page"] as Button).button_pressed = true
+	_show_screen("Page")
+	GameState.announce("Page %d. Line 1" % Sketchbook.pages)
 
 
 ## Flags the Pencil Case tab while boss loot is waiting there.

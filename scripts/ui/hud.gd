@@ -16,7 +16,11 @@ func _ready() -> void:
 	_seed = randi() % 1000
 	for sig: Signal in [GameState.line_changed, GameState.shavings_changed, GameState.hp_changed]:
 		sig.connect(func(_a = null, _b = null) -> void: queue_redraw())
+	Sketchbook.ink_changed.connect(func(_i: int) -> void: queue_redraw())
 	GameState.announced.connect(_on_announced)
+	if GameState.welcome_message != "":
+		_show(GameState.welcome_message)
+		GameState.welcome_message = ""
 
 
 func set_enemies_left(count: int) -> void:
@@ -64,6 +68,9 @@ func _draw() -> void:
 	var sw := font.get_string_size(shav, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x
 	draw_rect(Rect2(w - sw - 34, 30, sw + 16, 34), Ink.HIGHLIGHT)
 	draw_string(font, Vector2(w - sw - 26, 58), shav, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, ink)
+	var ink_text := "%d Ink  ·  page %d" % [Sketchbook.ink, Sketchbook.pages]
+	var iw := font.get_string_size(ink_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	draw_string(font, Vector2(w - iw - 26, 98), ink_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(ink, 0.75))
 
 	# HP bar: red highlighter inside a wobbly ink box.
 	var bar := Rect2(84, 114, w - 84 - 26, 22)

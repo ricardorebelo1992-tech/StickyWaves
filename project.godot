@@ -13,7 +13,9 @@ config/icon="res://icon.svg"
 [autoload]
 
 Balance="*res://scripts/autoload/balance.gd"
+Sketchbook="*res://scripts/autoload/sketchbook.gd"
 GameState="*res://scripts/autoload/game_state.gd"
+SaveGame="*res://scripts/autoload/save_game.gd"
 
 [display]
 

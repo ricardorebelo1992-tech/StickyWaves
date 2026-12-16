@@ -14,6 +14,8 @@ var attack_interval := 1.0
 var shavings := 1
 var knockback_taken := 1.0
 var hit_radius := 14.0
+var keep_range := 0.0 ## Ranged Scribbles stop this far away and throw ink.
+var shot_speed := 0.0
 var is_special := false ## Smudges and Eraser Spawn: drop loot, show an HP bar.
 
 var _attack_timer := 0.4
@@ -25,6 +27,10 @@ func setup(id: String, line: int) -> void:
 	var lines := Balance.section("lines")
 	type_id = id
 	max_hp = float(def["hp"]) * pow(float(lines["hp_growth"]), line - 1)
+	if id == "eraser":
+		var loot := Balance.section("loot")
+		var tier := maxi(1, line / int(loot["boss_every"]))
+		max_hp *= 1.0 + float(loot["boss_tier_hp_bonus"]) * (tier - 1)
 	hp = max_hp
 	damage = float(def["damage"]) * pow(float(lines["damage_growth"]), line - 1)
 	speed = float(def["speed"]) * randf_range(0.9, 1.1)
@@ -37,6 +43,8 @@ func setup(id: String, line: int) -> void:
 	gait = GAIT_BY_NAME.get(String(def["gait"]), Gait.SHAMBLE)
 	head_style = String(def.get("head", "scribble"))
 	is_special = bool(def.get("special", false))
+	keep_range = float(def.get("keep_range", 0.0))
+	shot_speed = float(def.get("shot_speed", 0.0))
 	hit_radius = height * 0.3
 	reveal = 0.0
 
@@ -74,7 +82,7 @@ func _process(delta: float) -> void:
 
 	var to_player := -position
 	var dist := to_player.length()
-	var reach := battlefield.player_radius + hit_radius + 6.0
+	var reach := keep_range if keep_range > 0.0 else battlefield.player_radius + hit_radius + 6.0
 	_knockback = _knockback.move_toward(Vector2.ZERO, 700.0 * delta)
 	if dist > reach:
 		var dir := to_player / dist

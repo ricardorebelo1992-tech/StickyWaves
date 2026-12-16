@@ -20,19 +20,19 @@ func _initialize() -> void:
 	_gs = root.get_node("GameState")
 	_gs.start_page()
 	print("Economy:")
-	_check(_gs.weapons.size() == 3, "starts with 3 weapons")
+	_check(_gs.weapons.size() == 2, "starts with 2 weapons")
 	_check(_gs.buy_pack(0).is_empty(), "can't buy with 0 shavings")
 	_gs.add_shavings(5000)
 	var w: Dictionary = _gs.buy_pack(2)
 	_check(not w.is_empty() and _gs.shavings == 4400, "Masterpiece Pack costs 600")
-	_check(_gs.slot_of(w) == 3, "new weapon fills the first empty ring slot")
+	_check(_gs.slot_of(w) == 2, "new weapon fills the first empty ring slot")
 	var common: Dictionary = _gs.weapons[0]
 	_check(_gs.upgrade(common) and common["rarity"] == "uncommon" and _gs.shavings == 4340, "upgrade common -> uncommon for 60")
 	var legend: Dictionary = _gs.make_weapon("sword", "legendary")
 	_check(_gs.upgrade_cost(legend) == -1, "legendary can't be upgraded")
 
 	print("Equipping:")
-	for i in 3:
+	for i in 4:
 		_gs.buy_pack(0)
 	_check(_gs.spare_weapons().size() == 1, "7th weapon goes to the Margin")
 	var spare: Dictionary = _gs.spare_weapons()[0]

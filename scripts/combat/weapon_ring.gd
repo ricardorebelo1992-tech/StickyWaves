@@ -39,6 +39,9 @@ func slot_direction(i: int) -> Vector2:
 
 
 func _process(delta: float) -> void:
+	radius = GameState.ring_radius
+	if slots.size() != GameState.equipped.size():
+		_rebuild()
 	var speed := float(Balance.section("ring")["rotation_speed"]) * GameState.attack_speed
 	angle = wrapf(angle + speed * delta, 0.0, TAU)
 	for i in slots.size():
@@ -72,7 +75,7 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 	var center := position
 	match type_id:
 		"sword":
-			var half := deg_to_rad(float(def["cone_degrees"])) * 0.5
+			var half := deg_to_rad(float(def["cone_degrees"])) * 0.5 * Sketchbook.mult("sword_cone")
 			var hits := battlefield.enemies_in_cone(center, dir, radius + reach, half)
 			if hits.is_empty():
 				return false
@@ -86,8 +89,8 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 			if target == null:
 				return false
 			var aim := (target.body_center() - origin).normalized()
-			battlefield.spawn_projectile(type_id, origin, aim * float(def["projectile_speed"]), dmg, reach,
-				float(def.get("aoe_radius", 0.0)), color, float(Balance.rarity(s.weapon["rarity"])["glow"]))
+			battlefield.spawn_projectile(type_id, origin, aim * float(def["projectile_speed"]) * Sketchbook.mult("bow_speed"),
+				dmg, reach, float(def.get("aoe_radius", 0.0)) * Sketchbook.mult("staff_aoe"), color, float(Balance.rarity(s.weapon["rarity"])["glow"]))
 			return true
 	return false
 

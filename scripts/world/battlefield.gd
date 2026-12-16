@@ -43,7 +43,21 @@ func _ready() -> void:
 	_shots = _layer("Projectiles")
 	add_child(ring)
 	_fx = _layer("Effects")
+	GameState.page_started.connect(_on_page_started)
 	_pause(1.2)
+
+
+## A New Page (or a loaded save): clear the page and redraw the Doodle.
+func _on_page_started() -> void:
+	_spawn_queue.clear()
+	for e in enemies.duplicate():
+		enemies.erase(e)
+		e.queue_free()
+	for n in _shots.get_children() + _stains.get_children() + _fx.get_children():
+		n.queue_free()
+	player.redraw()
+	_redrawn = true
+	_pause(1.8)
 
 
 func _layer(layer_name: String) -> Node2D:
@@ -106,7 +120,8 @@ func _start_line() -> void:
 		_spawn_queue.insert(mini(2, _spawn_queue.size()), "eraser")
 		GameState.announce("Line %d: an Eraser Spawn is coming!" % GameState.line)
 	else:
-		if GameState.line >= int(loot["miniboss_first_line"]) and randf() < float(loot["miniboss_chance"]):
+		var smudge_chance := float(loot["miniboss_chance"]) + Sketchbook.bonus("smudge_rate") / 100.0
+		if GameState.line >= int(loot["miniboss_first_line"]) and randf() < smudge_chance:
 			_spawn_queue.insert(randi_range(1, _spawn_queue.size()), "smudge")
 		GameState.announce("Line %d" % GameState.line)
 	_spawn_timer = 0.0
@@ -126,9 +141,9 @@ func _spawn_interval() -> float:
 
 func _line_cleared() -> void:
 	var cfg := Balance.section("lines")
-	var reward := int(round(float(cfg["shavings_per_line_base"]) * pow(float(cfg["shavings_per_line_growth"]), GameState.line - 1)))
-	GameState.add_shavings(reward)
-	GameState.heal(GameState.max_hp * float(Balance.section("player")["regen_per_line_pct"]))
+	var reward := GameState.earn_shavings(GameState.line_reward(GameState.line))
+	var regen := float(Balance.section("player")["regen_per_line_pct"]) + Sketchbook.bonus("regen") / 100.0
+	GameState.heal(GameState.max_hp * regen)
 	GameState.announce("Line %d cleared!  +%d shavings" % [GameState.line, reward])
 	GameState.complete_line()
 	player.celebrate()
@@ -201,7 +216,7 @@ func _spawn_enemy(type_id: String) -> void:
 func _on_enemy_died(e: Enemy, rewarded: bool) -> void:
 	enemies.erase(e)
 	if rewarded:
-		GameState.add_shavings(e.shavings)
+		GameState.earn_shavings(e.shavings)
 		spawn_splat(e.position + Vector2(0, -e.height * 0.3), e.ink_color, e.height * 0.25)
 		_drop_loot(e)
 	enemies_left_changed.emit(enemies.size() + _spawn_queue.size())
@@ -216,17 +231,38 @@ func _drop_loot(e: Enemy) -> void:
 			GameState.announce("The Smudge dropped a %s!" % GameState.weapon_name(w))
 			shake(6.0)
 		"eraser":
-			GameState.add_boss_loot(randi_range(int(loot["boss_drops_min"]), int(loot["boss_drops_max"])), loot["boss_weights"])
-			GameState.announce("Eraser Spawn beaten! Loot in the Pencil Case")
+			var drops := randi_range(int(loot["boss_drops_min"]), int(loot["boss_drops_max"]))
+			if randf() < Sketchbook.bonus("boss_extra_loot") / 100.0:
+				drops += 1
+			GameState.add_boss_loot(drops, GameState.boss_loot_weights())
+			var ink := Sketchbook.boss_ink(GameState.line)
+			Sketchbook.add_ink(ink)
+			spawn_ink_drip(e.position + Vector2(0, -e.height * 0.5))
+			GameState.announce("Eraser Spawn beaten! +%d Ink" % ink)
+			GameState.announce("Loot is waiting in the Pencil Case")
 			shake(14.0)
 
 
 # --- Called by enemies and weapons -----------------------------------------
 
 func enemy_attacks(e: Enemy) -> void:
+	if e.keep_range > 0.0:
+		var shot := EnemyShot.new()
+		shot.battlefield = self
+		shot.position = e.body_center()
+		shot.velocity = (ring.position - shot.position).normalized() * e.shot_speed
+		shot.damage = e.damage
+		shot.color = e.ink_color
+		_shots.add_child(shot)
+		return
+	hurt_player(e.damage)
+
+
+## Something reached the Doodle: an attack or an ink blot.
+func hurt_player(amount: float) -> void:
 	if _state == State.ERASED:
 		return
-	GameState.damage_player(e.damage)
+	GameState.damage_player(amount)
 	player.flinch()
 	shake(4.0)
 	if GameState.hp <= 0.0:
@@ -310,6 +346,14 @@ func spawn_slash(origin: Vector2, dir: Vector2, reach: float, half_angle: float,
 	fx.size = reach
 	fx.spread = half_angle
 	fx.color = color
+
+
+## Big Ink splash where a boss fell.
+func spawn_ink_drip(pos: Vector2) -> void:
+	spawn_splat(pos, Ink.PLAYER, 40.0)
+	var fx := _effect(InkEffect.Kind.TEXT, pos + Vector2(0, -40), 1.6)
+	fx.label = "+Ink"
+	fx.color = Ink.PLAYER
 
 
 func spawn_splat(pos: Vector2, color: Color, size: float) -> void:

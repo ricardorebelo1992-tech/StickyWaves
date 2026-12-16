@@ -11,14 +11,22 @@ signal hp_changed(hp: float, max_hp: float)
 signal loadout_changed
 signal loot_changed
 signal announced(text: String)
+signal page_started
+
+## Shown once by the HUD when the game opens, e.g. shavings earned while away.
+var welcome_message := ""
 
 var line := 1
 var best_line := 1
 var shavings := 0
 var max_hp := 100.0
 var hp := 100.0
+# Stats derived from Sketchbook upgrades; see recalculate().
 var attack_speed := 1.0
 var damage_mult := 1.0
+var ring_radius := 92.0
+var armor := 0.0
+var shavings_mult := 1.0
 var weapons: Array[Dictionary] = []
 var equipped: Array[Dictionary] = []
 ## Boss loot waiting in the Pencil Case to be rerolled or kept.
@@ -28,30 +36,64 @@ var _next_weapon_id := 1
 
 
 func _ready() -> void:
+	Sketchbook.ranks_changed.connect(recalculate)
 	start_page()
 
 
-## Starts a fresh page: Line 1, no shavings, starting weapons.
+## Starts a fresh page: Line 1, starting weapons, and any head starts from the Sketchbook.
 func start_page() -> void:
 	line = 1
-	shavings = 0
-	max_hp = float(Balance.section("player")["max_hp"])
-	hp = max_hp
+	shavings = int(Sketchbook.bonus("start_shavings"))
 	weapons.clear()
 	pending_loot.clear()
 	equipped.clear()
-	for i in int(Balance.section("ring")["slots"]):
-		equipped.append({})
+	recalculate()
+	hp = max_hp
 	for entry: Dictionary in Balance.data["starting_loadout"]:
 		add_weapon(make_weapon(entry["type"], entry["rarity"]))
+	if Sketchbook.rank("start_weapon") > 0:
+		add_weapon(roll_weapon(Balance.section("loot")["miniboss_weights"]))
 	line_changed.emit(line)
 	shavings_changed.emit(shavings)
 	hp_changed.emit(hp, max_hp)
 	loadout_changed.emit()
 	loot_changed.emit()
+	page_started.emit()
+
+
+## Flips to a New Page (prestige): the run resets, Ink and Sketchbook upgrades stay.
+func new_page() -> void:
+	Sketchbook.pages += 1
+	start_page()
+
+
+## Re-applies Sketchbook upgrades to this page's stats.
+func recalculate() -> void:
+	var hp_frac := hp / max_hp if max_hp > 0.0 else 1.0
+	max_hp = float(Balance.section("player")["max_hp"]) * Sketchbook.mult("max_hp")
+	hp = max_hp * hp_frac
+	damage_mult = Sketchbook.mult("damage")
+	attack_speed = Sketchbook.mult("attack_speed")
+	ring_radius = float(Balance.section("ring")["radius"]) + Sketchbook.bonus("ring_size")
+	armor = minf(0.8, Sketchbook.bonus("armor") / 100.0)
+	shavings_mult = Sketchbook.mult("shavings_bonus")
+	var slots := int(Balance.section("ring")["slots"]) + int(Sketchbook.bonus("seventh_slot"))
+	var grew := equipped.size() < slots
+	while equipped.size() < slots:
+		equipped.append({})
+	hp_changed.emit(hp, max_hp)
+	if grew:
+		loadout_changed.emit()
 
 
 # --- Line, HP and shavings -------------------------------------------------
+
+## Shavings from kills and cleared Lines, boosted by the Sketchbook.
+func earn_shavings(base: float) -> int:
+	var amount := int(round(base * shavings_mult))
+	add_shavings(amount)
+	return amount
+
 
 func add_shavings(amount: int) -> void:
 	shavings += amount
@@ -68,7 +110,7 @@ func spend(amount: int) -> bool:
 
 
 func damage_player(amount: float) -> void:
-	hp = maxf(0.0, hp - amount)
+	hp = maxf(0.0, hp - amount * (1.0 - armor))
 	hp_changed.emit(hp, max_hp)
 
 
@@ -80,6 +122,7 @@ func heal(amount: float) -> void:
 func complete_line() -> void:
 	line += 1
 	best_line = maxi(best_line, line)
+	Sketchbook.best_line_ever = maxi(Sketchbook.best_line_ever, line)
 	line_changed.emit(line)
 
 
@@ -101,6 +144,14 @@ func make_weapon(type_id: String, rarity_id: String) -> Dictionary:
 	var w := {"id": _next_weapon_id, "type": type_id, "rarity": rarity_id, "rerolls": 0}
 	_next_weapon_id += 1
 	return w
+
+
+## Leans rarity weights toward higher tiers: tier i is multiplied by 1 + amount × i.
+static func shift_weights(weights: Array, amount: float) -> Array:
+	var out := []
+	for i in weights.size():
+		out.append(float(weights[i]) * (1.0 + amount * i))
+	return out
 
 
 ## A random weapon type with a rarity picked from `weights` (one per rarity tier).
@@ -197,7 +248,7 @@ func buy_pack(index: int) -> Dictionary:
 	var pack: Dictionary = Balance.section("shop")["packs"][index]
 	if not spend(int(pack["cost"])):
 		return {}
-	var w := roll_weapon(pack["weights"])
+	var w := roll_weapon(shift_weights(pack["weights"], Sketchbook.bonus("pack_luck") / 100.0))
 	add_weapon(w)
 	return w
 
@@ -206,7 +257,9 @@ func buy_pack(index: int) -> Dictionary:
 func upgrade_cost(w: Dictionary) -> int:
 	var costs: Array = Balance.section("shop")["upgrade_costs"]
 	var tier := Balance.rarity_index(w["rarity"])
-	return int(costs[tier]) if tier < costs.size() and tier < Balance.rarity_count() - 1 else -1
+	if tier >= costs.size() or tier >= Balance.rarity_count() - 1:
+		return -1
+	return int(round(float(costs[tier]) * (1.0 - Sketchbook.bonus("upgrade_discount") / 100.0)))
 
 
 func upgrade(w: Dictionary) -> bool:
@@ -228,7 +281,8 @@ func add_boss_loot(count: int, weights: Array) -> void:
 
 func reroll_cost(w: Dictionary) -> int:
 	var shop := Balance.section("shop")
-	return int(round(float(shop["reroll_cost"]) * pow(float(shop["reroll_cost_growth"]), int(w["rerolls"]))))
+	var base := float(shop["reroll_cost"]) * pow(float(shop["reroll_cost_growth"]), int(w["rerolls"]))
+	return int(round(base * (1.0 - Sketchbook.bonus("reroll_discount") / 100.0)))
 
 
 ## Replaces one waiting loot weapon with a new roll from the boss loot table.
@@ -236,7 +290,7 @@ func reroll_loot(index: int) -> bool:
 	var old := pending_loot[index]
 	if not spend(reroll_cost(old)):
 		return false
-	var fresh := roll_weapon(Balance.section("loot")["boss_weights"])
+	var fresh := roll_weapon(boss_loot_weights())
 	fresh["rerolls"] = int(old["rerolls"]) + 1
 	pending_loot[index] = fresh
 	loot_changed.emit()
@@ -251,3 +305,58 @@ func keep_loot() -> void:
 		add_weapon(w)
 	pending_loot.clear()
 	loot_changed.emit()
+
+
+## Boss loot rarity odds: deeper milestones lean toward rarer tiers.
+func boss_loot_weights() -> Array:
+	var loot := Balance.section("loot")
+	var tier := maxi(1, line / int(loot["boss_every"]))
+	return shift_weights(loot["boss_weights"], float(loot["boss_tier_luck"]) * (tier - 1))
+
+
+# --- Saving ----------------------------------------------------------------
+
+func to_dict() -> Dictionary:
+	var slots: Array = []
+	for w in equipped:
+		slots.append(-1 if w.is_empty() else int(w["id"]))
+	return {"line": line, "best_line": best_line, "shavings": shavings, "hp": hp,
+		"weapons": weapons, "equipped": slots, "pending_loot": pending_loot, "next_weapon_id": _next_weapon_id}
+
+
+func from_dict(d: Dictionary) -> void:
+	line = int(d.get("line", 1))
+	best_line = int(d.get("best_line", line))
+	shavings = int(d.get("shavings", 0))
+	_next_weapon_id = int(d.get("next_weapon_id", 1))
+	weapons.clear()
+	for w: Dictionary in d.get("weapons", []):
+		weapons.append(_clean_weapon(w))
+	pending_loot.clear()
+	for w: Dictionary in d.get("pending_loot", []):
+		pending_loot.append(_clean_weapon(w))
+	equipped.clear()
+	recalculate()
+	var slots: Array = d.get("equipped", [])
+	for i in mini(slots.size(), equipped.size()):
+		for w in weapons:
+			if int(w["id"]) == int(slots[i]):
+				equipped[i] = w
+	hp = clampf(float(d.get("hp", max_hp)), 1.0, max_hp)
+	line_changed.emit(line)
+	shavings_changed.emit(shavings)
+	hp_changed.emit(hp, max_hp)
+	loadout_changed.emit()
+	loot_changed.emit()
+	page_started.emit()
+
+
+## JSON turns ints into floats; put weapon fields back in shape.
+func _clean_weapon(w: Dictionary) -> Dictionary:
+	return {"id": int(w["id"]), "type": String(w["type"]), "rarity": String(w["rarity"]), "rerolls": int(w.get("rerolls", 0))}
+
+
+## Shavings for the Line reward at `at_line`, before the Sketchbook bonus.
+func line_reward(at_line: int) -> float:
+	var cfg := Balance.section("lines")
+	return float(cfg["shavings_per_line_base"]) * pow(float(cfg["shavings_per_line_growth"]), at_line - 1)

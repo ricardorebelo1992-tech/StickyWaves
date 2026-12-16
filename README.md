@@ -20,15 +20,18 @@ See [StickWaves_GDD.md](StickWaves_GDD.md) for the full design.
 | `scripts/combat/` | Weapon ring, weapon doodles, arrows and staff orbs, ink effects (splats, slashes, blasts) |
 | `scripts/world/` | The notebook page background and the battlefield (Line loop, spawning, targeting) |
 | `scripts/ui/` | HUD, bottom tabs, weapon cards, and the Margin, Pencil Case and Sketchbook screens |
-| `scripts/autoload/` | `Balance` (reads balance.json) and `GameState` (Line, shavings, HP, weapons) |
-| `tests/` | Headless tests: a 90-second play-through, plus the shop, equipping and a boss fight |
+| `scripts/autoload/` | `Balance` (reads balance.json), `Sketchbook` (Ink, upgrades), `GameState` (Line, shavings, HP, weapons), `SaveGame` |
+| `tests/` | Headless tests: a play-through, the shop and a boss fight, and Ink, New Page and saving |
 
 ## Testing
 
 ```bash
 godot --headless --fixed-fps 60 -s res://tests/smoke_test.gd
 godot --headless --fixed-fps 60 -s res://tests/economy_test.gd
+godot --headless --fixed-fps 60 -s res://tests/progression_test.gd
 ```
+
+Headless runs never read or write your save file.
 
 ## Status
 
@@ -42,4 +45,17 @@ loop with shavings, and erase-and-redraw on death (back 5 Lines).
 - **The Margin:** see your ring and spare weapons; tap a weapon, then a slot, to equip or swap. "Equip best" fills the ring automatically.
 - **The Pencil Case:** buy weapon packs (Doodle, Fancy, Masterpiece), upgrade a weapon's rarity, and reroll boss loot before keeping it.
 
-**Next, Phase 3:** Ink, New Page (prestige) and the Sketchbook, ranged Scribbles, and saving progress.
+**Phase 3 (prestige and polish):**
+- **Ink:** Eraser Spawn drop Ink, more at each 10-Line milestone. Deeper bosses also have more HP and roll rarer loot.
+- **The Sketchbook:** 19 permanent upgrades in five groups (Combat, Survival, Economy, Luck, Meta), including a 7th ring slot. Tuning is in `balance.json` under `sketchbook`.
+- **New Page:** flip back to Line 1 with a page-turn animation; Ink and upgrades carry over.
+- **Blotters:** blue ranged Scribbles from Line 8 that keep their distance and throw ink blots.
+- **Saving:** progress saves to the device every 15 seconds, on each Line, and when the app is paused or closed. Time away pays out shavings (up to 8 hours).
+- The ring now starts with two common weapons, as in the design doc.
+
+## Ideas for later
+
+- More weapon types and special stats per rarity
+- Sound effects and music
+- A tutorial for the first page
+- Balance pass with real play sessions

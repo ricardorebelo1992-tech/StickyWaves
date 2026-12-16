@@ -105,7 +105,7 @@ The threat behind it all is **The Eraser**. Bosses come from it, and the deeper 
 | Basic | Standard HP, standard speed, walks toward player |
 | Tanky | High HP, slow speed |
 | Fast | Low HP, high speed |
-| Ranged | Attacks from a distance, keeps range from player |
+| Ranged ("Blotter") | Attacks from a distance, keeps range from player, throws ink blots |
 
 ### Bosses
 

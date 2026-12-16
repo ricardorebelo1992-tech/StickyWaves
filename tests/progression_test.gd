@@ -1,0 +1,112 @@
+extends SceneTree
+## Headless test for Phase 3: Ink, Sketchbook upgrades, New Page, saving and
+## loading, boss scaling, and ranged Scribbles throwing ink.
+## Run: godot --headless --fixed-fps 60 -s res://tests/progression_test.gd
+
+var _failures := 0
+var _frame := 0
+var _gs: Node
+var _sb: Node
+var _hp_before := 0.0
+var _saw_shot := false
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("  ok    " if ok else "  FAIL  ") + what)
+	if not ok:
+		_failures += 1
+
+
+func _process(_delta: float) -> bool:
+	_frame += 1
+	if _frame == 1:
+		_unit_tests()
+		return false
+	if _frame == 3:
+		# A blot thrown before any Scribbles arrive: only it can hurt the Doodle.
+		var bf := root.get_node("Main/Battlefield")
+		var shot: Node2D = load("res://scripts/combat/enemy_shot.gd").new()
+		shot.battlefield = bf
+		shot.position = bf.ring.position + Vector2(150, 0)
+		shot.velocity = Vector2(-300, 0)
+		shot.damage = 10.0
+		bf.get_node("Projectiles").add_child(shot)
+	if _frame == 60:
+		_check(is_equal_approx(_gs.hp, _hp_before - 10.0 * (1.0 - _gs.armor)), "an ink blot that reaches the Doodle hurts it")
+	if _frame < 60 * 30:
+		var bf := root.get_node("Main/Battlefield")
+		for n in bf.get_node("Projectiles").get_children():
+			if n.get_script().resource_path.ends_with("enemy_shot.gd"):
+				_saw_shot = true
+		return false
+	_check(_saw_shot, "ranged Scribbles throw ink blots on Line 8+")
+	print("TESTS ", "PASSED" if _failures == 0 else "FAILED (%d)" % _failures)
+	quit(0 if _failures == 0 else 1)
+	return true
+
+
+func _unit_tests() -> void:
+	seed(3)
+	_gs = root.get_node("GameState")
+	_sb = root.get_node("Sketchbook")
+	_check(not root.get_node("SaveGame").enabled, "saving is off in headless runs")
+
+	print("Ink and the Sketchbook:")
+	_check(_sb.boss_ink(10) == 3 and _sb.boss_ink(20) > _sb.boss_ink(10), "boss Ink grows with each milestone")
+	_check(not _sb.buy("damage"), "can't buy without Ink")
+	_sb.add_ink(100)
+	_check(_sb.buy("damage") and _sb.ink == 98 and _sb.cost("damage") == 3, "Sharper Lines costs 2, then 3")
+	_check(is_equal_approx(_gs.damage_mult, 1.1), "damage bonus applies right away")
+	_sb.buy("max_hp")
+	_check(is_equal_approx(_gs.max_hp, 120.0), "Thicker Ink raises max HP to 120")
+	_sb.buy("seventh_slot")
+	_check(_gs.equipped.size() == 7 and _sb.cost("seventh_slot") == -1, "Seventh Slot adds a ring slot once")
+	_sb.buy("armor")
+	var hp: float = _gs.hp
+	_gs.damage_player(100.0)
+	_check(is_equal_approx(_gs.hp, hp - 96.0), "Laminated cuts damage by 4%")
+
+	print("New Page:")
+	_sb.buy("start_shavings")
+	_sb.buy("start_weapon")
+	_gs.line = 23
+	_gs.add_shavings(999)
+	var pages: int = _sb.pages
+	var ink: int = _sb.ink
+	_gs.new_page()
+	_check(_gs.line == 1 and _sb.pages == pages + 1, "back to Line 1 on the next page")
+	_check(_gs.shavings == 50, "Pencil Sharpener starts the page with 50 shavings")
+	_check(_gs.weapons.size() == 3, "starting weapons plus the head-start weapon")
+	_check(_sb.ink == ink and _sb.rank("damage") == 1 and _gs.equipped.size() == 7, "Ink and upgrades survive")
+
+	print("Saving:")
+	_gs.add_boss_loot(2, [0, 30, 40, 24, 6])
+	_gs.line = 14
+	var page_data: Dictionary = JSON.parse_string(JSON.stringify(_gs.to_dict()))
+	var sketch_data: Dictionary = JSON.parse_string(JSON.stringify(_sb.to_dict()))
+	var equipped_ids: Array = _gs.equipped.map(func(w): return -1 if w.is_empty() else w["id"])
+	_gs.new_page()
+	_sb.from_dict(sketch_data)
+	_gs.from_dict(page_data)
+	_check(_gs.line == 14 and _gs.pending_loot.size() == 2, "Line and boss loot come back")
+	_check(_gs.equipped.map(func(w): return -1 if w.is_empty() else w["id"]) == equipped_ids, "the same weapons are in the same slots")
+	_check(typeof(_gs.weapons[0]["id"]) == TYPE_INT, "weapon ids are ints again after JSON")
+	_check(_sb.rank("damage") == 1 and _sb.pages == pages + 1, "Sketchbook comes back")
+
+	print("Bosses:")
+	# Loaded by path: class names aren't available yet when a -s script compiles.
+	var enemy_script := load("res://scripts/figures/enemy.gd")
+	var e10: Node2D = enemy_script.new()
+	e10.setup("eraser", 10)
+	var e30: Node2D = enemy_script.new()
+	e30.setup("eraser", 30)
+	var growth := pow(1.12, 20)
+	_check(e30.max_hp > e10.max_hp * growth * 1.4, "Eraser Spawn on Line 30 has the milestone HP bonus")
+	e10.free()
+	e30.free()
+
+	print("Ranged Scribbles (simulated Line 8):")
+	_gs.new_page()
+	_gs.line = 8
+	_hp_before = _gs.hp
+	root.add_child(load("res://scenes/main.tscn").instantiate())
