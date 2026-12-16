@@ -3,13 +3,13 @@ extends Node
 ## Respects the Music and Sound effects switches in Settings.
 
 const SFX := ["sword", "bow", "staff", "blast", "hit", "splat", "hurt", "blot", "line_clear", "boss",
-	"boss_beaten", "erase", "pen", "page", "buy", "upgrade", "loot", "tap", "block", "windup", "bowdraw"]
+	"boss_beaten", "erase", "pen", "page", "buy", "upgrade", "loot", "tap", "block", "windup", "bowdraw", "new_page", "discover"]
 ## Per-sound volume (dB) and the shortest gap between two plays, so a crowd of
 ## hits doesn't stack into noise.
 const MIX := {
 	"hit": [-9.0, 0.06], "splat": [-6.0, 0.05], "sword": [-6.0, 0.05], "bow": [-7.0, 0.05],
 	"staff": [-6.0, 0.08], "blast": [-5.0, 0.08], "hurt": [-6.0, 0.15], "blot": [-9.0, 0.1],
-	"block": [-7.0, 0.06], "windup": [-6.0, 0.2], "bowdraw": [-8.0, 0.2],
+	"block": [-7.0, 0.06], "windup": [-6.0, 0.2], "bowdraw": [-8.0, 0.2], "new_page": [-5.0, 1.0], "discover": [-6.0, 0.5],
 }
 const MUSIC_DB := -6.0
 const POOL_SIZE := 16

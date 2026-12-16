@@ -347,6 +347,7 @@ func _place_enemy(e: Enemy, type_id: String, pos: Vector2) -> void:
 		GameState.announce("ERASER SPAWN!")
 		shake(12.0)
 	elif first_time and type_id != "basic":
+		Audio.play("discover")
 		GameState.announce("New Scribble: %s! (see the Field Guide)" % String(Balance.enemy(type_id).get("name", type_id)))
 
 

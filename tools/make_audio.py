@@ -175,6 +175,25 @@ def make_sfx():
         out[s:s + len(p)] += p
     sfx("boss_beaten", out, 0.65)
 
+    # New Page: a rising, hopeful pluck arpeggio over a soft paper swoosh.
+    out = np.zeros(int(2.0 * SR))
+    for k, f in enumerate([261.63, 329.63, 392.0, 523.25, 659.25, 783.99]):
+        p = pluck(f, 1.1, 0.55, 0.9975) * (0.8 + 0.05 * k)
+        s = int(k * 0.11 * SR)
+        out[s:s + len(p)] += p
+    sw = highpass(lowpass(noise(0.6), 3000), 400) * env(int(0.6 * SR), 0.25, 0.35, 2.0) * 0.35
+    out[:len(sw)] += sw
+    sfx("new_page", out, 0.6)
+
+    # Field Guide entry: a short two-note "ding-ding" chime.
+    out = np.zeros(int(0.9 * SR))
+    for k, f in enumerate([1046.5, 1568.0]):
+        d = 0.75
+        c = (tone(f, d) + tone(f * 2.76, d) * 0.25) * env(int(d * SR), 0.003, d, 4.5)
+        s = int(k * 0.12 * SR)
+        out[s:s + len(c)] += c
+    sfx("discover", out, 0.45)
+
     # Eraser rubbing: rubbery squeaks back and forth (loops while rubbing).
     d = 1.6
     t = t_of(d)

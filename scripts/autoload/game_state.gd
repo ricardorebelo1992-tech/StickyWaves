@@ -80,6 +80,7 @@ func new_page() -> void:
 	if ink > 0:
 		Sketchbook.add_ink(ink)
 	Sketchbook.pages += 1
+	Audio.play("new_page")
 	start_page()
 
 
