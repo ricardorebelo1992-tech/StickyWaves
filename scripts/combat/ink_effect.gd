@@ -54,7 +54,7 @@ func _draw() -> void:
 				arc.append(Vector2.from_angle(a) * size)
 			if sweep > 0.05:
 				draw_colored_polygon(wedge, Color(color, 0.22 * fade))
-				draw_polyline(arc, Color(color, 0.5 * fade), 10.0, true)
+				Ink.glow(self, arc, color, 4.0, 1.4 * fade)
 				Ink.stroke(self, arc, Color(Ink.PLAYER, 0.9 * fade), 2.4, _seed, 1.5)
 				var inner := PackedVector2Array()
 				for p in arc:
@@ -62,7 +62,8 @@ func _draw() -> void:
 				Ink.stroke(self, inner, Color(Ink.PLAYER, 0.5 * fade), 1.6, _seed + 9, 1.5)
 		Kind.BLAST:
 			var r := size * (1.0 - pow(1.0 - t, 3.0))
-			draw_circle(Vector2.ZERO, r, Color(color, 0.25 * (1.0 - t)))
+			var halo := r * 1.2 # A soft burst of the rarity color instead of a flat disc.
+			draw_texture_rect(Ink.soft_brush(), Rect2(-Vector2(halo, halo), Vector2(halo, halo) * 2.0), false, Color(color, 0.5 * (1.0 - t)))
 			Ink.circle(self, Vector2.ZERO, r, Color(Ink.PLAYER, 1.0 - t), 2.5, Ink.boil_seed(_seed), 3.0)
 			Ink.circle(self, Vector2.ZERO, r * 0.7, Color(color, 1.0 - t), 2.0, Ink.boil_seed(_seed + 1), 4.0)
 		Kind.TEXT:

@@ -47,8 +47,10 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 				PackedVector2Array([Vector2(14, -3), Vector2(22, 0), Vector2(14, 3), Vector2(14, -3)]),
 			]
 			widths = [2.4, 2.0, 2.0, 2.2]
-	for pts in shapes:
-		Ink.glow(ci, pts, glow_color, 3.0, strength)
+	# Only the main stroke (blade, bow arc, shaft) glows: glowing every little part made the
+	# halo pile up where strokes cross, e.g. bright at the sword's hilt and dim on the blade.
+	if not shapes.is_empty():
+		Ink.glow(ci, shapes[0], glow_color, 6.0, strength * 1.25)
 	if type_id == "quill":
 		# Barbs on the feather, and an ink bead swelling on the nib as it charges.
 		for k in 4:

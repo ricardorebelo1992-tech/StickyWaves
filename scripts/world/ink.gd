@@ -140,19 +140,55 @@ static func scribble_fill(ci: CanvasItem, center: Vector2, radius: float, color:
 
 ## Highlighter-style glow: wide translucent strokes behind a shape.
 static func glow(ci: CanvasItem, points: PackedVector2Array, color: Color, width: float, strength: float) -> void:
+	# A highlighter-style halo: a soft round brush dabbed along the stroke at even steps,
+	# so it has no corners or spikes, and bends smoothly with the line.
 	if points.size() < 2 or strength <= 0.0:
 		return
-	for i in 3:
-		var c := color
-		c.a = 0.28 * strength / (i + 1)
-		ci.draw_polyline(points, c, width + (i + 1) * 6.0 * strength + 2.0, true)
+	var r := width * 0.5 + 4.0 + 9.0 * strength
+	var spacing := r * 0.55
+	var c := color
+	c.a = clampf(0.2 * strength, 0.0, 0.55)
+	var tex := soft_brush()
+	var carry := 0.0
+	for i in points.size() - 1:
+		var a := points[i]
+		var seg := points[i + 1] - a
+		var length := seg.length()
+		var t := carry
+		while t <= length:
+			var p := a + seg * (t / maxf(length, 0.001))
+			ci.draw_texture_rect(tex, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), false, c)
+			t += spacing
+		carry = t - length
+	ci.draw_texture_rect(tex, Rect2(points[points.size() - 1] - Vector2(r, r), Vector2(r, r) * 2.0), false, c)
 
 
 static func glow_dot(ci: CanvasItem, center: Vector2, radius: float, color: Color, strength: float) -> void:
-	for i in 3:
-		var c := color
-		c.a = 0.25 * strength / (i + 1)
-		ci.draw_circle(center, radius + (i + 1) * 5.0 * strength, c)
+	if strength <= 0.0:
+		return
+	var r := radius + 12.0 * strength + 3.0
+	var c := color
+	c.a = clampf(0.65 * strength, 0.0, 0.9)
+	ci.draw_texture_rect(soft_brush(), Rect2(center - Vector2(r, r), Vector2(r, r) * 2.0), false, c)
+
+
+static var _brush: Texture2D
+
+## A white dot fading smoothly to clear at its edge (shared by every glow).
+static func soft_brush() -> Texture2D:
+	if _brush == null:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.35, 0.7, 1.0])
+		g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.7), Color(1, 1, 1, 0.22), Color(1, 1, 1, 0)])
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		t.width = 64
+		t.height = 64
+		_brush = t
+	return _brush
 
 
 ## Draws text centered on `pos` in the handwriting font.

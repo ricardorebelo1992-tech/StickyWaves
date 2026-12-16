@@ -49,6 +49,12 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   Unmet ones show a grey silhouette and "???". Meeting a new type announces it and puts a "!"
   badge on the tab. Names, descriptions and tips live in `balance.json` (`name`, `desc`, `tip`,
   `guide_order`). Tabs shrank to 132 px so all five fit across the screen.
+- **Glow fix (session 3, Ricardo: "the glows are fucked"):** glows were thick see-through
+  polylines, so bent shapes (Quill feather, bow arc) grew miter spikes and crossing strokes
+  stacked into hard patches. Now `Ink.glow` dabs a soft round brush (`Ink.soft_brush()`, a radial
+  gradient texture) along the stroke, and `glow_dot` is one soft dab. Weapons glow only on their
+  main stroke (blade, arc, shaft), so the sword glows along the blade, not at the hilt. The
+  slash arc and staff blast use the same brush.
 - **Doodle Friends, first slice (session 3):** companions that follow the Doodle and help.
   One comes along at a time; pick it in the Margin's new "Doodle Friend" section (tap again to go
   alone) and level it up with Ink (levels 1–5, +30% strength each, costs 3/6/12/24 Ink).
