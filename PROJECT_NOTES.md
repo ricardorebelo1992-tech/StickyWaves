@@ -172,6 +172,14 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   Scribbles spawn at least 260 px away from it, and melee Scribbles it walks onto step back out
   to the ring's edge. Not yet tuned for balance (walking away from crowds makes it easier); the
   sim bot doesn't move.
+- **Notebook worlds, first slice:** the paper changes every 10 Lines (data: `balance.json → worlds`).
+  Lines 1–10 lined notebook, 11–20 graph paper, 21–30 a napkin (embossed diamonds, a coffee ring),
+  31+ a yellow sticky-note pad. `Paper.set_style()` draws each one; `main.gd` watches
+  `line_changed` and, on moving forward into a new world mid-fight, plays the page turn and
+  announces "A new page: …". Going back (an erasure or New Page) just swaps the paper. Each world
+  has a one-time story sticky note (`GameState.show_note_once`, remembered in `hints_seen`).
+  Not done yet: world-specific Scribbles and bosses, a world for night mode (night keeps the dark
+  paper and only changes the pattern), and the ending.
 - **Tests:** `tests/smoke_test.gd`, `tests/economy_test.gd`, `tests/progression_test.gd`, all headless.
 
 ## Early-game balance (first pass done)
@@ -228,7 +236,7 @@ For the Google Play Store (not set up yet):
 Chosen together at the start of session 2. These are the big pillars beyond the core idle loop;
 design them in `The_Last_Doodle_GDD.md` before building.
 
-- **Notebook worlds + story:** each world is a kind of paper with its own Scribble families and
+- **Notebook worlds + story** (first slice done: paper styles and story notes): each world is a kind of paper with its own Scribble families and
   boss: school notebook (now), math notebook (graph paper, number Scribbles), art sketchbook
   (paint blobs), napkin, chalkboard. Beating a world's last boss opens the next notebook. Story:
   a kid is cleaning out their notebook and the Doodle is the last one left; told through short

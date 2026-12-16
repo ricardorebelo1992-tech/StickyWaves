@@ -19,6 +19,8 @@ func _ready() -> void:
 	layer.add_child(ui)
 	battlefield.enemies_left_changed.connect(ui.hud.set_enemies_left)
 	battlefield.page_turn_needed.connect(func() -> void: ui.turn_page(battlefield.clear_stains))
+	GameState.line_changed.connect(_on_line_changed)
+	_on_line_changed.call_deferred(GameState.line)
 	# The animated launch card sits above everything and fades out on its own.
 	var top := CanvasLayer.new()
 	top.layer = 10
@@ -37,3 +39,25 @@ func _layout() -> void:
 	battlefield.base_position = center
 	battlefield.position = center
 	battlefield.play_rect = Rect2(Vector2(0, top) - center, Vector2(view.x, bottom - top))
+
+
+var _world := -1
+
+## Moving into a new notebook world turns the page to its paper and tells its story once.
+func _on_line_changed(at_line: int) -> void:
+	var idx := GameState.world_index(at_line)
+	if idx == _world:
+		return
+	var forward := _world >= 0 and idx > _world
+	_world = idx
+	var w := GameState.world(at_line)
+	if w.is_empty():
+		return
+	if forward and battlefield.combat_active():
+		ui.turn_page(func() -> void:
+			paper.set_style(String(w["paper"]))
+			battlefield.clear_stains())
+		GameState.announce("A new page: %s" % w["name"])
+	else:
+		paper.set_style(String(w["paper"]))
+	GameState.show_note_once("story_" + String(w["id"]), String(w["story"]))

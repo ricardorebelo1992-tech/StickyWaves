@@ -421,10 +421,31 @@ func new_page_ink() -> int:
 
 ## Shows a tutorial hint the first time it applies.
 func request_hint(id: String) -> void:
-	if id in Sketchbook.hints_seen or not HINTS.has(id):
+	if HINTS.has(id):
+		show_note_once(id, HINTS[id])
+
+
+## Shows a sticky note (tip or story) once ever, remembered by `id`.
+func show_note_once(id: String, text: String) -> void:
+	if id in Sketchbook.hints_seen:
 		return
 	Sketchbook.hints_seen.append(id)
-	hint_requested.emit(id, HINTS[id])
+	hint_requested.emit(id, text)
+
+
+## The notebook world a Line belongs to: lined paper, then graph paper, a napkin, sticky notes.
+func world_index(at_line: int) -> int:
+	var worlds: Array = Balance.data.get("worlds", [])
+	var idx := 0
+	for i in worlds.size():
+		if at_line >= int(worlds[i]["from_line"]):
+			idx = i
+	return idx
+
+
+func world(at_line := -1) -> Dictionary:
+	var worlds: Array = Balance.data.get("worlds", [])
+	return {} if worlds.is_empty() else worlds[world_index(line if at_line < 0 else at_line)]
 
 
 func to_dict() -> Dictionary:

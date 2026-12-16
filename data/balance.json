@@ -760,5 +760,35 @@
       12,
       24
     ]
-  }
+  },
+  "worlds": [
+    {
+      "id": "notebook",
+      "name": "The Notebook",
+      "from_line": 1,
+      "paper": "lined",
+      "story": "Someone left the notebook open, and the Scribbles got loose. Every other doodle has been rubbed out. You're the last one left: the Last Doodle."
+    },
+    {
+      "id": "graph",
+      "name": "Graph Paper",
+      "from_line": 11,
+      "paper": "graph",
+      "story": "Line 11: the page turns to graph paper. The Scribbles here march in straight lines... mostly."
+    },
+    {
+      "id": "napkin",
+      "name": "The Napkin",
+      "from_line": 21,
+      "paper": "napkin",
+      "story": "Line 21: a coffee-stained napkin. Someone was doodling at lunch, and the Scribbles followed you here."
+    },
+    {
+      "id": "sticky",
+      "name": "Sticky Notes",
+      "from_line": 31,
+      "paper": "sticky",
+      "story": "Line 31: a pad of sticky notes. Everything is a little yellow and a little sticky. The Scribbles don't seem to mind."
+    }
+  ]
 }
