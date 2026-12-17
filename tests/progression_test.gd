@@ -418,6 +418,54 @@ func _world_tests() -> void:
 	_gs.equipped.clear()
 	_gs.equipped.append_array(keep_eq)
 	bf.ring._rebuild()
+	# Launchers: missiles chase and blow up, cannonballs roll through, fireworks throw sparks.
+	var step_shots := func(frames: int) -> void:
+		for k in frames:
+			for n in bf.get_node("Projectiles").get_children():
+				if is_instance_valid(n) and not n.is_queued_for_deletion() and n.has_method("_burst"):
+					n._process(1.0 / 60.0)
+	var rk_t: Node2D = try_weapon.call("bottle_rocket", Vector2(250, 60))
+	step_shots.call(90)
+	_check(rk_t.hp < 1000.0, "a Bottle Rocket chases a Scribble down and blows up")
+	rk_t.die(false)
+	var cb: Array = []
+	for k in 3:
+		cb.append(mk.call("tanky", Vector2(150 + k * 60, 0)))
+	var cb_x: float = cb[2].position.x
+	try_weapon.call("pirate_cannon", Vector2(500, 0)).die(false)
+	step_shots.call(60)
+	_check(cb[0].hp < 1000.0 and cb[1].hp < 1000.0 and cb[2].hp < 1000.0, "a cannonball rolls through a line of Scribbles")
+	for x in cb:
+		x.die(false)
+	var fw_t: Node2D = try_weapon.call("firework_launcher", Vector2(0, -250))
+	var sparks := [0]
+	var count_spark := func(n: Node) -> void:
+		if n.get("kind") == "quill":
+			sparks[0] += 1
+	bf.get_node("Projectiles").child_entered_tree.connect(count_spark)
+	step_shots.call(90)
+	bf.get_node("Projectiles").child_entered_tree.disconnect(count_spark)
+	_check(sparks[0] == 6, "a Firework bursts into 6 sparks")
+	fw_t.die(false)
+	for n in bf.get_node("Projectiles").get_children():
+		n.free()
+	var bar_ts: Array = []
+	for k in 5:
+		bar_ts.append(mk.call("tanky", Vector2.from_angle(TAU * k / 5.0) * 220.0))
+	var bar_sl = ring_script.Slot.new()
+	bar_sl.weapon = _gs.make_weapon("bottle_rocket", "rare")
+	_check(bf.ring.fire_skill(bar_sl, bf.ring.position, Vector2.RIGHT), "Barrage fires")
+	var locks := {}
+	var missiles := 0
+	for n in bf.get_node("Projectiles").get_children():
+		if n.get("kind") == "missile":
+			missiles += 1
+			locks[n.lock] = true
+	_check(missiles == 8 and locks.size() == 5, "Barrage: 8 missiles spread over every Scribble near")
+	for x in bar_ts:
+		x.die(false)
+	for n in bf.get_node("Projectiles").get_children():
+		n.free()
 	var keep_best: int = root.get_node("Sketchbook").best_line_ever
 	var keep_l: int = _gs.line
 	root.get_node("Sketchbook").best_line_ever = 5

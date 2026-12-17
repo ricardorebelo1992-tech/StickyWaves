@@ -1274,6 +1274,80 @@
         "perk": "Huge magazine: +4 shots",
         "magazine_bonus": 4
       }
+    },
+    "bottle_rocket": {
+      "name": "Bottle Rocket",
+      "family": "launcher",
+      "art": "rocket",
+      "element": "fire",
+      "ink": "#c0392b",
+      "first_line": 41,
+      "damage": 12,
+      "cooldown": 1.8,
+      "range": 480,
+      "projectile_speed": 380,
+      "homing": 2.5,
+      "wobble": 3.0,
+      "aoe_radius": 55,
+      "fire_degrees": 120,
+      "desc": "A wobbly rocket that chases Scribbles and bursts into flames.",
+      "epic": {
+        "perk": "Bigger boom: +25% blast",
+        "aoe_mult": 1.25
+      },
+      "legendary": {
+        "perk": "Huge boom: +50% blast",
+        "aoe_mult": 1.5
+      }
+    },
+    "pirate_cannon": {
+      "name": "Pirate Cannon",
+      "family": "launcher",
+      "art": "cannon",
+      "shot": "cannonball",
+      "first_line": 41,
+      "damage": 20,
+      "cooldown": 2.2,
+      "range": 460,
+      "projectile_speed": 520,
+      "pierce": 4,
+      "knock": 380,
+      "fire_degrees": 70,
+      "desc": "A cannonball rolls through 4 Scribbles and knocks them flying.",
+      "epic": {
+        "perk": "Heavier ball: through 2 more",
+        "pierce": 2
+      },
+      "legendary": {
+        "perk": "Huge ball: through 4 more",
+        "pierce": 4
+      }
+    },
+    "firework_launcher": {
+      "name": "Firework Launcher",
+      "family": "launcher",
+      "art": "firework",
+      "element": "glitter",
+      "ink": "#9b4fb0",
+      "first_line": 41,
+      "damage": 9,
+      "cooldown": 2.0,
+      "range": 500,
+      "projectile_speed": 420,
+      "homing": 2.0,
+      "aoe_radius": 45,
+      "sparkles": 6,
+      "sparkle_damage": 0.4,
+      "fire_degrees": 120,
+      "desc": "Its blast bursts into 6 glittery sparks that crit often.",
+      "epic": {
+        "perk": "Bigger boom: +25% blast",
+        "aoe_mult": 1.25
+      },
+      "legendary": {
+        "perk": "Huge boom: +50% blast",
+        "aoe_mult": 1.5
+      }
     }
   },
   "rarities": [
@@ -1399,7 +1473,7 @@
       "eraser_shield",
       "stapler_turret",
       "mouse_trap",
-      "glue_puddle", "chalk_bomb", "water_balloon", "ink_grenade", "staple_gun", "squirt_pen", "nail_gun", "rivet_rifle"
+      "glue_puddle", "chalk_bomb", "water_balloon", "ink_grenade", "staple_gun", "squirt_pen", "nail_gun", "rivet_rifle", "bottle_rocket", "pirate_cannon", "firework_launcher"
     ]
   },
   "offline": {
@@ -2277,6 +2351,13 @@
       "duration": 1.2,
       "interval": 0.04,
       "damage_mult": 0.7
+    },
+    "launcher": {
+      "name": "Barrage",
+      "desc": "8 small missiles, each chasing a different Scribble",
+      "hits": 6,
+      "missiles": 8,
+      "damage_mult": 0.8
     }
   },
   "stickers": {

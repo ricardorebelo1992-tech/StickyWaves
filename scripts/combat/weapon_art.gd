@@ -166,6 +166,30 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 				PackedVector2Array([Vector2(4, -3), Vector2(10, 0), Vector2(4, 3), Vector2(4, -3)]),
 			]
 			widths = [2.2, 2.0, 1.4]
+		"rocket":
+			# A bottle rocket: a little rocket on a long stick.
+			shapes = [
+				PackedVector2Array([Vector2(2, -5), Vector2(16, -5), Vector2(22, 0), Vector2(16, 5), Vector2(2, 5), Vector2(2, -5)]),
+				PackedVector2Array([Vector2(2, 0), Vector2(-20, 0)]),
+				PackedVector2Array([Vector2(4, -5), Vector2(0, -9)]),
+			]
+			widths = [2.2, 1.8, 1.6]
+		"cannon":
+			# A pirate cannon: a fat barrel on a round wheel.
+			shapes = [
+				PackedVector2Array([Vector2(-12, -7), Vector2(16, -5), Vector2(16, 5), Vector2(-12, 7), Vector2(-12, -7)]),
+				Ink.circle_points(Vector2(-4, 8), 6.0, 4, 0.5, 10),
+				PackedVector2Array([Vector2(16, -7), Vector2(16, 7)]),
+			]
+			widths = [2.6, 2.0, 3.0]
+		"firework":
+			# A firework tube with a star on top.
+			shapes = [
+				PackedVector2Array([Vector2(-14, -6), Vector2(10, -6), Vector2(10, 6), Vector2(-14, 6), Vector2(-14, -6)]),
+				PackedVector2Array([Vector2(10, 0), Vector2(16, -5), Vector2(14, 1), Vector2(20, 2), Vector2(14, 4), Vector2(15, 9)]),
+				PackedVector2Array([Vector2(-6, -6), Vector2(-6, 6)]),
+			]
+			widths = [2.2, 1.6, 1.4]
 		"staplegun":
 			# A staple gun: a long top, a grip underneath and a staple at the nose.
 			shapes = [
@@ -278,6 +302,12 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 			Ink.fill(ci, PackedVector2Array([Vector2(4, -3), Vector2(10, 0), Vector2(4, 3)]), Color("f5d142"))
 		"glue":
 			Ink.fill(ci, PackedVector2Array([Vector2(-14, -7), Vector2(6, -7), Vector2(10, -3), Vector2(10, 3), Vector2(6, 7), Vector2(-14, 7)]), Color("f8f8f0", 0.9))
+		"rocket":
+			Ink.fill(ci, PackedVector2Array([Vector2(2, -5), Vector2(16, -5), Vector2(22, 0), Vector2(16, 5), Vector2(2, 5)]), Color("e05a4f", 0.8))
+		"cannon":
+			Ink.fill(ci, PackedVector2Array([Vector2(-12, -7), Vector2(16, -5), Vector2(16, 5), Vector2(-12, 7)]), Color(ink, 0.6))
+		"firework":
+			Ink.fill(ci, PackedVector2Array([Vector2(-14, -6), Vector2(10, -6), Vector2(10, 6), Vector2(-14, 6)]), Color("c45ec9", 0.6))
 		"staplegun":
 			Ink.fill(ci, PackedVector2Array([Vector2(-14, -6), Vector2(16, -6), Vector2(16, 1), Vector2(-14, 1)]), Color("e05a4f", 0.75))
 		"squirt":

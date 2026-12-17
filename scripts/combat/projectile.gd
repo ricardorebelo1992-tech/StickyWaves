@@ -17,6 +17,11 @@ var homing := 0.0 ## Radians per second it turns toward the nearest Scribble (Pa
 var returns := false ## Boomerang: flies out to its range, then back to the Doodle.
 var bounces := 0 ## Jumps to another Scribble after a hit, this many times.
 var stun := 0.0 ## Seconds a hit Scribble is stopped for.
+var knock := 90.0 ## How hard a hit pushes the Scribble back (the Pirate Cannon: a lot).
+var lock: Enemy = null ## Missiles: the Scribble it chases (Barrage gives each its own).
+var wobble := 0.0 ## Bottle Rocket: how much it swerves about in flight.
+var sparkles := 0 ## Firework: little sparks its blast throws out.
+var sparkle_damage := 0.0
 var _returning := false
 var _spin := 0.0
 var pierce := 1 ## How many Scribbles an arrow passes through (a Legendary bow: 3).
@@ -31,8 +36,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_spin += delta * 14.0
+	if wobble > 0.0:
+		velocity = velocity.rotated(sin(_spin * 0.9 + _seed) * wobble * delta)
 	if homing > 0.0 and not _returning:
-		var near := _nearest_unhit(position, 320.0)
+		var near := lock if is_instance_valid(lock) and lock.is_targetable() else _nearest_unhit(position, 320.0)
 		if near != null:
 			var want := (near.body_center() - position).angle()
 			velocity = velocity.rotated(clampf(angle_difference(velocity.angle(), want), -homing * delta, homing * delta))
@@ -46,7 +53,7 @@ func _process(delta: float) -> void:
 	position += step
 	_travelled += step.length()
 	var hit: Enemy = null
-	var radius := 10.0 if kind == "staff" else 6.0
+	var radius := 10.0 if kind == "staff" or kind == "cannonball" else 6.0
 	for e in battlefield.enemies:
 		if not _hit.has(e) and e.is_targetable() and e.touches(position, radius):
 			hit = e
@@ -62,8 +69,9 @@ func _process(delta: float) -> void:
 			return
 		if aoe_radius > 0.0:
 			battlefield.blast(position, aoe_radius, damage, glow_color, null, element, bonus)
+			_burst()
 		else:
-			hit.take_hit(damage, velocity, 90.0, element, bonus)
+			hit.take_hit(damage, velocity, knock, element, bonus)
 			if stun > 0.0 and not hit.dying:
 				hit.stuck = maxf(hit.stuck, stun)
 			battlefield.spawn_splat(hit.body_center(), hit.ink_color, 7.0)
@@ -89,9 +97,19 @@ func _process(delta: float) -> void:
 	elif _travelled >= max_range and not returns:
 		if aoe_radius > 0.0:
 			battlefield.blast(position, aoe_radius, damage, glow_color, null, element, bonus)
+			_burst()
 		queue_free()
 		return
 	queue_redraw()
+
+
+## A Firework's blast throws little glittery sparks out all round.
+func _burst() -> void:
+	for k in sparkles:
+		var spark := battlefield.spawn_projectile("quill", position, Vector2.from_angle(TAU * k / sparkles + randf() * 0.4) * 420.0,
+			damage * sparkle_damage, 150.0, 0.0, glow_color, glow_strength)
+		spark.element = "glitter"
+		spark.bonus = bonus
 
 
 func _nearest_unhit(from: Vector2, within: float) -> Enemy:
@@ -125,6 +143,25 @@ func _draw() -> void:
 		Ink.stroke(self, PackedVector2Array([Vector2(-18, 0), Vector2(-22, -4)]), Ink.PLAYER, 1.6, s + 5, 0.3)
 		Ink.stroke(self, PackedVector2Array([Vector2(-18, 0), Vector2(-22, 4)]), Ink.PLAYER, 1.6, s + 7, 0.3)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	elif kind == "missile":
+		# A little rocket nose first, with a puff of flame behind it.
+		draw_set_transform(Vector2.ZERO, velocity.angle(), Vector2.ONE)
+		var flick := 0.7 + 0.3 * sin(_spin * 3.0)
+		Ink.fill(self, PackedVector2Array([Vector2(-10, -4), Vector2(-10, 4), Vector2(-10 - 12 * flick, 0)]), Color("ffb020", 0.9))
+		Ink.glow_dot(self, Vector2(-12, 0), 6.0, glow_color, glow_strength)
+		Ink.fill(self, PackedVector2Array([Vector2(-10, -4), Vector2(6, -4), Vector2(12, 0), Vector2(6, 4), Vector2(-10, 4)]), Color(Ink.PAPER, 0.95))
+		Ink.line(self, PackedVector2Array([Vector2(-10, -4), Vector2(6, -4), Vector2(12, 0), Vector2(6, 4), Vector2(-10, 4), Vector2(-10, -4)]), Ink.PLAYER, 2.0)
+		Ink.line(self, PackedVector2Array([Vector2(-6, -4), Vector2(-10, -8)]), Ink.PLAYER, 1.6)
+		Ink.line(self, PackedVector2Array([Vector2(-6, 4), Vector2(-10, 8)]), Ink.PLAYER, 1.6)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	elif kind == "cannonball":
+		# A heavy black ball that rolls on through the crowd.
+		var back := -velocity.normalized()
+		for i in 3:
+			Ink.disc(self, back * (10.0 + i * 8.0), 5.0 - i * 1.2, Color(Ink.PENCIL, 0.4 - i * 0.1))
+		Ink.glow_dot(self, Vector2.ZERO, 11.0, glow_color, glow_strength)
+		Ink.disc(self, Vector2.ZERO, 9.0, Color(Ink.PLAYER, 0.9))
+		Ink.disc(self, Vector2(-3, -3), 2.5, Color(1, 1, 1, 0.6))
 	elif kind == "bullet":
 		# A short, fast dash of ink (staples, nails, squirts, rivets) with a glow behind it.
 		var back := -velocity.normalized()

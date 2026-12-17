@@ -495,8 +495,14 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   reload filling. Shots are the new "bullet" projectile kind (a short ink dash). Staple Gun
   (10, pins 0.3 s), Squirt Pen (ink, 12), Nail Gun (pierce 2, 8), Rivet Rifle (18 dmg, 4, long
   range). Perks: +4/+8 magazine (rifle +2/+4). Skill Full Auto (24 hits to charge): 1.2 s spinning
-  spray, a shot every 0.04 s at ×0.7 (`WeaponRing._full_auto`). Next families: launcher, flame,
-  bolt.
+  spray, a shot every 0.04 s at ×0.7 (`WeaponRing._full_auto`).
+- **Launcher family (Dec 17):** drops from Book 5 (line 41). `WeaponRing._launch()` fires a
+  Projectile of kind "missile" (homing onto `lock`, an aoe blast on hit or at max range) or
+  "cannonball" (`"shot": "cannonball"`: no homing, `pierce`, big `knock`). New Projectile fields:
+  knock, lock, wobble, sparkles/sparkle_damage (`_burst()` throws glitter quill drops). Bottle
+  Rocket (fire, wobbly), Pirate Cannon (through 4, knockback 380), Firework Launcher (glitter, 6
+  sparks). Skill Barrage (6 hits): 8 missiles fanned out, each locked onto one of the nearest
+  Scribbles in turn. Next families: flame, bolt.
 - **Smooth scrolling (Dec 16):** every notebook screen scrolls through `SmoothScroll`: the mouse
   wheel glides, a finger flick keeps going and slows to a stop, and the content fades into the
   paper at the top/bottom edges (only where there's more to scroll) instead of being cut off.

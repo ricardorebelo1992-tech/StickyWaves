@@ -132,6 +132,26 @@ func _full_auto(s: Slot, i: int, delta: float) -> void:
 		s.cooldown = GameState.weapon_cooldown(s.weapon)
 
 
+## Fires one launcher shot: a missile (homing, blows up) or a cannonball (rolls on, knocks back).
+func _launch(s: Slot, type_id: String, origin: Vector2, aim: Vector2, dmg: float, reach: float, target: Enemy) -> Projectile:
+	var def := Balance.weapon(type_id)
+	var perk := GameState.perk(s.weapon)
+	var ball := String(def.get("shot", "missile")) == "cannonball"
+	var shot := battlefield.spawn_projectile("cannonball" if ball else "missile", origin, aim * float(def.get("projectile_speed", 400.0)),
+		dmg, reach, float(def.get("aoe_radius", 0.0)) * float(perk.get("aoe_mult", 1.0)),
+		Balance.rarity_color(s.weapon["rarity"]), float(Balance.rarity(s.weapon["rarity"])["glow"]))
+	shot.element = GameState.weapon_element(s.weapon)
+	shot.bonus = GameState.hit_bonus(s.weapon)
+	shot.homing = float(def.get("homing", 0.0))
+	shot.lock = target
+	shot.wobble = float(def.get("wobble", 0.0))
+	shot.pierce = int(def.get("pierce", 1)) + int(perk.get("pierce", 0))
+	shot.knock = float(def.get("knock", 90.0))
+	shot.sparkles = int(def.get("sparkles", 0))
+	shot.sparkle_damage = float(def.get("sparkle_damage", 0.4))
+	return shot
+
+
 func _weapon_damage(w: Dictionary) -> float:
 	return GameState.weapon_damage(w) * GameState.damage_mult
 
@@ -247,6 +267,18 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 			if not any and not (blocks and battlefield.enemy_shots_near(position, r) > 0):
 				return false
 			battlefield.pulse(position, r, dmg, element, bonus, _beam_color(def, color), blocks)
+			return true
+		"launcher":
+			# A missile that chases the nearest Scribble ahead and blows up on it (the Pirate
+			# Cannon fires a ball instead: no chasing, it rolls on through and knocks back hard).
+			var half_fire := deg_to_rad(float(def.get("fire_degrees", 120.0))) * 0.5
+			var target := battlefield.nearest_in_cone(origin, dir, reach, half_fire)
+			if target == null:
+				return false
+			var aim := (target.body_center() - origin).normalized()
+			s.aim_offset = dir.angle_to(aim)
+			_launch(s, type_id, origin, aim, dmg, reach, target)
+			Audio.play("staff")
 			return true
 		"gun":
 			# One quick shot at the nearest Scribble ahead; the magazine is counted by the caller.
@@ -391,6 +423,24 @@ func fire_skill(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 				return false
 			battlefield.pulse(position, r, dmg * float(def["damage_mult"]), element, bonus, _beam_color(wdef, color), bool(wdef.get("blocks_shots", false)))
 			battlefield.shake(4.0)
+		"launcher":
+			# Barrage: a fan of small missiles, each chasing a different Scribble.
+			var near := battlefield.enemies_near(position, reach * 1.3)
+			if near.is_empty():
+				return false
+			near.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.position.distance_squared_to(position) < b.position.distance_squared_to(position))
+			var n := int(def.get("missiles", 8))
+			for k in n:
+				var t: Enemy = near[k % near.size()]
+				var aim := Vector2.from_angle(dir.angle() + (k - (n - 1) * 0.5) * 0.35)
+				var m := _launch(s, type_id, origin, aim, dmg * float(def.get("damage_mult", 0.8)), reach * 1.4, t)
+				if m.kind == "cannonball":
+					m.kind = "missile" # A Pirate Cannon's Barrage is missiles too.
+				m.homing = maxf(m.homing, 4.0)
+				m.aoe_radius = maxf(m.aoe_radius, 40.0)
+				m.pierce = 1
+				m.velocity *= 0.8
+			Audio.play("staff")
 		"gun":
 			if battlefield.enemies_near(position, reach).is_empty():
 				return false
