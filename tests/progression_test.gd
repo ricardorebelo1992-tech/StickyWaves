@@ -243,6 +243,11 @@ func _world_tests() -> void:
 	for x in bf.enemies.duplicate():
 		x.die(false)
 	bf._spawn_queue = keep_queue
+	# A New Edition started while the Doodle is being rubbed out brings it back whole.
+	bf.player.erased = 0.7
+	bf._on_page_started()
+	_check(bf.player.erased == 0.0 and not bf.player.dying, "a New Edition mid-erase redraws the whole Doodle")
+	bf._spawn_queue = keep_queue
 	var cfgw: Dictionary = root.get_node("Balance").section("waves")
 	_check(float(cfgw["count_mult"]) >= 2.0, "Lines bring at least twice as many Scribbles")
 

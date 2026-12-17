@@ -42,4 +42,5 @@ func redraw(speed := 1.1) -> void:
 	dying = false
 	death = 0.0
 	hit_flash = 0.0
+	erased = 0.0 # A New Edition can start halfway through being rubbed out.
 	reveal = 0.0
