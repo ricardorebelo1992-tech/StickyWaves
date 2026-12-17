@@ -92,6 +92,27 @@ func _initialize() -> void:
 		_check(bt.DRAWERS.has(String(th["paper"]["drawer"])), "theme %s has a real paper drawer" % id)
 		for d in th.get("decor", []):
 			_check(decor_src.contains('"%s":' % d), "theme %s decoration %s exists" % [id, d])
+	# Margin Notes: offered on Page 5 and after a boss, once per page per Edition; effects stack.
+	var keep_notes: Array[String] = _gs.notes.duplicate()
+	var keep_upto: int = _gs.notes_upto
+	_gs.notes.clear()
+	_gs.notes_upto = 0
+	_check(_gs.notes_due(5) and _gs.notes_due(11) and not _gs.notes_due(1) and not _gs.notes_due(7), "Margin Notes come on Page 5 and after a boss")
+	var offered: Array[String] = _gs.roll_notes(3)
+	_check(offered.size() == 3 and offered[0] != offered[1] and offered[1] != offered[2] and offered[0] != offered[2], "3 different Margin Notes to pick from")
+	var dmg_before: float = _gs.damage_mult
+	_gs.take_note("sharpened")
+	_check(is_equal_approx(_gs.damage_mult, dmg_before * 1.15), "Sharpened Pencil: +15% damage")
+	var hp_before: float = _gs.max_hp
+	_gs.take_note("glass_pen")
+	_check(_gs.max_hp < hp_before and is_equal_approx(_gs.note_bonus("damage"), 0.5), "Glass Pen trades HP for damage, and notes stack")
+	_gs.offer_notes(15)
+	_check(_gs.notes.size() == 3 and not _gs.notes_due(15) and not _gs.notes_due(5), "headless runs pick a note at once, and a page only offers once")
+	var notes_saved: Dictionary = _gs.to_dict()
+	_check(notes_saved["notes"].size() == 3 and int(notes_saved["notes_upto"]) == 15, "Margin Notes are saved")
+	_gs.notes = keep_notes
+	_gs.notes_upto = keep_upto
+	_gs.recalculate()
 	var shelf_script := load("res://scripts/ui/bookshelf_screen.gd")
 	_check(shelf_script.unlocked(1) and shelf_script.shelf_size() >= 5, "the Bookshelf shows every built Book plus a locked one")
 	var screen = shelf_script.new()
@@ -145,6 +166,8 @@ func _initialize() -> void:
 	_gs.page_best = 30
 
 	print("Merging:")
+	# Only the three below are uncommon spares, so the merge's partners are known.
+	_gs.weapons = _gs.weapons.filter(func(x: Dictionary) -> bool: return x["rarity"] != "uncommon" or _gs.slot_of(x) >= 0)
 	var trio: Array[Dictionary] = []
 	for t in ["staff", "laser_pointer", "mouse_trap"]:
 		var x: Dictionary = _gs.make_weapon(t, "uncommon")

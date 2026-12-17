@@ -1596,6 +1596,116 @@
       24
     ]
   },
+  "margin_notes": {
+    "_doc": "Run perks. Offered on these pages of every Book (5, and 1 = right after a boss), once per page per Edition; pick 1 of 3, kept until the New Edition. Effects: damage, attack_speed, max_hp (fractions), armor (percent points), shavings, ring (px), crit (chance), skill_charge, sticker_drops, friend_speed (fractions), page_heal (fraction of max HP healed after each page). 'needs': 'friend' = only if a Doodle Friend came along.",
+    "offer_pages": [
+      5,
+      1
+    ],
+    "choices": 3,
+    "auto_pick_seconds": 8,
+    "notes": {
+      "sharpened": {
+        "name": "Sharpened Pencil",
+        "desc": "+15% damage",
+        "weight": 10,
+        "effects": {
+          "damage": 0.15
+        }
+      },
+      "quick_hand": {
+        "name": "Quick Hand",
+        "desc": "+12% attack speed",
+        "weight": 10,
+        "effects": {
+          "attack_speed": 0.12
+        }
+      },
+      "thick_lines": {
+        "name": "Thick Lines",
+        "desc": "+25% max HP",
+        "weight": 10,
+        "effects": {
+          "max_hp": 0.25
+        }
+      },
+      "tape_armor": {
+        "name": "Tape Armor",
+        "desc": "+6% armor: every hit hurts a bit less",
+        "weight": 8,
+        "effects": {
+          "armor": 6
+        }
+      },
+      "pocket_money": {
+        "name": "Pocket Money",
+        "desc": "+30% shavings",
+        "weight": 8,
+        "effects": {
+          "shavings": 0.3
+        }
+      },
+      "big_circle": {
+        "name": "Big Circle",
+        "desc": "Your weapon ring gets bigger",
+        "weight": 6,
+        "effects": {
+          "ring": 16
+        }
+      },
+      "lucky_doodle": {
+        "name": "Lucky Doodle",
+        "desc": "+8% crit chance",
+        "weight": 8,
+        "effects": {
+          "crit": 0.08
+        }
+      },
+      "overcharge": {
+        "name": "Overcharge",
+        "desc": "Skills charge 30% faster, but -10% max HP",
+        "weight": 6,
+        "effects": {
+          "skill_charge": 0.3,
+          "max_hp": -0.1
+        }
+      },
+      "sticky_fingers": {
+        "name": "Sticky Fingers",
+        "desc": "Stickers drop twice as often",
+        "weight": 5,
+        "effects": {
+          "sticker_drops": 1.0
+        }
+      },
+      "best_friend": {
+        "name": "Best Friend",
+        "desc": "Your Doodle Friend acts twice as often",
+        "weight": 6,
+        "needs": "friend",
+        "effects": {
+          "friend_speed": 1.0
+        }
+      },
+      "snack_break": {
+        "name": "Snack Break",
+        "desc": "Heal 15% HP after every page",
+        "weight": 7,
+        "effects": {
+          "page_heal": 0.15
+        }
+      },
+      "glass_pen": {
+        "name": "Glass Pen",
+        "desc": "+35% damage, but -20% max HP",
+        "weight": 4,
+        "effects": {
+          "damage": 0.35,
+          "max_hp": -0.2
+        }
+      }
+    }
+  },
   "_themes_doc": "Theme packs: how a Book looks. paper.drawer picks scripts/world/papers/<drawer>.gd; colors (base, rule, margin, hole, stain) are optional, with <key>_night variants; decor lists shared decorations (papers/decor.gd). Worlds pick one with \"theme\".",
   "themes": {
     "notebook": {

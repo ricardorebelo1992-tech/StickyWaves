@@ -222,7 +222,7 @@ func _charge_skill(s: Slot, origin: Vector2, dir: Vector2) -> void:
 	var def := skill_def(s.weapon)
 	if def.is_empty():
 		return
-	s.skill += (1.0 + GameState.sticker_value(s.weapon, "charge")) / maxf(1.0, float(def["hits"]))
+	s.skill += (1.0 + GameState.sticker_value(s.weapon, "charge")) * (1.0 + GameState.note_bonus("skill_charge")) / maxf(1.0, float(def["hits"]))
 	if s.skill >= 1.0 and fire_skill(s, origin, dir):
 		s.skill = 0.0
 		s.skill_flash = 1.0

@@ -269,7 +269,7 @@ func _spawn_interval() -> float:
 func _line_cleared() -> void:
 	var cfg := Balance.section("lines")
 	var reward := GameState.earn_shavings(GameState.line_reward(GameState.line))
-	var regen := float(Balance.section("player")["regen_per_line_pct"]) + Sketchbook.bonus("regen") / 100.0
+	var regen := float(Balance.section("player")["regen_per_line_pct"]) + Sketchbook.bonus("regen") / 100.0 + GameState.note_bonus("page_heal")
 	GameState.heal(GameState.max_hp * regen)
 	GameState.announce("Page %d done!  +%d shavings" % [GameState.page_of(GameState.line), reward])
 	Audio.play("line_clear", 0.0)
@@ -277,6 +277,8 @@ func _line_cleared() -> void:
 	GameState.complete_line()
 	player.celebrate()
 	_pause(float(cfg["pause_between_lines"]))
+	if GameState.notes_due(GameState.line):
+		GameState.offer_notes(GameState.line)
 
 
 func _erase_doodle() -> void:
@@ -603,7 +605,7 @@ func _drop_loot(e: Enemy) -> void:
 		shake(14.0)
 	var sticker_drops: Dictionary = Balance.section("stickers")["drops"]
 	var kind_key := "boss" if Balance.enemy(e.type_id).get("boss", false) else ("elite" if e.elite else ("smudge" if e.type_id == "smudge" else ""))
-	if kind_key != "" and randf() < float(sticker_drops.get(kind_key, 0.0)):
+	if kind_key != "" and randf() < float(sticker_drops.get(kind_key, 0.0)) * (1.0 + GameState.note_bonus("sticker_drops")):
 		GameState.add_sticker(GameState.roll_sticker())
 	if e.elite:
 		GameState.announce("Elite beaten!")

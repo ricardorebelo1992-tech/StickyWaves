@@ -1,0 +1,136 @@
+class_name MarginNotesPicker
+extends Control
+## "Margin Notes: pick one": three sticky notes stuck in the margin, each a perk that lasts
+## until the next New Edition. The fight pauses; tap one. If nobody taps (idle play), a pencil
+## line runs down and the note you've picked most often (or the first) is taken for you.
+
+const CARD := Vector2(560, 168)
+const COLORS := [Color("fff3a6"), Color("ffd6e0"), Color("cdeccf")]
+
+var _choices: Array = []
+var _t := 0.0
+var _picked := ""
+var _out := 0.0 ## Fade-out timer after a pick.
+var _reveal: RareReveal
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	visible = false
+	_reveal = get_parent().get_node_or_null("RareReveal")
+	GameState.notes_offered.connect(_on_offered)
+
+
+func _on_offered(choices: Array) -> void:
+	_choices = choices
+	_picked = ""
+	_t = 0.0
+	_out = 0.0
+
+
+func _auto_seconds() -> float:
+	return float(Balance.section("margin_notes").get("auto_pick_seconds", 8.0))
+
+
+func _process(delta: float) -> void:
+	if _choices.is_empty():
+		return
+	# A big weapon find goes first; the notes wait for it.
+	if _reveal and _reveal.showing():
+		return
+	if not visible:
+		visible = true
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		_set_paused(true)
+		Audio.play("discover")
+	if _picked != "":
+		_out += delta
+		if _out >= 0.45:
+			GameState.take_note(_picked)
+			_choices = []
+			visible = false
+			mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_set_paused(false)
+	else:
+		_t += delta
+		if _t >= _auto_seconds():
+			_pick(GameState.auto_note(_choices))
+	queue_redraw()
+
+
+func _set_paused(on: bool) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	get_tree().paused = on
+
+
+func _card_rect(i: int) -> Rect2:
+	var top := size.y * 0.44 - (CARD.y * 3 + 40.0) * 0.5 + 40.0
+	return Rect2(Vector2((size.x - CARD.x) * 0.5, top + i * (CARD.y + 20.0)), CARD)
+
+
+func _gui_input(event: InputEvent) -> void:
+	if _picked != "" or _t < 0.35: # a stray tap from the fight can't pick by accident
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		for i in _choices.size():
+			if _card_rect(i).has_point(event.position):
+				_pick(String(_choices[i]))
+				accept_event()
+				return
+
+
+func _pick(id: String) -> void:
+	_picked = id
+	_out = 0.0
+	Audio.play("pen")
+
+
+func _draw() -> void:
+	if _choices.is_empty():
+		return
+	var fade := 1.0 - clampf(_out / 0.45, 0.0, 1.0)
+	var appear := clampf(_t / 0.25, 0.0, 1.0)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.45 * fade * appear))
+	var ink := Ink.DARK_INK
+	var head_y := _card_rect(0).position.y - 70.0
+	Ink.text(self, Vector2(size.x * 0.5, head_y), "Margin Notes: pick one", 46, Color(Color.WHITE, fade))
+	Ink.text(self, Vector2(size.x * 0.5, head_y + 36.0), "It lasts until your next New Edition", 26, Color(Color(1, 1, 1, 0.8), fade))
+	for i in _choices.size():
+		var id := String(_choices[i])
+		var def := GameState.note_def(id)
+		var r := _card_rect(i)
+		# Cards drop in one after another, with a little tilt like notes stuck on a page.
+		var drop := clampf((_t - i * 0.08) / 0.25, 0.0, 1.0)
+		var chosen := id == _picked
+		var lift := (-10.0 if chosen else 0.0)
+		var a := fade if not chosen else 1.0
+		if _picked != "" and not chosen:
+			a = fade * 0.4
+		draw_set_transform(r.get_center() + Vector2(0, (1.0 - drop) * -60.0 + lift), (i - 1) * 0.025, Vector2.ONE * (1.06 if chosen else 1.0))
+		var local := Rect2(-r.size * 0.5, r.size)
+		draw_rect(Rect2(local.position + Vector2(5, 6), local.size), Color(0, 0, 0, 0.18 * a * drop))
+		draw_rect(local, Color(COLORS[i % COLORS.size()], a * drop))
+		draw_rect(Rect2(Vector2(-40, local.position.y - 10), Vector2(80, 22)), Color(1, 1, 1, 0.55 * a * drop)) # tape
+		var stacked := GameState.notes.count(id)
+		var title := String(def.get("name", id)) + ("  ×%d" % (stacked + 1) if stacked > 0 else "")
+		Ink.text(self, Vector2(0, -16), title, 40, Color(ink, a * drop))
+		Ink.text(self, Vector2(0, 34), String(def.get("desc", "")), 28, Color(ink, 0.8 * a * drop))
+		if chosen:
+			# Ringed in red pen, with a tick in the corner.
+			var o := local.grow(8.0)
+			Ink.stroke(self, PackedVector2Array([o.position, Vector2(o.end.x, o.position.y), o.end,
+				Vector2(o.position.x, o.end.y), o.position]), Ink.HIT, 4.0, 77, 2.0)
+			var tk := Vector2(local.end.x - 46.0, local.position.y + 40.0)
+			Ink.stroke(self, PackedVector2Array([tk + Vector2(-14, 0), tk + Vector2(-3, 13), tk + Vector2(18, -16)]), Ink.HIT, 5.0, 78, 0.8)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# The idle timer: a pencil line that runs out, then a note is picked for you.
+	if _picked == "":
+		var left := 1.0 - clampf(_t / _auto_seconds(), 0.0, 1.0)
+		var y := _card_rect(2).end.y + 46.0
+		var w := CARD.x
+		var x0 := (size.x - w) * 0.5
+		draw_line(Vector2(x0, y), Vector2(x0 + w * left, y), Color(1, 1, 1, 0.8), 4.0, true)
+		Ink.text(self, Vector2(size.x * 0.5, y + 40.0), "Picking for you in %d…" % ceili(_auto_seconds() - _t), 24, Color(1, 1, 1, 0.75))

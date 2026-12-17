@@ -30,6 +30,9 @@ func _ready() -> void:
 	var reveal := RareReveal.new()
 	reveal.name = "RareReveal"
 	reveal_layer.add_child(reveal)
+	var notes_picker := MarginNotesPicker.new()
+	notes_picker.name = "MarginNotesPicker"
+	reveal_layer.add_child(notes_picker)
 	# The animated launch card sits above everything and fades out on its own.
 	var top := CanvasLayer.new()
 	top.layer = 10

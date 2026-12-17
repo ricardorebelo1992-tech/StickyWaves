@@ -14,6 +14,8 @@ signal announced(text: String)
 signal page_started
 signal rare_find(w: Dictionary) ## A Legendary or Mythic (or a first Epic) just turned up.
 signal hint_requested(id: String, text: String)
+signal notes_offered(choices: Array) ## Margin Notes to pick from (ids); the UI shows the picker.
+signal notes_changed
 
 ## First-page tips, each shown once ever, when it's useful.
 const HINTS := {
@@ -47,6 +49,8 @@ var stickers: Dictionary = {} ## Loose stickers on the sticker sheet: kind -> ho
 signal stickers_changed
 ## Only for loading saves from before boss loot went straight to the Margin.
 var pending_loot: Array[Dictionary] = []
+var notes: Array[String] = [] ## Margin Notes picked this Edition (the same one can stack).
+var notes_upto := 0 ## The furthest Line this Edition that already offered Margin Notes.
 var _shavings_frac := 0.0 ## The part of a shaving earned but not yet paid out.
 
 var _next_weapon_id := 1
@@ -66,6 +70,8 @@ func start_page() -> void:
 	pending_loot.clear()
 	equipped.clear()
 	stickers.clear()
+	notes.clear()
+	notes_upto = 0
 	recalculate()
 	hp = max_hp
 	for entry: Dictionary in Balance.data["starting_loadout"]:
@@ -96,11 +102,13 @@ func recalculate() -> void:
 	var hp_frac := hp / max_hp if max_hp > 0.0 else 1.0
 	max_hp = float(Balance.section("player")["max_hp"]) * Sketchbook.mult("max_hp")
 	hp = max_hp * hp_frac
-	damage_mult = Sketchbook.mult("damage")
-	attack_speed = Sketchbook.mult("attack_speed")
-	ring_radius = float(Balance.section("ring")["radius"]) + Sketchbook.bonus("ring_size")
-	armor = minf(0.8, Sketchbook.bonus("armor") / 100.0)
-	shavings_mult = Sketchbook.mult("shavings_bonus")
+	max_hp *= maxf(0.3, 1.0 + note_bonus("max_hp"))
+	hp = max_hp * hp_frac
+	damage_mult = Sketchbook.mult("damage") * (1.0 + note_bonus("damage"))
+	attack_speed = Sketchbook.mult("attack_speed") * (1.0 + note_bonus("attack_speed"))
+	ring_radius = float(Balance.section("ring")["radius"]) + Sketchbook.bonus("ring_size") + note_bonus("ring")
+	armor = minf(0.8, (Sketchbook.bonus("armor") + note_bonus("armor")) / 100.0)
+	shavings_mult = Sketchbook.mult("shavings_bonus") * (1.0 + note_bonus("shavings"))
 	var slots := int(Balance.section("ring")["slots"]) + int(Sketchbook.bonus("seventh_slot"))
 	var grew := equipped.size() < slots
 	while equipped.size() < slots:
@@ -221,7 +229,7 @@ func traits_text(w: Dictionary) -> String:
 
 ## Extras every hit from this weapon carries: crit chance and bonus damage to bosses.
 func hit_bonus(w: Dictionary) -> Dictionary:
-	return {"crit": trait_value(w, "crit") + sticker_value(w, "crit"), "boss": trait_value(w, "boss"),
+	return {"crit": trait_value(w, "crit") + sticker_value(w, "crit") + note_bonus("crit"), "boss": trait_value(w, "boss"),
 		"heal_on_kill": sticker_value(w, "heal_on_kill")}
 
 
@@ -231,6 +239,90 @@ static func shift_weights(weights: Array, amount: float) -> Array:
 	for i in weights.size():
 		out.append(float(weights[i]) * (1.0 + amount * i))
 	return out
+
+
+# --- Margin Notes (run perks) ----------------------------------------------
+
+func note_def(id: String) -> Dictionary:
+	return Balance.section("margin_notes")["notes"].get(id, {})
+
+
+## The sum of one effect over every Margin Note picked this Edition.
+func note_bonus(key: String) -> float:
+	var total := 0.0
+	for id in notes:
+		total += float(note_def(id).get("effects", {}).get(key, 0.0))
+	return total
+
+
+## True if reaching `at_line` should offer Margin Notes: Page 5 of a Book or the first page after
+## a boss, once per page per Edition (being erased and coming back doesn't offer them again).
+func notes_due(at_line: int) -> bool:
+	if at_line <= 1 or at_line <= notes_upto:
+		return false
+	for p in Balance.section("margin_notes").get("offer_pages", [5, 1]):
+		if int(p) == page_of(at_line): # JSON numbers load as floats
+			return true
+	return false
+
+
+## Rolls `count` different notes, weighted; notes that need a Friend only come when one is along.
+func roll_notes(count := 3) -> Array[String]:
+	var pool: Array[String] = []
+	var weights: Array[float] = []
+	for id: String in Balance.section("margin_notes")["notes"]:
+		var def := note_def(id)
+		if def.get("needs", "") == "friend" and Sketchbook.friend == "":
+			continue
+		pool.append(id)
+		weights.append(float(def.get("weight", 1.0)))
+	var out: Array[String] = []
+	while out.size() < count and not pool.is_empty():
+		var total := 0.0
+		for wt in weights:
+			total += wt
+		var roll := randf() * total
+		var i := 0
+		while i < pool.size() - 1 and roll > weights[i]:
+			roll -= weights[i]
+			i += 1
+		out.append(pool[i])
+		pool.remove_at(i)
+		weights.remove_at(i)
+	return out
+
+
+## Offers Margin Notes for `at_line` (the UI shows the picker; headless runs pick at once).
+func offer_notes(at_line: int) -> void:
+	notes_upto = at_line
+	var choices := roll_notes(int(Balance.section("margin_notes").get("choices", 3)))
+	if choices.is_empty():
+		return
+	if DisplayServer.get_name() == "headless" or notes_offered.get_connections().is_empty():
+		take_note(auto_note(choices))
+	else:
+		notes_offered.emit(choices)
+
+
+## The note picked for you if you don't choose: the kind you've picked most, else the first.
+func auto_note(choices: Array) -> String:
+	var best: String = choices[0]
+	var best_n := 0
+	for id: String in choices:
+		var n := notes.count(id)
+		if n > best_n:
+			best = id
+			best_n = n
+	return best
+
+
+func take_note(id: String) -> void:
+	if note_def(id).is_empty():
+		return
+	notes.append(id)
+	recalculate()
+	notes_changed.emit()
+	announce("Margin Note: %s" % String(note_def(id)["name"]))
 
 
 # --- Rarity gates ---------------------------------------------------------
@@ -690,7 +782,8 @@ func to_dict() -> Dictionary:
 	for w in equipped:
 		slots.append(-1 if w.is_empty() else int(w["id"]))
 	return {"line": line, "best_line": best_line, "page_best": page_best, "shavings": shavings, "hp": hp,
-		"weapons": weapons, "equipped": slots, "next_weapon_id": _next_weapon_id, "stickers": stickers}
+		"weapons": weapons, "equipped": slots, "next_weapon_id": _next_weapon_id, "stickers": stickers,
+		"notes": notes, "notes_upto": notes_upto}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -708,6 +801,11 @@ func from_dict(d: Dictionary) -> void:
 	for w: Dictionary in weapons + pending_loot:
 		_next_weapon_id = maxi(_next_weapon_id, int(w["id"]) + 1) # Never reuse an id.
 	equipped.clear()
+	notes.clear()
+	for id in d.get("notes", []):
+		if not note_def(String(id)).is_empty():
+			notes.append(String(id))
+	notes_upto = int(d.get("notes_upto", 0))
 	recalculate()
 	var slots: Array = d.get("equipped", [])
 	for i in mini(slots.size(), equipped.size()):

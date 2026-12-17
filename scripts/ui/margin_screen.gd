@@ -11,6 +11,8 @@ func _init() -> void:
 	GameState.loadout_changed.connect(_on_loadout_changed)
 	Sketchbook.friends_changed.connect(mark_dirty)
 	GameState.stickers_changed.connect(mark_dirty)
+	GameState.notes_changed.connect(mark_dirty)
+	GameState.page_started.connect(mark_dirty)
 	Sketchbook.ink_changed.connect(func(_i: int) -> void: mark_dirty())
 
 
@@ -22,6 +24,7 @@ func _on_loadout_changed() -> void:
 
 func rebuild() -> void:
 	_friends()
+	_notes()
 	add_section("Your ring")
 	var hint := "Tap a ring slot to put the %s there." % GameState.weapon_name(_selected) \
 		if not _selected.is_empty() else "Tap a weapon to pick it up, then tap a ring slot."
@@ -135,6 +138,22 @@ func _on_stick(kind: String) -> void:
 func _on_peel(index: int) -> void:
 	GameState.peel(_selected, index)
 	mark_dirty()
+
+
+## Margin Notes picked this Edition (run perks), with how many of each.
+func _notes() -> void:
+	add_section("Margin Notes")
+	if GameState.notes.is_empty():
+		add_note("On Page 5 of every Book, and after every boss, you pick 1 of 3 Margin Notes. They last until your next New Edition.")
+		return
+	var seen: Array[String] = []
+	for id in GameState.notes:
+		if id in seen:
+			continue
+		seen.append(id)
+		var def := GameState.note_def(id)
+		var n := GameState.notes.count(id)
+		add_note("%s%s: %s" % [def.get("name", id), "  ×%d" % n if n > 1 else "", def.get("desc", "")], 0.95)
 
 
 ## Doodle Friends: tap one to bring it along (tap again to go alone); level it up with Ink.

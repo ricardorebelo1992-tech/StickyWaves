@@ -42,7 +42,7 @@ func _process(delta: float) -> void:
 	var def := _def()
 	var p := battlefield.player.position
 	var fighting := battlefield.combat_active()
-	_timer -= delta
+	_timer -= delta * (1.0 + GameState.note_bonus("friend_speed")) # "Best Friend" Margin Note
 	match friend_id:
 		"cat":
 			match _state:

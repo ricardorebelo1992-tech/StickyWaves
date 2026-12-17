@@ -5,6 +5,16 @@ progress and what's next. Update it whenever any of that changes.
 The full game design is in [The_Last_Doodle_GDD.md](The_Last_Doodle_GDD.md); how to run
 and test the game is in [README.md](README.md).
 
+## Standing rules from Ricardo
+
+- **Every change is followed by screenshots** sent to Ricardo (SendUserFile), so he can follow
+  what's happening: the new screen or effect, before/after when something changed.
+- Never use the old name; the game is **The Last Doodle** (only the repo keeps the old name).
+- After each tested feature: push to the branch and `main`, update the browser game, keep this
+  file and the roadmap board current.
+- Claude picks the next task itself (roadmap board order) unless Ricardo says otherwise. Music,
+  cloud save and money decisions are Ricardo's.
+
 ## Decisions
 
 | Topic | Decision | Why |
@@ -429,6 +439,17 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   chalk ink, chalk ledge) but no Book uses it yet. **A new Book's look is now: a theme block, maybe
   one drawer file (~20-60 lines).** Not done yet from the plan: per-theme stroke styles (chalk,
   pixel), tools (cursor, duster), Scribble skins and sound variants.
+- **Margin Notes (Dec 17):** run perks. On Page 5 of every Book and right after every boss
+  (`margin_notes.offer_pages` [5, 1]), the fight pauses and 3 sticky notes drop in; pick 1, it
+  lasts until the New Edition, and picking the same note again stacks it. If nobody taps for 8 s
+  a pencil line runs out and the note you've picked most (else the first) is taken. Once per page
+  per Edition (`GameState.notes_upto`), so being erased and replaying doesn't farm them. 12 notes
+  in `balance.json` (damage, attack speed, HP, armor, shavings, ring size, crit, skill charge,
+  sticker drops, Friend speed, heal per page, Glass Pen); "Best Friend" only with a Friend along.
+  Effects: `GameState.note_bonus(key)` in `recalculate()`, `hit_bonus()`, the skill charge, sticker
+  drops, the Friend's timer and the per-page heal. Picker: `margin_notes_picker.gd` (waits for a
+  rare-weapon reveal to finish). Active notes are listed on the Margin tab. Headless runs (tests,
+  sim) pick at once.
 - **Smooth scrolling (Dec 16):** every notebook screen scrolls through `SmoothScroll`: the mouse
   wheel glides, a finger flick keeps going and slows to a stop, and the content fades into the
   paper at the top/bottom edges (only where there's more to scroll) instead of being cut off.
