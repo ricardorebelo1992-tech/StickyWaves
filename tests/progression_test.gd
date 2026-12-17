@@ -377,6 +377,47 @@ func _world_tests() -> void:
 	big_t.die(false)
 	for n in bf.get_node("Projectiles").get_children():
 		n.free()
+	# Guns: a magazine of quick shots, then a reload; Full Auto sprays all the way round.
+	var gun_ts: Array = []
+	for k in 8:
+		gun_ts.append(mk.call("tanky", Vector2.from_angle(TAU * k / 8.0) * 260.0))
+	var keep_eq: Array = _gs.equipped.duplicate()
+	_gs.equipped.clear()
+	_gs.equipped.append(_gs.make_weapon("staple_gun", "rare"))
+	bf.ring._rebuild()
+	var gun_sl = bf.ring.slots[0]
+	gun_sl.cooldown = 0.0
+	var fired: Array = []
+	var fired_at: Array = []
+	var frame := [0]
+	var count_shot := func(n: Node) -> void:
+		if n.get("kind") == "bullet":
+			fired.append(n.velocity.angle())
+			fired_at.append(frame[0])
+	bf.get_node("Projectiles").child_entered_tree.connect(count_shot)
+	for k in 400:
+		frame[0] = k
+		bf.ring._process(1.0 / 60.0)
+	_check(fired.size() >= 11, "a Staple Gun keeps firing (%d shots)" % fired.size())
+	var gap_ok: bool = fired.size() < 11 or int(fired_at[10]) - int(fired_at[9]) >= 60
+	var quick_ok: bool = fired.size() >= 2 and int(fired_at[1]) - int(fired_at[0]) <= 15
+	_check(quick_ok and gap_ok, "quick shots, then a reload after 10")
+	fired.clear()
+	_check(bf.ring.fire_skill(gun_sl, bf.ring.position, Vector2.RIGHT), "Full Auto starts")
+	for k in 80:
+		bf.ring._process(1.0 / 60.0)
+	var fa_angles := {}
+	for a in fired:
+		fa_angles[int(round(a * 2.0))] = true
+	_check(fired.size() >= 20 and fa_angles.size() >= 8, "Full Auto sprays shots all the way round")
+	bf.get_node("Projectiles").child_entered_tree.disconnect(count_shot)
+	for x in gun_ts:
+		x.die(false)
+	for n in bf.get_node("Projectiles").get_children():
+		n.free()
+	_gs.equipped.clear()
+	_gs.equipped.append_array(keep_eq)
+	bf.ring._rebuild()
 	var keep_best: int = root.get_node("Sketchbook").best_line_ever
 	var keep_l: int = _gs.line
 	root.get_node("Sketchbook").best_line_ever = 5

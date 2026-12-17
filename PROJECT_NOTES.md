@@ -488,7 +488,15 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   ×2.6 radius, ×4 damage. Art: `bomb`, `balloon`, `grenade` in weapon_art.gd. **Weapons now have
   an optional `first_line`:** `GameState.weapon_types()` only drops types reached in any Edition
   (bombs from Book 3, line 21), and `announce_new_weapons()` says so once ever (stat
-  `family_<id>`). Next families: gun, launcher, flame, bolt.
+  `family_<id>`).
+- **Gun family (Dec 17):** drops from Book 4 (line 31). A gun fires its `magazine` fast (each
+  shot sets the normal cooldown), then waits `reload` seconds (`Slot.ammo`; it also tops up
+  quietly after 1.5 s with nothing to shoot). A pip bar by each gun shows the shots left, or the
+  reload filling. Shots are the new "bullet" projectile kind (a short ink dash). Staple Gun
+  (10, pins 0.3 s), Squirt Pen (ink, 12), Nail Gun (pierce 2, 8), Rivet Rifle (18 dmg, 4, long
+  range). Perks: +4/+8 magazine (rifle +2/+4). Skill Full Auto (24 hits to charge): 1.2 s spinning
+  spray, a shot every 0.04 s at ×0.7 (`WeaponRing._full_auto`). Next families: launcher, flame,
+  bolt.
 - **Smooth scrolling (Dec 16):** every notebook screen scrolls through `SmoothScroll`: the mouse
   wheel glides, a finger flick keeps going and slows to a stop, and the content fades into the
   paper at the top/bottom edges (only where there's more to scroll) instead of being cut off.

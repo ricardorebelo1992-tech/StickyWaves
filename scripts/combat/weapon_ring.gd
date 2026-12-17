@@ -14,6 +14,11 @@ class Slot:
 	var traps: Array[Trap] = [] ## Traps this weapon has on the page (oldest first).
 	var skill := 0.0 ## 0..1: the family skill charging up; it fires by itself when full.
 	var skill_flash := 0.0 ## 1 right after the skill fired, fades out.
+	var ammo := 0 ## Guns: shots left in the magazine (empty = reloading).
+	var idle := 0.0 ## Guns: seconds with nothing to shoot (tops the magazine back up).
+	var auto_left := 0.0 ## Guns: seconds of Full Auto left.
+	var auto_angle := 0.0
+	var auto_timer := 0.0
 
 var battlefield: Battlefield
 var radius := 92.0
@@ -35,6 +40,7 @@ func _rebuild() -> void:
 		s.seed_value = randi() % 100000
 		if not w.is_empty():
 			s.cooldown = GameState.weapon_cooldown(w) * randf()
+			s.ammo = magazine(w)
 		slots.append(s)
 
 
@@ -56,6 +62,9 @@ func _process(delta: float) -> void:
 		if s.weapon.is_empty() or not battlefield.combat_active():
 			continue
 		s.cooldown -= delta * GameState.attack_speed
+		if s.auto_left > 0.0:
+			_full_auto(s, i, delta)
+			continue
 		if s.cooldown > 0.0:
 			continue
 		var dir := slot_direction(i)
@@ -68,14 +77,59 @@ func _process(delta: float) -> void:
 			var inward := (inside.body_center() - origin).normalized()
 			turn = dir.angle_to(inward)
 			dir = inward
+		var gun := GameState.weapon_family(s.weapon) == "gun"
+		if gun and s.ammo <= 0:
+			s.ammo = magazine(s.weapon) # The reload (the cooldown) is over.
 		if _try_attack(s, origin, dir):
 			s.aim_offset = s.aim_offset + turn if GameState.weapon_family(s.weapon) != "blade" else turn
 			s.cooldown = GameState.weapon_cooldown(s.weapon)
+			s.idle = 0.0
+			if gun:
+				# A gun fires its magazine fast, then has to reload.
+				s.ammo -= 1
+				if s.ammo <= 0:
+					s.cooldown = float(Balance.weapon(s.weapon["type"]).get("reload", 1.5))
+					Audio.play("tap")
 			s.anim = 1.0
 			if randf() < GameState.sticker_value(s.weapon, "double"):
 				s.cooldown = 0.12 # Double Tap: goes again right away.
 			_charge_skill(s, origin, dir)
 	queue_redraw()
+
+
+## Shots in a gun's magazine (bigger on Epic and Legendary ones).
+static func magazine(w: Dictionary) -> int:
+	return int(Balance.weapon(w["type"]).get("magazine", 0)) + int(GameState.perk(w).get("magazine_bonus", 0))
+
+
+## Full Auto: the gun spins all the way round the Doodle, spraying shots.
+func _full_auto(s: Slot, i: int, delta: float) -> void:
+	var def := skill_def(s.weapon)
+	var dur := float(def.get("duration", 1.2))
+	s.auto_left -= delta
+	s.auto_timer -= delta
+	var dmg := _weapon_damage(s.weapon) * float(def.get("damage_mult", 0.7))
+	var wdef := Balance.weapon(s.weapon["type"])
+	var color := Balance.rarity_color(s.weapon["rarity"])
+	var glow := float(Balance.rarity(s.weapon["rarity"])["glow"])
+	while s.auto_timer <= 0.0:
+		s.auto_timer += float(def.get("interval", 0.04))
+		s.auto_angle += TAU * float(def.get("interval", 0.04)) / dur
+		var aim := Vector2.from_angle(s.auto_angle)
+		var origin := position + slot_direction(i) * radius
+		var shot := battlefield.spawn_projectile("bullet", origin, aim * float(wdef.get("projectile_speed", 900.0)),
+			dmg, GameState.weapon_range(s.weapon), 0.0, color, glow)
+		shot.element = GameState.weapon_element(s.weapon)
+		shot.bonus = GameState.hit_bonus(s.weapon)
+		shot.pierce = int(wdef.get("pierce", 1))
+	s.aim_offset = slot_direction(i).angle_to(Vector2.from_angle(s.auto_angle))
+	s.anim = 1.0
+	if Engine.get_process_frames() % 4 == 0:
+		Audio.play("tap")
+	if s.auto_left <= 0.0:
+		s.auto_left = 0.0
+		s.ammo = magazine(s.weapon)
+		s.cooldown = GameState.weapon_cooldown(s.weapon)
 
 
 func _weapon_damage(w: Dictionary) -> float:
@@ -193,6 +247,26 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 			if not any and not (blocks and battlefield.enemy_shots_near(position, r) > 0):
 				return false
 			battlefield.pulse(position, r, dmg, element, bonus, _beam_color(def, color), blocks)
+			return true
+		"gun":
+			# One quick shot at the nearest Scribble ahead; the magazine is counted by the caller.
+			var half_fire := deg_to_rad(float(def.get("fire_degrees", 50.0))) * 0.5
+			var target := battlefield.nearest_in_cone(origin, dir, reach, half_fire)
+			if target == null:
+				s.idle += 0.016
+				if s.idle > 1.5 and s.ammo < magazine(s.weapon):
+					s.ammo = magazine(s.weapon) # Reloads quietly when there's nothing to shoot.
+				return false
+			var aim := (target.body_center() - origin).normalized().rotated(randf_range(-0.04, 0.04))
+			s.aim_offset = dir.angle_to(aim)
+			var perk := GameState.perk(s.weapon)
+			var shot := battlefield.spawn_projectile("bullet", origin, aim * float(def.get("projectile_speed", 900.0)),
+				dmg, reach, 0.0, color, float(Balance.rarity(s.weapon["rarity"])["glow"]))
+			shot.element = element
+			shot.bonus = bonus
+			shot.pierce = int(def.get("pierce", 1)) + int(perk.get("pierce", 0))
+			shot.stun = float(def.get("stun", 0.0))
+			Audio.play("quill")
 			return true
 		"bomb":
 			# Lobs a bomb at the thickest crowd in range; it lands, fizzes, then blows up.
@@ -317,6 +391,12 @@ func fire_skill(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 				return false
 			battlefield.pulse(position, r, dmg * float(def["damage_mult"]), element, bonus, _beam_color(wdef, color), bool(wdef.get("blocks_shots", false)))
 			battlefield.shake(4.0)
+		"gun":
+			if battlefield.enemies_near(position, reach).is_empty():
+				return false
+			s.auto_left = float(def.get("duration", 1.2))
+			s.auto_timer = 0.0
+			s.auto_angle = dir.angle()
 		"bomb":
 			# The Big One: a huge bomb on the biggest crowd; everything near it takes a beating.
 			var r := float(wdef.get("blast_radius", 70.0)) * float(def["radius_mult"])
@@ -342,6 +422,23 @@ func fire_skill(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 			return false
 	battlefield.spawn_combo_text(position + dir * (radius + 40.0), String(def["name"]).to_upper(), color.darkened(0.2))
 	return true
+
+
+## A gun's magazine: a row of little pips, or a grey bar filling while it reloads.
+func _draw_ammo(s: Slot, at: Vector2) -> void:
+	var mag := magazine(s.weapon)
+	var w := 30.0
+	var r := Rect2(at - Vector2(w * 0.5, 3), Vector2(w, 6))
+	draw_rect(r, Color(Ink.PAPER, 0.85))
+	if s.ammo <= 0 and s.auto_left <= 0.0:
+		var reload := float(Balance.weapon(s.weapon["type"]).get("reload", 1.5))
+		var k := 1.0 - clampf(s.cooldown / reload, 0.0, 1.0)
+		draw_rect(Rect2(r.position, Vector2(w * k, r.size.y)), Color(Ink.PENCIL, 0.8))
+	else:
+		var pip := w / mag
+		for k in mini(s.ammo, mag):
+			draw_rect(Rect2(r.position + Vector2(k * pip + 0.5, 1), Vector2(maxf(1.0, pip - 1.0), 4)), Color(Ink.PLAYER, 0.8))
+	draw_rect(r, Color(Ink.PLAYER, 0.6), false, 1.0)
 
 
 ## Beams and auras glow in their element's colour, or the rarity colour when plain.
@@ -383,6 +480,8 @@ func _draw() -> void:
 		draw_set_transform(pos, dir.angle() + swing + s.aim_offset, Vector2.ONE * WEAPON_SCALE)
 		WeaponArt.draw(self, type_id, color, strength, charge, s.anim, Ink.boil_seed(s.seed_value))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if Balance.weapon_family(type_id) == "gun":
+			_draw_ammo(s, pos + dir * 30.0)
 		# The skill charging up: a coloured arc along the ring under the weapon, glowing when it's ready.
 		var fill := clampf(s.skill, 0.0, 1.0)
 		var mid := dir.angle()

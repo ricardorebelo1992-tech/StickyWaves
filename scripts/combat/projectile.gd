@@ -125,6 +125,11 @@ func _draw() -> void:
 		Ink.stroke(self, PackedVector2Array([Vector2(-18, 0), Vector2(-22, -4)]), Ink.PLAYER, 1.6, s + 5, 0.3)
 		Ink.stroke(self, PackedVector2Array([Vector2(-18, 0), Vector2(-22, 4)]), Ink.PLAYER, 1.6, s + 7, 0.3)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	elif kind == "bullet":
+		# A short, fast dash of ink (staples, nails, squirts, rivets) with a glow behind it.
+		var back := -velocity.normalized()
+		Ink.line(self, PackedVector2Array([back * 16.0, Vector2.ZERO]), Color(glow_color, 0.55), 3.5)
+		Ink.line(self, PackedVector2Array([back * 7.0, Vector2.ZERO]), Ink.PLAYER, 3.0)
 	elif kind == "quill":
 		# A small teardrop of ink with a glowing trail.
 		var back := -velocity.normalized()

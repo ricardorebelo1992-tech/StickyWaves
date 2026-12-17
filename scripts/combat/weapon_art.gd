@@ -166,6 +166,38 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 				PackedVector2Array([Vector2(4, -3), Vector2(10, 0), Vector2(4, 3), Vector2(4, -3)]),
 			]
 			widths = [2.2, 2.0, 1.4]
+		"staplegun":
+			# A staple gun: a long top, a grip underneath and a staple at the nose.
+			shapes = [
+				PackedVector2Array([Vector2(-14, -6), Vector2(16, -6), Vector2(16, 1), Vector2(-14, 1), Vector2(-14, -6)]),
+				PackedVector2Array([Vector2(-10, 1), Vector2(-12, 11), Vector2(-5, 11), Vector2(-3, 1)]),
+				PackedVector2Array([Vector2(16, -4), Vector2(20, -4), Vector2(20, 0)]),
+			]
+			widths = [2.4, 2.2, 1.4]
+		"squirt":
+			# A squirt pen: a fat barrel with a pump and a little nozzle.
+			shapes = [
+				PackedVector2Array([Vector2(-12, -5), Vector2(10, -5), Vector2(14, -2), Vector2(14, 2), Vector2(10, 5), Vector2(-12, 5), Vector2(-12, -5)]),
+				PackedVector2Array([Vector2(14, 0), Vector2(20, 0)]),
+				PackedVector2Array([Vector2(-6, 5), Vector2(-9, 12)]),
+			]
+			widths = [2.2, 2.2, 2.4]
+		"nailgun":
+			# A chunky nail gun with a nail sticking out.
+			shapes = [
+				PackedVector2Array([Vector2(-12, -8), Vector2(10, -8), Vector2(10, 3), Vector2(-12, 3), Vector2(-12, -8)]),
+				PackedVector2Array([Vector2(-6, 3), Vector2(-8, 12)]),
+				PackedVector2Array([Vector2(10, -2), Vector2(20, -2)]),
+			]
+			widths = [2.6, 3.0, 1.6]
+		"rifle":
+			# A long rivet rifle: barrel, a stock and a scope on top.
+			shapes = [
+				PackedVector2Array([Vector2(-8, 0), Vector2(26, 0)]),
+				PackedVector2Array([Vector2(-8, -3), Vector2(-20, 2), Vector2(-20, 7), Vector2(-8, 4)]),
+				PackedVector2Array([Vector2(2, -4), Vector2(12, -4)]),
+			]
+			widths = [3.2, 2.2, 2.6]
 		"bomb":
 			# A round cartoon bomb with a curly fuse.
 			shapes = [
@@ -246,6 +278,14 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 			Ink.fill(ci, PackedVector2Array([Vector2(4, -3), Vector2(10, 0), Vector2(4, 3)]), Color("f5d142"))
 		"glue":
 			Ink.fill(ci, PackedVector2Array([Vector2(-14, -7), Vector2(6, -7), Vector2(10, -3), Vector2(10, 3), Vector2(6, 7), Vector2(-14, 7)]), Color("f8f8f0", 0.9))
+		"staplegun":
+			Ink.fill(ci, PackedVector2Array([Vector2(-14, -6), Vector2(16, -6), Vector2(16, 1), Vector2(-14, 1)]), Color("e05a4f", 0.75))
+		"squirt":
+			Ink.fill(ci, PackedVector2Array([Vector2(-12, -5), Vector2(10, -5), Vector2(14, -2), Vector2(14, 2), Vector2(10, 5), Vector2(-12, 5)]), Color("9be0a8", 0.8))
+		"nailgun":
+			Ink.fill(ci, PackedVector2Array([Vector2(-12, -8), Vector2(10, -8), Vector2(10, 3), Vector2(-12, 3)]), Color("f2c230", 0.75))
+		"rifle":
+			Ink.fill(ci, PackedVector2Array([Vector2(-8, -3), Vector2(-20, 2), Vector2(-20, 7), Vector2(-8, 4)]), Color("b8875a", 0.8))
 		"bomb":
 			Ink.disc(ci, Vector2(-2, 2), 10.0, Color(ink, 0.55))
 			Ink.disc(ci, Vector2(-6, -2), 2.5, Color(1, 1, 1, 0.7))
