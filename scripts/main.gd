@@ -34,6 +34,9 @@ func _ready() -> void:
 	var notes_picker := MarginNotesPicker.new()
 	notes_picker.name = "MarginNotesPicker"
 	reveal_layer.add_child(notes_picker)
+	var path_picker := PathPicker.new()
+	path_picker.name = "PathPicker"
+	reveal_layer.add_child(path_picker)
 	# The animated launch card sits above everything and fades out on its own.
 	var top := CanvasLayer.new()
 	top.layer = 10

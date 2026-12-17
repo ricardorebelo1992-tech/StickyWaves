@@ -225,6 +225,9 @@ func _start_line() -> void:
 	var boss_line := is_boss_line(GameState.line)
 	if boss_line:
 		count = int(count * float(loot["boss_line_enemy_factor"]))
+	count = maxi(3, int(round(count * GameState.path_value("count_mult", 1.0))))
+	if GameState.path_value("heal", 0.0) > 0.0:
+		GameState.heal(GameState.max_hp * GameState.path_value("heal", 0.0))
 	_spawn_queue.clear()
 	for i in count:
 		_spawn_queue.append(_pick_enemy_type())
@@ -239,10 +242,11 @@ func _start_line() -> void:
 		var smudge_chance := float(loot["miniboss_chance"]) + Sketchbook.bonus("smudge_rate") / 100.0
 		if GameState.line >= int(loot["miniboss_first_line"]) and randf() < smudge_chance:
 			_spawn_queue.insert(randi_range(1, _spawn_queue.size()), "smudge")
-		_set_event(forced_event if forced_event != "" else PageEvents.roll(GameState.line))
+		var challenge := GameState.path_value("event", 0.0) > 0.0
+		_set_event(forced_event if forced_event != "" else PageEvents.roll(GameState.line, challenge))
 		forced_event = ""
 		var elite := GameState.line >= int(waves.get("elite_first_line", 8)) and randf() < float(waves.get("elite_chance", 0.0))
-		elite = elite or page_event == "double_elites"
+		elite = elite or page_event == "double_elites" or GameState.path_value("elite", 0.0) > 0.0
 		for i in (2 if page_event == "double_elites" else 1) if elite else 0:
 			# An Elite leads part of the Line, arriving with an escort.
 			var leader := _pick_elite_type()
@@ -304,8 +308,15 @@ func _line_cleared() -> void:
 	var cfg := Balance.section("lines")
 	var reward := GameState.line_reward(GameState.line)
 	if page_event != "":
-		reward *= float(Balance.section("page_events").get("reward_mult", 1.5))
 		Sketchbook.bump("page_events")
+	if GameState.path != "":
+		# A path from the fork sets the page's pay (a Challenge Page's beats its event's).
+		reward *= GameState.path_value("reward_mult", 1.0)
+		for i in int(GameState.path_value("stickers", 0.0)):
+			GameState.add_sticker(GameState.roll_sticker())
+	elif page_event != "":
+		reward *= float(Balance.section("page_events").get("reward_mult", 1.5))
+	GameState.clear_path()
 	var earned := GameState.earn_shavings(reward)
 	_set_event("")
 	var regen := float(Balance.section("player")["regen_per_line_pct"]) + Sketchbook.bonus("regen") / 100.0 + GameState.note_bonus("page_heal")
@@ -318,6 +329,8 @@ func _line_cleared() -> void:
 	_pause(float(cfg["pause_between_lines"]))
 	if GameState.notes_due(GameState.line):
 		GameState.offer_notes(GameState.line)
+	if GameState.paths_due(GameState.line):
+		GameState.offer_paths(GameState.line)
 
 
 func _erase_doodle() -> void:
@@ -329,6 +342,7 @@ func _erase_doodle() -> void:
 	_redrawn = false
 	_spawn_queue.clear()
 	_set_event("")
+	GameState.clear_path()
 	for e in enemies.duplicate():
 		e.die(false)
 	for shot in _shots.get_children():
@@ -603,7 +617,7 @@ func _on_enemy_died(e: Enemy, rewarded: bool) -> void:
 	enemies.erase(e)
 	if rewarded:
 		Sketchbook.count_kill(e.type_id)
-		GameState.earn_shavings(e.shavings * (1.0 if e.is_special else float(Balance.section("waves").get("shavings_mult", 1.0))))
+		GameState.earn_shavings(e.shavings * GameState.path_value("kill_mult", 1.0) * (1.0 if e.is_special else float(Balance.section("waves").get("shavings_mult", 1.0))))
 		spawn_splat(e.position + Vector2(0, -e.height * 0.3), e.ink_color, e.height * 0.25)
 		Audio.play("splat")
 		_drop_loot(e)

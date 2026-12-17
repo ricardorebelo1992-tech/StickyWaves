@@ -16,6 +16,8 @@ signal rare_find(w: Dictionary) ## A Legendary or Mythic (or a first Epic) just 
 signal hint_requested(id: String, text: String)
 signal notes_offered(choices: Array) ## Margin Notes to pick from (ids); the UI shows the picker.
 signal notes_changed
+signal paths_offered(choices: Array) ## The path fork: path ids to pick from for the next page.
+signal path_changed(id: String)
 
 ## First-page tips, each shown once ever, when it's useful.
 const HINTS := {
@@ -50,6 +52,8 @@ signal stickers_changed
 ## Only for loading saves from before boss loot went straight to the Margin.
 var pending_loot: Array[Dictionary] = []
 var notes: Array[String] = [] ## Margin Notes picked this Edition (the same one can stack).
+var path := "" ## This page's path from the fork ("treasure", "challenge", "rest"), or "".
+var paths_upto := 0 ## The furthest Line this Edition that already offered the path fork.
 var notes_upto := 0 ## The furthest Line this Edition that already offered Margin Notes.
 var _shavings_frac := 0.0 ## The part of a shaving earned but not yet paid out.
 
@@ -72,6 +76,8 @@ func start_page() -> void:
 	stickers.clear()
 	notes.clear()
 	notes_upto = 0
+	paths_upto = 0
+	path = ""
 	recalculate()
 	hp = max_hp
 	for entry: Dictionary in Balance.data["starting_loadout"]:
@@ -323,6 +329,46 @@ func take_note(id: String) -> void:
 	recalculate()
 	notes_changed.emit()
 	announce("Margin Note: %s" % String(note_def(id)["name"]))
+
+
+# --- The path fork --------------------------------------------------------
+
+func path_def(id: String) -> Dictionary:
+	return Balance.section("page_paths").get("paths", {}).get(id, {})
+
+
+## A value of this page's path (`key` in its balance.json entry), or `fallback` with no path.
+func path_value(key: String, fallback: float) -> float:
+	return float(path_def(path).get(key, fallback))
+
+
+## Whether the page `at_line` (about to start) opens with the path fork.
+func paths_due(at_line: int) -> bool:
+	var cfg := Balance.section("page_paths")
+	return at_line >= int(cfg.get("first_line", 7)) and at_line > paths_upto \
+		and page_of(at_line) == int(cfg.get("fork_page", 7))
+
+
+func offer_paths(at_line: int) -> void:
+	paths_upto = at_line
+	var choices: Array = Balance.section("page_paths").get("paths", {}).keys()
+	if DisplayServer.get_name() == "headless" or paths_offered.get_connections().is_empty():
+		take_path(String(choices[0]))
+	else:
+		paths_offered.emit(choices)
+
+
+func take_path(id: String) -> void:
+	path = id if not path_def(id).is_empty() else ""
+	path_changed.emit(path)
+	if path != "":
+		announce("%s!" % String(path_def(path)["name"]))
+
+
+func clear_path() -> void:
+	if path != "":
+		path = ""
+		path_changed.emit(path)
 
 
 # --- Rarity gates ---------------------------------------------------------
@@ -783,7 +829,7 @@ func to_dict() -> Dictionary:
 		slots.append(-1 if w.is_empty() else int(w["id"]))
 	return {"line": line, "best_line": best_line, "page_best": page_best, "shavings": shavings, "hp": hp,
 		"weapons": weapons, "equipped": slots, "next_weapon_id": _next_weapon_id, "stickers": stickers,
-		"notes": notes, "notes_upto": notes_upto}
+		"notes": notes, "notes_upto": notes_upto, "path": path, "paths_upto": paths_upto}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -806,6 +852,10 @@ func from_dict(d: Dictionary) -> void:
 		if not note_def(String(id)).is_empty():
 			notes.append(String(id))
 	notes_upto = int(d.get("notes_upto", 0))
+	paths_upto = int(d.get("paths_upto", 0))
+	path = String(d.get("path", ""))
+	if path_def(path).is_empty():
+		path = ""
 	recalculate()
 	var slots: Array = d.get("equipped", [])
 	for i in mini(slots.size(), equipped.size()):

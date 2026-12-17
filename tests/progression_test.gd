@@ -289,6 +289,50 @@ func _world_tests() -> void:
 		bf._start_line()
 		boss_event = boss_event or bf.page_event != ""
 	_check(not boss_event, "a boss page never has an event")
+	# The path fork: offered once before Page 7, and each path changes that page.
+	_gs.paths_upto = 0
+	_check(not _gs.paths_due(6) and _gs.paths_due(7) and _gs.paths_due(17) and not _gs.paths_due(18), "the path fork comes before Page 7")
+	_gs.offer_paths(17)
+	_check(_gs.path == "treasure" and not _gs.paths_due(17), "headless runs take the first path, once")
+	_gs.line = 17
+	var plain_count := 0
+	_gs.clear_path()
+	for i in 5:
+		bf._start_line()
+		plain_count = maxi(plain_count, bf._spawn_queue.size())
+	_gs.take_path("rest")
+	_gs.hp = _gs.max_hp * 0.3
+	bf._start_line()
+	_check(bf._spawn_queue.size() < plain_count * 0.7 and is_equal_approx(_gs.hp, _gs.max_hp), "a Rest Page heals you and halves the Scribbles")
+	_gs.take_path("challenge")
+	bf._start_line()
+	_check(bf.page_event != "" and bf._spawn_queue.any(func(x: String) -> bool: return x.begins_with("elite:")), "a Challenge Page has an event and an Elite")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	var sh0: int = _gs.shavings
+	bf._line_cleared()
+	_check(_gs.path == "" and _gs.shavings - sh0 >= int(_gs.line_reward(17) * 2.4 * _gs.shavings_mult * float(root.get_node("Balance").section("economy").get("shavings_scale", 1.0))), "a Challenge Page pays x2.5 and the path ends with the page")
+	_gs.line = 17
+	_gs.take_path("treasure")
+	var stick0: int = 0
+	for k in _gs.stickers:
+		stick0 += int(_gs.stickers[k])
+	bf._start_line()
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	bf._line_cleared()
+	var stick1: int = 0
+	for k in _gs.stickers:
+		stick1 += int(_gs.stickers[k])
+	_check(stick1 == stick0 + 1, "a Treasure Page gives a sticker")
+	var pd: Dictionary = _gs.to_dict()
+	_gs.paths_upto = 0
+	_gs.path = "rest"
+	pd = _gs.to_dict()
+	_gs.path = ""
+	_gs.from_dict(pd)
+	_check(_gs.path == "rest", "the chosen path is saved")
+	_gs.clear_path()
 	_gs.line = pe_line
 	bf._on_page_started()
 	bf._spawn_queue = keep_queue

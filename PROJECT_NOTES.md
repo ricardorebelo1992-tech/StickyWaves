@@ -458,8 +458,15 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   around the Doodle is lit, the HUD band stays lit, announcements turn light), and Double Elites
   (from Page 8). All of it lives in `scripts/world/page_events.gd` (a PageEvents node, plus an
   "EventGround" layer under the actors). `Battlefield.forced_event` forces the next one (tests and
-  screenshots). Ends when the page is cleared, the Doodle is erased or a page starts. Still to come
-  from 7.2-7.6: special pages, the route fork, boss phases and page stars.
+  screenshots). Ends when the page is cleared, the Doodle is erased or a page starts.
+- **Path fork (Dec 17):** when Page 7 of a Book starts (`page_paths.fork_page`), the game pauses
+  for "Which way?": Treasure Page (×0.6 Scribbles, ×3 shavings per kill, a sticker when cleared),
+  Challenge Page (a forced page event + an Elite, ×2.5 page shavings) or Rest Page (heal to full,
+  ×0.5 Scribbles). Idle: the first (Treasure) after 8 s. Once per page per Edition
+  (`GameState.paths_upto`), and `GameState.path` is saved. `PathPicker` extends
+  `MarginNotesPicker` (now with overridable `_take/_auto/_heading/_card_text/_card_color`) and waits
+  for the notes picker. The HUD tag shows the path too. Still to come from 7.3-7.6: boss phases
+  and page stars.
 - **Smooth scrolling (Dec 16):** every notebook screen scrolls through `SmoothScroll`: the mouse
   wheel glides, a finger flick keeps going and slows to a stop, and the content fades into the
   paper at the top/bottom edges (only where there's more to scroll) instead of being cut off.

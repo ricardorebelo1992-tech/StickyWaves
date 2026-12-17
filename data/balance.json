@@ -1644,6 +1644,37 @@
       }
     }
   },
+  "page_paths": {
+    "_doc": "The path fork: when a page with page_of == fork_page starts (from first_line on), pick one of the paths for that page. Once per page per Edition (paths_upto). count_mult scales the Scribbles, kill_mult each kill's shavings, reward_mult the page reward (replaces a page event's), stickers are given when it's cleared, heal is the share of max HP healed as it starts, event forces a random page event, elite adds an Elite.",
+    "fork_page": 7,
+    "first_line": 7,
+    "auto_pick_seconds": 8,
+    "paths": {
+      "treasure": {
+        "name": "Treasure Page",
+        "desc": "Fewer Scribbles, ×3 shavings each, a sticker",
+        "color": "fff3a6",
+        "count_mult": 0.6,
+        "kill_mult": 3,
+        "stickers": 1
+      },
+      "challenge": {
+        "name": "Challenge Page",
+        "desc": "A page event and an Elite: ×2.5 shavings",
+        "color": "ffd6e0",
+        "event": true,
+        "elite": true,
+        "reward_mult": 2.5
+      },
+      "rest": {
+        "name": "Rest Page",
+        "desc": "Heal to full, and only half the Scribbles",
+        "color": "cdeccf",
+        "count_mult": 0.5,
+        "heal": 1.0
+      }
+    }
+  },
   "margin_notes": {
     "_doc": "Run perks. Offered on these pages of every Book (5, and 1 = right after a boss), once per page per Edition; pick 1 of 3, kept until the New Edition. Effects: damage, attack_speed, max_hp (fractions), armor (percent points), shavings, ring (px), crit (chance), skill_charge, sticker_drops, friend_speed (fractions), page_heal (fraction of max HP healed after each page). 'needs': 'friend' = only if a Doodle Friend came along.",
     "offer_pages": [

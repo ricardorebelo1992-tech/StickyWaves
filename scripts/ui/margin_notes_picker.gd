@@ -20,7 +20,38 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	_reveal = get_parent().get_node_or_null("RareReveal")
+	_connect()
+
+
+# What's offered, and what happens on a pick. The path fork (PathPicker) overrides these.
+func _connect() -> void:
 	GameState.notes_offered.connect(_on_offered)
+
+
+func _waits_for() -> bool:
+	return false
+
+
+func _take(id: String) -> void:
+	GameState.take_note(id)
+
+
+func _auto(choices: Array) -> String:
+	return GameState.auto_note(choices)
+
+
+func _heading() -> PackedStringArray:
+	return PackedStringArray(["Margin Notes: pick one", "It lasts until your next New Edition"])
+
+
+func _card_color(i: int, _id: String) -> Color:
+	return COLORS[i % COLORS.size()]
+
+
+func _card_text(id: String) -> PackedStringArray:
+	var def := GameState.note_def(id)
+	var stacked := GameState.notes.count(id)
+	return PackedStringArray([String(def.get("name", id)) + ("  ×%d" % (stacked + 1) if stacked > 0 else ""), String(def.get("desc", ""))])
 
 
 func _on_offered(choices: Array) -> void:
@@ -34,11 +65,15 @@ func _auto_seconds() -> float:
 	return float(Balance.section("margin_notes").get("auto_pick_seconds", 8.0))
 
 
+func showing() -> bool:
+	return not _choices.is_empty()
+
+
 func _process(delta: float) -> void:
 	if _choices.is_empty():
 		return
 	# A big weapon find goes first; the notes wait for it.
-	if _reveal and _reveal.showing():
+	if (_reveal and _reveal.showing()) or _waits_for():
 		return
 	if not visible:
 		visible = true
@@ -48,7 +83,7 @@ func _process(delta: float) -> void:
 	if _picked != "":
 		_out += delta
 		if _out >= 0.45:
-			GameState.take_note(_picked)
+			_take(_picked)
 			_choices = []
 			visible = false
 			mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -56,7 +91,7 @@ func _process(delta: float) -> void:
 	else:
 		_t += delta
 		if _t >= _auto_seconds():
-			_pick(GameState.auto_note(_choices))
+			_pick(_auto(_choices))
 	queue_redraw()
 
 
@@ -67,7 +102,7 @@ func _set_paused(on: bool) -> void:
 
 
 func _card_rect(i: int) -> Rect2:
-	var top := size.y * 0.44 - (CARD.y * 3 + 40.0) * 0.5 + 40.0
+	var top := size.y * 0.44 - (CARD.y * 3 + 40.0) * 0.5 + 80.0
 	return Rect2(Vector2((size.x - CARD.x) * 0.5, top + i * (CARD.y + 20.0)), CARD)
 
 
@@ -96,11 +131,11 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.45 * fade * appear))
 	var ink := Ink.DARK_INK
 	var head_y := _card_rect(0).position.y - 70.0
-	Ink.text(self, Vector2(size.x * 0.5, head_y), "Margin Notes: pick one", 46, Color(Color.WHITE, fade))
-	Ink.text(self, Vector2(size.x * 0.5, head_y + 36.0), "It lasts until your next New Edition", 26, Color(Color(1, 1, 1, 0.8), fade))
+	var heading := _heading()
+	Ink.text(self, Vector2(size.x * 0.5, head_y), heading[0], 46, Color(Color.WHITE, fade))
+	Ink.text(self, Vector2(size.x * 0.5, head_y + 36.0), heading[1], 26, Color(Color(1, 1, 1, 0.8), fade))
 	for i in _choices.size():
 		var id := String(_choices[i])
-		var def := GameState.note_def(id)
 		var r := _card_rect(i)
 		# Cards drop in one after another, with a little tilt like notes stuck on a page.
 		var drop := clampf((_t - i * 0.08) / 0.25, 0.0, 1.0)
@@ -112,12 +147,11 @@ func _draw() -> void:
 		draw_set_transform(r.get_center() + Vector2(0, (1.0 - drop) * -60.0 + lift), (i - 1) * 0.025, Vector2.ONE * (1.06 if chosen else 1.0))
 		var local := Rect2(-r.size * 0.5, r.size)
 		draw_rect(Rect2(local.position + Vector2(5, 6), local.size), Color(0, 0, 0, 0.18 * a * drop))
-		draw_rect(local, Color(COLORS[i % COLORS.size()], a * drop))
+		draw_rect(local, Color(_card_color(i, id), a * drop))
 		draw_rect(Rect2(Vector2(-40, local.position.y - 10), Vector2(80, 22)), Color(1, 1, 1, 0.55 * a * drop)) # tape
-		var stacked := GameState.notes.count(id)
-		var title := String(def.get("name", id)) + ("  ×%d" % (stacked + 1) if stacked > 0 else "")
-		Ink.text(self, Vector2(0, -16), title, 40, Color(ink, a * drop))
-		Ink.text(self, Vector2(0, 34), String(def.get("desc", "")), 28, Color(ink, 0.8 * a * drop))
+		var text := _card_text(id)
+		Ink.text(self, Vector2(0, -16), text[0], 40, Color(ink, a * drop))
+		Ink.text(self, Vector2(0, 34), text[1], 28, Color(ink, 0.8 * a * drop))
 		if chosen:
 			# Ringed in red pen, with a tick in the corner.
 			var o := local.grow(8.0)

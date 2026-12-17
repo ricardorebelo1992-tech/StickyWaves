@@ -32,6 +32,7 @@ func _ready() -> void:
 	GameState.hp_changed.connect(_on_hp_changed)
 	Sketchbook.ink_changed.connect(func(_i: int) -> void: queue_redraw())
 	GameState.announced.connect(_on_announced)
+	GameState.path_changed.connect(func(_id: String) -> void: queue_redraw())
 	if GameState.welcome_message != "":
 		_show(GameState.welcome_message)
 		GameState.welcome_message = ""
@@ -134,7 +135,7 @@ func _draw() -> void:
 	draw_string(font, Vector2(w - iw - 26, 98), ink_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(ink, 0.75))
 
 	_draw_hp_bar(w, s)
-	if _event != "":
+	if _event != "" or GameState.path != "":
 		_draw_event_tag(w, s)
 
 	# Announcement under the HUD, fading out.
@@ -151,11 +152,27 @@ func set_page_event(id: String) -> void:
 	queue_redraw()
 
 
+## 3.0 -> "3", 2.5 -> "2.5".
+static func _num(v: float) -> String:
+	return str(int(v)) if is_equal_approx(v, roundf(v)) else String.num(v, 2)
+
+
 ## A little orange tag hanging under the HP bar: the page's event, and its bonus.
 func _draw_event_tag(w: float, s: int) -> void:
 	var font := Ink.FONT
 	var mult := float(Balance.section("page_events").get("reward_mult", 1.5))
-	var text := "%s  ·  ×%s shavings" % [_event, String.num(mult)]
+	var parts: Array[String] = []
+	if GameState.path != "":
+		parts.append(String(GameState.path_def(GameState.path).get("name", "")))
+		mult = GameState.path_value("reward_mult", 1.0)
+		if GameState.path_value("kill_mult", 1.0) > 1.0:
+			parts.append("×%s per Scribble" % _num(GameState.path_value("kill_mult", 1.0)))
+			mult = 1.0
+	if _event != "":
+		parts.append(_event)
+	if mult > 1.0:
+		parts.append("×%s shavings" % _num(mult))
+	var text := "  ·  ".join(parts)
 	var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 	var r := Rect2(Vector2(w - tw - 48, 140), Vector2(tw + 22, 30))
 	draw_rect(r, Color("f6a85a", 0.85))

@@ -33,9 +33,10 @@ static func defs() -> Dictionary:
 
 
 ## Rolls this page's event ("" for none). Boss pages and the first pages never get one.
-static func roll(at_line: int) -> String:
+## With `always`, a page always gets one (a Challenge Page).
+static func roll(at_line: int, always := false) -> String:
 	var cfg := Balance.section("page_events")
-	if at_line < int(cfg.get("first_line", 3)) or randf() >= float(cfg.get("chance", 0.25)):
+	if not always and (at_line < int(cfg.get("first_line", 3)) or randf() >= float(cfg.get("chance", 0.25))):
 		return ""
 	var pool: Array[String] = []
 	var total := 0.0
