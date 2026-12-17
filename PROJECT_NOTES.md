@@ -416,6 +416,19 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   (ticked = done this Edition, red bookmark = current, boss face on 10, faded once beaten), its
   boss (??? until met) and the Scribbles that first turn up there. Opens by tapping the HUD's
   "Book 2 · Page 4" heading, or "Open the Bookshelf" on the title screen.
+- **Theme packs (Dec 17):** how a Book looks is data: `themes` in balance.json, and each world
+  picks one with `"theme"` (was `"paper"`). A theme has a `spine` color (Bookshelf), a `paper`
+  block (`drawer` + optional colors `base/rule/margin/hole/stain`, each with a `_night` variant;
+  a missing one falls back to the `Ink` palette), a `decor` list (shared decorations in
+  `scripts/world/papers/decor.gd`: margin, holes, coffee_ring, glue_strip, chalk_ledge), and an
+  optional `ink` palette (+ `ink_night`) for dark Books, applied by `Ink.apply_theme` on top of
+  day/night (the UI restyles through `Settings.changed`, like Night mode). Drawers are one small
+  file each in `scripts/world/papers/` (`lined`, `graph`, `napkin`, `sticky`, `board`) with
+  `static func draw(ci, rect, theme, scale)`; `BookTheme.draw_page` draws page + decor, at any
+  scale, so the Bookshelf thumbnails reuse them. A demo `chalkboard` theme exists (dark green,
+  chalk ink, chalk ledge) but no Book uses it yet. **A new Book's look is now: a theme block, maybe
+  one drawer file (~20-60 lines).** Not done yet from the plan: per-theme stroke styles (chalk,
+  pixel), tools (cursor, duster), Scribble skins and sound variants.
 - **Smooth scrolling (Dec 16):** every notebook screen scrolls through `SmoothScroll`: the mouse
   wheel glides, a finger flick keeps going and slows to a stop, and the content fades into the
   paper at the top/bottom edges (only where there's more to scroll) instead of being cut off.

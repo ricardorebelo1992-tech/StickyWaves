@@ -4,8 +4,6 @@ extends NotebookScreen
 ## gold ribbon, the current one sticks out, locked ones are grey with a "?"). Tap a spine to
 ## open that Book: its 10 pages, its boss on the last page and the Scribbles met there.
 
-## Spine colors per paper, so each Book looks like its world.
-const SPINES := {"lined": "6d9fe0", "graph": "7fbf7a", "napkin": "c9a26b", "sticky": "f2d14b"}
 const BUILT_EXTRA := 1 ## Locked spines shown past the furthest Book.
 
 var _selected := -1 ## The Book being looked at (-1 = the one you're on).
@@ -56,7 +54,7 @@ func rebuild() -> void:
 		return
 	var pages := PageGrid.new()
 	pages.book = book
-	pages.paper = String(w.get("paper", "lined"))
+	pages.book_theme = BookTheme.of_line(first_line)
 	body.add_child(pages)
 
 	var boss_id := String(w.get("boss", ""))
@@ -125,8 +123,7 @@ class Shelf extends Control:
 			var book := i + 1
 			var r := _spine_rect(i)
 			var open := BookshelfScreen.unlocked(book)
-			var w := GameState.world((book - 1) * GameState.PAGES_PER_BOOK + 1)
-			var col := Color(String(SPINES.get(String(w.get("paper", "lined")), "aaaaaa")))
+			var col := BookTheme.spine(BookTheme.of_line((book - 1) * GameState.PAGES_PER_BOOK + 1))
 			if not open:
 				col = Color(0.72, 0.72, 0.74)
 			elif book > worlds.size():
@@ -160,7 +157,7 @@ class Shelf extends Control:
 ## on the one you're on, the boss's face on the last.
 class PageGrid extends Control:
 	var book := 1
-	var paper := "lined"
+	var book_theme: Dictionary = {}
 	const COLS := 5
 	const CELL := Vector2(96, 118)
 
@@ -174,7 +171,7 @@ class PageGrid extends Control:
 		for i in GameState.PAGES_PER_BOOK:
 			var line := (book - 1) * GameState.PAGES_PER_BOOK + i + 1
 			var r := Rect2(Vector2((i % COLS) * (CELL.x + gap), (i / COLS) * (CELL.y + 22)), CELL)
-			_paper(r)
+			BookTheme.draw_page(self, r, book_theme, 0.32)
 			Ink.stroke(self, PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end,
 				Vector2(r.position.x, r.end.y), r.position]), Color(ink, 0.8), 1.8, 200 + i, 0.6)
 			var c := r.get_center()
@@ -193,21 +190,3 @@ class PageGrid extends Control:
 				var bx := r.end.x - 26.0
 				Ink.fill(self, PackedVector2Array([Vector2(bx, r.position.y - 8), Vector2(bx + 16, r.position.y - 8),
 					Vector2(bx + 16, r.position.y + 40), Vector2(bx + 8, r.position.y + 31), Vector2(bx, r.position.y + 40)]), Ink.HIT)
-
-	func _paper(r: Rect2) -> void:
-		match paper:
-			"graph":
-				draw_rect(r, Color("f4f7f0"))
-				for k in range(1, 8):
-					draw_line(Vector2(r.position.x, r.position.y + k * 14.5), Vector2(r.end.x, r.position.y + k * 14.5), Color("9cc59a", 0.5), 1.0)
-					draw_line(Vector2(r.position.x + k * 12.0, r.position.y), Vector2(r.position.x + k * 12.0, r.end.y), Color("9cc59a", 0.5), 1.0)
-			"napkin":
-				draw_rect(r, Color("faf6ee"))
-				Ink.circle(self, r.get_center() + Vector2(14, -18), 22.0, Color("8a5a2b", 0.18), 4.0, 55, 1.0)
-			"sticky":
-				draw_rect(r, Color("fbf1b0"))
-			_:
-				draw_rect(r, Color("fbfaf3"))
-				for k in range(1, 7):
-					draw_line(Vector2(r.position.x, r.position.y + k * 16.0), Vector2(r.end.x, r.position.y + k * 16.0), Color("9db8e0", 0.6), 1.0)
-				draw_line(Vector2(r.position.x + 14, r.position.y), Vector2(r.position.x + 14, r.end.y), Color("e07a7a", 0.6), 1.0)

@@ -63,6 +63,12 @@ var _world := -1
 ## Moving into a new notebook world turns the page to its paper and tells its story once.
 var _book := -1
 
+## Puts the page in this Book's theme; a theme with its own ink restyles the UI too.
+func _set_theme(id: String) -> void:
+	paper.set_theme(id)
+	if Ink.apply_theme(BookTheme.get_theme(id)):
+		Settings.changed.emit()
+
 func _on_line_changed(at_line: int) -> void:
 	if _book < 0 and maxi(Sketchbook.best_line_ever, GameState.best_line) > 1:
 		GameState.show_note_once("books_and_pages", "Lines are now Pages: 10 Pages make a Book, with a boss on the last one. New Page is now New Edition.")
@@ -82,10 +88,10 @@ func _on_line_changed(at_line: int) -> void:
 		return
 	if forward and battlefield.combat_active():
 		ui.turn_page(func() -> void:
-			paper.set_style(String(w["paper"]))
+			_set_theme(String(w.get("theme", "notebook")))
 			battlefield.clear_stains()
 			battlefield.recenter())
 		GameState.announce("Book %d: %s" % [GameState.book_of(GameState.line), w["name"]])
 	else:
-		paper.set_style(String(w["paper"]))
+		_set_theme(String(w.get("theme", "notebook")))
 	GameState.show_note_once("story_" + String(w["id"]), String(w["story"]))

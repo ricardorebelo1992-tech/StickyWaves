@@ -40,6 +40,34 @@ static func set_night(on: bool) -> void:
 		PLAYER = Color("1d2340")
 		PENCIL = Color(0.28, 0.28, 0.34, 0.5)
 		HOLE = Color("e4ded0")
+	_apply_theme_ink()
+
+
+## The current Book's theme, for its optional "ink" palette (see `apply_theme`).
+static var _theme: Dictionary = {}
+
+## Dark Books (a chalkboard...) need light ink. A theme's "ink" block ({"paper", "player",
+## "pencil", "rule", "margin", "hole"}, with an optional "ink_night") overrides the day or night
+## palette while you're in that Book. Returns true if the colors changed, so the caller can tell
+## the UI to restyle (the same signal Night mode uses).
+static func apply_theme(theme: Dictionary) -> bool:
+	var before := [PAPER, PLAYER, PENCIL, RULE, MARGIN, HOLE]
+	_theme = theme
+	set_night(night)
+	return before != [PAPER, PLAYER, PENCIL, RULE, MARGIN, HOLE]
+
+
+static func _apply_theme_ink() -> void:
+	var ink: Dictionary = _theme.get("ink_night", _theme.get("ink", {})) if night else _theme.get("ink", {})
+	for key: String in ink:
+		var c := Color(String(ink[key]))
+		match key:
+			"paper": PAPER = c
+			"player": PLAYER = c
+			"pencil": PENCIL = c
+			"rule": RULE = c
+			"margin": MARGIN = c
+			"hole": HOLE = c
 
 
 static func boil_seed(base: int) -> int:

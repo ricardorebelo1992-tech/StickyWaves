@@ -1596,12 +1596,70 @@
       24
     ]
   },
+  "_themes_doc": "Theme packs: how a Book looks. paper.drawer picks scripts/world/papers/<drawer>.gd; colors (base, rule, margin, hole, stain) are optional, with <key>_night variants; decor lists shared decorations (papers/decor.gd). Worlds pick one with \"theme\".",
+  "themes": {
+    "notebook": {
+      "name": "Lined notebook",
+      "spine": "#6d9fe0",
+      "paper": {
+        "drawer": "lined"
+      },
+      "decor": [
+        "margin",
+        "holes"
+      ]
+    },
+    "graph": {
+      "name": "Graph paper",
+      "spine": "#7fbf7a",
+      "paper": {
+        "drawer": "graph"
+      },
+      "decor": []
+    },
+    "napkin": {
+      "name": "Napkin",
+      "spine": "#c9a26b",
+      "paper": {
+        "drawer": "napkin",
+        "base": "#fbf9f3"
+      },
+      "decor": [
+        "coffee_ring"
+      ]
+    },
+    "sticky": {
+      "name": "Sticky notes",
+      "spine": "#f2d14b",
+      "paper": {
+        "drawer": "sticky",
+        "base": "#fbf1b0"
+      },
+      "decor": [
+        "glue_strip"
+      ]
+    },
+    "chalkboard": {
+        "ink": {"paper": "#2b4536", "player": "#f4f1e6", "pencil": "#e8e4d8a0", "rule": "#ffffff1a", "margin": "#ff8a7a80", "hole": "#1f3328"},
+      "name": "Chalkboard",
+      "spine": "#3f6b52",
+      "paper": {
+        "drawer": "board",
+        "base": "#2f4a3a",
+        "base_night": "#1f3328",
+        "rule": "#ffffff0d"
+      },
+      "decor": [
+        "chalk_ledge"
+      ]
+    }
+  },
   "worlds": [
     {
       "id": "notebook",
       "name": "The Notebook",
       "from_line": 1,
-      "paper": "lined",
+      "theme": "notebook",
       "story": "Someone left the notebook open, and the Scribbles got loose. Every other doodle has been rubbed out. You're the last one left: the Last Doodle.",
       "boss": "eraser"
     },
@@ -1609,7 +1667,7 @@
       "id": "graph",
       "name": "Graph Paper",
       "from_line": 11,
-      "paper": "graph",
+      "theme": "graph",
       "story": "Book 2: the page turns to graph paper. The Scribbles here march in straight lines... mostly.",
       "boss": "compass"
     },
@@ -1617,7 +1675,7 @@
       "id": "napkin",
       "name": "The Napkin",
       "from_line": 21,
-      "paper": "napkin",
+      "theme": "napkin",
       "story": "Book 3: a coffee-stained napkin. Someone was doodling at lunch, and the Scribbles followed you here.",
       "boss": "spill"
     },
@@ -1625,7 +1683,7 @@
       "id": "sticky",
       "name": "Sticky Notes",
       "from_line": 31,
-      "paper": "sticky",
+      "theme": "sticky",
       "story": "Book 4: a pad of sticky notes. Everything is a little yellow and a little sticky. The Scribbles don't seem to mind.",
       "boss": "pad"
     }

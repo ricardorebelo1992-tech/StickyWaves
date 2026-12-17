@@ -81,6 +81,17 @@ func _initialize() -> void:
 	_check(_gs.book_of(41) == 5 and _gs.page_of(41) == 1, "past the last built world, Books keep counting")
 	_check(_gs.edition_name(1) == "1st Edition" and _gs.edition_name(2) == "2nd Edition" and _gs.edition_name(3) == "3rd Edition"
 		and _gs.edition_name(11) == "11th Edition" and _gs.edition_name(22) == "22nd Edition", "editions read naturally")
+	# Theme packs: every Book has a theme, every theme a real drawer and real decorations.
+	var bt := load("res://scripts/world/book_theme.gd")
+	var tbal: Node = root.get_node("Balance")
+	for bw: Dictionary in tbal.data["worlds"]:
+		_check(tbal.data["themes"].has(String(bw.get("theme", ""))), "%s has a theme pack" % bw["name"])
+	var decor_src: String = (load("res://scripts/world/papers/decor.gd") as GDScript).source_code
+	for id: String in tbal.data["themes"]:
+		var th: Dictionary = tbal.data["themes"][id]
+		_check(bt.DRAWERS.has(String(th["paper"]["drawer"])), "theme %s has a real paper drawer" % id)
+		for d in th.get("decor", []):
+			_check(decor_src.contains('"%s":' % d), "theme %s decoration %s exists" % [id, d])
 	var shelf_script := load("res://scripts/ui/bookshelf_screen.gd")
 	_check(shelf_script.unlocked(1) and shelf_script.shelf_size() >= 5, "the Bookshelf shows every built Book plus a locked one")
 	var screen = shelf_script.new()
