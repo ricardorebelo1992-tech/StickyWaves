@@ -465,8 +465,15 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   ×0.5 Scribbles). Idle: the first (Treasure) after 8 s. Once per page per Edition
   (`GameState.paths_upto`), and `GameState.path` is saved. `PathPicker` extends
   `MarginNotesPicker` (now with overridable `_take/_auto/_heading/_card_text/_card_color`) and waits
-  for the notes picker. The HUD tag shows the path too. Still to come from 7.3-7.6: boss phases
-  and page stars.
+  for the notes picker. The HUD tag shows the path too.
+- **Boss phases (Dec 17):** each boss has `phases` in balance.json: at 66% and 33% HP it roars
+  (red glow, "ANGRY!", shake, boss sound, a 1 s breather) and its stats change (`set`:
+  attack_interval/speed/windup/slam_radius/summon_interval/blink_interval/armor_regen `_mult`,
+  `shot_count` for a fan of shots, `max_armor_add`). Eraser Spawn 3 then 5 crumbs and faster;
+  Compass bigger circles then quicker strikes; Big Spill 3 drops then twice the Crumbs; Old
+  Sticky a 4th note then 3-note fans and more blinks. Notches on its HP bar show the phases to
+  come; red anger marks by its head show the ones passed. `Enemy.enter_phase()`. Still to come
+  from 7.6: page stars.
 - **Smooth scrolling (Dec 16):** every notebook screen scrolls through `SmoothScroll`: the mouse
   wheel glides, a finger flick keeps going and slows to a stop, and the content fades into the
   paper at the top/bottom edges (only where there's more to scroll) instead of being cut off.

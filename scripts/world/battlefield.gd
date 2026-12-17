@@ -683,17 +683,20 @@ func _drop_loot(e: Enemy) -> void:
 
 func enemy_attacks(e: Enemy) -> void:
 	if e.keep_range > 0.0:
-		var shot := EnemyShot.new()
-		shot.battlefield = self
-		shot.position = e.body_center()
 		var target := e.aim_at if e.gear == "bow" else ring.position
-		shot.velocity = (target - shot.position).normalized() * e.shot_speed
-		shot.damage = e.damage
-		shot.source = e.type_id
-		shot.kind = "arrow" if e.gear == "bow" else "blot"
+		var aim := (target - e.body_center()).normalized()
+		for i in e.shot_count:
+			# An angry boss throws a fan of shots (`shot_count`); the middle one aims at you.
+			var shot := EnemyShot.new()
+			shot.battlefield = self
+			shot.position = e.body_center()
+			shot.velocity = aim.rotated((i - (e.shot_count - 1) * 0.5) * 0.28) * e.shot_speed
+			shot.damage = e.damage
+			shot.source = e.type_id
+			shot.kind = "arrow" if e.gear == "bow" else "blot"
+			shot.color = e.ink_color
+			_shots.add_child(shot)
 		Audio.play("bow" if e.gear == "bow" else "blot")
-		shot.color = e.ink_color
-		_shots.add_child(shot)
 		return
 	hurt_player(e.damage, e.type_id)
 

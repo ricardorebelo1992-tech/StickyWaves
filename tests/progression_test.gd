@@ -460,6 +460,30 @@ func _world_tests() -> void:
 	_check(bf.get_node("Projectiles").get_child_count() > shots_before, "a boss attacks from across the page while still walking in")
 	for n in bf.get_node("Projectiles").get_children():
 		n.free()
+	# Boss phases: at 2/3 HP the Eraser Spawn throws three at a time; one big hit can pass both phases.
+	var angry: Node2D = enemy_script.new()
+	bf._place_enemy(angry, "eraser", bf.ring.position + Vector2(0, 300))
+	angry.reveal = 1.0
+	var calm_interval: float = angry.attack_interval
+	angry.take_hit(angry.max_hp * 0.4, Vector2.UP, 0.0, "", {"crit": -1.0})
+	_check(angry.phase == 1 and angry.shot_count == 3 and angry.attack_interval < calm_interval, "a boss changes phase at 2/3 HP")
+	var shots0: int = bf.get_node("Projectiles").get_child_count()
+	bf.enemy_attacks(angry)
+	_check(bf.get_node("Projectiles").get_child_count() - shots0 == 3, "an angry Eraser Spawn throws three crumbs")
+	var slammer: Node2D = enemy_script.new()
+	bf._place_enemy(slammer, "compass", bf.ring.position + Vector2(0, 300))
+	var r0: float = slammer.slam_radius
+	slammer.take_hit(slammer.max_hp * 0.75, Vector2.UP, 0.0, "", {"crit": -1.0})
+	_check(slammer.phase == 2 and slammer.slam_radius > r0 and slammer.hp > 0.0, "one big hit can pass both phases")
+	var padb: Node2D = enemy_script.new()
+	bf._place_enemy(padb, "pad", bf.ring.position + Vector2(0, 300))
+	padb.armor_hits = 0
+	padb.take_hit(padb.max_hp * 0.4, Vector2.UP, 0.0, "", {"crit": -1.0})
+	_check(padb.max_armor == 4 and padb.armor_hits == 4, "Old Sticky grows a thicker pad")
+	for x in [angry, slammer, padb]:
+		x.die(false)
+	for n in bf.get_node("Projectiles").get_children():
+		n.free()
 	_gs.hp = _gs.max_hp
 	var before: int = bf.enemies.size()
 	var spill: Node2D = enemy_script.new()

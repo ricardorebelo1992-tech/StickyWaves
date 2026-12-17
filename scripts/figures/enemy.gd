@@ -45,6 +45,11 @@ var body := "" ## "" = a stick figure; "paper", "car", "horse", "rider" or "blob
 var flier := false ## Flying Paper: floats over traps and puddles.
 var zigzag := 0.0 ## Radians it swerves left and right of its path (horses, fluttering paper).
 var zigzag_rate := 3.0
+## Boss phases (balance.json `phases`): at each HP share it gets angrier and changes its attack.
+var phases: Array = []
+var phase := 0 ## Phases passed so far.
+var shot_count := 1 ## Shots per throw, in a fan.
+var _rage := 0.0 ## The red flash when a phase starts.
 var elite := false ## A bigger, tougher, golden version that drops extra loot.
 
 # Element statuses (see balance.json → elements).
@@ -107,6 +112,9 @@ func setup(id: String, line: int) -> void:
 	flier = bool(def.get("flier", false))
 	zigzag = float(def.get("zigzag", 0.0))
 	zigzag_rate = float(def.get("zigzag_rate", 3.0))
+	phases = def.get("phases", [])
+	phase = 0
+	shot_count = 1
 	if not is_special and not def.get("boss", false):
 		# Big waves: many more Scribbles, each one a bit weaker (see `waves` in balance.json).
 		var waves := Balance.section("waves")
@@ -218,6 +226,8 @@ func take_hit(amount: float, from_dir: Vector2, knock := 120.0, element := "", b
 	hit_flash = 1.0
 	_knockback += from_dir.normalized() * knock * knockback_taken
 	battlefield.spawn_damage_text(body_center() + Vector2(0, -height * 0.5), amount, Color(0, 0, 0, 0), crit)
+	if hp > 0.0:
+		_check_phase()
 	if hp <= 0.0:
 		if crit:
 			battlefield.shake(3.0) # A crit that finishes it off lands with a jolt.
@@ -227,6 +237,40 @@ func take_hit(amount: float, from_dir: Vector2, knock := 120.0, element := "", b
 		return
 	if element != "":
 		apply_element(element, amount)
+
+
+## A boss below its next phase's HP share switches to that phase (one big hit can pass two).
+func _check_phase() -> void:
+	while phase < phases.size() and hp / max_hp <= float(phases[phase].get("at", 0.0)):
+		enter_phase(phases[phase])
+		phase += 1
+
+
+func enter_phase(def: Dictionary) -> void:
+	var set_: Dictionary = def.get("set", {})
+	attack_interval *= float(set_.get("attack_interval_mult", 1.0))
+	speed *= float(set_.get("speed_mult", 1.0))
+	windup *= float(set_.get("windup_mult", 1.0))
+	slam_radius *= float(set_.get("slam_radius_mult", 1.0))
+	summon_interval *= float(set_.get("summon_interval_mult", 1.0))
+	blink_interval *= float(set_.get("blink_interval_mult", 1.0))
+	armor_regen *= float(set_.get("armor_regen_mult", 1.0))
+	shot_count = int(set_.get("shot_count", shot_count))
+	if set_.has("max_armor_add"):
+		max_armor += int(set_["max_armor_add"])
+		armor_hits = max_armor
+	# A roar: it flashes red, the page shakes, and it takes a breath before the next attack.
+	_rage = 1.0
+	hit_flash = 1.0
+	lunge = 1.0
+	_attack_timer = maxf(_attack_timer, 1.0)
+	_windup_left = -1.0
+	battlefield.shake(8.0)
+	Audio.play("boss", 0.0)
+	battlefield.spawn_combo_text(body_center() + Vector2(0, -height * 0.9), "ANGRY!", Ink.HIT)
+	var nm := String(Balance.enemy(type_id).get("name", type_id))
+	GameState.announce("%s %s" % [nm, String(def.get("text", "gets angry!"))])
+	queue_redraw()
 
 
 ## Graphite smudges make it take more from every hit.
@@ -320,6 +364,7 @@ func _process(delta: float) -> void:
 			queue_free()
 		return
 	reveal = minf(1.0, reveal + delta * 2.5)
+	_rage = maxf(0.0, _rage - delta * 0.8)
 	_tick_statuses(delta)
 	if dying:
 		return
@@ -444,6 +489,8 @@ func _strike(in_reach: bool) -> void:
 
 
 func _draw() -> void:
+	if _rage > 0.0 and not dying:
+		Ink.glow_dot(self, body_center() - position, height * (0.6 + 0.3 * (1.0 - _rage)), Ink.HIT, _rage)
 	if elite and not dying and reveal > 0.0:
 		# A golden halo marks an Elite.
 		var pulse := 0.6 + 0.2 * sin(_time * 4.0)
@@ -490,6 +537,22 @@ func _draw() -> void:
 		var bar := Rect2(-height * 0.4, -height * 1.32, height * 0.8, 9)
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(hp / max_hp, 0.0, 1.0), bar.size.y)), Color(ink_color, 0.6))
 		draw_rect(bar, Ink.PLAYER, false, 2.0)
+		for i in phases.size():
+			# A notch on the bar for each phase still to come.
+			if i >= phase:
+				var x := bar.position.x + bar.size.x * float(phases[i].get("at", 0.0))
+				draw_line(Vector2(x, bar.position.y - 5), Vector2(x, bar.end.y + 5), Ink.HIT, 3.0)
+	if phase > 0 and not dying and not portrait:
+		# Angry marks by its head, one more for each phase.
+		var head := body_center() - position + Vector2(height * 0.3 * facing, -height * 0.72)
+		var r := maxf(9.0, height * 0.09)
+		for k in phase:
+			var c := head + Vector2(facing * k * r * 2.6, k * r * 0.6)
+			for q in 4:
+				# A cartoon anger mark: four little curved strokes around a point.
+				var d := Vector2.from_angle(q * PI * 0.5 + 0.785)
+				var side := d.orthogonal() * r * 0.45
+				Ink.line(self, PackedVector2Array([c + d * r * 0.35 + side, c + d * r * 0.55, c + d * r * 0.35 - side]), Color(Ink.HIT, 0.95), 3.0)
 
 
 ## Little crayon marks for each status: flames, frost ticks, an ice block, green drips, smudges.
