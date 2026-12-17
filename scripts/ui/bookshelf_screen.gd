@@ -13,6 +13,7 @@ func _init() -> void:
 	super("The Bookshelf")
 	GameState.line_changed.connect(func(_l: int) -> void: mark_dirty())
 	GameState.page_started.connect(mark_dirty)
+	Sketchbook.stars_changed.connect(mark_dirty)
 	visibility_changed.connect(func() -> void:
 		if visible:
 			_selected = -1)
@@ -33,8 +34,8 @@ static func unlocked(book: int) -> bool:
 
 func rebuild() -> void:
 	var book := _selected if _selected > 0 else GameState.book_of(GameState.line)
-	add_note("You're on %s · %s. Best ever: %s." % [GameState.page_words(GameState.line),
-		GameState.edition_name(Sketchbook.pages), GameState.page_words(best_line())], 1.0)
+	add_note("You're on %s · %s. Best ever: %s. Stars: %d." % [GameState.page_words(GameState.line),
+		GameState.edition_name(Sketchbook.pages), GameState.page_words(best_line()), Sketchbook.total_stars()], 1.0)
 	var shelf := Shelf.new()
 	shelf.selected = book
 	shelf.picked.connect(func(b: int) -> void:
@@ -63,6 +64,9 @@ func rebuild() -> void:
 	var boss_name := String(boss_def.get("name", "?")) if Sketchbook.met.has(boss_id) else "???"
 	var beaten := GameState.line > boss_line or Sketchbook.best_line_ever > boss_line
 	add_note("Boss on Page 10: %s%s" % [boss_name, "  (beaten)" if beaten else ""], 0.9)
+	var star_list := StarList.new()
+	star_list.book = book
+	body.add_child(star_list)
 
 	# Scribbles that first turn up in this Book.
 	var names: Array[String] = []
@@ -95,7 +99,7 @@ class Shelf extends Control:
 	var selected := 1
 
 	func _init() -> void:
-		custom_minimum_size = Vector2(0, 262)
+		custom_minimum_size = Vector2(0, 270)
 		mouse_filter = Control.MOUSE_FILTER_STOP
 
 	func _spine_rect(i: int) -> Rect2:
@@ -142,6 +146,11 @@ class Shelf extends Control:
 				var rx := r.end.x - 14.0
 				Ink.fill(self, PackedVector2Array([Vector2(rx, r.position.y - 2), Vector2(rx + 9, r.position.y - 2),
 					Vector2(rx + 9, r.position.y + 30), Vector2(rx + 4.5, r.position.y + 24), Vector2(rx, r.position.y + 30)]), Color("e8b923"))
+			if open:
+				# The Book's 3 stars under its spine, below the shelf board.
+				for k in Sketchbook.star_defs().size():
+					var sc := Vector2(r.get_center().x + (k - 1) * 17.0, 252.0)
+					BookshelfScreen.draw_star(self, sc, 8.0, Sketchbook.has_star(book, String(Sketchbook.star_defs()[k]["id"])))
 			if book == selected:
 				# A little red arrow pointing down at the open Book.
 				var tip := Vector2(r.get_center().x, r.position.y - 8.0)
@@ -151,6 +160,36 @@ class Shelf extends Control:
 		draw_rect(board, Color("b8875a", 0.9))
 		Ink.stroke(self, PackedVector2Array([board.position, Vector2(board.end.x, board.position.y), board.end,
 			Vector2(board.position.x, board.end.y), board.position]), ink, 2.0, s + 90, 0.8)
+
+
+## A five-pointed star: gold if earned, a faint outline if not.
+static func draw_star(ci: CanvasItem, c: Vector2, r: float, earned: bool) -> void:
+	var pts := PackedVector2Array([c])
+	for k in 11:
+		var rr := r if k % 2 == 0 else r * 0.45
+		pts.append(c + Vector2.from_angle(-PI * 0.5 + k * PI / 5.0) * rr)
+	if earned:
+		Ink.fill(ci, pts, Color("f2c230"))
+	var outline := pts.slice(1)
+	Ink.line(ci, outline, Color(Ink.PLAYER, 0.85 if earned else 0.35), 1.6 if r < 12.0 else 2.2)
+
+
+## The Book's 3 stars, each with how to earn it.
+class StarList extends Control:
+	var book := 1
+	const ROW := 46.0
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(0, ROW * 3 + 8)
+
+	func _draw() -> void:
+		var defs := Sketchbook.star_defs()
+		for k in defs.size():
+			var y := 8.0 + k * ROW
+			var got := Sketchbook.has_star(book, String(defs[k]["id"]))
+			BookshelfScreen.draw_star(self, Vector2(26, y + 18), 16.0, got)
+			draw_string(Ink.FONT, Vector2(56, y + 28), String(defs[k]["name"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 28,
+				Color(Ink.PLAYER, 0.9 if got else 0.55))
 
 
 ## A Book's 10 pages as little sheets of its paper: ticked when done (this Edition), a bookmark

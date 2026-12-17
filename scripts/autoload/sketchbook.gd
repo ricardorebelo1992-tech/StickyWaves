@@ -7,6 +7,7 @@ signal met_changed
 signal achievements_changed
 signal friends_changed
 signal skin_changed
+signal stars_changed
 
 var ink := 0
 var pages := 1 ## Which page this is (1 = first run).
@@ -21,6 +22,7 @@ var friends: Dictionary = {}
 var friend := "" ## The friend that comes along ("" = none).
 var hints_seen: Array = [] ## Tutorial hints already shown (each shows once, ever).
 var unread_guide := false ## A new Field Guide entry you haven't opened yet.
+var stars: Dictionary = {} ## Book stars earned, kept forever: {"2": ["boss", "clean"]}.
 var skin: Dictionary = {} ## The Doodle Studio drawing (see DoodleSkin). Kept forever, like Ink.
 
 
@@ -84,6 +86,45 @@ func boss_ink(line: int) -> int:
 	var loot := Balance.section("loot")
 	var tier := maxf(1.0, line / float(loot["boss_every"]))
 	return maxi(1, int(round(float(loot["boss_ink_base"]) * pow(tier, float(loot["boss_ink_exponent"])) * mult("ink_mult"))))
+
+
+# --- Book stars --------------------------------------------------------------
+
+static func star_defs() -> Array:
+	return Balance.section("book_stars").get("stars", [])
+
+
+func has_star(book: int, id: String) -> bool:
+	return Array(stars.get(str(book), [])).has(id)
+
+
+func book_star_count(book: int) -> int:
+	return Array(stars.get(str(book), [])).size()
+
+
+func total_stars() -> int:
+	var n := 0
+	for b: String in stars:
+		n += Array(stars[b]).size()
+	return n
+
+
+## Gives a star (once ever) and its Ink. True if it's new.
+func award_star(book: int, id: String) -> bool:
+	if has_star(book, id):
+		return false
+	var got: Array = stars.get(str(book), [])
+	got.append(id)
+	stars[str(book)] = got
+	var ink_gain := maxi(1, int(round(boss_ink(book * GameState.PAGES_PER_BOOK) * float(Balance.section("book_stars").get("ink_share", 0.5)))))
+	add_ink(ink_gain)
+	var nm := id
+	for d: Dictionary in star_defs():
+		if d["id"] == id:
+			nm = String(d["name"])
+	GameState.announce("New star: %s! +%d Ink" % [nm, ink_gain])
+	stars_changed.emit()
+	return true
 
 
 ## Records meeting a Scribble type. Returns true the first time.
@@ -179,7 +220,7 @@ func check_achievements() -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"skin": skin, "ink": ink, "pages": pages, "best_line_ever": best_line_ever, "ranks": ranks, "met": met, "hints_seen": hints_seen, "stats": stats, "achieved": achieved, "friends": friends, "friend": friend}
+	return {"skin": skin, "ink": ink, "pages": pages, "best_line_ever": best_line_ever, "ranks": ranks, "met": met, "hints_seen": hints_seen, "stats": stats, "achieved": achieved, "friends": friends, "friend": friend, "stars": stars}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -196,6 +237,11 @@ func from_dict(d: Dictionary) -> void:
 		friends[id] = int(saved_friends[id])
 	friend = String(d.get("friend", ""))
 	friends_changed.emit()
+	stars = {}
+	var saved_stars: Dictionary = d.get("stars", {})
+	for b: String in saved_stars:
+		stars[b] = Array(saved_stars[b]).map(func(x: Variant) -> String: return String(x))
+	stars_changed.emit()
 	stats = {}
 	var saved_stats: Dictionary = d.get("stats", {})
 	for k: String in saved_stats:

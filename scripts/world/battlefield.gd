@@ -653,6 +653,7 @@ func _drop_loot(e: Enemy) -> void:
 		spawn_ink_drip(e.position + Vector2(0, -e.height * 0.5))
 		GameState.announce("%s beaten! +%d Ink" % [String(Balance.enemy(e.type_id).get("name", "Boss")), ink])
 		Sketchbook.bump("bosses")
+		GameState.boss_beaten_stars()
 		Audio.play("boss_beaten", 0.0)
 		Audio.play_music("calm")
 		GameState.announce("Dropped: " + ", ".join(PackedStringArray(got.map(func(w: Dictionary) -> String: return GameState.weapon_name(w)))))

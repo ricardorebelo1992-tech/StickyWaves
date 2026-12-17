@@ -92,6 +92,35 @@ func _initialize() -> void:
 		_check(bt.DRAWERS.has(String(th["paper"]["drawer"])), "theme %s has a real paper drawer" % id)
 		for d in th.get("decor", []):
 			_check(decor_src.contains('"%s":' % d), "theme %s decoration %s exists" % [id, d])
+	# Book stars: each earned once ever, pays Ink, survives a save; "clean" needs no erase this Book.
+	var st_sb := root.get_node("Sketchbook")
+	var st_keep: Dictionary = st_sb.stars.duplicate(true)
+	st_sb.stars = {}
+	var st_ink: int = st_sb.ink
+	var st_line: int = _gs.line
+	_gs.line = 20
+	_gs.erased_in_book = true
+	_gs.hp = _gs.max_hp
+	var first_stars: Array = _gs.boss_beaten_stars()
+	_check(first_stars == ["boss", "healthy"] and st_sb.ink > st_ink, "beating a boss with full HP after an erase: 2 stars and Ink")
+	var st_ink2: int = st_sb.ink
+	_check(_gs.boss_beaten_stars().is_empty() and st_sb.ink == st_ink2, "a star is only paid once")
+	_gs.line = 20
+	_gs.erased_in_book = false
+	_gs.hp = _gs.max_hp * 0.2
+	_check(_gs.boss_beaten_stars() == ["clean"], "no erase this Book earns the clean star")
+	_gs.erased_in_book = true
+	_gs.line = 20
+	_gs.complete_line()
+	_check(not _gs.erased_in_book, "a new Book starts a clean run")
+	var st_saved: Dictionary = st_sb.to_dict()
+	st_sb.stars = {}
+	st_sb.from_dict(st_saved)
+	_check(st_sb.book_star_count(2) == 3 and st_sb.total_stars() == 3, "stars are saved")
+	st_sb.stars = st_keep
+	st_sb.ink = st_ink
+	_gs.line = st_line
+	_gs.hp = _gs.max_hp
 	# Margin Notes: offered on Page 5 and after a boss, once per page per Edition; effects stack.
 	var keep_notes: Array[String] = _gs.notes.duplicate()
 	var keep_upto: int = _gs.notes_upto

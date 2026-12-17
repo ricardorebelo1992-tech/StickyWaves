@@ -472,8 +472,14 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   `shot_count` for a fan of shots, `max_armor_add`). Eraser Spawn 3 then 5 crumbs and faster;
   Compass bigger circles then quicker strikes; Big Spill 3 drops then twice the Crumbs; Old
   Sticky a 4th note then 3-note fans and more blinks. Notches on its HP bar show the phases to
-  come; red anger marks by its head show the ones passed. `Enemy.enter_phase()`. Still to come
-  from 7.6: page stars.
+  come; red anger marks by its head show the ones passed. `Enemy.enter_phase()`.
+- **Book stars (Dec 17):** 3 per Book, kept forever in `Sketchbook.stars` ({"2": ["boss", ...]}):
+  beat the boss; "clean" (not erased since the Book's Page 1: `GameState.erased_in_book`, set by
+  `apply_setback`, cleared when a Book's Page 1 starts, saved); "healthy" (≥50% HP when the boss
+  dies). `GameState.boss_beaten_stars()` runs on the boss kill; each new star pays
+  `ink_share` (0.5) × that Book's boss Ink, once ever. Bookshelf: 3 little stars under each spine,
+  a star list with how to earn them in the Book section, and the total in the status line
+  (`BookshelfScreen.draw_star`). Roadmap item 7 (page events and special pages) is now complete.
 - **Smooth scrolling (Dec 16):** every notebook screen scrolls through `SmoothScroll`: the mouse
   wheel glides, a finger flick keeps going and slows to a stop, and the content fades into the
   paper at the top/bottom edges (only where there's more to scroll) instead of being cut off.

@@ -1679,6 +1679,25 @@
       }
     }
   },
+  "book_stars": {
+    "_doc": "3 stars per Book, kept forever (Sketchbook.stars). Each new star pays ink_share x the Ink that Book's boss drops. clean: beat the boss without being erased since the Book's Page 1. healthy: beat the boss with at least healthy_hp of your HP left.",
+    "ink_share": 0.5,
+    "healthy_hp": 0.5,
+    "stars": [
+      {
+        "id": "boss",
+        "name": "Beat the boss"
+      },
+      {
+        "id": "clean",
+        "name": "All 10 pages without being erased"
+      },
+      {
+        "id": "healthy",
+        "name": "Beat the boss with half your HP left"
+      }
+    ]
+  },
   "margin_notes": {
     "_doc": "Run perks. Offered on these pages of every Book (5, and 1 = right after a boss), once per page per Edition; pick 1 of 3, kept until the New Edition. Effects: damage, attack_speed, max_hp (fractions), armor (percent points), shavings, ring (px), crit (chance), skill_charge, sticker_drops, friend_speed (fractions), page_heal (fraction of max HP healed after each page). 'needs': 'friend' = only if a Doodle Friend came along.",
     "offer_pages": [

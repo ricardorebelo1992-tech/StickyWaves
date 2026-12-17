@@ -53,6 +53,7 @@ signal stickers_changed
 var pending_loot: Array[Dictionary] = []
 var notes: Array[String] = [] ## Margin Notes picked this Edition (the same one can stack).
 var path := "" ## This page's path from the fork ("treasure", "challenge", "rest"), or "".
+var erased_in_book := false ## Erased since this Book's Page 1 (no "clean" star then).
 var paths_upto := 0 ## The furthest Line this Edition that already offered the path fork.
 var notes_upto := 0 ## The furthest Line this Edition that already offered Margin Notes.
 var _shavings_frac := 0.0 ## The part of a shaving earned but not yet paid out.
@@ -78,6 +79,7 @@ func start_page() -> void:
 	notes_upto = 0
 	paths_upto = 0
 	path = ""
+	erased_in_book = false
 	recalculate()
 	hp = max_hp
 	for entry: Dictionary in Balance.data["starting_loadout"]:
@@ -164,6 +166,8 @@ func heal(amount: float) -> void:
 
 func complete_line() -> void:
 	line += 1
+	if page_of(line) == 1:
+		erased_in_book = false # A fresh Book: a clean run can start again.
 	best_line = maxi(best_line, line)
 	page_best = maxi(page_best, line)
 	if page_best == int(Balance.section("new_page")["min_line"]) + 2:
@@ -175,6 +179,7 @@ func complete_line() -> void:
 
 ## The Doodle got erased: knock the page back a few Lines and redraw at full HP.
 func apply_setback() -> void:
+	erased_in_book = true
 	line = maxi(1, line - int(Balance.section("lines")["death_setback"]))
 	hp = 0.0 # The battlefield refills it while the Doodle is redrawn.
 	line_changed.emit(line)
@@ -329,6 +334,24 @@ func take_note(id: String) -> void:
 	recalculate()
 	notes_changed.emit()
 	announce("Margin Note: %s" % String(note_def(id)["name"]))
+
+
+# --- Book stars ---------------------------------------------------------------
+
+## The boss of this Book was just beaten: hand out the stars earned (each only once, ever).
+func boss_beaten_stars() -> Array[String]:
+	var book := book_of(line)
+	var cfg := Balance.section("book_stars")
+	var got: Array[String] = []
+	var earned := ["boss"]
+	if not erased_in_book:
+		earned.append("clean")
+	if hp >= max_hp * float(cfg.get("healthy_hp", 0.5)):
+		earned.append("healthy")
+	for id: String in earned:
+		if Sketchbook.award_star(book, id):
+			got.append(id)
+	return got
 
 
 # --- The path fork --------------------------------------------------------
@@ -829,7 +852,7 @@ func to_dict() -> Dictionary:
 		slots.append(-1 if w.is_empty() else int(w["id"]))
 	return {"line": line, "best_line": best_line, "page_best": page_best, "shavings": shavings, "hp": hp,
 		"weapons": weapons, "equipped": slots, "next_weapon_id": _next_weapon_id, "stickers": stickers,
-		"notes": notes, "notes_upto": notes_upto, "path": path, "paths_upto": paths_upto}
+		"notes": notes, "notes_upto": notes_upto, "path": path, "paths_upto": paths_upto, "erased_in_book": erased_in_book}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -853,6 +876,7 @@ func from_dict(d: Dictionary) -> void:
 			notes.append(String(id))
 	notes_upto = int(d.get("notes_upto", 0))
 	paths_upto = int(d.get("paths_upto", 0))
+	erased_in_book = bool(d.get("erased_in_book", false))
 	path = String(d.get("path", ""))
 	if path_def(path).is_empty():
 		path = ""
