@@ -841,6 +841,15 @@ func spawn_slash(origin: Vector2, dir: Vector2, reach: float, half_angle: float,
 	fx.color = color
 
 
+## A flamethrower's puff of fire along a cone (fire colours, or icy for the Frost Spray).
+func spawn_flame(origin: Vector2, dir: Vector2, reach: float, half_angle: float, color: Color) -> void:
+	var fx := _effect(InkEffect.Kind.FLAME, origin, 0.3)
+	fx.direction = dir
+	fx.size = reach
+	fx.spread = half_angle
+	fx.color = color
+
+
 ## Big Ink splash where a boss fell.
 func spawn_ink_drip(pos: Vector2) -> void:
 	spawn_splat(pos, Ink.PLAYER, 40.0)

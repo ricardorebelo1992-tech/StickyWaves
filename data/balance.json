@@ -1348,6 +1348,51 @@
         "perk": "Huge boom: +50% blast",
         "aoe_mult": 1.5
       }
+    },
+    "hot_sauce": {
+      "name": "Hot Sauce Sprayer",
+      "family": "flame",
+      "art": "saucebottle",
+      "element": "fire",
+      "ink": "#b8321f",
+      "first_line": 51,
+      "damage": 2.2,
+      "cooldown": 0.25,
+      "range": 150,
+      "cone_degrees": 45,
+      "desc": "A short spray of fire that stacks burning fast.",
+        "epic": {"perk": "Longer flame: +20% reach", "reach_mult": 1.2},
+        "legendary": {"perk": "Huge flame: +40% reach", "reach_mult": 1.4}
+    },
+    "dragon_kettle": {
+      "name": "Dragon Kettle",
+      "family": "flame",
+      "art": "kettle",
+      "element": "fire",
+      "ink": "#5b6570",
+      "first_line": 51,
+      "damage": 2.6,
+      "cooldown": 0.3,
+      "range": 210,
+      "cone_degrees": 32,
+      "desc": "A whistling kettle with a long, narrow flame.",
+        "epic": {"perk": "Longer flame: +20% reach", "reach_mult": 1.2},
+        "legendary": {"perk": "Huge flame: +40% reach", "reach_mult": 1.4}
+    },
+    "frost_spray": {
+      "name": "Frost Spray",
+      "family": "flame",
+      "art": "sprayer",
+      "element": "frost",
+      "ink": "#2f6fb0",
+      "first_line": 51,
+      "damage": 1.8,
+      "cooldown": 0.25,
+      "range": 160,
+      "cone_degrees": 45,
+      "desc": "A cold flamethrower: freezes what it sprays.",
+        "epic": {"perk": "Longer flame: +20% reach", "reach_mult": 1.2},
+        "legendary": {"perk": "Huge flame: +40% reach", "reach_mult": 1.4}
     }
   },
   "rarities": [
@@ -1473,7 +1518,7 @@
       "eraser_shield",
       "stapler_turret",
       "mouse_trap",
-      "glue_puddle", "chalk_bomb", "water_balloon", "ink_grenade", "staple_gun", "squirt_pen", "nail_gun", "rivet_rifle", "bottle_rocket", "pirate_cannon", "firework_launcher"
+      "glue_puddle", "chalk_bomb", "water_balloon", "ink_grenade", "staple_gun", "squirt_pen", "nail_gun", "rivet_rifle", "bottle_rocket", "pirate_cannon", "firework_launcher", "hot_sauce", "dragon_kettle", "frost_spray"
     ]
   },
   "offline": {
@@ -2358,6 +2403,17 @@
       "hits": 6,
       "missiles": 8,
       "damage_mult": 0.8
+    },
+    "flame": {
+      "name": "Dragon's Breath",
+      "desc": "The flame sweeps all the way round, then leaves a ring of fire",
+      "hits": 30,
+      "duration": 2.5,
+      "interval": 0.1,
+      "damage_mult": 1.5,
+      "reach_mult": 1.4,
+      "patches": 8,
+      "patch_life": 4.0
     }
   },
   "stickers": {

@@ -2,7 +2,7 @@ class_name InkEffect
 extends Node2D
 ## Short-lived ink effects: splats, sword slashes, staff blasts and damage numbers.
 
-enum Kind { SPLAT, SLASH, BLAST, TEXT, ZAP, BEAM, PULSE, CRIT }
+enum Kind { SPLAT, SLASH, BLAST, TEXT, ZAP, BEAM, PULSE, CRIT, FLAME }
 
 var kind: Kind = Kind.SPLAT
 var duration := 0.5
@@ -116,6 +116,17 @@ func _draw() -> void:
 			var r := size * (0.3 + 0.7 * (1.0 - pow(1.0 - t, 2.0)))
 			Ink.disc(self, Vector2.ZERO, r, Color(color, 0.12 * (1.0 - t)))
 			Ink.circle(self, Vector2.ZERO, r, Color(color.darkened(0.2), 0.8 * (1.0 - t)), 3.0, Ink.boil_seed(_seed), 3.0)
+		Kind.FLAME:
+			# A spray of flame puffs blowing out along the cone, growing and fading as they go.
+			var base := direction.angle()
+			var hot := Color("ffd84a") if color.r > color.b else Color("eaf6ff")
+			for j in 9:
+				var k := float(j) / 8.0
+				var d := size * (0.15 + 0.85 * k) * (0.55 + 0.45 * t)
+				var a := base + Ink.rand_signed(_seed, j) * spread * 0.8
+				var r := (6.0 + 14.0 * k) * (0.7 + 0.5 * t)
+				var c := hot.lerp(color, k)
+				Ink.dot(self, Vector2.from_angle(a) * d, r, Color(c, (0.85 - 0.5 * k) * (1.0 - t)))
 		Kind.ZAP:
 			# A highlighter zig-zag from here to `direction` (the other end, relative).
 			var n := 6

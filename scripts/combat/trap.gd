@@ -12,6 +12,7 @@ var element := ""
 var bonus := {}
 var radius := 26.0 ## How close a Scribble has to come to set it off / be in the puddle.
 var life := 8.0
+var slows := true ## Glue slows whatever's in it; a patch of fire only burns.
 var color := Color.WHITE
 var glow := 0.5
 var _timer := 0.0
@@ -54,9 +55,10 @@ func _process(delta: float) -> void:
 				for e in battlefield.enemies:
 					if e.is_targetable() and not e.flier and e.touches(position, radius):
 						e.take_hit(damage, Vector2.ZERO, 0.0, element, bonus)
-						# Glue: stuck-ish while standing in it.
-						e.chill = maxi(e.chill, 3)
-						e.chill_time = maxf(e.chill_time, 0.6)
+						if slows:
+							# Glue: stuck-ish while standing in it.
+							e.chill = maxi(e.chill, 3)
+							e.chill_time = maxf(e.chill_time, 0.6)
 	queue_redraw()
 
 

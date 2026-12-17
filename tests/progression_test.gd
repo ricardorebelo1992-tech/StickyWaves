@@ -466,6 +466,46 @@ func _world_tests() -> void:
 		x.die(false)
 	for n in bf.get_node("Projectiles").get_children():
 		n.free()
+	# Flamethrowers: a short cone that sets everything in it burning; Dragon's Breath goes all round.
+	var fl_a: Node2D = mk.call("tanky", Vector2(230, 25))
+	var fl_b: Node2D = mk.call("tanky", Vector2(230, 60))
+	var fl_sl = ring_script.Slot.new()
+	fl_sl.weapon = _gs.make_weapon("hot_sauce", "rare")
+	var fl_dir := Vector2.RIGHT
+	_check(bf.ring._try_attack(fl_sl, bf.ring.position + fl_dir * bf.ring.radius, fl_dir), "a Hot Sauce Sprayer sprays")
+	_check(fl_a.burn_time > 0.0 and fl_b.burn_time > 0.0, "everything in the flame catches fire")
+	var fr_sl = ring_script.Slot.new()
+	fr_sl.weapon = _gs.make_weapon("frost_spray", "rare")
+	for k in 6:
+		bf.ring._try_attack(fr_sl, bf.ring.position + fl_dir * bf.ring.radius, fl_dir)
+	_check(fl_a.frozen > 0.0 or fl_a.chill > 0, "a Frost Spray chills and freezes")
+	fl_a.die(false)
+	fl_b.die(false)
+	var db_ts: Array = []
+	for k in 6:
+		db_ts.append(mk.call("tanky", Vector2.from_angle(TAU * k / 6.0) * 210.0))
+	var keep_eq2: Array = _gs.equipped.duplicate()
+	_gs.equipped.clear()
+	_gs.equipped.append(_gs.make_weapon("dragon_kettle", "rare"))
+	bf.ring._rebuild()
+	var db_sl = bf.ring.slots[0]
+	_check(bf.ring.fire_skill(db_sl, bf.ring.position, Vector2.RIGHT), "Dragon's Breath starts")
+	var puddles0: int = bf.get_node("Stains").get_children().filter(func(n: Node) -> bool: return str(n.get("kind")) == "puddle").size()
+	for k in 170:
+		bf.ring._process(1.0 / 60.0)
+	var all_hit := true
+	for x in db_ts:
+		all_hit = all_hit and x.hp < 1000.0
+	_check(all_hit, "Dragon's Breath burns everything all the way round")
+	var fire_ring: Array = bf.get_node("Stains").get_children().filter(func(n: Node) -> bool: return str(n.get("kind")) == "puddle")
+	_check(fire_ring.size() - puddles0 == 8 and not fire_ring[-1].slows, "it leaves a ring of fire that doesn't slow")
+	for x in db_ts:
+		x.die(false)
+	for n in fire_ring:
+		n.free()
+	_gs.equipped.clear()
+	_gs.equipped.append_array(keep_eq2)
+	bf.ring._rebuild()
 	var keep_best: int = root.get_node("Sketchbook").best_line_ever
 	var keep_l: int = _gs.line
 	root.get_node("Sketchbook").best_line_ever = 5

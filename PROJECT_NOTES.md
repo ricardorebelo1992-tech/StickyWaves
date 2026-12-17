@@ -502,7 +502,14 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   knock, lock, wobble, sparkles/sparkle_damage (`_burst()` throws glitter quill drops). Bottle
   Rocket (fire, wobbly), Pirate Cannon (through 4, knockback 380), Firework Launcher (glitter, 6
   sparks). Skill Barrage (6 hits): 8 missiles fanned out, each locked onto one of the nearest
-  Scribbles in turn. Next families: flame, bolt.
+  Scribbles in turn.
+- **Flame family (Dec 17):** drops from Book 6 (line 51). Every 0.25-0.3 s a short cone
+  (`cone_degrees`) hits everything in it for a little, with the element (burn stacks, frost
+  freezes); drawn as `InkEffect.Kind.FLAME` puffs (`Battlefield.spawn_flame`). Hot Sauce Sprayer,
+  Dragon Kettle (longer, narrower), Frost Spray (frost). Perks `reach_mult` (flame reach is like a
+  blade's: `weapon_range`). Skill Dragon's Breath (30 hits): 2.5 s sweeping all the way round
+  (`WeaponRing._dragon_breath`, same `auto_*` slot state as Full Auto), then 8 fire puddles in a
+  ring (`Trap.slows = false` unless frost). Next family: bolt.
 - **Smooth scrolling (Dec 16):** every notebook screen scrolls through `SmoothScroll`: the mouse
   wheel glides, a finger flick keeps going and slows to a stop, and the content fades into the
   paper at the top/bottom edges (only where there's more to scroll) instead of being cut off.

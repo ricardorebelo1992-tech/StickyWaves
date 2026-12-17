@@ -63,7 +63,10 @@ func _process(delta: float) -> void:
 			continue
 		s.cooldown -= delta * GameState.attack_speed
 		if s.auto_left > 0.0:
-			_full_auto(s, i, delta)
+			if GameState.weapon_family(s.weapon) == "flame":
+				_dragon_breath(s, i, delta)
+			else:
+				_full_auto(s, i, delta)
 			continue
 		if s.cooldown > 0.0:
 			continue
@@ -130,6 +133,42 @@ func _full_auto(s: Slot, i: int, delta: float) -> void:
 		s.auto_left = 0.0
 		s.ammo = magazine(s.weapon)
 		s.cooldown = GameState.weapon_cooldown(s.weapon)
+
+
+## Dragon's Breath: the flame sweeps all the way round the Doodle, then leaves a ring of fire.
+func _dragon_breath(s: Slot, i: int, delta: float) -> void:
+	var def := skill_def(s.weapon)
+	var wdef := Balance.weapon(s.weapon["type"])
+	var dur := float(def.get("duration", 2.5))
+	var color := _beam_color(wdef, Balance.rarity_color(s.weapon["rarity"]))
+	var element := GameState.weapon_element(s.weapon)
+	var bonus := GameState.hit_bonus(s.weapon)
+	var dmg := _weapon_damage(s.weapon) * float(def.get("damage_mult", 1.0))
+	var reach := GameState.weapon_range(s.weapon) * float(def.get("reach_mult", 1.4))
+	s.auto_left -= delta
+	s.auto_timer -= delta
+	while s.auto_timer <= 0.0:
+		s.auto_timer += float(def.get("interval", 0.1))
+		s.auto_angle += TAU * float(def.get("interval", 0.1)) / dur
+		var dir := Vector2.from_angle(s.auto_angle)
+		var origin := position + slot_direction(i) * radius
+		var half := deg_to_rad(50.0) * 0.5
+		for e in battlefield.enemies_in_cone(origin, dir, reach, half):
+			e.take_hit(dmg, e.body_center() - origin, 30.0, element, bonus)
+		battlefield.spawn_flame(origin, dir, reach, half, color)
+	s.aim_offset = slot_direction(i).angle_to(Vector2.from_angle(s.auto_angle))
+	s.anim = 1.0
+	if s.auto_left <= 0.0:
+		s.auto_left = 0.0
+		s.cooldown = GameState.weapon_cooldown(s.weapon)
+		# The ring of fire it leaves behind.
+		var n := int(def.get("patches", 8))
+		for k in n:
+			var at := position + Vector2.from_angle(TAU * k / n) * (radius + 70.0)
+			var t := battlefield.spawn_trap("puddle", String(s.weapon["type"]), at, dmg * 0.5, element if element != "" else "fire",
+				bonus, 46.0, float(def.get("patch_life", 4.0)), color, 0.6)
+			t.slows = element == "frost"
+		battlefield.shake(5.0)
 
 
 ## Fires one launcher shot: a missile (homing, blows up) or a cannonball (rolls on, knocks back).
@@ -267,6 +306,18 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 			if not any and not (blocks and battlefield.enemy_shots_near(position, r) > 0):
 				return false
 			battlefield.pulse(position, r, dmg, element, bonus, _beam_color(def, color), blocks)
+			return true
+		"flame":
+			# A quick spray of flame in a short cone ahead: everything in it burns (or freezes).
+			var half := deg_to_rad(float(def.get("cone_degrees", 40.0))) * 0.5
+			var hits := battlefield.enemies_in_cone(origin, dir, reach, half)
+			if hits.is_empty():
+				return false
+			for e in hits:
+				e.take_hit(dmg, e.body_center() - origin, 20.0, element, bonus)
+			battlefield.spawn_flame(origin, dir, reach, half, _beam_color(def, color))
+			if Engine.get_process_frames() % 3 == 0:
+				Audio.play("blast", -10.0)
 			return true
 		"launcher":
 			# A missile that chases the nearest Scribble ahead and blows up on it (the Pirate
@@ -423,6 +474,12 @@ func fire_skill(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 				return false
 			battlefield.pulse(position, r, dmg * float(def["damage_mult"]), element, bonus, _beam_color(wdef, color), bool(wdef.get("blocks_shots", false)))
 			battlefield.shake(4.0)
+		"flame":
+			if battlefield.enemies_near(position, reach * 1.4).is_empty():
+				return false
+			s.auto_left = float(def.get("duration", 2.5))
+			s.auto_timer = 0.0
+			s.auto_angle = dir.angle()
 		"launcher":
 			# Barrage: a fan of small missiles, each chasing a different Scribble.
 			var near := battlefield.enemies_near(position, reach * 1.3)

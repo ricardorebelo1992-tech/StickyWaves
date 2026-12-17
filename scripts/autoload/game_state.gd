@@ -506,7 +506,7 @@ func weapon_element(w: Dictionary) -> String:
 func weapon_range(w: Dictionary) -> float:
 	var base := float(Balance.weapon(w["type"])["range"])
 	var extra := 1.0 + trait_value(w, "range")
-	if weapon_family(w) == "blade":
+	if weapon_family(w) in ["blade", "flame"]:
 		return base * float(perk(w).get("reach_mult", 1.0)) * extra
 	return base * float(Balance.rarity(w["rarity"]).get("range_mult", 1.0)) * extra
 

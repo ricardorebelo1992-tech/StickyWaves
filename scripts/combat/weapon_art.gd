@@ -166,6 +166,30 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 				PackedVector2Array([Vector2(4, -3), Vector2(10, 0), Vector2(4, 3), Vector2(4, -3)]),
 			]
 			widths = [2.2, 2.0, 1.4]
+		"saucebottle":
+			# A squeezy hot sauce bottle with a pointy nozzle.
+			shapes = [
+				PackedVector2Array([Vector2(-14, -7), Vector2(4, -7), Vector2(10, -3), Vector2(10, 3), Vector2(4, 7), Vector2(-14, 7), Vector2(-14, -7)]),
+				PackedVector2Array([Vector2(10, -2), Vector2(19, 0), Vector2(10, 2)]),
+				PackedVector2Array([Vector2(-8, -3), Vector2(-2, 3)]),
+			]
+			widths = [2.2, 1.8, 1.6]
+		"kettle":
+			# A kettle: a round pot, a lid knob, a handle and a long spout.
+			shapes = [
+				PackedVector2Array([Vector2(-12, 8), Vector2(-14, -2), Vector2(-8, -9), Vector2(4, -9), Vector2(10, -2), Vector2(8, 8), Vector2(-12, 8)]),
+				PackedVector2Array([Vector2(8, 2), Vector2(18, -6), Vector2(21, -6)]),
+				PackedVector2Array([Vector2(-9, -9), Vector2(-4, -15), Vector2(3, -9)]),
+			]
+			widths = [2.4, 2.4, 1.8]
+		"sprayer":
+			# A spray can with a nozzle on top.
+			shapes = [
+				PackedVector2Array([Vector2(-14, -6), Vector2(8, -6), Vector2(8, 6), Vector2(-14, 6), Vector2(-14, -6)]),
+				PackedVector2Array([Vector2(8, -3), Vector2(13, -3), Vector2(13, 3), Vector2(8, 3)]),
+				PackedVector2Array([Vector2(13, 0), Vector2(18, 0)]),
+			]
+			widths = [2.2, 1.8, 1.6]
 		"rocket":
 			# A bottle rocket: a little rocket on a long stick.
 			shapes = [
@@ -302,6 +326,12 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 			Ink.fill(ci, PackedVector2Array([Vector2(4, -3), Vector2(10, 0), Vector2(4, 3)]), Color("f5d142"))
 		"glue":
 			Ink.fill(ci, PackedVector2Array([Vector2(-14, -7), Vector2(6, -7), Vector2(10, -3), Vector2(10, 3), Vector2(6, 7), Vector2(-14, 7)]), Color("f8f8f0", 0.9))
+		"saucebottle":
+			Ink.fill(ci, PackedVector2Array([Vector2(-14, -7), Vector2(4, -7), Vector2(10, -3), Vector2(10, 3), Vector2(4, 7), Vector2(-14, 7)]), Color("e0412f", 0.8))
+		"kettle":
+			Ink.fill(ci, PackedVector2Array([Vector2(-12, 8), Vector2(-14, -2), Vector2(-8, -9), Vector2(4, -9), Vector2(10, -2), Vector2(8, 8)]), Color("9aa5b1", 0.7))
+		"sprayer":
+			Ink.fill(ci, PackedVector2Array([Vector2(-14, -6), Vector2(8, -6), Vector2(8, 6), Vector2(-14, 6)]), Color("8fd3ff", 0.75))
 		"rocket":
 			Ink.fill(ci, PackedVector2Array([Vector2(2, -5), Vector2(16, -5), Vector2(22, 0), Vector2(16, 5), Vector2(2, 5)]), Color("e05a4f", 0.8))
 		"cannon":
