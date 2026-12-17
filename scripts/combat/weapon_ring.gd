@@ -65,6 +65,8 @@ func _process(delta: float) -> void:
 		if s.auto_left > 0.0:
 			if GameState.weapon_family(s.weapon) == "flame":
 				_dragon_breath(s, i, delta)
+			elif GameState.weapon_family(s.weapon) == "bolt":
+				_thunderstorm(s, delta)
 			else:
 				_full_auto(s, i, delta)
 			continue
@@ -132,6 +134,34 @@ func _full_auto(s: Slot, i: int, delta: float) -> void:
 	if s.auto_left <= 0.0:
 		s.auto_left = 0.0
 		s.ammo = magazine(s.weapon)
+		s.cooldown = GameState.weapon_cooldown(s.weapon)
+
+
+## One lightning strike from a bolt weapon onto `target`.
+func _strike(s: Slot, target: Enemy, dmg: float, chain_extra: float, sky := Vector2.INF) -> void:
+	var def := Balance.weapon(s.weapon["type"])
+	var chains := int(round((int(def.get("chains", 2)) + int(GameState.perk(s.weapon).get("chains_bonus", 0))) * chain_extra))
+	battlefield.lightning_strike(target, dmg, chains, float(def.get("chain_range", 150.0)), float(def.get("chain_mult", 0.7)),
+		GameState.weapon_element(s.weapon), GameState.hit_bonus(s.weapon), _beam_color(def, Balance.rarity_color(s.weapon["rarity"])),
+		float(def.get("aoe_radius", 0.0)), sky)
+
+
+## Thunderstorm: a cloud over the Doodle strikes Scribbles all over the page.
+func _thunderstorm(s: Slot, delta: float) -> void:
+	var def := skill_def(s.weapon)
+	s.auto_left -= delta
+	s.auto_timer -= delta
+	while s.auto_timer <= 0.0 and s.auto_left > 0.0:
+		s.auto_timer += float(def.get("duration", 4.0)) / float(def.get("strikes", 12))
+		var near := battlefield.enemies_near(position, GameState.weapon_range(s.weapon) * float(def.get("reach_mult", 1.6)))
+		if not near.is_empty():
+			# Out of the cloud hanging over the Doodle.
+			var sky := position + Vector2(randf_range(-90, 90), -195)
+			_strike(s, near.pick_random(), _weapon_damage(s.weapon) * float(def.get("damage_mult", 1.5)), 1.0, sky)
+			battlefield.shake(3.0)
+	s.anim = 1.0
+	if s.auto_left <= 0.0:
+		s.auto_left = 0.0
 		s.cooldown = GameState.weapon_cooldown(s.weapon)
 
 
@@ -307,6 +337,14 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 				return false
 			battlefield.pulse(position, r, dmg, element, bonus, _beam_color(def, color), blocks)
 			return true
+		"bolt":
+			# Lightning from the sky onto a Scribble in range (any side), jumping on from there.
+			var near := battlefield.enemies_near(position, reach)
+			if near.is_empty():
+				return false
+			var target: Enemy = near.pick_random()
+			_strike(s, target, dmg, 1.0)
+			return true
 		"flame":
 			# A quick spray of flame in a short cone ahead: everything in it burns (or freezes).
 			var half := deg_to_rad(float(def.get("cone_degrees", 40.0))) * 0.5
@@ -317,7 +355,7 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 				e.take_hit(dmg, e.body_center() - origin, 20.0, element, bonus)
 			battlefield.spawn_flame(origin, dir, reach, half, _beam_color(def, color))
 			if Engine.get_process_frames() % 3 == 0:
-				Audio.play("blast", -10.0)
+				Audio.play("blast")
 			return true
 		"launcher":
 			# A missile that chases the nearest Scribble ahead and blows up on it (the Pirate
@@ -474,6 +512,11 @@ func fire_skill(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 				return false
 			battlefield.pulse(position, r, dmg * float(def["damage_mult"]), element, bonus, _beam_color(wdef, color), bool(wdef.get("blocks_shots", false)))
 			battlefield.shake(4.0)
+		"bolt":
+			if battlefield.enemies_near(position, reach * 1.6).is_empty():
+				return false
+			s.auto_left = float(def.get("duration", 4.0))
+			s.auto_timer = 0.0
 		"flame":
 			if battlefield.enemies_near(position, reach * 1.4).is_empty():
 				return false
@@ -531,6 +574,18 @@ func fire_skill(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 	return true
 
 
+## The Thunderstorm's cloud, hanging over the Doodle: grey puffs with a dark underside.
+func _draw_cloud(at: Vector2, left: float) -> void:
+	var a := clampf(left * 2.0, 0.0, 1.0)
+	var t := Time.get_ticks_msec() / 1000.0
+	for k in 7:
+		var off := Vector2((k - 3) * 30.0, absf(k - 3) * 6.0 + sin(t * 2.0 + k) * 3.0)
+		Ink.disc(self, at + off, 34.0 - absf(k - 3) * 4.0, Color("6b7280", 0.75 * a))
+	for k in 5:
+		Ink.disc(self, at + Vector2((k - 2) * 32.0, -18.0), 26.0, Color("9aa3ad", 0.8 * a))
+	Ink.line(self, PackedVector2Array([at + Vector2(-110, 28), at + Vector2(110, 28)]), Color(Ink.PLAYER, 0.35 * a), 2.0)
+
+
 ## A gun's magazine: a row of little pips, or a grey bar filling while it reloads.
 func _draw_ammo(s: Slot, at: Vector2) -> void:
 	var mag := magazine(s.weapon)
@@ -569,6 +624,10 @@ func _draw() -> void:
 			pts.append(Vector2.from_angle(lerpf(a0, a1, j / 3.0)) * (radius + Ink.rand_signed(boil, k * 4 + j)))
 		Ink.line(self, pts, Ink.PENCIL, 1.5)
 
+	for s in slots:
+		if s.auto_left > 0.0 and not s.weapon.is_empty() and GameState.weapon_family(s.weapon) == "bolt":
+			_draw_cloud(Vector2(0, -210), s.auto_left)
+			break
 	for i in slots.size():
 		var s := slots[i]
 		var dir := slot_direction(i)

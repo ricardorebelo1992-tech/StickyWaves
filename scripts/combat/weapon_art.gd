@@ -166,6 +166,30 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 				PackedVector2Array([Vector2(4, -3), Vector2(10, 0), Vector2(4, 3), Vector2(4, -3)]),
 			]
 			widths = [2.2, 2.0, 1.4]
+		"staticballoon":
+			# A balloon crackling with static: a round blob, its string and a zig-zag spark.
+			shapes = [
+				Ink.circle_points(Vector2(2, 0), 11.0, 8, 0.8, 14),
+				PackedVector2Array([Vector2(-9, 0), Vector2(-14, 3), Vector2(-18, -2), Vector2(-22, 2)]),
+				PackedVector2Array([Vector2(14, -10), Vector2(18, -6), Vector2(15, -4), Vector2(20, 0)]),
+			]
+			widths = [2.2, 1.4, 1.8]
+		"cable":
+			# A charging cable coiled like a whip, with its plug at the end.
+			shapes = [
+				PackedVector2Array([Vector2(-18, 2), Vector2(-10, -6), Vector2(-2, 4), Vector2(6, -5), Vector2(12, 0)]),
+				PackedVector2Array([Vector2(12, -4), Vector2(20, -4), Vector2(20, 4), Vector2(12, 4), Vector2(12, -4)]),
+				PackedVector2Array([Vector2(20, -2), Vector2(24, -2)]),
+			]
+			widths = [2.4, 2.0, 1.4]
+		"jar":
+			# A jar with a little storm cloud and a bolt inside.
+			shapes = [
+				PackedVector2Array([Vector2(-12, -10), Vector2(12, -10), Vector2(13, 11), Vector2(-13, 11), Vector2(-12, -10)]),
+				PackedVector2Array([Vector2(-14, -13), Vector2(14, -13)]),
+				PackedVector2Array([Vector2(1, -2), Vector2(-3, 4), Vector2(2, 4), Vector2(-2, 10)]),
+			]
+			widths = [2.2, 3.0, 1.8]
 		"saucebottle":
 			# A squeezy hot sauce bottle with a pointy nozzle.
 			shapes = [
@@ -326,6 +350,14 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 			Ink.fill(ci, PackedVector2Array([Vector2(4, -3), Vector2(10, 0), Vector2(4, 3)]), Color("f5d142"))
 		"glue":
 			Ink.fill(ci, PackedVector2Array([Vector2(-14, -7), Vector2(6, -7), Vector2(10, -3), Vector2(10, 3), Vector2(6, 7), Vector2(-14, 7)]), Color("f8f8f0", 0.9))
+		"staticballoon":
+			Ink.disc(ci, Vector2(2, 0), 10.5, Color("f5d142", 0.85))
+		"cable":
+			Ink.fill(ci, PackedVector2Array([Vector2(12, -4), Vector2(20, -4), Vector2(20, 4), Vector2(12, 4)]), Color(1, 1, 1, 0.9))
+		"jar":
+			Ink.fill(ci, PackedVector2Array([Vector2(-12, -10), Vector2(12, -10), Vector2(13, 11), Vector2(-13, 11)]), Color("cfe8ff", 0.45))
+			Ink.disc(ci, Vector2(-3, -5), 5.0, Color("9aa3ad", 0.9))
+			Ink.disc(ci, Vector2(3, -5), 5.0, Color("9aa3ad", 0.9))
 		"saucebottle":
 			Ink.fill(ci, PackedVector2Array([Vector2(-14, -7), Vector2(4, -7), Vector2(10, -3), Vector2(10, 3), Vector2(4, 7), Vector2(-14, 7)]), Color("e0412f", 0.8))
 		"kettle":

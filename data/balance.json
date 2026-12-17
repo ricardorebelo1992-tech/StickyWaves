@@ -1393,6 +1393,76 @@
       "desc": "A cold flamethrower: freezes what it sprays.",
         "epic": {"perk": "Longer flame: +20% reach", "reach_mult": 1.2},
         "legendary": {"perk": "Huge flame: +40% reach", "reach_mult": 1.4}
+    },
+    "static_balloon": {
+      "name": "Static Balloon",
+      "family": "bolt",
+      "art": "staticballoon",
+      "element": "spark",
+      "ink": "#b08a00",
+      "first_line": 61,
+      "damage": 7,
+      "cooldown": 1.0,
+      "range": 360,
+      "chains": 2,
+      "chain_range": 150,
+      "chain_mult": 0.7,
+      "desc": "Little zaps from above that jump to 2 more Scribbles.",
+      "epic": {
+        "perk": "Longer chain: +1 jump",
+        "chains_bonus": 1
+      },
+      "legendary": {
+        "perk": "Chain storm: +2 jumps",
+        "chains_bonus": 2
+      }
+    },
+    "cable_whip": {
+      "name": "Charging Cable Whip",
+      "family": "bolt",
+      "art": "cable",
+      "element": "spark",
+      "ink": "#4a4f57",
+      "first_line": 61,
+      "damage": 6,
+      "cooldown": 1.4,
+      "range": 260,
+      "chains": 10,
+      "chain_range": 110,
+      "chain_mult": 0.85,
+      "desc": "Jumps through a whole crowd, Scribble to Scribble.",
+      "epic": {
+        "perk": "Longer chain: +3 jumps",
+        "chains_bonus": 3
+      },
+      "legendary": {
+        "perk": "Chain storm: +6 jumps",
+        "chains_bonus": 6
+      }
+    },
+    "thunder_jar": {
+      "name": "Thundercloud in a Jar",
+      "family": "bolt",
+      "art": "jar",
+      "element": "spark",
+      "ink": "#2f5fa8",
+      "first_line": 61,
+      "damage": 26,
+      "cooldown": 2.6,
+      "range": 480,
+      "chains": 3,
+      "chain_range": 170,
+      "chain_mult": 0.6,
+      "aoe_radius": 50,
+      "desc": "Slow, big strikes that blast where they land.",
+      "epic": {
+        "perk": "Longer chain: +1 jump",
+        "chains_bonus": 1
+      },
+      "legendary": {
+        "perk": "Chain storm: +2 jumps",
+        "chains_bonus": 2
+      }
     }
   },
   "rarities": [
@@ -1518,7 +1588,7 @@
       "eraser_shield",
       "stapler_turret",
       "mouse_trap",
-      "glue_puddle", "chalk_bomb", "water_balloon", "ink_grenade", "staple_gun", "squirt_pen", "nail_gun", "rivet_rifle", "bottle_rocket", "pirate_cannon", "firework_launcher", "hot_sauce", "dragon_kettle", "frost_spray"
+      "glue_puddle", "chalk_bomb", "water_balloon", "ink_grenade", "staple_gun", "squirt_pen", "nail_gun", "rivet_rifle", "bottle_rocket", "pirate_cannon", "firework_launcher", "hot_sauce", "dragon_kettle", "frost_spray", "static_balloon", "cable_whip", "thunder_jar"
     ]
   },
   "offline": {
@@ -2414,6 +2484,15 @@
       "reach_mult": 1.4,
       "patches": 8,
       "patch_life": 4.0
+    },
+    "bolt": {
+      "name": "Thunderstorm",
+      "desc": "A storm cloud over the Doodle strikes 12 times in 4 seconds",
+      "hits": 7,
+      "duration": 4.0,
+      "strikes": 12,
+      "damage_mult": 1.5,
+      "reach_mult": 1.6
     }
   },
   "stickers": {

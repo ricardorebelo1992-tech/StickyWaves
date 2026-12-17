@@ -506,6 +506,41 @@ func _world_tests() -> void:
 	_gs.equipped.clear()
 	_gs.equipped.append_array(keep_eq2)
 	bf.ring._rebuild()
+	# Lightning: strikes a Scribble from the sky, then jumps on to more nearby.
+	var lt: Array = []
+	for k in 6:
+		lt.append(mk.call("tanky", Vector2(200 + k * 60, 0)))
+	var lt_sl = ring_script.Slot.new()
+	lt_sl.weapon = _gs.make_weapon("static_balloon", "rare")
+	_check(bf.ring._try_attack(lt_sl, bf.ring.position + Vector2.LEFT * bf.ring.radius, Vector2.LEFT), "lightning strikes even behind the weapon")
+	var struck := lt.filter(func(x: Node2D) -> bool: return x.hp < 1000.0).size()
+	_check(struck >= 3 and struck < 6, "a Static Balloon hits 1 and jumps on to a few more (%d)" % struck)
+	for x in lt:
+		x.hp = 1000.0
+	var wh_sl = ring_script.Slot.new()
+	wh_sl.weapon = _gs.make_weapon("cable_whip", "rare")
+	bf.ring._try_attack(wh_sl, bf.ring.position + Vector2.RIGHT * bf.ring.radius, Vector2.RIGHT)
+	_check(lt.filter(func(x: Node2D) -> bool: return x.hp < 1000.0).size() == 6, "a Charging Cable Whip runs through the whole line")
+	var keep_eq3: Array = _gs.equipped.duplicate()
+	_gs.equipped.clear()
+	_gs.equipped.append(_gs.make_weapon("thunder_jar", "rare"))
+	bf.ring._rebuild()
+	var ts_sl = bf.ring.slots[0]
+	var strikes := [0]
+	var count_zap := func(n: Node) -> void:
+		if n.get("kind") == 4: # InkEffect.Kind.ZAP
+			strikes[0] += 1
+	bf.get_node("Effects").child_entered_tree.connect(count_zap)
+	_check(bf.ring.fire_skill(ts_sl, bf.ring.position, Vector2.RIGHT), "Thunderstorm starts")
+	for k in 250:
+		bf.ring._process(1.0 / 60.0)
+	bf.get_node("Effects").child_entered_tree.disconnect(count_zap)
+	_check(strikes[0] >= 12 and ts_sl.auto_left == 0.0, "Thunderstorm strikes 12 times in 4 seconds (%d bolts)" % strikes[0])
+	for x in lt:
+		x.die(false)
+	_gs.equipped.clear()
+	_gs.equipped.append_array(keep_eq3)
+	bf.ring._rebuild()
 	var keep_best: int = root.get_node("Sketchbook").best_line_ever
 	var keep_l: int = _gs.line
 	root.get_node("Sketchbook").best_line_ever = 5

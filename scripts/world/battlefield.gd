@@ -961,6 +961,49 @@ func chain_lightning(from: Enemy, damage: float) -> void:
 			e.apply_element("frost", 0.0)
 
 
+## A bolt from the sky onto `target`, then jumping on to `chains` more Scribbles nearby (each
+## jump to the nearest one not hit yet, within `chain_range` of one already hit; `chain_mult` less each).
+## Only the first strike carries the element. `aoe` > 0 also blasts round the first strike.
+func lightning_strike(target: Enemy, damage: float, chains: int, chain_range: float, chain_mult: float,
+		element: String, bonus: Dictionary, color: Color, aoe := 0.0, sky := Vector2.INF) -> void:
+	var top := target.body_center() + Vector2(randf_range(-60, 60), -420) if sky == Vector2.INF else sky
+	var fx := _effect(InkEffect.Kind.ZAP, top, 0.3)
+	fx.direction = target.body_center() - top
+	fx.color = color
+	target.take_hit(damage, Vector2.DOWN, 40.0, element, bonus)
+	if aoe > 0.0:
+		blast(target.body_center(), aoe, damage * 0.5, color, target, "", bonus)
+	Audio.play("blast")
+	var hit: Array[Enemy] = [target]
+	var dmg := damage
+	for k in chains:
+		# The next jump: the closest Scribble not hit yet to any that was, so the chain spreads
+		# through a crowd instead of getting stuck at one end.
+		var next: Enemy = null
+		var from: Enemy = null
+		var best := chain_range * chain_range
+		for e in enemies:
+			if e in hit or not e.is_targetable():
+				continue
+			for h in hit:
+				if not is_instance_valid(h):
+					continue
+				var d := e.body_center().distance_squared_to(h.body_center())
+				if d < best:
+					best = d
+					next = e
+					from = h
+		if next == null:
+			break
+		dmg *= chain_mult
+		var at := from.body_center()
+		var zap := _effect(InkEffect.Kind.ZAP, at, 0.3)
+		zap.direction = next.body_center() - at
+		zap.color = color
+		next.take_hit(dmg, next.body_center() - at, 30.0, "", bonus)
+		hit.append(next)
+
+
 ## Every Scribble within `radius` of `pos`.
 func enemies_near(pos: Vector2, radius: float) -> Array[Enemy]:
 	var out: Array[Enemy] = []

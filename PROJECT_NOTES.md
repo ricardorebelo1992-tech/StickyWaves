@@ -509,7 +509,17 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   Dragon Kettle (longer, narrower), Frost Spray (frost). Perks `reach_mult` (flame reach is like a
   blade's: `weapon_range`). Skill Dragon's Breath (30 hits): 2.5 s sweeping all the way round
   (`WeaponRing._dragon_breath`, same `auto_*` slot state as Full Auto), then 8 fire puddles in a
-  ring (`Trap.slows = false` unless frost). Next family: bolt.
+  ring (`Trap.slows = false` unless frost).
+- **Bolt family (Dec 17):** drops from Book 7 (line 61). `Battlefield.lightning_strike()`: a
+  long ZAP from the sky (or from `sky`) onto a random Scribble in range (any side, no cone),
+  then `chains` jumps, each to the closest unhit Scribble near any hit one (so it spreads
+  through a crowd), ×`chain_mult` each; only the first hit carries the element (spark then adds
+  its own chain). Static Balloon (2 jumps), Charging Cable Whip (10 short jumps), Thundercloud in
+  a Jar (slow, 26 dmg, blast 50). Perks `chains_bonus`. Skill Thunderstorm (7 hits): a cloud
+  drawn over the Doodle (`WeaponRing._draw_cloud`) strikes 12 times in 4 s out of the cloud.
+  **All 5 planned families are in** (bomb B3, gun B4, launcher B5, flame B6, bolt B7). Remaining
+  named weapons from big_vision.md (Zip Bomb, Firewall, Pixel Blaster, Tesla Pencil, Comet
+  Launcher, Black Hole Bomb...) belong to Books that don't exist yet.
 - **Smooth scrolling (Dec 16):** every notebook screen scrolls through `SmoothScroll`: the mouse
   wheel glides, a finger flick keeps going and slows to a stop, and the content fades into the
   paper at the top/bottom edges (only where there's more to scroll) instead of being cut off.

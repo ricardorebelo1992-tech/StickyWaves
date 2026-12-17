@@ -129,11 +129,11 @@ func _draw() -> void:
 				Ink.dot(self, Vector2.from_angle(a) * d, r, Color(c, (0.85 - 0.5 * k) * (1.0 - t)))
 		Kind.ZAP:
 			# A highlighter zig-zag from here to `direction` (the other end, relative).
-			var n := 6
+			var n := maxi(6, int(direction.length() / 45.0)) # long bolts from the sky get more zig-zags
 			var pts := PackedVector2Array()
 			var side := direction.orthogonal().normalized()
 			for j in n + 1:
-				var off := 0.0 if j == 0 or j == n else (Ink.rand_signed(_seed, j) * 12.0)
+				var off := 0.0 if j == 0 or j == n else (Ink.rand_signed(_seed, j) * clampf(direction.length() * 0.06, 12.0, 26.0))
 				pts.append(direction * (float(j) / n) + side * off)
 			Ink.glow(self, pts, color, 3.0, 1.2 * (1.0 - t))
 			Ink.line(self, pts, Color(color.darkened(0.3), 1.0 - t), 2.2)
