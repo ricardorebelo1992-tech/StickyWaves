@@ -194,6 +194,21 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 				return false
 			battlefield.pulse(position, r, dmg, element, bonus, _beam_color(def, color), blocks)
 			return true
+		"bomb":
+			# Lobs a bomb at the thickest crowd in range; it lands, fizzes, then blows up.
+			var r := float(def.get("blast_radius", 70.0)) * float(GameState.perk(s.weapon).get("aoe_mult", 1.0))
+			var target := battlefield.densest_near(position, reach, r)
+			if target == null:
+				return false
+			s.aim_offset = dir.angle_to((target.body_center() - origin).normalized())
+			var b := battlefield.spawn_bomb(type_id, origin, target.body_center(), dmg, r, element, bonus,
+				color, float(Balance.rarity(s.weapon["rarity"])["glow"]), float(def.get("fuse", 0.6)))
+			if def.has("puddle_radius"):
+				b.puddle_radius = float(def["puddle_radius"])
+				b.puddle_life = float(def.get("puddle_life", 4.0))
+				b.puddle_damage = dmg * float(def.get("puddle_damage", 0.25))
+			Audio.play("tap")
+			return true
 		"trap":
 			# Sets a trap down in the path of the nearest Scribble ahead.
 			var target := battlefield.nearest_in_cone(origin, dir, reach, PI * 0.6)
@@ -302,6 +317,16 @@ func fire_skill(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 				return false
 			battlefield.pulse(position, r, dmg * float(def["damage_mult"]), element, bonus, _beam_color(wdef, color), bool(wdef.get("blocks_shots", false)))
 			battlefield.shake(4.0)
+		"bomb":
+			# The Big One: a huge bomb on the biggest crowd; everything near it takes a beating.
+			var r := float(wdef.get("blast_radius", 70.0)) * float(def["radius_mult"])
+			var spot := battlefield.densest_near(position, reach * 1.3, r * 0.5)
+			if spot == null:
+				return false
+			var b := battlefield.spawn_bomb(type_id, origin, spot.body_center(), dmg * float(def["damage_mult"]), r, element, bonus,
+				color, glow, float(def.get("fuse", 0.9)))
+			b.big = 2.2
+			Audio.play("tap")
 		"trap":
 			var any := false
 			for t in s.traps:

@@ -480,6 +480,15 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   `ink_share` (0.5) × that Book's boss Ink, once ever. Bookshelf: 3 little stars under each spine,
   a star list with how to earn them in the Book section, and the total in the status line
   (`BookshelfScreen.draw_star`). Roadmap item 7 (page events and special pages) is now complete.
+- **Bomb family (Dec 17):** the first of the new weapon families (roadmap todo02). Bombs are
+  lobbed (`Bomb` node, `scripts/combat/bomb.gd`) at the thickest crowd in range
+  (`Battlefield.densest_near`), land, show a dashed ring in the weapon's colour while the fuse
+  fizzes, then `blast()`. Chalk Dust Bomb (graphite: smudges), Water Balloon (frost, short fuse,
+  big splash), Ink Grenade (ink + a poison puddle Trap). Skill "The Big One": one giant bomb,
+  ×2.6 radius, ×4 damage. Art: `bomb`, `balloon`, `grenade` in weapon_art.gd. **Weapons now have
+  an optional `first_line`:** `GameState.weapon_types()` only drops types reached in any Edition
+  (bombs from Book 3, line 21), and `announce_new_weapons()` says so once ever (stat
+  `family_<id>`). Next families: gun, launcher, flame, bolt.
 - **Smooth scrolling (Dec 16):** every notebook screen scrolls through `SmoothScroll`: the mouse
   wheel glides, a finger flick keeps going and slows to a stop, and the content fades into the
   paper at the top/bottom edges (only where there's more to scroll) instead of being cut off.

@@ -1113,6 +1113,75 @@
         "perk": "Trapper: +2 on the page",
         "extra_traps": 2
       }
+    },
+    "chalk_bomb": {
+      "name": "Chalk Dust Bomb",
+      "family": "bomb",
+      "art": "bomb",
+      "element": "graphite",
+      "ink": "#6b7280",
+      "first_line": 21,
+      "damage": 13,
+      "cooldown": 2.4,
+      "range": 380,
+      "blast_radius": 75,
+      "fuse": 0.6,
+      "desc": "Lobbed at the biggest crowd. The dust smudges Scribbles.",
+      "epic": {
+        "perk": "Bigger boom: +25% blast",
+        "aoe_mult": 1.25
+      },
+      "legendary": {
+        "perk": "Huge boom: +50% blast",
+        "aoe_mult": 1.5
+      }
+    },
+    "water_balloon": {
+      "name": "Water Balloon",
+      "family": "bomb",
+      "art": "balloon",
+      "element": "frost",
+      "ink": "#3d7fd1",
+      "first_line": 21,
+      "damage": 10,
+      "cooldown": 2.2,
+      "range": 360,
+      "blast_radius": 85,
+      "fuse": 0.35,
+      "desc": "Splashes and chills everything it soaks.",
+      "epic": {
+        "perk": "Bigger splash: +25%",
+        "aoe_mult": 1.25
+      },
+      "legendary": {
+        "perk": "Huge splash: +50%",
+        "aoe_mult": 1.5
+      }
+    },
+    "ink_grenade": {
+      "name": "Ink Grenade",
+      "family": "bomb",
+      "art": "grenade",
+      "element": "ink",
+      "ink": "#3a7a50",
+      "first_line": 21,
+      "damage": 11,
+      "cooldown": 2.6,
+      "range": 360,
+      "blast_radius": 65,
+      "fuse": 0.7,
+      "puddle_radius": 50,
+      "puddle_life": 4,
+      "puddle_damage": 0.25,
+      "desc": "Blows up into a poison puddle.",
+      "epic": {
+        "perk": "Bigger boom: +25% blast",
+        "aoe_mult": 1.25
+      },
+      "legendary": {
+        "perk": "Huge boom: +50% blast",
+        "aoe_mult": 1.5
+      }
     }
   },
   "rarities": [
@@ -1238,7 +1307,7 @@
       "eraser_shield",
       "stapler_turret",
       "mouse_trap",
-      "glue_puddle"
+      "glue_puddle", "chalk_bomb", "water_balloon", "ink_grenade"
     ]
   },
   "offline": {
@@ -2100,6 +2169,14 @@
       "hits": 4,
       "radius_mult": 2.5,
       "damage_mult": 2.0
+    },
+    "bomb": {
+      "name": "The Big One",
+      "desc": "One giant bomb on the biggest crowd: a huge blast for 4x damage",
+      "hits": 5,
+      "radius_mult": 2.6,
+      "damage_mult": 4.0,
+      "fuse": 0.9
     }
   },
   "stickers": {

@@ -166,6 +166,29 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 				PackedVector2Array([Vector2(4, -3), Vector2(10, 0), Vector2(4, 3), Vector2(4, -3)]),
 			]
 			widths = [2.2, 2.0, 1.4]
+		"bomb":
+			# A round cartoon bomb with a curly fuse.
+			shapes = [
+				Ink.circle_points(Vector2(-2, 2), 11.0, 5, 0.6, 14),
+				PackedVector2Array([Vector2(6, -6), Vector2(10, -10), Vector2(13, -8), Vector2(16, -10)]),
+				PackedVector2Array([Vector2(3, -8), Vector2(8, -5)]),
+			]
+			widths = [2.4, 1.8, 3.0]
+		"balloon":
+			# A water balloon: a round blob with a little knot.
+			shapes = [
+				Ink.circle_points(Vector2(-2, 0), 11.0, 6, 0.8, 14),
+				PackedVector2Array([Vector2(9, 0), Vector2(13, -3), Vector2(13, 3), Vector2(9, 0)]),
+			]
+			widths = [2.2, 1.6]
+		"grenade":
+			# A pineapple-ish grenade: an oval with grooves, a lever and a ring pin.
+			shapes = [
+				PackedVector2Array([Vector2(-12, -6), Vector2(-4, -10), Vector2(6, -9), Vector2(11, -3), Vector2(11, 4), Vector2(5, 9), Vector2(-5, 10), Vector2(-12, 6), Vector2(-12, -6)]),
+				PackedVector2Array([Vector2(-1, -10), Vector2(-1, 10)]),
+				PackedVector2Array([Vector2(11, -3), Vector2(17, -6), Vector2(17, 2)]),
+			]
+			widths = [2.2, 1.4, 2.0]
 		"glue":
 			# A glue bottle with an orange cap.
 			shapes = [
@@ -223,6 +246,14 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 			Ink.fill(ci, PackedVector2Array([Vector2(4, -3), Vector2(10, 0), Vector2(4, 3)]), Color("f5d142"))
 		"glue":
 			Ink.fill(ci, PackedVector2Array([Vector2(-14, -7), Vector2(6, -7), Vector2(10, -3), Vector2(10, 3), Vector2(6, 7), Vector2(-14, 7)]), Color("f8f8f0", 0.9))
+		"bomb":
+			Ink.disc(ci, Vector2(-2, 2), 10.0, Color(ink, 0.55))
+			Ink.disc(ci, Vector2(-6, -2), 2.5, Color(1, 1, 1, 0.7))
+		"balloon":
+			Ink.disc(ci, Vector2(-2, 0), 10.5, Color("8cc4f5", 0.85))
+			Ink.disc(ci, Vector2(-6, -4), 2.5, Color(1, 1, 1, 0.8))
+		"grenade":
+			Ink.fill(ci, PackedVector2Array([Vector2(-12, -6), Vector2(-4, -10), Vector2(6, -9), Vector2(11, -3), Vector2(11, 4), Vector2(5, 9), Vector2(-5, 10), Vector2(-12, 6)]), Color(ink, 0.45))
 		"crayon":
 			Ink.fill(ci, PackedVector2Array([Vector2(-20, -4), Vector2(10, -4), Vector2(18, 0), Vector2(10, 4), Vector2(-20, 4)]), Color(ink, 0.45))
 		"shuriken", "plane":

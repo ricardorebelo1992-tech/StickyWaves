@@ -351,6 +351,41 @@ func _world_tests() -> void:
 		return t
 	for type_id in root.get_node("Balance").section("shop")["weapon_types"]:
 		_check(root.get_node("Balance").data["weapons"].has(type_id), "%s is a real weapon" % type_id)
+	# Bombs: lobbed at a crowd, they land, fizz, then blow up everything near.
+	var bomb_t: Node2D = try_weapon.call("chalk_bomb", Vector2(0, 220))
+	var bombs: Array = bf.get_node("Projectiles").get_children().filter(func(n: Node) -> bool: return n.has_method("_explode"))
+	_check(bombs.size() == 1, "a bomb is thrown")
+	var bomb: Node2D = bombs[0]
+	_check(is_equal_approx(bomb_t.hp, 1000.0), "a bomb doesn't hurt anything while it flies")
+	for k in 120:
+		if is_instance_valid(bomb) and not bomb.is_queued_for_deletion():
+			bomb._process(1.0 / 60.0)
+	_check(bomb_t.hp < 1000.0 and bomb_t.shred > 0, "a Chalk Dust Bomb blows up and smudges")
+	bomb_t.die(false)
+	var gren_t: Node2D = try_weapon.call("ink_grenade", Vector2(-220, 0))
+	var gren: Node2D = bf.get_node("Projectiles").get_children().filter(func(n: Node) -> bool: return n.has_method("_explode") and not n.is_queued_for_deletion())[0]
+	var traps0: int = bf.get_node("Stains").get_children().filter(func(n: Node) -> bool: return str(n.get("kind")) == "puddle").size()
+	for k in 120:
+		if is_instance_valid(gren) and not gren.is_queued_for_deletion():
+			gren._process(1.0 / 60.0)
+	_check(bf.get_node("Stains").get_children().filter(func(n: Node) -> bool: return str(n.get("kind")) == "puddle").size() == traps0 + 1, "an Ink Grenade leaves a poison puddle")
+	gren_t.die(false)
+	var big_t: Node2D = mk.call("tanky", Vector2(0, 200))
+	var big_sl = ring_script.Slot.new()
+	big_sl.weapon = _gs.make_weapon("water_balloon", "rare")
+	_check(bf.ring.fire_skill(big_sl, bf.ring.position, Vector2.DOWN), "The Big One fires at a crowd")
+	big_t.die(false)
+	for n in bf.get_node("Projectiles").get_children():
+		n.free()
+	var keep_best: int = root.get_node("Sketchbook").best_line_ever
+	var keep_l: int = _gs.line
+	root.get_node("Sketchbook").best_line_ever = 5
+	_gs.line = 5
+	_check(not _gs.weapon_types().has("chalk_bomb") and _gs.weapon_types().has("sword"), "bombs don't drop before Book 3")
+	root.get_node("Sketchbook").best_line_ever = 21
+	_check(_gs.weapon_types().has("ink_grenade"), "bombs drop from Book 3")
+	root.get_node("Sketchbook").best_line_ever = keep_best
+	_gs.line = keep_l
 	# Beams hit everything along the line.
 	var b1: Node2D = mk.call("tanky", Vector2(150, 0))
 	var b2: Node2D = mk.call("tanky", Vector2(300, 0))

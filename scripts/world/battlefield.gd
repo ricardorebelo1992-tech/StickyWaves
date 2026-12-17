@@ -999,6 +999,45 @@ func pulse(pos: Vector2, radius: float, damage: float, element: String, bonus: D
 	fx.color = color
 
 
+## Lobs a bomb from `from` to `to`; see Bomb.
+func spawn_bomb(weapon_type: String, from: Vector2, to: Vector2, damage: float, radius: float, element: String,
+		bonus: Dictionary, color: Color, glow: float, fuse := 0.6) -> Bomb:
+	var b := Bomb.new()
+	b.battlefield = self
+	b.weapon_type = weapon_type
+	b.from = from
+	b.to = to
+	b.damage = damage
+	b.radius = radius
+	b.element = element
+	b.bonus = bonus
+	b.color = color
+	b.glow = glow
+	b.fuse = fuse
+	b.flight = clampf(from.distance_to(to) / 650.0, 0.35, 0.8)
+	_shots.add_child(b)
+	return b
+
+
+## The Scribble within `reach` of `origin` with the most others within `radius` of it: where a
+## bomb does the most good.
+func densest_near(origin: Vector2, reach: float, radius: float) -> Enemy:
+	var best: Enemy = null
+	var best_n := -1
+	var r2 := radius * radius
+	for e in enemies:
+		if not e.is_targetable() or e.position.distance_squared_to(origin) > reach * reach:
+			continue
+		var n := 0
+		for o in enemies:
+			if o.position.distance_squared_to(e.position) <= r2:
+				n += 1
+		if n > best_n:
+			best_n = n
+			best = e
+	return best
+
+
 func spawn_trap(kind: String, weapon_type: String, pos: Vector2, damage: float, element: String, bonus: Dictionary,
 		radius: float, life: float, color: Color, glow: float) -> Trap:
 	var t := Trap.new()

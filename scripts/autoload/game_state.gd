@@ -173,6 +173,7 @@ func complete_line() -> void:
 	if page_best == int(Balance.section("new_page")["min_line"]) + 2:
 		request_hint("new_page")
 	Sketchbook.best_line_ever = maxi(Sketchbook.best_line_ever, line)
+	announce_new_weapons()
 	Sketchbook.check_achievements()
 	line_changed.emit(line)
 
@@ -432,10 +433,35 @@ func gated_weights(weights: Array) -> Array:
 	return out
 
 
+## Weapon types that can drop: a new family joins from its `first_line` (reached in any Edition).
+func weapon_types() -> Array:
+	var reached := maxi(Sketchbook.best_line_ever, line)
+	return Balance.section("shop")["weapon_types"].filter(func(t: String) -> bool:
+		return int(Balance.weapon(t).get("first_line", 1)) <= reached)
+
+
+## The first time a page unlocks a weapon family, say so (once ever).
+func announce_new_weapons() -> void:
+	var fams: Array[String] = []
+	for t: String in Balance.section("shop")["weapon_types"]:
+		var def := Balance.weapon(t)
+		var fam := String(def.get("family", ""))
+		if int(def.get("first_line", 1)) <= line and int(def.get("first_line", 1)) > 1 and not fam in fams \
+				and Sketchbook.stat_value("family_" + fam) == 0:
+			fams.append(fam)
+	for fam in fams:
+		Sketchbook.bump("family_" + fam)
+		var names: Array[String] = []
+		for t: String in Balance.section("shop")["weapon_types"]:
+			if Balance.weapon_family(t) == fam:
+				names.append(String(Balance.weapon(t)["name"]))
+		announce("New weapons can drop now: %s!" % ", ".join(names))
+
+
 ## A random weapon type with a rarity picked from `weights` (one per rarity tier).
 ## Rarities this page hasn't unlocked yet never roll.
 func roll_weapon(weights: Array) -> Dictionary:
-	var types: Array = Balance.section("shop")["weapon_types"]
+	var types: Array = weapon_types()
 	weights = gated_weights(weights)
 	var total := 0.0
 	for x in weights:
@@ -743,7 +769,7 @@ func showcase_drop(boss_id: String) -> Dictionary:
 	if rarity == "" or Sketchbook.stat_value(key) > 0:
 		return {}
 	Sketchbook.bump(key)
-	var types: Array = Balance.section("shop")["weapon_types"]
+	var types: Array = weapon_types()
 	var w := make_weapon(types.pick_random(), rarity)
 	w["showcase"] = true
 	add_weapon(w)
