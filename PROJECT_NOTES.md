@@ -450,6 +450,16 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   drops, the Friend's timer and the per-page heal. Picker: `margin_notes_picker.gd` (waits for a
   rare-weapon reveal to finish). Active notes are listed on the Margin tab. Headless runs (tests,
   sim) pick at once.
+- **Page events (Dec 17):** about 1 page in 4 (`page_events.chance`) from Page 3 on, never on a
+  boss page, gets a twist that pays ×1.5 shavings (`reward_mult`). The HUD shows an orange tag
+  under the HP bar. Ink Rain (shadows, then blots that hurt the Doodle and Scribbles), Windy Page
+  (every shot drifts with `events.wind`: projectile.gd and enemy_shot.gd), Coffee Spill (puddles;
+  `Battlefield.slow_at(pos)` slows the Doodle and Scribbles), Lights Out (from Page 6: only 250 px
+  around the Doodle is lit, the HUD band stays lit, announcements turn light), and Double Elites
+  (from Page 8). All of it lives in `scripts/world/page_events.gd` (a PageEvents node, plus an
+  "EventGround" layer under the actors). `Battlefield.forced_event` forces the next one (tests and
+  screenshots). Ends when the page is cleared, the Doodle is erased or a page starts. Still to come
+  from 7.2-7.6: special pages, the route fork, boss phases and page stars.
 - **Smooth scrolling (Dec 16):** every notebook screen scrolls through `SmoothScroll`: the mouse
   wheel glides, a finger flick keeps going and slows to a stop, and the content fades into the
   paper at the top/bottom edges (only where there's more to scroll) instead of being cut off.

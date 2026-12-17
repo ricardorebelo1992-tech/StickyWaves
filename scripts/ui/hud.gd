@@ -9,6 +9,8 @@ var _announcement := ""
 var _announce_time := 0.0
 var _queue: Array[String] = []
 var _seed := 0
+var _event_id := ""
+var _event := "" ## This page's event name ("Ink Rain"), shown as a tag under the HP bar.
 
 # HP bar animation. Lost HP is first scribbled out in pencil, then a little eraser rubs it
 # away; healing is drawn back in by the pen; low HP makes the box wobble red.
@@ -132,11 +134,34 @@ func _draw() -> void:
 	draw_string(font, Vector2(w - iw - 26, 98), ink_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(ink, 0.75))
 
 	_draw_hp_bar(w, s)
+	if _event != "":
+		_draw_event_tag(w, s)
 
 	# Announcement under the HUD, fading out.
 	if _announce_time > 0.0:
 		var a := clampf(_announce_time / 0.5, 0.0, 1.0)
-		Ink.text(self, Vector2(w * 0.5, HEIGHT + 60), _announcement, 36 if _announcement.length() > 28 else 40, Color(ink, a))
+		# In the dark of Lights Out, announcements are written in light ink.
+		var col := Color("f4f1e6") if _event_id == "lights_out" else ink
+		Ink.text(self, Vector2(w * 0.5, HEIGHT + 60), _announcement, 36 if _announcement.length() > 28 else 40, Color(col, a))
+
+
+func set_page_event(id: String) -> void:
+	_event_id = id
+	_event = "" if id == "" else String(Balance.section("page_events").get("events", {}).get(id, {}).get("name", id))
+	queue_redraw()
+
+
+## A little orange tag hanging under the HP bar: the page's event, and its bonus.
+func _draw_event_tag(w: float, s: int) -> void:
+	var font := Ink.FONT
+	var mult := float(Balance.section("page_events").get("reward_mult", 1.5))
+	var text := "%s  ·  ×%s shavings" % [_event, String.num(mult)]
+	var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+	var r := Rect2(Vector2(w - tw - 48, 140), Vector2(tw + 22, 30))
+	draw_rect(r, Color("f6a85a", 0.85))
+	Ink.stroke(self, PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end,
+		Vector2(r.position.x, r.end.y), r.position]), Color(Ink.PLAYER, 0.7), 1.6, s + 150, 0.8)
+	draw_string(font, r.position + Vector2(11, 22), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Ink.DARK_INK)
 
 
 ## The Book's 10 pages as tiny boxes: done ones ticked, this one circled, the last one the boss.

@@ -11,6 +11,10 @@ enum State { PAUSED, SPAWNING, FIGHTING, ERASED }
 
 ## Visible play area in this node's local coordinates, set by Main on resize.
 var play_rect := Rect2(-360, -500, 720, 1000)
+## This page's twist (Ink Rain, Windy Page...): see PageEvents. "" on a normal page.
+var page_event := ""
+var events: PageEvents
+signal page_event_changed(id: String)
 var player_radius := 20.0
 var enemies: Array[Enemy] = []
 
@@ -52,6 +56,7 @@ var _dragging := false
 func _ready() -> void:
 	player_radius = float(Balance.section("player")["body_radius"])
 	_stains = _layer("Stains")
+	var event_ground := _layer("EventGround")
 	_actors = _layer("Actors")
 	_actors.y_sort_enabled = true
 	player = Player.new()
@@ -64,6 +69,9 @@ func _ready() -> void:
 	_shots = _layer("Projectiles")
 	add_child(ring)
 	_fx = _layer("Effects")
+	events = PageEvents.new(self, event_ground)
+	events.name = "PageEvents"
+	add_child(events)
 	GameState.page_started.connect(_on_page_started)
 	Sketchbook.friends_changed.connect(_sync_friend)
 	_sync_friend.call_deferred()
@@ -108,6 +116,7 @@ func _on_page_started() -> void:
 		e.queue_free()
 	for n in _shots.get_children() + _stains.get_children() + _fx.get_children():
 		n.queue_free()
+	_set_event("")
 	_erase_phase = ""
 	_eraser = null
 	_pen = null
@@ -162,7 +171,7 @@ func _move_doodle(delta: float) -> void:
 	var can_move := _state != State.ERASED
 	var to := _move_target - player.position
 	if can_move and to.length() > 3.0:
-		var step := to.limit_length(MOVE_SPEED * delta)
+		var step := to.limit_length(MOVE_SPEED * slow_at(player.position) * delta)
 		player.position += step
 		player.move_speed = MOVE_SPEED
 		player.gait = StickFigure.Gait.WALK
@@ -230,8 +239,11 @@ func _start_line() -> void:
 		var smudge_chance := float(loot["miniboss_chance"]) + Sketchbook.bonus("smudge_rate") / 100.0
 		if GameState.line >= int(loot["miniboss_first_line"]) and randf() < smudge_chance:
 			_spawn_queue.insert(randi_range(1, _spawn_queue.size()), "smudge")
+		_set_event(forced_event if forced_event != "" else PageEvents.roll(GameState.line))
+		forced_event = ""
 		var elite := GameState.line >= int(waves.get("elite_first_line", 8)) and randf() < float(waves.get("elite_chance", 0.0))
-		if elite:
+		elite = elite or page_event == "double_elites"
+		for i in (2 if page_event == "double_elites" else 1) if elite else 0:
 			# An Elite leads part of the Line, arriving with an escort.
 			var leader := _pick_elite_type()
 			_spawn_queue.insert(randi_range(mini(3, _spawn_queue.size()), _spawn_queue.size()), "elite:" + leader)
@@ -239,7 +251,9 @@ func _start_line() -> void:
 		var how := {"trickle": "", "swarm": ": swarms from every side!",
 			"rows": ": here come lines of them!", "ring": ": they're closing in from every side!"}
 		GameState.announce("Page %d%s" % [GameState.page_of(GameState.line), how[wave_pattern]])
-		if elite:
+		if page_event != "":
+			GameState.announce("%s! %s" % [events.def.get("name", page_event), events.def.get("desc", "")])
+		elif elite:
 			GameState.announce("An Elite is leading this page!")
 	_spawn_timer = 0.0
 	_state = State.SPAWNING
@@ -256,6 +270,26 @@ func _boss_name(id: String) -> String:
 	return n if n.begins_with("The ") else ("an " + n if id == "eraser" else n)
 
 
+## Tests and screenshots can force the next page's event.
+var forced_event := ""
+
+
+func _set_event(id: String) -> void:
+	if id == page_event and id == "":
+		return
+	page_event = id
+	if id == "":
+		events.stop()
+	else:
+		events.start(id)
+	page_event_changed.emit(id)
+
+
+## How fast something at `pos` can walk: slower in a Coffee Spill puddle.
+func slow_at(pos: Vector2) -> float:
+	return events.slow_at(pos) if page_event == "coffee" else 1.0
+
+
 func is_boss_line(line: int) -> bool:
 	return line % int(Balance.section("loot")["boss_every"]) == 0
 
@@ -268,10 +302,15 @@ func _spawn_interval() -> float:
 
 func _line_cleared() -> void:
 	var cfg := Balance.section("lines")
-	var reward := GameState.earn_shavings(GameState.line_reward(GameState.line))
+	var reward := GameState.line_reward(GameState.line)
+	if page_event != "":
+		reward *= float(Balance.section("page_events").get("reward_mult", 1.5))
+		Sketchbook.bump("page_events")
+	var earned := GameState.earn_shavings(reward)
+	_set_event("")
 	var regen := float(Balance.section("player")["regen_per_line_pct"]) + Sketchbook.bonus("regen") / 100.0 + GameState.note_bonus("page_heal")
 	GameState.heal(GameState.max_hp * regen)
-	GameState.announce("Page %d done!  +%d shavings" % [GameState.page_of(GameState.line), reward])
+	GameState.announce("Page %d done!  +%d shavings" % [GameState.page_of(GameState.line), earned])
 	Audio.play("line_clear", 0.0)
 	Audio.play_music("calm")
 	GameState.complete_line()
@@ -289,6 +328,7 @@ func _erase_doodle() -> void:
 	_state_timer = RUB_TIME
 	_redrawn = false
 	_spawn_queue.clear()
+	_set_event("")
 	for e in enemies.duplicate():
 		e.die(false)
 	for shot in _shots.get_children():

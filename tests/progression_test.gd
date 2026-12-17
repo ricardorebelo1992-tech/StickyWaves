@@ -248,6 +248,50 @@ func _world_tests() -> void:
 	bf._on_page_started()
 	_check(bf.player.erased == 0.0 and not bf.player.dying, "a New Edition mid-erase redraws the whole Doodle")
 	bf._spawn_queue = keep_queue
+	# Page events: forced, each does its twist; boss pages and early pages never roll one.
+	var pe_script := load("res://scripts/world/page_events.gd")
+	var no_event := true
+	for i in 200:
+		no_event = no_event and pe_script.roll(2) == ""
+	_check(no_event, "pages 1-2 never get an event")
+	var saw := {}
+	for i in 400:
+		saw[pe_script.roll(12)] = true
+	_check(saw.size() >= 5, "a later page can roll every event, or none")
+	var pe_line: int = _gs.line
+	_gs.line = 13
+	bf.forced_event = "windy"
+	bf._start_line()
+	_check(bf.page_event == "windy" and bf.events.wind.length() > 50.0, "a Windy Page blows")
+	bf.forced_event = "double_elites"
+	bf._start_line()
+	_check(bf._spawn_queue.filter(func(x: String) -> bool: return x.begins_with("elite:")).size() == 2, "Double Elites brings two Elites")
+	bf.forced_event = "coffee"
+	bf._start_line()
+	var puddle: Dictionary = bf.events._puddles[0]
+	_check(bf.slow_at(puddle["pos"]) < 0.7 and bf.slow_at(Vector2(9999, 9999)) == 1.0, "a coffee puddle slows whoever is in it")
+	bf.forced_event = "ink_rain"
+	bf._start_line()
+	_gs.hp = _gs.max_hp
+	bf.events._land(bf.player.position)
+	_check(_gs.hp < _gs.max_hp, "an ink blot hurts the Doodle it lands on")
+	_gs.hp = _gs.max_hp
+	var sh_before: int = _gs.shavings
+	_gs.line = 13
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	bf._line_cleared()
+	_check(bf.page_event == "" and bf.events.wind == Vector2.ZERO, "the event ends with the page")
+	_check(_gs.shavings - sh_before >= int(_gs.line_reward(13) * 1.4 * _gs.shavings_mult * float(root.get_node("Balance").section("economy").get("shavings_scale", 1.0))), "an event page pays extra shavings")
+	_gs.line = 20
+	var boss_event := false
+	for i in 30:
+		bf._start_line()
+		boss_event = boss_event or bf.page_event != ""
+	_check(not boss_event, "a boss page never has an event")
+	_gs.line = pe_line
+	bf._on_page_started()
+	bf._spawn_queue = keep_queue
 	var cfgw: Dictionary = root.get_node("Balance").section("waves")
 	_check(float(cfgw["count_mult"]) >= 2.0, "Lines bring at least twice as many Scribbles")
 

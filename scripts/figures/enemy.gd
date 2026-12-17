@@ -376,7 +376,7 @@ func _process(delta: float) -> void:
 		if zigzag > 0.0 and dist > reach + 40.0:
 			# Horses and fluttering paper swerve from side to side on the way in.
 			dir = dir.rotated(sin(_time * zigzag_rate + figure_seed) * zigzag)
-		var vel := dir * speed * _speed_mult() * (0.3 if reveal < 1.0 else 1.0) + battlefield.separation(self)
+		var vel := dir * speed * _speed_mult() * battlefield.slow_at(position) * (0.3 if reveal < 1.0 else 1.0) + battlefield.separation(self)
 		position += vel * delta
 		move_speed = vel.length()
 		if absf(dir.x) > 0.15:

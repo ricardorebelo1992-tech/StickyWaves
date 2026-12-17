@@ -18,6 +18,7 @@ func _ready() -> void:
 	ui = GameUI.new()
 	layer.add_child(ui)
 	battlefield.enemies_left_changed.connect(ui.hud.set_enemies_left)
+	battlefield.page_event_changed.connect(ui.hud.set_page_event)
 	battlefield.page_turn_needed.connect(func() -> void: ui.turn_page(func() -> void:
 		battlefield.clear_stains()
 		battlefield.recenter()))

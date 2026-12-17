@@ -42,7 +42,7 @@ func _process(delta: float) -> void:
 			queue_free()
 			return
 		velocity = home.normalized() * velocity.length()
-	var step := velocity * delta
+	var step := (velocity + battlefield.events.wind) * delta
 	position += step
 	_travelled += step.length()
 	var hit: Enemy = null

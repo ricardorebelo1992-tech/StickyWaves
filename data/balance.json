@@ -1596,6 +1596,54 @@
       24
     ]
   },
+  "page_events": {
+    "_doc": "Page events: about 1 page in 4 (chance) from first_line on, never on boss pages, gets a twist; an event page pays reward_mult x the page's shavings. ink_rain: blots fall every interval s after warn s of shadow; hit the Doodle for damage_pct of max HP and Scribbles for enemy_damage_pct of theirs. windy: shots drift at wind px/s. coffee: puddles slow walkers by slow. lights_out: only radius px around the Doodle is lit. double_elites: two Elites lead the page.",
+    "chance": 0.25,
+    "first_line": 3,
+    "reward_mult": 1.5,
+    "events": {
+      "ink_rain": {
+        "name": "Ink Rain",
+        "desc": "Blots are falling: stay out of the shadows!",
+        "weight": 10,
+        "first_line": 3,
+        "interval": 1.1,
+        "warn": 1.0,
+        "radius": 46,
+        "damage_pct": 0.08,
+        "enemy_damage_pct": 0.35
+      },
+      "windy": {
+        "name": "Windy Page",
+        "desc": "The wind blows every shot off course.",
+        "weight": 10,
+        "first_line": 3,
+        "wind": 110
+      },
+      "coffee": {
+        "name": "Coffee Spill",
+        "desc": "Coffee puddles slow down anyone in them.",
+        "weight": 10,
+        "first_line": 4,
+        "puddles": 3,
+        "radius": 95,
+        "slow": 0.45
+      },
+      "lights_out": {
+        "name": "Lights Out",
+        "desc": "Someone turned the lights off!",
+        "weight": 8,
+        "first_line": 6,
+        "radius": 250
+      },
+      "double_elites": {
+        "name": "Double Elites",
+        "desc": "Two Elites lead this page. More loot!",
+        "weight": 7,
+        "first_line": 8
+      }
+    }
+  },
   "margin_notes": {
     "_doc": "Run perks. Offered on these pages of every Book (5, and 1 = right after a boss), once per page per Edition; pick 1 of 3, kept until the New Edition. Effects: damage, attack_speed, max_hp (fractions), armor (percent points), shavings, ring (px), crit (chance), skill_charge, sticker_drops, friend_speed (fractions), page_heal (fraction of max HP healed after each page). 'needs': 'friend' = only if a Doodle Friend came along.",
     "offer_pages": [

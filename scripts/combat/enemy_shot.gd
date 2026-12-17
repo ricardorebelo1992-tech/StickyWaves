@@ -19,7 +19,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_life += delta
-	position += velocity * delta
+	position += (velocity + battlefield.events.wind) * delta
 	if position.distance_to(battlefield.ring.position) <= battlefield.player_radius + 6.0:
 		battlefield.hurt_player(damage, source)
 		Sketchbook.bump("shots_taken")
