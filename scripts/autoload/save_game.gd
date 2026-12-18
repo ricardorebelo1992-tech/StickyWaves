@@ -7,6 +7,11 @@ const PATH := "user://save.json"
 const VERSION := 1
 const AUTOSAVE_SECONDS := 15.0
 
+const CODE_PREFIX := "LD1" ## Save codes: "LD1.<checksum>.<gzip+base64 JSON>".
+
+signal saved ## After every save to the device.
+signal loaded ## After a save code or a cloud save replaced the notebook.
+
 var enabled := DisplayServer.get_name() != "headless"
 var _timer := 0.0
 
@@ -36,15 +41,10 @@ func save_game() -> void:
 	_timer = 0.0
 	if not enabled:
 		return
-	var data := {
-		"version": VERSION,
-		"saved_at": Time.get_unix_time_from_system(),
-		"sketchbook": Sketchbook.to_dict(),
-		"page": GameState.to_dict(),
-	}
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify(data))
+		f.store_string(JSON.stringify(snapshot()))
+	saved.emit()
 
 
 func load_game() -> void:
@@ -55,8 +55,7 @@ func load_game() -> void:
 		push_warning("Save file is unreadable; starting fresh.")
 		return
 	var data: Dictionary = parsed
-	Sketchbook.from_dict(data.get("sketchbook", {}))
-	GameState.from_dict(data.get("page", {}))
+	_apply(data)
 	_pay_offline(Time.get_unix_time_from_system() - float(data.get("saved_at", 0.0)))
 
 
@@ -75,3 +74,80 @@ func _pay_offline(seconds_away: float) -> void:
 func delete_save() -> void:
 	if FileAccess.file_exists(PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+
+
+## The whole notebook as one dictionary: what's written to the device, to a save code and to the cloud.
+func snapshot() -> Dictionary:
+	return {
+		"version": VERSION,
+		"saved_at": Time.get_unix_time_from_system(),
+		"sketchbook": Sketchbook.to_dict(),
+		"page": GameState.to_dict(),
+	}
+
+
+func _apply(data: Dictionary) -> void:
+	Sketchbook.from_dict(data.get("sketchbook", {}))
+	GameState.from_dict(data.get("page", {}))
+
+
+## How far a save got, to pick between two of them: furthest Line ever, then Editions, then Ink, then newest.
+static func progress(data: Dictionary) -> Array:
+	var sb: Dictionary = data.get("sketchbook", {})
+	return [int(sb.get("best_line_ever", 1)), int(sb.get("pages", 1)), int(sb.get("ink", 0)), float(data.get("saved_at", 0.0))]
+
+
+## True if save `a` is further along than save `b`.
+static func is_ahead(a: Dictionary, b: Dictionary) -> bool:
+	var pa := progress(a)
+	var pb := progress(b)
+	for i in pa.size():
+		if pa[i] != pb[i]:
+			return pa[i] > pb[i]
+	return false
+
+
+## A save as one line of text you can copy to another device.
+static func encode(data: Dictionary) -> String:
+	var json := JSON.stringify(data)
+	var packed := json.to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP)
+	return "%s.%s.%s" % [CODE_PREFIX, json.sha256_text().substr(0, 8), Marshalls.raw_to_base64(packed)]
+
+
+## Reads a save code back. Returns {} if it isn't a whole, valid code.
+static func decode(code: String) -> Dictionary:
+	var parts := code.strip_edges().replace("\n", "").replace(" ", "").split(".")
+	if parts.size() != 3 or parts[0] != CODE_PREFIX:
+		return {}
+	var packed := Marshalls.base64_to_raw(parts[2])
+	if packed.is_empty():
+		return {}
+	var raw := packed.decompress_dynamic(16 * 1024 * 1024, FileAccess.COMPRESSION_GZIP)
+	var json := raw.get_string_from_utf8()
+	if json.sha256_text().substr(0, 8) != parts[1]:
+		return {} # Cut off or changed while copying.
+	var parsed: Variant = JSON.parse_string(json)
+	if not parsed is Dictionary or not parsed.get("sketchbook") is Dictionary:
+		return {}
+	return parsed
+
+
+## This notebook as a save code.
+func export_code() -> String:
+	return encode(snapshot())
+
+
+## Replaces this notebook with the one in `code`. Returns "" if it worked, else what went wrong.
+func import_code(code: String) -> String:
+	var data := decode(code)
+	if data.is_empty():
+		return "That code didn't work. Copy the whole code, from LD1 to the end, and try again."
+	replace_with(data)
+	return ""
+
+
+## Swaps in a whole other notebook (from a save code or the cloud) and saves it here.
+func replace_with(data: Dictionary) -> void:
+	_apply(data)
+	save_game()
+	loaded.emit()

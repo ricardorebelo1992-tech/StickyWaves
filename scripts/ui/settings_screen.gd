@@ -2,9 +2,17 @@ class_name SettingsScreen
 extends NotebookScreen
 ## Settings, opened from the gear: page theme, effects, sound, saving.
 
+var _code := "" ## The save code last copied, shown so it can also be selected by hand.
+var _paste: TextEdit
+var _confirm_load := false
+var _load_msg := ""
+var _confirm_delete := false
+
+
 func _init() -> void:
 	super("Settings")
 	Settings.changed.connect(mark_dirty)
+	CloudSave.status_changed.connect(mark_dirty)
 
 
 func rebuild() -> void:
@@ -19,7 +27,106 @@ func rebuild() -> void:
 	_toggle("Sound effects", "sounds", "Pencil swipes, paper thwips, ink splats and page turns.")
 	_slider("sounds_volume", Settings.sounds)
 	add_section("Saving")
-	add_note("Your game saves on this device every few seconds and when you leave. Cloud save, to move your notebook between devices, is coming later.")
+	add_note("Your game saves on this device every few seconds and when you leave.")
+	_cloud()
+	_save_code()
+
+
+## Cloud save: the status, "Back up now" and deleting the cloud copy (only once it's set up).
+func _cloud() -> void:
+	if not CloudSave.is_configured():
+		add_note("Cloud save is coming. Until then, a save code moves your notebook to another device or browser.", 0.6)
+		return
+	add_note("Cloud save: " + (CloudSave.status if CloudSave.status != "" else "off"), 0.8)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var up := make_button("Back up now", func() -> void: CloudSave.backup(), CloudSave.state == CloudSave.State.READY)
+	up.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(up)
+	var del := make_button("Tap again to delete" if _confirm_delete else "Delete cloud save", _on_delete_cloud, CloudSave.state == CloudSave.State.READY)
+	del.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(del)
+	body.add_child(row)
+
+
+func _on_delete_cloud() -> void:
+	if not _confirm_delete:
+		_confirm_delete = true
+		mark_dirty()
+		return
+	_confirm_delete = false
+	CloudSave.delete_account()
+
+
+## Save codes: copy the whole notebook as text, or paste one in to load it.
+func _save_code() -> void:
+	add_section("Save code")
+	add_note("Copy your save code, then paste it into the game on another device to carry on there.", 0.6)
+	body.add_child(make_button("Copy save code", _on_copy_code))
+	if _code != "":
+		add_note("Copied! If it didn't reach your clipboard, select it below and copy it yourself.", 0.7)
+		var shown := _code_box(120)
+		shown.text = _code
+		shown.editable = false
+		body.add_child(shown)
+	add_note("Load a save code (this replaces the notebook on this device):", 0.6)
+	var keep := _paste.text if _paste else ""
+	_paste = _code_box(100)
+	_paste.placeholder_text = "Paste a code that starts with LD1…"
+	_paste.text = keep
+	_paste.text_changed.connect(func() -> void: _confirm_load = false)
+	body.add_child(_paste)
+	body.add_child(make_button("Tap again: replace my notebook" if _confirm_load else "Load this code", _on_load_code))
+	if _load_msg != "":
+		add_note(_load_msg, 0.9)
+
+
+## A box of code text on a lighter scrap of paper, in the page's ink.
+func _code_box(height: float) -> TextEdit:
+	var t := TextEdit.new()
+	t.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	t.custom_minimum_size = Vector2(0, height)
+	t.add_theme_font_size_override("font_size", 16)
+	var box := StyleBoxFlat.new()
+	box.bg_color = Ink.PAPER.lerp(Color.WHITE, 0.5) if not Ink.night else Ink.PAPER.lightened(0.08)
+	box.border_color = Ink.PENCIL
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(6)
+	box.set_content_margin_all(10)
+	for style in ["normal", "focus", "read_only"]:
+		t.add_theme_stylebox_override(style, box)
+	for col in ["font_color", "font_readonly_color"]:
+		t.add_theme_color_override(col, Ink.PLAYER)
+	t.add_theme_color_override("font_placeholder_color", Color(Ink.PLAYER, 0.45))
+	t.add_theme_color_override("caret_color", Ink.PLAYER)
+	t.add_theme_color_override("selection_color", Ink.HIGHLIGHT)
+	return t
+
+
+func _on_copy_code() -> void:
+	_code = SaveGame.export_code()
+	DisplayServer.clipboard_set(_code)
+	mark_dirty()
+
+
+func _on_load_code() -> void:
+	var code := _paste.text.strip_edges()
+	if SaveGame.decode(code).is_empty():
+		_load_msg = "That code didn't work. Copy the whole code, from LD1 to the end, and try again."
+		_confirm_load = false
+		mark_dirty()
+		return
+	if not _confirm_load:
+		_confirm_load = true
+		_load_msg = ""
+		mark_dirty()
+		return
+	_confirm_load = false
+	_load_msg = SaveGame.import_code(code)
+	if _load_msg == "":
+		_load_msg = "Loaded! Welcome back to your notebook."
+		_paste.text = ""
+	mark_dirty()
 
 
 ## A volume slider (0–100%) under its On/Off switch.

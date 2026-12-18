@@ -320,6 +320,29 @@ func _initialize() -> void:
 	_gs.line = 1
 	sbk.gems = keep_gems
 
+	print("Save codes and cloud save:")
+	var sg: Node = root.get_node("SaveGame")
+	var cs: Node = root.get_node("CloudSave")
+	var sc_ink: int = sbk.ink
+	sbk.ink = 4321
+	var sc_code: String = sg.export_code()
+	_check(sc_code.begins_with("LD1.") and sc_code.length() < 60000, "a save code is one line of text")
+	_check(int(sg.decode(sc_code).get("sketchbook", {}).get("ink", 0)) == 4321, "a save code reads back")
+	var sc_bad: String = sc_code.substr(0, sc_code.length() - 12) + "AAAAAAAAAAAA"
+	_check(sg.decode(sc_bad).is_empty() and sg.decode("hello").is_empty() and sg.decode("").is_empty(), "a cut-off or changed code is refused")
+	_check(sg.import_code("nope") != "", "loading a bad code says what went wrong")
+	sbk.ink = 1
+	_check(sg.import_code("  " + sc_code + "\n") == "" and sbk.ink == 4321, "loading a code brings the notebook back")
+	var sc_a := {"sketchbook": {"best_line_ever": 30, "pages": 2, "ink": 5}, "saved_at": 10.0}
+	var sc_b := {"sketchbook": {"best_line_ever": 25, "pages": 9, "ink": 999}, "saved_at": 99.0}
+	_check(sg.is_ahead(sc_a, sc_b) and not sg.is_ahead(sc_b, sc_a), "the save that got further wins, not the newest")
+	_check(not sg.is_ahead(sc_a, sc_a), "a save isn't ahead of itself")
+	var sc_doc: Dictionary = cs.firestore_doc(sg.snapshot())
+	_check(sc_doc["fields"].has("code") and int(sc_doc["fields"]["best_line"]["integerValue"]) == sbk.best_line_ever, "the cloud copy holds the save code and the progress")
+	_check(int(cs.from_firestore_doc(sc_doc).get("sketchbook", {}).get("ink", 0)) == 4321 and cs.from_firestore_doc({}).is_empty(), "the cloud copy reads back")
+	_check(not cs.is_configured() and cs.state == 0, "cloud save stays off until Firebase is set up")
+	sbk.ink = sc_ink
+
 
 
 func _process(_delta: float) -> bool:

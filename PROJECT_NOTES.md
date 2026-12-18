@@ -538,6 +538,19 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   pouch with descriptions, Merge 3 → buttons), ◆/◇ next to the rarity on weapon cards (cards
   are 270 tall now), little diamonds on ring weapons. Not done yet from the vision doc: Emerald,
   Opal, Diamond, Moonstone, and "skill fires twice".
+- **Save codes + cloud save groundwork (Dec 18):** Ricardo chose "prep now, connect later".
+  `SaveGame.snapshot()` is the one save dict (device, code, cloud). Save codes
+  `"LD1.<sha256 first 8>.<gzip+base64 JSON>"` (`encode`/`decode`, `export_code`/`import_code`,
+  `replace_with` + `loaded` signal); a cut-off code is refused by the checksum. Settings →
+  Saving → Save code: Copy (clipboard + a selectable box) / paste + "Load this code" (tap twice).
+  `SaveGame.is_ahead(a, b)` picks the save that got further (best_line_ever, pages, ink, then
+  saved_at). **CloudSave autoload** (`scripts/autoload/cloud_save.gd`): Firebase over REST, so no
+  plugin. Anonymous guest sign-up (identitytoolkit), token refresh (securetoken), one Firestore doc
+  `saves/<uid>` holding the save code + best_line/edition/saved_at, upload every
+  `upload_every_seconds` and on pause, on start a cloud copy that's ahead is loaded, in-app
+  delete. Account kept in user://cloud_account.json. **Off until `data/cloud.json` has
+  firebase_api_key + firebase_project_id** (Ricardo creates the project: docs/cloud_save_setup.md,
+  rules included). Not yet tested against a live project. Google/Apple account linking is later.
 - **Smooth scrolling (Dec 16):** every notebook screen scrolls through `SmoothScroll`: the mouse
   wheel glides, a finger flick keeps going and slows to a stop, and the content fades into the
   paper at the top/bottom edges (only where there's more to scroll) instead of being cut off.
