@@ -632,7 +632,48 @@ func _world_tests() -> void:
 			n.free()
 
 	print("World bosses:")
-	_check([10, 20, 30, 40, 50].map(func(l): return bf.boss_for_line(l)) == ["eraser", "compass", "spill", "pad", "pad"], "each world has its own boss (Lines 10/20/30/40+)")
+	_check([10, 20, 30, 40, 50, 60].map(func(l): return bf.boss_for_line(l)) == ["eraser", "compass", "spill", "pad", "frozen_window", "frozen_window"], "each world has its own boss (Lines 10/20/30/40/50+)")
+	# The Retro Desktop (Book 5).
+	_check(String(_gs.world(41).get("id", "")) == "desktop" and String(_gs.world(40).get("id", "")) == "sticky", "Book 5 is the Retro Desktop")
+	var dk_theme: Script = load("res://scripts/world/book_theme.gd")
+	_check(dk_theme.DRAWERS.has("desktop") and String(dk_theme.of_line(45).get("paper", {}).get("drawer", "")) == "desktop", "the desktop has its own wallpaper")
+	_gs.line = 45
+	var dk_seen := {}
+	for i in 400:
+		dk_seen[bf._pick_enemy_type()] = true
+	_check(dk_seen.has("popup") and dk_seen.has("bug") and dk_seen.has("spinner") and not dk_seen.has("noteshell"), "desktop Scribbles show up on the desktop, sticky ones don't")
+	var dk_pop: Node2D = enemy_script.new()
+	bf._place_enemy(dk_pop, "popup", bf.ring.position + Vector2(0, -400))
+	dk_pop.reveal = 1.0
+	var dk_shots0: int = bf.get_node("Projectiles").get_child_count()
+	bf.enemy_attacks(dk_pop)
+	var dk_kids: Array = bf.get_node("Projectiles").get_children()
+	_check(dk_kids.size() > dk_shots0 and str(dk_kids[-1].get("kind")) == "error", "a Pop-up Window throws error messages")
+	_check(dk_pop.blink_interval > 0.0 and dk_pop.flier, "a Pop-up Window pops up closer and floats")
+	var dk_spin: Node2D = enemy_script.new()
+	bf._place_enemy(dk_spin, "spinner", bf.ring.position + Vector2(300, 300))
+	dk_spin.reveal = 1.0
+	var dk_n: int = bf.enemies.size()
+	dk_spin._summon_timer = 0.0
+	dk_spin._process(0.016)
+	_check(bf.enemies.size() == dk_n + 4, "a Loading Spinner finishes loading: out come Bugs")
+	var dk_win: Node2D = enemy_script.new()
+	bf._place_enemy(dk_win, "frozen_window", bf.ring.position + Vector2(0, -350))
+	dk_win.reveal = 1.0
+	dk_win.take_hit(dk_win.max_hp * 0.36, Vector2.UP, 0.0, "", {"crit": -1.0})
+	_check(dk_win.phase == 1 and dk_win.armor_hits == 2 and dk_win.armor_regen > 0.0, "The Frozen Window stops responding: frozen panes")
+	dk_win.armor_hits = 0
+	dk_win.take_hit(dk_win.max_hp * 0.34, Vector2.UP, 0.0, "", {"crit": -1.0})
+	_check(dk_win.phase == 2 and dk_win.shot_count == 5 and dk_win.blink_interval > 0.0, "then it crashes: five errors at once, and it jumps around")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	for n in bf.get_node("Projectiles").get_children():
+		n.free()
+	var dk_pen: Node2D = load("res://scripts/world/redraw_pen.gd").new()
+	var dk_er: Node2D = load("res://scripts/world/eraser_tool.gd").new()
+	_check("digital" in dk_pen and "digital" in dk_er and String(_gs.world(45).get("tools", "")) == "digital", "the desktop swaps the pen for a cursor and the eraser for Select + Delete")
+	dk_pen.free()
+	dk_er.free()
 	_gs.line = 20
 	var compass: Node2D = enemy_script.new()
 	bf._place_enemy(compass, "compass", bf.ring.position + Vector2(0, -300))

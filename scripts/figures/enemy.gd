@@ -146,9 +146,12 @@ func body_segment() -> PackedVector2Array:
 	match body:
 		"car", "horse", "rider":
 			return PackedVector2Array([position + Vector2(-height * 0.45, -height * 0.42), position + Vector2(height * 0.45, -height * 0.42)])
-		"blob", "paper":
+		"blob", "paper", "spinner", "bug":
 			var c := body_center()
 			return PackedVector2Array([c + Vector2(-1, 0), c + Vector2(1, 0)])
+		"window":
+			var c := body_center()
+			return PackedVector2Array([c + Vector2(-height * 0.22, 0), c + Vector2(height * 0.22, 0)])
 	return PackedVector2Array([position + Vector2(0, -height * 0.12), position + Vector2(0, -height * 0.9)])
 
 
@@ -159,6 +162,12 @@ func body_width() -> float:
 		"blob":
 			return height * 0.4
 		"paper":
+			return height * 0.3
+		"window":
+			return height * 0.3
+		"spinner":
+			return height * 0.36
+		"bug":
 			return height * 0.3
 	return height * 0.17
 
@@ -171,6 +180,12 @@ func body_center() -> Vector2:
 			return position + Vector2(0, -height * 0.42)
 		"paper":
 			return position + Vector2(0, -height * 0.85)
+		"window":
+			return position + Vector2(0, -height * 0.78)
+		"spinner":
+			return position + Vector2(0, -height * 0.45)
+		"bug":
+			return position + Vector2(0, -height * 0.28)
 	return position + Vector2(0, -height * 0.5)
 
 
@@ -276,6 +291,12 @@ func enter_phase(def: Dictionary) -> void:
 	blink_interval *= float(set_.get("blink_interval_mult", 1.0))
 	armor_regen *= float(set_.get("armor_regen_mult", 1.0))
 	shot_count = int(set_.get("shot_count", shot_count))
+	# Plain values switch something on that it didn't do before (a boss starting to blink).
+	for key in ["blink_interval", "summon_interval", "armor_regen"]:
+		if set_.has(key):
+			set(key, float(set_[key]))
+	if set_.has("blink_interval"):
+		_blink_timer = float(set_["blink_interval"]) * 0.5
 	if set_.has("max_armor_add"):
 		max_armor += int(set_["max_armor_add"])
 		armor_hits = max_armor
@@ -528,7 +549,7 @@ func _draw() -> void:
 		draw_rect(r, Color("#fff3a6", minf(1.0, stuck * 2.0)))
 		draw_rect(Rect2(r.position + Vector2(r.size.x * 0.3, -3), Vector2(r.size.x * 0.4, 7)), Color(1, 1, 1, 0.6 * minf(1.0, stuck * 2.0)))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if armor_hits > 0 and not dying:
+	if armor_hits > 0 and not dying and body != "window":
 		# The sticky notes stuck over its body, one per hit it can still shrug off.
 		for i in armor_hits:
 			draw_set_transform(Vector2(facing * height * 0.03 * i, -height * (0.5 - 0.12 * i)), -0.15 + 0.3 * i, Vector2.ONE)
@@ -721,9 +742,122 @@ func _draw_body() -> void:
 			Ink.disc(self, c + Vector2(r * 0.32, -r * 0.24), maxf(1.2, r * 0.06), Color(Ink.PLAYER, col.a))
 			Ink.disc(self, c + Vector2(-r * 0.05, -r * 0.25), maxf(2.0, r * 0.12), Color(1, 1, 1, col.a))
 			Ink.disc(self, c + Vector2(-r * 0.03, -r * 0.24), maxf(1.2, r * 0.06), Color(Ink.PLAYER, col.a))
+		"window":
+			_draw_window(col, w, s, t)
+		"bug":
+			_draw_bug(col, w, s, t)
+		"spinner":
+			_draw_spinner(col, w, s, t)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if dying:
 		_draw_cross_out(s)
+
+
+## Pop-up Window / The Frozen Window: a floating program window with a title bar, an X button
+## and a cross little face. The boss shows a blue "crash" screen in its last phase.
+func _draw_window(col: Color, w: float, s: int, t: float) -> void:
+	var h := height
+	var y := -h * 0.78 + sin(t * 2.2 + figure_seed) * h * 0.04 - lunge * h * 0.06
+	var hw := h * 0.48
+	var hh := h * 0.36
+	var r := Rect2(Vector2(-hw, y - hh), Vector2(hw * 2.0, hh * 2.0))
+	var crashed := not phases.is_empty() and phase >= phases.size()
+	var inside := Color("2b4fc4") if crashed else Color(1, 1, 1)
+	draw_rect(r, Color(inside, 0.93 * col.a))
+	var bar := Rect2(r.position, Vector2(r.size.x, hh * 0.42))
+	draw_rect(bar, Color(col, 0.85 * col.a))
+	var outline := PackedVector2Array([r.position, r.position + Vector2(r.size.x, 0), r.end, r.position + Vector2(0, r.size.y), r.position])
+	Ink.stroke(self, outline, col.darkened(0.35), w, s, 0.5)
+	# The X button, top right (the drawing is mirrored to face the Doodle, so it stays on the far side).
+	var bx := Rect2(Vector2(r.end.x - hh * 0.4, r.position.y + hh * 0.06), Vector2(hh * 0.3, hh * 0.3))
+	draw_rect(bx, Color(Ink.HIT, 0.9 * col.a))
+	draw_line(bx.position + Vector2(3, 3), bx.end - Vector2(3, 3), Color(1, 1, 1, col.a), 2.0)
+	draw_line(bx.position + Vector2(bx.size.x - 3, 3), bx.position + Vector2(3, bx.size.y - 3), Color(1, 1, 1, col.a), 2.0)
+	# Two "minimize" ticks on the bar, and a face in the window.
+	for k in 2:
+		var tx := r.end.x - hh * (0.75 + 0.35 * k)
+		draw_line(Vector2(tx, bar.end.y - hh * 0.12), Vector2(tx + hh * 0.2, bar.end.y - hh * 0.12), Color(1, 1, 1, 0.8 * col.a), 2.0)
+	var face := Vector2(0, y + hh * 0.2)
+	var ink := Color(1, 1, 1, col.a) if crashed else col.darkened(0.4)
+	var e := h * 0.05
+	for k in 2:
+		var ex := face + Vector2((k - 0.5) * hw * 0.6, -hh * 0.15)
+		if crashed:
+			Ink.disc(self, ex, e * 0.7, ink)
+		else:
+			# Angry slanted brows over dot eyes.
+			Ink.disc(self, ex, e * 0.6, ink)
+			var slope := Vector2(e * 1.4, e * (0.7 if k == 0 else -0.7))
+			Ink.stroke(self, PackedVector2Array([ex + Vector2(-e * 1.4, -e * 1.6) * Vector2(1, 1), ex + slope + Vector2(0, -e * 1.6)]), ink, 2.2, s + 6 + k, 0.2)
+	var mouth := PackedVector2Array()
+	for k in 7:
+		var u := k / 6.0
+		var my := face.y + hh * 0.38 + (sin(u * PI) * hh * 0.18 if crashed else sin(u * PI * 3.0 + t * 6.0) * hh * 0.05)
+		mouth.append(Vector2(lerpf(-hw * 0.35, hw * 0.35, u), my))
+	if crashed:
+		# A sad crash mouth: curving down.
+		for k in mouth.size():
+			mouth[k].y = face.y + hh * 0.5 - sin(k / 6.0 * PI) * hh * 0.18
+	Ink.stroke(self, mouth, ink, 2.4, s + 9, 0.3)
+	if armor_hits > 0:
+		# Not Responding: frosted panes over the window, one per hit it can still shrug off.
+		for i in armor_hits:
+			var pane := Rect2(Vector2(-hw + i * hw * 2.0 / armor_hits, bar.end.y), Vector2(hw * 2.0 / armor_hits, r.end.y - bar.end.y))
+			draw_rect(pane.grow(-3), Color(0.75, 0.9, 1.0, 0.55 * col.a))
+			draw_line(pane.position + Vector2(6, 8), pane.position + Vector2(pane.size.x * 0.45, pane.size.y * 0.4), Color(1, 1, 1, 0.8 * col.a), 2.0)
+
+
+## Bug: a little beetle with six skittering legs and feelers.
+func _draw_bug(col: Color, w: float, s: int, t: float) -> void:
+	var h := height
+	var c := Vector2(0, -h * 0.28)
+	var step := _walk_phase * 2.0
+	for k in 6:
+		var side := -1.0 if k < 3 else 1.0
+		var along := (k % 3 - 1) * h * 0.22
+		var swing := sin(step + k * 2.1) * h * 0.08
+		var hip := c + Vector2(along, side * h * 0.1)
+		var foot := hip + Vector2(swing + along * 0.3, side * h * 0.22)
+		Ink.stroke(self, PackedVector2Array([hip, (hip + foot) * 0.5 + Vector2(0, -side * h * 0.04), foot]), col.darkened(0.3), maxf(1.4, w * 0.7), s + k, 0.3)
+	Ink.disc(self, c, h * 0.3, Color(col, 0.9 * col.a))
+	Ink.circle(self, c, h * 0.3, col.darkened(0.4), w, s + 7, 0.6)
+	draw_line(c + Vector2(-h * 0.25, 0), c + Vector2(h * 0.22, 0), Color(col.darkened(0.45), col.a), 1.5)
+	var head := c + Vector2(h * 0.32, -h * 0.02)
+	Ink.disc(self, head, h * 0.13, Color(col.darkened(0.45), col.a))
+	Ink.disc(self, head + Vector2(h * 0.05, -h * 0.04), h * 0.045, Color(1, 1, 1, col.a))
+	for k in 2:
+		var root := head + Vector2(h * 0.06, (k - 0.5) * h * 0.1)
+		var tip := root + Vector2(h * 0.2, (k - 0.5) * h * 0.34 + sin(t * 9.0 + k) * h * 0.04)
+		Ink.stroke(self, PackedVector2Array([root, tip]), col.darkened(0.4), 1.6, s + 20 + k, 0.2)
+	# A glitchy pixel or two flickering off its back.
+	if int(t * 10.0 + figure_seed) % 4 == 0:
+		draw_rect(Rect2(c + Vector2(-h * 0.2, -h * 0.4), Vector2(4, 4)), Color(col.lightened(0.4), col.a))
+
+
+## Loading Spinner: a wheel of dots going round, a face in the middle, and a loading bar that
+## fills up until the next Bug pops out.
+func _draw_spinner(col: Color, w: float, s: int, t: float) -> void:
+	var h := height
+	var c := Vector2(0, -h * 0.45 - absf(sin(_walk_phase)) * h * 0.04)
+	var r := h * 0.34
+	var dots := 8
+	var head := fmod(t * 6.0, float(dots))
+	for k in dots:
+		var a := TAU * k / dots - PI * 0.5
+		var behind := fmod(head - k + dots, float(dots)) / dots # 0 = the leading dot.
+		Ink.disc(self, c + Vector2.from_angle(a) * r, h * (0.075 - 0.03 * behind), Color(col, (1.0 - 0.8 * behind) * col.a))
+	Ink.disc(self, c, r * 0.6, Color(1, 1, 1, 0.8 * col.a))
+	Ink.circle(self, c, r * 0.6, col.darkened(0.3), w * 0.8, s, 0.6)
+	var ink := col.darkened(0.45)
+	Ink.disc(self, c + Vector2(-r * 0.2, -r * 0.1), h * 0.03, Color(ink, col.a))
+	Ink.disc(self, c + Vector2(r * 0.2, -r * 0.1), h * 0.03, Color(ink, col.a))
+	Ink.stroke(self, PackedVector2Array([c + Vector2(-r * 0.2, r * 0.22), c + Vector2(r * 0.2, r * 0.22)]), ink, 2.0, s + 3, 0.2)
+	if summon_interval > 0.0 and not portrait:
+		var fill := clampf(1.0 - _summon_timer / summon_interval, 0.0, 1.0)
+		var bar := Rect2(c + Vector2(-r, r + h * 0.1), Vector2(r * 2.0, h * 0.08))
+		draw_rect(bar, Color(1, 1, 1, 0.8 * col.a))
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * fill, bar.size.y)), Color(col, 0.85 * col.a))
+		draw_rect(bar, Color(ink, col.a), false, 1.5)
 
 
 func _draw_gear() -> void:

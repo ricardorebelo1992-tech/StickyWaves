@@ -6,6 +6,8 @@ extends Node2D
 
 var target := Vector2.ZERO
 var rubbing := false
+var digital := false ## In the digital world: a selection box dragged over the Doodle, then Delete.
+var _anchor := Vector2.INF ## Where the selection drag started (digital).
 var _alpha := 0.0
 var _leaving := false
 var _time := 0.0
@@ -35,7 +37,7 @@ func _process(delta: float) -> void:
 	else:
 		_alpha = move_toward(_alpha, 1.0, delta * 4.0)
 		# Small, quick scrubs right on the line it is rubbing out.
-		var rub := Vector2(sin(_time * 34.0) * 7.0, cos(_time * 27.0) * 4.0) if rubbing else Vector2.ZERO
+		var rub := Vector2(sin(_time * 34.0) * 7.0, cos(_time * 27.0) * 4.0) if rubbing and not digital else Vector2.ZERO
 		position = position.lerp(target + rub, minf(1.0, delta * 24.0))
 		if rubbing and randf() < 0.6:
 			# Rolled-up eraser crumbs flick off the rubbing corner and drop to the page.
@@ -59,6 +61,9 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if digital:
+		_draw_select()
+		return
 	var s := Ink.boil_seed(41)
 	for p in _puffs:
 		var k: float = clampf(p["age"] / 0.8, 0.0, 1.0)
@@ -86,3 +91,48 @@ func _draw() -> void:
 	draw_rect(Rect2(-46, 12, 30, 6), Color(0.8, 0.38, 0.46, _alpha))
 	draw_rect(Rect2(-46, -4, 6, 22), Color(0.8, 0.38, 0.46, _alpha))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## The digital eraser: a dashed selection box dragged down over the Doodle, the cursor at its
+## corner, a "Delete" key pressed, and the bits it deletes flying off as pixels.
+func _draw_select() -> void:
+	var a := _alpha
+	if _anchor == Vector2.INF:
+		_anchor = target + Vector2(-60, -30)
+	var box := Rect2(_anchor, Vector2.ZERO).expand(position + Vector2(60, 20))
+	var local := Rect2(box.position - position, box.size)
+	if not _leaving:
+		draw_rect(local, Color(0.25, 0.5, 0.95, 0.12 * a))
+		var march := fmod(_time * 30.0, 12.0)
+		var corners := [local.position, local.position + Vector2(local.size.x, 0), local.end, local.position + Vector2(0, local.size.y)]
+		for k in 4:
+			var p0: Vector2 = corners[k]
+			var p1: Vector2 = corners[(k + 1) % 4]
+			var length := p0.distance_to(p1)
+			var d := march
+			while d < length:
+				draw_line(p0.lerp(p1, d / length), p0.lerp(p1, minf(d + 6.0, length) / length), Color(0.1, 0.25, 0.7, 0.9 * a), 2.0)
+				d += 12.0
+		# The cursor dragging the box's corner.
+		var c := local.end
+		var arrow := PackedVector2Array([c, c + Vector2(0, 30), c + Vector2(8, 23), c + Vector2(14, 36), c + Vector2(19, 33),
+			c + Vector2(13, 21), c + Vector2(23, 21), c])
+		draw_colored_polygon(arrow, Color(1, 1, 1, a))
+		draw_polyline(arrow, Color(0.05, 0.05, 0.08, a), 2.0)
+		# A "Delete" key being pressed beside it.
+		var press := 2.0 if fmod(_time, 0.5) < 0.25 else 0.0
+		var key := Rect2(local.end + Vector2(30, -10 + press), Vector2(62, 30))
+		draw_rect(Rect2(key.position + Vector2(0, 5 - press), key.size), Color(0.45, 0.45, 0.5, a))
+		draw_rect(key, Color(0.93, 0.93, 0.9, a))
+		draw_rect(key, Color(0.1, 0.1, 0.12, a), false, 1.6)
+		Ink.text(self, key.position + Vector2(31, 21), "Delete", 16, Color(0.1, 0.1, 0.12, a))
+	for c in _crumbs:
+		var p: Vector2 = c["pos"] - position
+		var fade: float = (1.0 - smoothstep(0.6, 1.0, c["age"] / CRUMB_LIFE)) * 0.9
+		var r: float = c["size"] * 1.3
+		draw_rect(Rect2(p - Vector2(r, r) * 0.5, Vector2(r, r)), Color(Ink.PLAYER, fade))
+	for pf in _puffs:
+		var k: float = clampf(pf["age"] / 0.8, 0.0, 1.0)
+		if k > 0.0:
+			var sz: float = pf["size"] * 0.35 * (1.0 - k)
+			draw_rect(Rect2(pf["pos"] - position + Vector2(0, -k * 30.0) - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), Color(0.25, 0.5, 0.95, 0.6 * (1.0 - k)))

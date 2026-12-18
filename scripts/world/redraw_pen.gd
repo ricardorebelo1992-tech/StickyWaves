@@ -4,6 +4,7 @@ extends Node2D
 ## (its nib at `position`), then lifts away once the Doodle is whole again.
 
 var target := Vector2.ZERO
+var digital := false ## In the digital world: a mouse cursor with a pencil tool instead of a pen.
 var _alpha := 0.0
 var _leaving := false
 var _time := 0.0
@@ -32,6 +33,9 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if digital:
+		_draw_cursor()
+		return
 	var s := Ink.boil_seed(31)
 	var ink := Color(Ink.PLAYER, _alpha)
 	# Leaned to the right like a right hand holds it; a little scratch-wobble while writing.
@@ -54,3 +58,22 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if not _leaving:
 		Ink.disc(self, Vector2.ZERO, 2.2, ink)
+
+
+## A paint program's cursor: a white arrow with a tiny pencil tool under it, its tip at the origin.
+func _draw_cursor() -> void:
+	var a := _alpha
+	var arrow := PackedVector2Array([Vector2(0, 0), Vector2(0, 34), Vector2(9, 26), Vector2(16, 41), Vector2(22, 38),
+		Vector2(15, 24), Vector2(26, 24), Vector2(0, 0)])
+	draw_set_transform(Vector2(2, 3), 0.0, Vector2.ONE)
+	draw_colored_polygon(arrow, Color(0, 0, 0, 0.18 * a))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	draw_colored_polygon(arrow, Color(1, 1, 1, a))
+	draw_polyline(arrow, Color(0.05, 0.05, 0.08, a), 2.0)
+	# The pencil tool badge.
+	draw_set_transform(Vector2(30, 44), -0.8, Vector2.ONE)
+	draw_rect(Rect2(-3, -16, 6, 16), Color("f2c230", a))
+	draw_colored_polygon(PackedVector2Array([Vector2(-3, 0), Vector2(3, 0), Vector2(0, 6)]), Color("e8c9a0", a))
+	draw_rect(Rect2(-3, -19, 6, 3), Color("e0828f", a))
+	draw_rect(Rect2(-3, -19, 6, 25), Color(0.1, 0.1, 0.1, a), false, 1.2)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

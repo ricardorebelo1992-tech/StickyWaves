@@ -24,6 +24,10 @@
     "shavings_per_line_growth": 1.1
   },
   "enemies": {
+    "popup": {"world": "desktop", "first_line": 41, "weight": 4, "hp": 18, "speed": 30, "damage": 5, "attack_interval": 2.6, "shavings": 3, "size": 66, "line_width": 3.0, "color": "#3f66c4", "gait": "shamble", "knockback_taken": 0.8, "head": "scribble", "body": "window", "flier": true, "keep_range": 230, "shot_speed": 240, "shot": "error", "blink_interval": 3.6, "blink_distance": 170, "name": "Pop-up Window", "desc": "Pops up out of nowhere, a little closer each time, and throws error messages at you.", "tip": "Close it fast: it keeps popping up nearer until you do.", "guide_order": 26, "guide_line": 41},
+    "bug": {"world": "desktop", "first_line": 41, "weight": 5, "hp": 5, "speed": 140, "damage": 2, "attack_interval": 0.6, "shavings": 1, "size": 34, "line_width": 2.2, "color": "#2e8a3e", "gait": "sprint", "knockback_taken": 1.6, "head": "scribble", "body": "bug", "group": 4, "zigzag": 0.9, "zigzag_rate": 7.0, "name": "Bug", "desc": "A glitchy little beetle that skitters in sideways, never alone.", "tip": "Auras and sword sweeps squash the whole swarm at once.", "guide_order": 27, "guide_line": 41},
+    "spinner": {"world": "desktop", "first_line": 42, "weight": 3, "hp": 30, "speed": 22, "damage": 6, "attack_interval": 1.4, "shavings": 4, "size": 64, "line_width": 3.2, "color": "#7a4fc4", "gait": "stomp", "knockback_taken": 0.3, "head": "scribble", "body": "spinner", "summon": "bug", "summon_interval": 6.0, "name": "Loading Spinner", "desc": "Rolls in slowly, loading... and every time it finishes loading, out comes a Bug.", "tip": "Take it out before it finishes loading.", "guide_order": 28, "guide_line": 42},
+    "frozen_window": {"special": true, "boss": true, "phases": [{"at": 0.66, "text": "is Not Responding!", "set": {"max_armor_add": 2, "armor_regen": 4.0, "summon_interval_mult": 0.7}}, {"at": 0.33, "text": "crashes! Windows everywhere!", "set": {"shot_count": 5, "attack_interval_mult": 0.75, "blink_interval": 4.0, "speed_mult": 1.3}}], "first_line": 9999, "weight": 0, "shavings": 60, "knockback_taken": 0.05, "gait": "stomp", "line_width": 7.0, "attack_interval": 2.3, "hp": 170, "speed": 24, "damage": 8, "size": 150, "color": "#2f55b8", "head": "scribble", "body": "window", "flier": true, "summon": "bug", "summon_interval": 8.0, "blink_distance": 180, "name": "The Frozen Window", "desc": "Boss of the desktop. A huge window that froze solid. It throws errors, spills Bugs, stops responding and finally crashes.", "tip": "Kill the Bugs, then hit it fast while it's Not Responding: its frozen panes grow back.", "guide_order": 29, "guide_line": 50, "attack_range": 9999, "keep_range": 200, "shot_speed": 320, "shot": "error", "showcase": "legendary"},
     "basic": {
       "first_line": 1,
       "weight": 10,
@@ -2201,6 +2205,20 @@
         "glue_strip"
       ]
     },
+    "desktop": {
+      "name": "Retro desktop",
+      "spine": "#3a8fa0",
+      "paper": {
+        "drawer": "desktop",
+        "base": "#cfe7e4",
+        "base_night": "#183539",
+        "rule": "#2a6f7a1c",
+        "rule_night": "#9fd6dc14"
+      },
+      "decor": [
+        "desktop_icons"
+      ]
+    },
     "chalkboard": {
         "ink": {"paper": "#2b4536", "player": "#f4f1e6", "pencil": "#e8e4d8a0", "rule": "#ffffff1a", "margin": "#ff8a7a80", "hole": "#1f3328"},
       "name": "Chalkboard",
@@ -2248,6 +2266,15 @@
       "theme": "sticky",
       "story": "Book 4: a pad of sticky notes. Everything is a little yellow and a little sticky. The Scribbles don't seem to mind.",
       "boss": "pad"
+    },
+    {
+      "id": "desktop",
+      "name": "Retro Desktop",
+      "from_line": 41,
+      "theme": "desktop",
+      "tools": "digital",
+      "story": "Book 5: the notebook gets scanned into an old computer. The world goes digital, but you're still pencil. Watch out for pop-ups.",
+      "boss": "frozen_window"
     }
   ],
   "elements": {

@@ -551,6 +551,20 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   delete. Account kept in user://cloud_account.json. **Off until `data/cloud.json` has
   firebase_api_key + firebase_project_id** (Ricardo creates the project: docs/cloud_save_setup.md,
   rules included). Not yet tested against a live project. Google/Apple account linking is later.
+- **Book 5: Retro Desktop (Dec 18):** world `desktop` from Line 41 (so Book 6+ is "Retro
+  Desktop, continued"), `"tools": "digital"`. Theme `desktop`: drawer `papers/desktop.gd` (pale
+  teal wallpaper, pixel grid, scanlines; night variant) + decor `desktop_icons` (My Doodles
+  folder, Recycle Bin, notes.txt; skipped on Bookshelf thumbnails). Scribbles (Enemy `body`
+  "window"/"bug"/"spinner"): **Pop-up Window** (flier, keeps range, blinks closer, throws
+  `"shot": "error"` shots = little error dialogs in `EnemyShot`), **Bug** (groups of 4, fast,
+  zigzag, never an Elite), **Loading Spinner** (slow, a loading bar fills, then it summons Bugs).
+  Boss **The Frozen Window** (Line 50): throws errors, spills Bugs; at 2/3 "Not Responding"
+  (2 frosted panes = armor_hits that regrow), at 1/3 crashes (blue screen face, 5 errors a throw,
+  starts blinking). Boss phases now also take plain `blink_interval`/`summon_interval`/
+  `armor_regen` values to switch on things a boss didn't do before. In the digital world
+  `RedrawPen.digital` draws a mouse cursor with a pencil badge and `EraserTool.digital` a
+  marching-ants selection box dragged over the Doodle + a "Delete" key, deleting it as pixels.
+  Still to come for this Book from the vision doc: a "Click" weapon family.
 - **Smooth scrolling (Dec 16):** every notebook screen scrolls through `SmoothScroll`: the mouse
   wheel glides, a finger flick keeps going and slows to a stop, and the content fades into the
   paper at the top/bottom edges (only where there's more to scroll) instead of being cut off.

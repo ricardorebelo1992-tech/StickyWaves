@@ -4,7 +4,7 @@ extends Node2D
 ## straight line and splats if it reaches the Doodle.
 
 var source := "" ## Which Scribble type threw it.
-var kind := "blot" ## "blot" (ink ball) or "arrow" (a Bow Scribble's arrow).
+var kind := "blot" ## "blot" (ink ball), "arrow" (a Bow Scribble's arrow) or "error" (a pop-up's error message).
 var battlefield: Battlefield
 var velocity := Vector2.ZERO
 var damage := 1.0
@@ -42,6 +42,22 @@ func _draw() -> void:
 		Ink.stroke(self, PackedVector2Array([Vector2(0, -4), Vector2(7, 0), Vector2(0, 4)]), ink, 2.4, s + 3, 0.4)
 		Ink.stroke(self, PackedVector2Array([Vector2(-20, 0), Vector2(-24, -4)]), ink, 1.6, s + 5, 0.3)
 		Ink.stroke(self, PackedVector2Array([Vector2(-20, 0), Vector2(-24, 4)]), ink, 1.6, s + 7, 0.3)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
+	if kind == "error":
+		# A tiny error dialog: a white box with a red title bar and a red X in a circle.
+		var wob := sin(Time.get_ticks_msec() / 90.0 + _seed) * 0.15
+		draw_set_transform(Vector2.ZERO, wob, Vector2.ONE)
+		var box := Rect2(-13, -10, 26, 20)
+		draw_rect(Rect2(box.position + Vector2(2, 3), box.size), Color(0, 0, 0, 0.15))
+		draw_rect(box, Color(1, 1, 1, 0.97))
+		draw_rect(Rect2(box.position, Vector2(box.size.x, 5)), color)
+		Ink.disc(self, Vector2(-5, 3), 4.2, Ink.HIT)
+		draw_line(Vector2(-7, 1), Vector2(-3, 5), Color.WHITE, 1.4)
+		draw_line(Vector2(-3, 1), Vector2(-7, 5), Color.WHITE, 1.4)
+		draw_line(Vector2(1, 1), Vector2(10, 1), Color(0.3, 0.3, 0.35), 1.2)
+		draw_line(Vector2(1, 5), Vector2(7, 5), Color(0.3, 0.3, 0.35), 1.2)
+		Ink.stroke(self, PackedVector2Array([box.position, box.position + Vector2(box.size.x, 0), box.end, box.position + Vector2(0, box.size.y), box.position]), color.darkened(0.4), 1.6, Ink.boil_seed(_seed), 0.3)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	var back := -velocity.normalized()

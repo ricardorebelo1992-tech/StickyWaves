@@ -1,6 +1,6 @@
 extends RefCounted
 ## Decorations any theme can list in "decor": the red margin, punched holes, a coffee ring,
-## a sticky note's glue strip, a chalk ledge.
+## a sticky note's glue strip, a chalk ledge, desktop icons.
 
 
 static func draw(ci: CanvasItem, r: Rect2, theme: Dictionary, id: String, scale := 1.0) -> void:
@@ -32,3 +32,37 @@ static func draw(ci: CanvasItem, r: Rect2, theme: Dictionary, id: String, scale 
 				var x := r.position.x + r.size.x * (0.2 + 0.3 * i)
 				ci.draw_rect(Rect2(Vector2(x, r.end.y - h - 6.0 * scale), Vector2(28.0 * scale, 7.0 * scale)),
 					[Color("f4f1e6"), Color("f2a7b8"), Color("a7d0f2")][i])
+		"desktop_icons":
+			_desktop_icons(ci, r, scale)
+
+
+## A column of old desktop icons down the left side: a folder, the Recycle Bin, a notepad.
+static func _desktop_icons(ci: CanvasItem, r: Rect2, scale: float) -> void:
+	if r.size.y < 600.0:
+		return # Too small (a Bookshelf thumbnail): just the wallpaper.
+	var ink := Color(Ink.PLAYER, 0.5)
+	var names := ["My Doodles", "Recycle Bin", "notes.txt"]
+	for i in 3:
+		var c := r.position + Vector2(52.0, 250.0 + 120.0 * i) * scale
+		var s := 22.0 * scale
+		match i:
+			0: # A yellow folder.
+				ci.draw_rect(Rect2(c + Vector2(-s, -s * 0.55), Vector2(s * 0.8, s * 0.3)), Color("e9c65a", 0.7))
+				ci.draw_rect(Rect2(c + Vector2(-s, -s * 0.35), Vector2(s * 2.0, s * 1.2)), Color("f2d46e", 0.7))
+				ci.draw_rect(Rect2(c + Vector2(-s, -s * 0.35), Vector2(s * 2.0, s * 1.2)), ink, false, maxf(1.0, 1.5 * scale))
+			1: # A wire bin with a crumpled page in it.
+				var bin := PackedVector2Array([c + Vector2(-s * 0.8, -s * 0.6), c + Vector2(s * 0.8, -s * 0.6), c + Vector2(s * 0.6, s * 0.85), c + Vector2(-s * 0.6, s * 0.85)])
+				ci.draw_colored_polygon(bin, Color("dfe6ea", 0.7))
+				ci.draw_polyline(bin + PackedVector2Array([bin[0]]), ink, maxf(1.0, 1.5 * scale))
+				for k in 3:
+					var x := c.x + (k - 1) * s * 0.4
+					ci.draw_line(Vector2(x, c.y - s * 0.45), Vector2(x * 0.9 + c.x * 0.1, c.y + s * 0.75), Color(ink, 0.3), 1.0)
+				Ink.disc(ci, c + Vector2(s * 0.1, -s * 0.7), s * 0.35, Color(1, 1, 1, 0.75))
+			2: # A notepad page with lines.
+				ci.draw_rect(Rect2(c + Vector2(-s * 0.75, -s * 0.8), Vector2(s * 1.5, s * 1.7)), Color(1, 1, 1, 0.75))
+				ci.draw_rect(Rect2(c + Vector2(-s * 0.75, -s * 0.8), Vector2(s * 1.5, s * 1.7)), ink, false, maxf(1.0, 1.5 * scale))
+				for k in 4:
+					var ly := c.y - s * 0.4 + k * s * 0.32
+					ci.draw_line(Vector2(c.x - s * 0.5, ly), Vector2(c.x + s * 0.5, ly), Color(ink, 0.4), 1.0)
+		if scale >= 0.6:
+			Ink.text(ci, c + Vector2(0, s * 1.75), names[i], int(17 * scale), Color(Ink.PLAYER, 0.55))

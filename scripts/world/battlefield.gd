@@ -353,6 +353,7 @@ func _erase_doodle() -> void:
 	Audio.play("erase", 0.0)
 	Audio.play_music("calm")
 	_eraser = EraserTool.new()
+	_eraser.digital = String(GameState.world().get("tools", "")) == "digital"
 	_eraser.position = player.erase_tip() + Vector2(-240, -260)
 	_eraser.target = player.erase_tip()
 	_eraser.rubbing = true
@@ -385,6 +386,7 @@ func _process_erase(delta: float) -> void:
 				_redrawn = true
 				player.redraw(REDRAW_SPEED)
 				_pen = RedrawPen.new()
+				_pen.digital = String(GameState.world().get("tools", "")) == "digital"
 				_pen.position = player.reveal_tip() + Vector2(160, -220)
 				_fx.add_child(_pen)
 				Audio.play("pen", 0.0)
@@ -450,7 +452,7 @@ func _pick_wave_pattern() -> void:
 func _pick_elite_type() -> String:
 	for i in 8:
 		var id := _pick_enemy_type()
-		if Balance.enemy(id).get("splits_into", "") == "" and id not in ["fast", "crumbs", "paper"]:
+		if Balance.enemy(id).get("splits_into", "") == "" and id not in ["fast", "crumbs", "paper", "bug"]:
 			return id
 	return "tanky" if GameState.line >= 6 else "basic"
 
@@ -698,7 +700,7 @@ func enemy_attacks(e: Enemy) -> void:
 			shot.velocity = aim.rotated((i - (e.shot_count - 1) * 0.5) * 0.28) * e.shot_speed
 			shot.damage = e.damage
 			shot.source = e.type_id
-			shot.kind = "arrow" if e.gear == "bow" else "blot"
+			shot.kind = "arrow" if e.gear == "bow" else String(Balance.enemy(e.type_id).get("shot", "blot"))
 			shot.color = e.ink_color
 			_shots.add_child(shot)
 		Audio.play("bow" if e.gear == "bow" else "blot")
