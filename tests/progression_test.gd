@@ -541,6 +541,58 @@ func _world_tests() -> void:
 	_gs.equipped.clear()
 	_gs.equipped.append_array(keep_eq3)
 	bf.ring._rebuild()
+	# Click weapons: instant hits at a point.
+	var ck_near: Node2D = mk.call("tanky", Vector2(120, 0))
+	var ck_mid: Node2D = mk.call("tanky", Vector2(-220, 40))
+	var ck_far: Node2D = mk.call("tanky", Vector2(0, 330))
+	var ck_sl = ring_script.Slot.new()
+	ck_sl.weapon = _gs.make_weapon("cursor_clicker", "rare")
+	ck_sl.weapon["traits"] = []
+	_check(bf.ring._try_attack(ck_sl, bf.ring.position + Vector2.LEFT * bf.ring.radius, Vector2.LEFT), "a Cursor Clicker clicks whatever side the Scribble is on")
+	_check(ck_near.hp < 1000.0 and is_equal_approx(ck_mid.hp, 1000.0) and is_equal_approx(ck_far.hp, 1000.0), "it clicks the nearest one only")
+	var ck_leg = ring_script.Slot.new()
+	ck_leg.weapon = _gs.make_weapon("cursor_clicker", "legendary")
+	bf.ring._try_attack(ck_leg, bf.ring.position, Vector2.RIGHT)
+	_check(ck_mid.hp < 1000.0 and ck_far.hp < 1000.0, "a Legendary one clicks 3 at a time")
+	for x in [ck_near, ck_mid, ck_far]:
+		x.die(false)
+	var ds_in: Array = []
+	for k in 4:
+		ds_in.append(mk.call("tanky", Vector2(260 + (k % 2) * 50, -40 + (k / 2) * 60)))
+	var ds_out: Node2D = mk.call("tanky", Vector2(-300, 0))
+	var ds_sl = ring_script.Slot.new()
+	ds_sl.weapon = _gs.make_weapon("drag_select", "rare")
+	bf.ring._try_attack(ds_sl, bf.ring.position, Vector2.RIGHT)
+	_check(ds_in.all(func(x: Node2D) -> bool: return x.hp < 1000.0) and is_equal_approx(ds_out.hp, 1000.0), "Drag Select boxes the whole crowd and nothing outside it")
+	for x in ds_in + [ds_out]:
+		x.die(false)
+	var dk_small: Node2D = mk.call("tanky", Vector2(100, 0))
+	var dk_big: Node2D = mk.call("tanky", Vector2(-150, 0))
+	dk_big.hp = 1000.0
+	dk_small.hp = 300.0
+	var dl_sl = ring_script.Slot.new()
+	dl_sl.weapon = _gs.make_weapon("delete_key", "rare")
+	dl_sl.weapon["traits"] = []
+	var dl_dmg: float = bf.ring._weapon_damage(dl_sl.weapon)
+	dk_big.hp = dk_big.max_hp * 0.2 + dl_dmg * 0.5
+	dk_small.hp = 10.0
+	bf.ring._try_attack(dl_sl, bf.ring.position, Vector2.RIGHT)
+	_check(dk_big.dying and is_equal_approx(dk_small.hp, 10.0), "the Delete Key goes for the toughest one and deletes it under 20% HP")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	var sa: Array = []
+	for k in 5:
+		sa.append(mk.call("tanky", Vector2(-300 + k * 150, (k % 2) * 500 - 250)))
+	var keep_eq4: Array = _gs.equipped.duplicate()
+	_gs.equipped.clear()
+	_gs.equipped.append(_gs.make_weapon("drag_select", "rare"))
+	bf.ring._rebuild()
+	_check(bf.ring.fire_skill(bf.ring.slots[0], bf.ring.position, Vector2.RIGHT) and sa.all(func(x: Node2D) -> bool: return x.hp < 1000.0), "Select All hits every Scribble on the page")
+	for x in sa:
+		x.die(false)
+	_gs.equipped.clear()
+	_gs.equipped.append_array(keep_eq4)
+	bf.ring._rebuild()
 	var keep_best: int = root.get_node("Sketchbook").best_line_ever
 	var keep_l: int = _gs.line
 	root.get_node("Sketchbook").best_line_ever = 5
@@ -548,6 +600,9 @@ func _world_tests() -> void:
 	_check(not _gs.weapon_types().has("chalk_bomb") and _gs.weapon_types().has("sword"), "bombs don't drop before Book 3")
 	root.get_node("Sketchbook").best_line_ever = 21
 	_check(_gs.weapon_types().has("ink_grenade"), "bombs drop from Book 3")
+	_check(not _gs.weapon_types().has("cursor_clicker"), "Click weapons don't drop before Book 5")
+	root.get_node("Sketchbook").best_line_ever = 42
+	_check(_gs.weapon_types().has("cursor_clicker") and _gs.weapon_types().has("delete_key"), "Click weapons drop from Book 5")
 	root.get_node("Sketchbook").best_line_ever = keep_best
 	_gs.line = keep_l
 	# Beams hit everything along the line.

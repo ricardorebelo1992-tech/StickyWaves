@@ -564,7 +564,15 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   `armor_regen` values to switch on things a boss didn't do before. In the digital world
   `RedrawPen.digital` draws a mouse cursor with a pencil badge and `EraserTool.digital` a
   marching-ants selection box dragged over the Doodle + a "Delete" key, deleting it as pixels.
-  Still to come for this Book from the vision doc: a "Click" weapon family.
+  The "Click" weapon family is below.
+- **Click weapon family (Dec 18, Book 5):** family `click`, drops from Line 41/42. **Cursor
+  Clicker** (art `clicker`, fast single clicks on the nearest Scribble; perks add targets, so a
+  Legendary clicks 3), **Drag Select** (art `selectbox`, drags a marching-ants box of `box` half
+  size around the nearest Scribble and hits all inside; perks grow the box), **Delete Key** (art
+  `deletekey`, slow, goes for the toughest Scribble in range, deletes it outright under `execute`
+  HP share). Skill `click` "Select All": a page-wide selection box ("Ctrl+A: Select All") that
+  hits every Scribble. Visuals are `InkEffect` kinds CLICK (rings + arrow cursor) and SELECT
+  (marching-ants box) via `battlefield.spawn_click/spawn_select`; `enemies_in_box` finds targets.
 - **Smooth scrolling (Dec 16):** every notebook screen scrolls through `SmoothScroll`: the mouse
   wheel glides, a finger flick keeps going and slows to a stop, and the content fades into the
   paper at the top/bottom edges (only where there's more to scroll) instead of being cut off.

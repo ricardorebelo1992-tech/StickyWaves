@@ -856,6 +856,30 @@ func spawn_flame(origin: Vector2, dir: Vector2, reach: float, half_angle: float,
 	fx.color = color
 
 
+## Click weapons: a click ripple and the cursor tapping at `pos`.
+func spawn_click(pos: Vector2, color: Color, size := 22.0) -> void:
+	var fx := _effect(InkEffect.Kind.CLICK, pos, 0.35)
+	fx.color = color
+	fx.size = size
+
+
+## Click weapons: a selection box `half` its size around `center`, with an optional label.
+func spawn_select(center: Vector2, half: Vector2, color: Color, duration := 0.45, label := "") -> void:
+	var fx := _effect(InkEffect.Kind.SELECT, center, duration)
+	fx.color = color
+	fx.direction = half
+	fx.label = label
+
+
+## Every Scribble whose body touches the box `half` its size around `center`.
+func enemies_in_box(center: Vector2, half: Vector2) -> Array[Enemy]:
+	var out: Array[Enemy] = []
+	var box := Rect2(center - half, half * 2.0)
+	for e in enemies:
+		if e.is_targetable() and box.grow(e.body_width()).has_point(e.body_center()):
+			out.append(e)
+	return out
+
 ## Big Ink splash where a boss fell.
 func spawn_ink_drip(pos: Vector2) -> void:
 	spawn_splat(pos, Ink.PLAYER, 40.0)

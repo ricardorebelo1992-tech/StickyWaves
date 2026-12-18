@@ -166,6 +166,34 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 				PackedVector2Array([Vector2(4, -3), Vector2(10, 0), Vector2(4, 3), Vector2(4, -3)]),
 			]
 			widths = [2.2, 2.0, 1.4]
+		"clicker":
+			# A computer mouse with its cable trailing behind, pointing ahead.
+			shapes = [
+				PackedVector2Array([Vector2(-8, -8), Vector2(8, -9), Vector2(15, -4), Vector2(16, 0), Vector2(15, 4), Vector2(8, 9), Vector2(-8, 8), Vector2(-10, 0), Vector2(-8, -8)]),
+				PackedVector2Array([Vector2(16, 0), Vector2(6, 0)]),
+				PackedVector2Array([Vector2(-10, 0), Vector2(-15, -3), Vector2(-19, 2), Vector2(-24, -1)]),
+			]
+			widths = [2.4, 1.6, 1.4]
+		"selectbox":
+			# A dashed selection box with an arrow cursor dragging its corner.
+			shapes = [
+				PackedVector2Array([Vector2(-14, -11), Vector2(-6, -11)]),
+				PackedVector2Array([Vector2(-1, -11), Vector2(7, -11)]),
+				PackedVector2Array([Vector2(-14, -11), Vector2(-14, -3)]),
+				PackedVector2Array([Vector2(-14, 2), Vector2(-14, 9)]),
+				PackedVector2Array([Vector2(-14, 9), Vector2(-6, 9)]),
+				PackedVector2Array([Vector2(8, 5), Vector2(8, 20), Vector2(12, 16), Vector2(15, 22), Vector2(17, 21), Vector2(14, 15), Vector2(19, 15), Vector2(8, 5)]),
+			]
+			widths = [1.8, 1.8, 1.8, 1.8, 1.8, 1.6]
+		"deletekey":
+			# A big "Delete" keyboard key.
+			shapes = [
+				PackedVector2Array([Vector2(-14, -11), Vector2(14, -11), Vector2(14, 11), Vector2(-14, 11), Vector2(-14, -11)]),
+				PackedVector2Array([Vector2(-10, -7), Vector2(10, -7), Vector2(10, 5), Vector2(-10, 5), Vector2(-10, -7)]),
+				PackedVector2Array([Vector2(-6, -1), Vector2(6, -1)]),
+				PackedVector2Array([Vector2(2, -4), Vector2(6, -1), Vector2(2, 2)]),
+			]
+			widths = [2.4, 1.2, 1.8, 1.8]
 		"staticballoon":
 			# A balloon crackling with static: a round blob, its string and a zig-zag spark.
 			shapes = [
@@ -350,6 +378,15 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 			Ink.fill(ci, PackedVector2Array([Vector2(4, -3), Vector2(10, 0), Vector2(4, 3)]), Color("f5d142"))
 		"glue":
 			Ink.fill(ci, PackedVector2Array([Vector2(-14, -7), Vector2(6, -7), Vector2(10, -3), Vector2(10, 3), Vector2(6, 7), Vector2(-14, 7)]), Color("f8f8f0", 0.9))
+		"clicker":
+			Ink.fill(ci, PackedVector2Array([Vector2(3, 0), Vector2(-8, -8), Vector2(8, -9), Vector2(15, -4), Vector2(16, 0), Vector2(15, 4), Vector2(8, 9), Vector2(-8, 8), Vector2(-10, 0), Vector2(-8, -8)]), Color(0.93, 0.93, 0.95, 0.95))
+			Ink.fill(ci, PackedVector2Array([Vector2(12, -3), Vector2(8, -8), Vector2(15, -4), Vector2(16, 0), Vector2(6, 0), Vector2(8, -8)]), Color(glow_color, 0.6))
+		"selectbox":
+			Ink.fill(ci, PackedVector2Array([Vector2(-14, -11), Vector2(8, -11), Vector2(8, 9), Vector2(-14, 9)]), Color("5b8def", 0.25))
+			Ink.fill(ci, PackedVector2Array([Vector2(12, 14), Vector2(8, 5), Vector2(8, 20), Vector2(12, 16), Vector2(19, 15)]), Color(1, 1, 1, 0.95))
+		"deletekey":
+			Ink.fill(ci, PackedVector2Array([Vector2(-14, -11), Vector2(14, -11), Vector2(14, 11), Vector2(-14, 11)]), Color(0.92, 0.91, 0.88, 0.95))
+			Ink.fill(ci, PackedVector2Array([Vector2(-10, -7), Vector2(10, -7), Vector2(10, 5), Vector2(-10, 5)]), Color(glow_color, 0.35))
 		"staticballoon":
 			Ink.disc(ci, Vector2(2, 0), 10.5, Color("f5d142", 0.85))
 		"cable":

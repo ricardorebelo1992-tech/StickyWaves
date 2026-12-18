@@ -1467,6 +1467,66 @@
         "perk": "Chain storm: +2 jumps",
         "chains_bonus": 2
       }
+    },
+    "cursor_clicker": {
+      "name": "Cursor Clicker",
+      "family": "click",
+      "art": "clicker",
+      "ink": "#2a2f45",
+      "first_line": 41,
+      "damage": 4,
+      "cooldown": 0.3,
+      "range": 380,
+      "targets": 1,
+      "desc": "Auto-clicks the nearest Scribble: tiny, very fast hits that land instantly.",
+      "epic": {
+        "perk": "Multi-click: +1 Scribble per click",
+        "targets_bonus": 1
+      },
+      "legendary": {
+        "perk": "Click storm: +2 Scribbles per click",
+        "targets_bonus": 2
+      }
+    },
+    "drag_select": {
+      "name": "Drag Select",
+      "family": "click",
+      "art": "selectbox",
+      "ink": "#2f5fa8",
+      "first_line": 41,
+      "damage": 9,
+      "cooldown": 1.5,
+      "range": 400,
+      "box": 95,
+      "desc": "Drags a selection box over the biggest crowd and hits everything inside it.",
+      "epic": {
+        "perk": "Bigger box: +25%",
+        "aoe_mult": 1.25
+      },
+      "legendary": {
+        "perk": "Huge box: +50%",
+        "aoe_mult": 1.5
+      }
+    },
+    "delete_key": {
+      "name": "Delete Key",
+      "family": "click",
+      "art": "deletekey",
+      "ink": "#b8343a",
+      "first_line": 42,
+      "damage": 34,
+      "cooldown": 2.8,
+      "range": 420,
+      "execute": 0.2,
+      "desc": "Slow, one huge hit on the toughest Scribble in reach. Deletes any (not bosses) left under 20% HP.",
+      "epic": {
+        "perk": "Deeper delete: under 25%",
+        "execute_bonus": 0.05
+      },
+      "legendary": {
+        "perk": "Permanent delete: under 30%",
+        "execute_bonus": 0.1
+      }
     }
   },
   "rarities": [
@@ -1592,7 +1652,7 @@
       "eraser_shield",
       "stapler_turret",
       "mouse_trap",
-      "glue_puddle", "chalk_bomb", "water_balloon", "ink_grenade", "staple_gun", "squirt_pen", "nail_gun", "rivet_rifle", "bottle_rocket", "pirate_cannon", "firework_launcher", "hot_sauce", "dragon_kettle", "frost_spray", "static_balloon", "cable_whip", "thunder_jar"
+      "glue_puddle", "chalk_bomb", "water_balloon", "ink_grenade", "staple_gun", "squirt_pen", "nail_gun", "rivet_rifle", "bottle_rocket", "pirate_cannon", "firework_launcher", "hot_sauce", "dragon_kettle", "frost_spray", "static_balloon", "cable_whip", "thunder_jar", "cursor_clicker", "drag_select", "delete_key"
     ]
   },
   "offline": {
@@ -2520,6 +2580,12 @@
       "strikes": 12,
       "damage_mult": 1.5,
       "reach_mult": 1.6
+    },
+    "click": {
+      "name": "Select All",
+      "desc": "Ctrl+A: selects every Scribble on the page and hits them all at once",
+      "hits": 14,
+      "damage_mult": 1.6
     }
   },
   "gems": {

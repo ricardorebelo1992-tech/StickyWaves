@@ -2,7 +2,7 @@ class_name InkEffect
 extends Node2D
 ## Short-lived ink effects: splats, sword slashes, staff blasts and damage numbers.
 
-enum Kind { SPLAT, SLASH, BLAST, TEXT, ZAP, BEAM, PULSE, CRIT, FLAME }
+enum Kind { SPLAT, SLASH, BLAST, TEXT, ZAP, BEAM, PULSE, CRIT, FLAME, CLICK, SELECT }
 
 var kind: Kind = Kind.SPLAT
 var duration := 0.5
@@ -127,6 +127,36 @@ func _draw() -> void:
 				var r := (6.0 + 14.0 * k) * (0.7 + 0.5 * t)
 				var c := hot.lerp(color, k)
 				Ink.dot(self, Vector2.from_angle(a) * d, r, Color(c, (0.85 - 0.5 * k) * (1.0 - t)))
+		Kind.CLICK:
+			# A mouse click: two quick rings popping out, and the arrow cursor tapping down.
+			for j in 2:
+				var k := clampf(t * 1.6 - j * 0.35, 0.0, 1.0)
+				if k > 0.0 and k < 1.0:
+					Ink.circle(self, Vector2.ZERO, size * (0.3 + 0.9 * k), Color(color, 0.85 * (1.0 - k)), 2.4, Ink.boil_seed(_seed + j), 1.0)
+			var press := 3.0 * (1.0 - absf(t * 2.0 - 1.0))
+			var a := clampf(1.6 - t * 1.6, 0.0, 1.0)
+			var tip := Vector2(4, 4 + press)
+			var arrow := PackedVector2Array([tip, tip + Vector2(0, 22), tip + Vector2(6, 17), tip + Vector2(10, 26), tip + Vector2(14, 24),
+				tip + Vector2(10, 15), tip + Vector2(17, 15), tip])
+			draw_colored_polygon(arrow, Color(1, 1, 1, a))
+			draw_polyline(arrow, Color(0.05, 0.05, 0.08, a), 1.6)
+		Kind.SELECT:
+			# A selection box (`direction` = half its size): blue tint and marching ants.
+			var a := 1.0 - t * t
+			var r := Rect2(-direction, direction * 2.0)
+			draw_rect(r, Color(color, 0.16 * a))
+			var march := fmod(_life * 40.0, 12.0)
+			var corners := [r.position, r.position + Vector2(r.size.x, 0), r.end, r.position + Vector2(0, r.size.y)]
+			for k in 4:
+				var p0: Vector2 = corners[k]
+				var p1: Vector2 = corners[(k + 1) % 4]
+				var length := p0.distance_to(p1)
+				var d := march
+				while d < length:
+					draw_line(p0.lerp(p1, d / length), p0.lerp(p1, minf(d + 7.0, length) / length), Color(color.darkened(0.3), 0.9 * a), 2.2)
+					d += 13.0
+			if label != "":
+				Ink.text(self, r.position + Vector2(r.size.x * 0.5, -10), label, 26, Color(color.darkened(0.35), a))
 		Kind.ZAP:
 			# A highlighter zig-zag from here to `direction` (the other end, relative).
 			var n := maxi(6, int(direction.length() / 45.0)) # long bolts from the sky get more zig-zags

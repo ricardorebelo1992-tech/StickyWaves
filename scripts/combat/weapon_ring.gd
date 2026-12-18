@@ -137,6 +137,53 @@ func _full_auto(s: Slot, i: int, delta: float) -> void:
 		s.cooldown = GameState.weapon_cooldown(s.weapon)
 
 
+## Click weapons: instant hits at a point, no projectile. Cursor Clicker clicks the nearest
+## Scribbles, Drag Select boxes the biggest crowd, Delete Key deletes the toughest one.
+func _click(s: Slot, def: Dictionary, dmg: float, element: String, bonus: Dictionary, color: Color, reach: float) -> bool:
+	var near := battlefield.enemies_near(position, reach)
+	if near.is_empty():
+		return false
+	var perk := GameState.perk(s.weapon)
+	if def.has("box"):
+		# Drag Select: a box dragged over the biggest crowd in reach.
+		var half := Vector2.ONE * float(def["box"]) * float(perk.get("aoe_mult", 1.0))
+		var target := battlefield.densest_near(position, reach, half.x)
+		if target == null:
+			return false
+		var center := target.body_center()
+		battlefield.spawn_select(center, half, color)
+		for e in battlefield.enemies_in_box(center, half):
+			e.take_hit(dmg, e.body_center() - center, 40.0, element, bonus)
+		Audio.play("tap")
+		return true
+	if def.has("execute"):
+		# Delete Key: one big press on the toughest Scribble in reach.
+		var tough: Enemy = near[0]
+		for e in near:
+			if e.hp > tough.hp:
+				tough = e
+		var line := float(def["execute"]) + float(perk.get("execute_bonus", 0.0))
+		var hit := dmg
+		if not tough.is_special and (tough.hp - dmg * tough.damage_taken_mult()) <= tough.max_hp * line:
+			hit = tough.hp + 1.0
+			battlefield.spawn_combo_text(tough.body_center() + Vector2(0, -tough.height * 0.7), "DELETED!", Ink.HIT)
+		tough.take_hit(hit, tough.body_center() - position, 200.0, element, bonus)
+		battlefield.spawn_click(tough.body_center(), color, 34.0)
+		battlefield.spawn_select(tough.body_center(), Vector2(tough.height * 0.45, tough.height * 0.6), color, 0.35)
+		battlefield.shake(3.0)
+		Audio.play("blast")
+		return true
+	# Cursor Clicker: click the nearest few.
+	near.sort_custom(func(a: Enemy, b: Enemy) -> bool:
+		return a.position.distance_squared_to(position) < b.position.distance_squared_to(position))
+	var n := int(def.get("targets", 1)) + int(perk.get("targets_bonus", 0))
+	for e in near.slice(0, n):
+		e.take_hit(dmg, e.body_center() - position, 30.0, element, bonus)
+		battlefield.spawn_click(e.body_center(), color)
+	if Engine.get_process_frames() % 2 == 0:
+		Audio.play("tap")
+	return true
+
 ## One lightning strike from a bolt weapon onto `target`.
 func _strike(s: Slot, target: Enemy, dmg: float, chain_extra: float, sky := Vector2.INF) -> void:
 	var def := Balance.weapon(s.weapon["type"])
@@ -337,6 +384,8 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 				return false
 			battlefield.pulse(position, r, dmg, element, bonus, _beam_color(def, color), blocks)
 			return true
+		"click":
+			return _click(s, def, dmg, element, bonus, _beam_color(def, color), reach)
 		"bolt":
 			# Lightning from the sky onto a Scribble in range (any side), jumping on from there.
 			var near := battlefield.enemies_near(position, reach)
@@ -512,6 +561,26 @@ func fire_skill(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 				return false
 			battlefield.pulse(position, r, dmg * float(def["damage_mult"]), element, bonus, _beam_color(wdef, color), bool(wdef.get("blocks_shots", false)))
 			battlefield.shake(4.0)
+		"click":
+			# Select All: a box over the whole page, then every Scribble on it takes a hit.
+			var all: Array[Enemy] = []
+			for e in battlefield.enemies:
+				if e.is_targetable():
+					all.append(e)
+			if all.is_empty():
+				return false
+			var view := battlefield.get_viewport_rect()
+			var top := float(Hud.HEIGHT) + 30.0
+			var center := battlefield.to_local(Vector2(view.size.x * 0.5, (top + view.size.y - 150.0) * 0.5))
+			var half := Vector2(view.size.x * 0.5 - 16.0, (view.size.y - 150.0 - top) * 0.5)
+			battlefield.spawn_select(center, half, _beam_color(Balance.weapon(s.weapon["type"]), Balance.rarity_color(s.weapon["rarity"])), 0.8, "Ctrl+A: Select All")
+			var hit_dmg := _weapon_damage(s.weapon) * float(def.get("damage_mult", 1.6))
+			var el := GameState.weapon_element(s.weapon)
+			var all_bonus := GameState.hit_bonus(s.weapon)
+			for e in all:
+				e.take_hit(hit_dmg, e.body_center() - position, 60.0, el, all_bonus)
+			battlefield.shake(6.0)
+			Audio.play("blast")
 		"bolt":
 			if battlefield.enemies_near(position, reach * 1.6).is_empty():
 				return false
