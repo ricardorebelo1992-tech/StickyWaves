@@ -24,6 +24,7 @@ var battlefield: Battlefield
 var radius := 92.0
 var angle := 0.0
 var slots: Array[Slot] = []
+var drain := 1.0 ## Below 1 while a Low Battery drains the weapons (they charge this much slower).
 
 
 func _ready() -> void:
@@ -54,6 +55,7 @@ func _process(delta: float) -> void:
 		_rebuild()
 	var speed := float(Balance.section("ring")["rotation_speed"]) * GameState.attack_speed
 	angle = wrapf(angle + speed * delta, 0.0, TAU)
+	drain = battlefield.weapon_drain() if battlefield != null else 1.0
 	for i in slots.size():
 		var s := slots[i]
 		s.anim = move_toward(s.anim, 0.0, delta * 3.0)
@@ -61,7 +63,7 @@ func _process(delta: float) -> void:
 		s.skill_flash = move_toward(s.skill_flash, 0.0, delta * 2.0)
 		if s.weapon.is_empty() or not battlefield.combat_active():
 			continue
-		s.cooldown -= delta * GameState.attack_speed
+		s.cooldown -= delta * GameState.attack_speed * drain
 		if s.auto_left > 0.0:
 			if GameState.weapon_family(s.weapon) == "flame":
 				_dragon_breath(s, i, delta)
@@ -679,6 +681,16 @@ func _beam_color(def: Dictionary, rarity_color: Color) -> Color:
 	return rarity_color
 
 
+## A little red low-battery icon over the ring while a Low Battery drains the weapons.
+func _draw_low_battery(at: Vector2) -> void:
+	var blink := 0.55 + 0.45 * sin(Time.get_ticks_msec() / 150.0)
+	var box := Rect2(at - Vector2(17, 9), Vector2(34, 18))
+	draw_rect(box, Color(1, 1, 1, 0.85 * blink))
+	draw_rect(Rect2(box.position + Vector2(3, 3), Vector2(6, 12)), Color(Ink.HIT, blink))
+	draw_rect(box, Color(Ink.PLAYER, blink), false, 2.0)
+	draw_rect(Rect2(Vector2(box.end.x, at.y - 4), Vector2(4, 8)), Color(Ink.PLAYER, blink))
+
+
 func _draw() -> void:
 	var boil := Ink.boil_seed(7)
 	# Dashed pencil orbit.
@@ -691,7 +703,9 @@ func _draw() -> void:
 		var pts := PackedVector2Array()
 		for j in 4:
 			pts.append(Vector2.from_angle(lerpf(a0, a1, j / 3.0)) * (radius + Ink.rand_signed(boil, k * 4 + j)))
-		Ink.line(self, pts, Ink.PENCIL, 1.5)
+		Ink.line(self, pts, Ink.HIT if drain < 1.0 else Ink.PENCIL, 1.5)
+	if drain < 1.0:
+		_draw_low_battery(Vector2(0, -radius - 26.0))
 
 	for s in slots:
 		if s.auto_left > 0.0 and not s.weapon.is_empty() and GameState.weapon_family(s.weapon) == "bolt":

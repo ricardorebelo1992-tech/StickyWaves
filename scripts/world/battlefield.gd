@@ -294,6 +294,16 @@ func slow_at(pos: Vector2) -> float:
 	return events.slow_at(pos) if page_event == "coffee" else 1.0
 
 
+## How fast the Doodle's weapons charge: a Low Battery close by puts them in power saving.
+func weapon_drain() -> float:
+	var mult := 1.0
+	for e in enemies:
+		if e.drain_radius > 0.0 and not e.dying and e.reveal >= 1.0 \
+				and e.body_center().distance_to(ring.position) <= e.drain_radius:
+			mult = minf(mult, e.drain_mult)
+	return mult
+
+
 func is_boss_line(line: int) -> bool:
 	return line % int(Balance.section("loot")["boss_every"]) == 0
 
@@ -354,6 +364,7 @@ func _erase_doodle() -> void:
 	Audio.play_music("calm")
 	_eraser = EraserTool.new()
 	_eraser.digital = String(GameState.world().get("tools", "")) == "digital"
+	_eraser.touch = String(GameState.world().get("tools", "")) == "touch"
 	_eraser.position = player.erase_tip() + Vector2(-240, -260)
 	_eraser.target = player.erase_tip()
 	_eraser.rubbing = true
@@ -387,6 +398,7 @@ func _process_erase(delta: float) -> void:
 				player.redraw(REDRAW_SPEED)
 				_pen = RedrawPen.new()
 				_pen.digital = String(GameState.world().get("tools", "")) == "digital"
+				_pen.touch = String(GameState.world().get("tools", "")) == "touch"
 				_pen.position = player.reveal_tip() + Vector2(160, -220)
 				_fx.add_child(_pen)
 				Audio.play("pen", 0.0)
@@ -553,6 +565,9 @@ func _spawn_enemy(type_id: String) -> void:
 		if pos.distance_to(player.position) > 260.0:
 			break
 		pos = _edge_spawn_point()
+	if Balance.enemy(type_id).get("from_top", false):
+		# Notifications drop in from the top of the screen.
+		pos = _around_player(Vector2(randf_range(-0.7, 0.7), -1.0).normalized())
 	_place_enemy(Enemy.new(), type_id, pos)
 	# Crumbs and the like arrive as a little group.
 	for i in int(Balance.enemy(type_id).get("group", 1)) - 1:
@@ -690,7 +705,8 @@ func _drop_loot(e: Enemy) -> void:
 
 func enemy_attacks(e: Enemy) -> void:
 	if e.keep_range > 0.0:
-		var target := e.aim_at if e.gear == "bow" else ring.position
+		# Bows and Typing Bubbles lock their aim when they start winding up.
+		var target := e.aim_at if (e.gear == "bow" or e.windup > 0.0) else ring.position
 		var aim := (target - e.body_center()).normalized()
 		for i in e.shot_count:
 			# An angry boss throws a fan of shots (`shot_count`); the middle one aims at you.

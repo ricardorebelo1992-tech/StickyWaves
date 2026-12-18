@@ -573,6 +573,21 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   HP share). Skill `click` "Select All": a page-wide selection box ("Ctrl+A: Select All") that
   hits every Scribble. Visuals are `InkEffect` kinds CLICK (rings + arrow cursor) and SELECT
   (marching-ants box) via `battlefield.spawn_click/spawn_select`; `enemies_in_box` finds targets.
+- **Book 6: Phone Screen (Dec 18):** world `phone` from Line 51, `"tools": "touch"`. Theme
+  `phone`: drawer `papers/phone.gd` (lavender lock-screen wallpaper, warm glow, blurry light
+  spots; no lines) + decor `phone_apps` (Camera, Chats, Clock icons down the left). Scribbles:
+  **Notification** (`from_top`: always spawns above the Doodle and drops in; bursts into 3
+  **Badges** via `splits_into`; Badges are `spawnable: false`), **Typing Bubble** (keeps range,
+  `windup` fills its "..." and locks its aim, so the message (`"shot": "bubble"`) flies where you
+  were), **Low Battery** (`drain_radius`/`drain_mult`: while the Doodle is inside its red dashed
+  circle, `Battlefield.weapon_drain()` slows every weapon's cooldown to half and the ring turns
+  red with a low-battery icon). Boss **The Group Chat** (Line 60): a stack of reply bubbles =
+  `armor_hits` 3 that regrow (`armor_text` "popped"), summons Notifications; at 2/3 "is typing...
+  a lot!" (3 messages a throw), at 1/3 "TURNED ON ALL CAPS!" (red, 5 a throw, 4 bubbles).
+  `RedrawPen.touch` / `EraserTool.touch` draw a fingertip with a glowing swipe trail
+  (`scripts/world/finger.gd`); the eraser swipes side to side and wipes the Doodle off as sparks.
+  Not done from the vision doc: the HP bar as a battery, a Lightning weapon family (the Bolt
+  family already covers lightning).
 - **Smooth scrolling (Dec 16):** every notebook screen scrolls through `SmoothScroll`: the mouse
   wheel glides, a finger flick keeps going and slows to a stop, and the content fades into the
   paper at the top/bottom edges (only where there's more to scroll) instead of being cut off.

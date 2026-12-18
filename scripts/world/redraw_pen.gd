@@ -5,6 +5,9 @@ extends Node2D
 
 var target := Vector2.ZERO
 var digital := false ## In the digital world: a mouse cursor with a pencil tool instead of a pen.
+var touch := false ## On the phone: a fingertip drawing with a swipe trail.
+var _trail: Array = []
+const FINGER := preload("res://scripts/world/finger.gd")
 var _alpha := 0.0
 var _leaving := false
 var _time := 0.0
@@ -29,10 +32,15 @@ func _process(delta: float) -> void:
 	else:
 		_alpha = move_toward(_alpha, 1.0, delta * 3.0)
 		position = position.lerp(target, minf(1.0, delta * 14.0))
+	if touch:
+		FINGER.track(_trail, position, delta)
 	queue_redraw()
 
 
 func _draw() -> void:
+	if touch:
+		FINGER.draw(self, position, _trail, _alpha, Color("6a8cff"))
+		return
 	if digital:
 		_draw_cursor()
 		return

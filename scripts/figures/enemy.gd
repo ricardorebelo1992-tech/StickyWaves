@@ -41,6 +41,9 @@ var max_armor := 0
 var armor_regen := 0.0 ## Old Sticky: seconds for a peeled note to grow back.
 var _armor_timer := 0.0
 var slam_radius := 0.0 ## The Compass: size of the circle it marks.
+var drain_radius := 0.0 ## Low Battery: the Doodle's weapons slow down inside this circle round it.
+var drain_mult := 1.0 ## ...to this share of their normal speed.
+var armor_text := "peeled" ## What pops up when a hit takes off one of its armor pieces.
 var body := "" ## "" = a stick figure; "paper", "car", "horse", "rider" or "blob" for the odd ones.
 var flier := false ## Flying Paper: floats over traps and puddles.
 var zigzag := 0.0 ## Radians it swerves left and right of its path (horses, fluttering paper).
@@ -108,6 +111,9 @@ func setup(id: String, line: int) -> void:
 	max_armor = armor_hits
 	armor_regen = float(def.get("armor_regen", 0.0))
 	slam_radius = float(def.get("slam_radius", 0.0))
+	drain_radius = float(def.get("drain_radius", 0.0))
+	drain_mult = float(def.get("drain_mult", 1.0))
+	armor_text = String(def.get("armor_text", "peeled"))
 	body = String(def.get("body", ""))
 	flier = bool(def.get("flier", false))
 	zigzag = float(def.get("zigzag", 0.0))
@@ -146,9 +152,18 @@ func body_segment() -> PackedVector2Array:
 	match body:
 		"car", "horse", "rider":
 			return PackedVector2Array([position + Vector2(-height * 0.45, -height * 0.42), position + Vector2(height * 0.45, -height * 0.42)])
-		"blob", "paper", "spinner", "bug":
+		"blob", "paper", "spinner", "bug", "badge":
 			var c := body_center()
 			return PackedVector2Array([c + Vector2(-1, 0), c + Vector2(1, 0)])
+		"notification", "chat":
+			var c := body_center()
+			return PackedVector2Array([c + Vector2(-height * 0.28, 0), c + Vector2(height * 0.28, 0)])
+		"typing":
+			var c := body_center()
+			return PackedVector2Array([c + Vector2(-height * 0.18, 0), c + Vector2(height * 0.18, 0)])
+		"battery":
+			var c := body_center()
+			return PackedVector2Array([c + Vector2(0, -height * 0.18), c + Vector2(0, height * 0.18)])
 		"window":
 			var c := body_center()
 			return PackedVector2Array([c + Vector2(-height * 0.22, 0), c + Vector2(height * 0.22, 0)])
@@ -169,6 +184,16 @@ func body_width() -> float:
 			return height * 0.36
 		"bug":
 			return height * 0.3
+		"notification":
+			return height * 0.24
+		"badge":
+			return height * 0.45
+		"typing":
+			return height * 0.3
+		"battery":
+			return height * 0.24
+		"chat":
+			return height * 0.32
 	return height * 0.17
 
 
@@ -186,6 +211,14 @@ func body_center() -> Vector2:
 			return position + Vector2(0, -height * 0.45)
 		"bug":
 			return position + Vector2(0, -height * 0.28)
+		"notification", "typing":
+			return position + Vector2(0, -height * 0.75)
+		"badge":
+			return position + Vector2(0, -height * 0.6)
+		"battery":
+			return position + Vector2(0, -height * 0.5)
+		"chat":
+			return position + Vector2(0, -height * 0.7)
 	return position + Vector2(0, -height * 0.5)
 
 
@@ -217,7 +250,7 @@ func take_hit(amount: float, from_dir: Vector2, knock := 120.0, element := "", b
 		armor_hits -= 1
 		hit_flash = 0.6
 		_knockback += from_dir.normalized() * knock * 0.5 * knockback_taken
-		battlefield.spawn_block(body_center() + Vector2(0, -height * 0.1), "peeled")
+		battlefield.spawn_block(body_center() + Vector2(0, -height * 0.1), armor_text)
 		queue_redraw()
 		return
 	Audio.play("hit")
@@ -549,7 +582,7 @@ func _draw() -> void:
 		draw_rect(r, Color("#fff3a6", minf(1.0, stuck * 2.0)))
 		draw_rect(Rect2(r.position + Vector2(r.size.x * 0.3, -3), Vector2(r.size.x * 0.4, 7)), Color(1, 1, 1, 0.6 * minf(1.0, stuck * 2.0)))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if armor_hits > 0 and not dying and body != "window":
+	if armor_hits > 0 and not dying and body not in ["window", "chat"]:
 		# The sticky notes stuck over its body, one per hit it can still shrug off.
 		for i in armor_hits:
 			draw_set_transform(Vector2(facing * height * 0.03 * i, -height * (0.5 - 0.12 * i)), -0.15 + 0.3 * i, Vector2.ONE)
@@ -748,6 +781,16 @@ func _draw_body() -> void:
 			_draw_bug(col, w, s, t)
 		"spinner":
 			_draw_spinner(col, w, s, t)
+		"notification":
+			_draw_notification(col, w, s, t)
+		"badge":
+			_draw_badge(col, w, s, t, grow)
+		"typing":
+			_draw_typing(col, w, s, t)
+		"battery":
+			_draw_battery(col, w, s, t)
+		"chat":
+			_draw_chat(col, w, s, t)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if dying:
 		_draw_cross_out(s)
@@ -805,6 +848,174 @@ func _draw_window(col: Color, w: float, s: int, t: float) -> void:
 			var pane := Rect2(Vector2(-hw + i * hw * 2.0 / armor_hits, bar.end.y), Vector2(hw * 2.0 / armor_hits, r.end.y - bar.end.y))
 			draw_rect(pane.grow(-3), Color(0.75, 0.9, 1.0, 0.55 * col.a))
 			draw_line(pane.position + Vector2(6, 8), pane.position + Vector2(pane.size.x * 0.45, pane.size.y * 0.4), Color(1, 1, 1, 0.8 * col.a), 2.0)
+
+
+## A filled rounded rectangle (phone-world shapes are soft and round).
+func _round_rect(box: Rect2, radius: float, color: Color) -> void:
+	radius = minf(radius, minf(box.size.x, box.size.y) * 0.5)
+	draw_rect(Rect2(box.position + Vector2(radius, 0), Vector2(box.size.x - radius * 2.0, box.size.y)), color)
+	draw_rect(Rect2(box.position + Vector2(0, radius), Vector2(box.size.x, box.size.y - radius * 2.0)), color)
+	for c in [box.position + Vector2(radius, radius), Vector2(box.end.x - radius, box.position.y + radius),
+			box.end - Vector2(radius, radius), Vector2(box.position.x + radius, box.end.y - radius)]:
+		Ink.disc(self, c, radius, color)
+
+
+## The outline of a rounded rectangle, as points for `Ink.stroke`.
+func _round_rect_points(box: Rect2, radius: float) -> PackedVector2Array:
+	radius = minf(radius, minf(box.size.x, box.size.y) * 0.5)
+	var pts := PackedVector2Array()
+	var corners := [box.end - Vector2(radius, radius), Vector2(box.position.x + radius, box.end.y - radius),
+		box.position + Vector2(radius, radius), Vector2(box.end.x - radius, box.position.y + radius)]
+	for k in 4:
+		for q in 5:
+			pts.append(corners[k] + Vector2.from_angle(k * PI * 0.5 + q * PI / 8.0) * radius)
+	pts.append(pts[0])
+	return pts
+
+
+## Notification: a banner with an app icon and two lines of text that drops in from the top of
+## the screen. The app icon is its angry little face.
+func _draw_notification(col: Color, w: float, s: int, t: float) -> void:
+	var h := height
+	var drop := (1.0 - clampf(reveal, 0.0, 1.0)) * h * 2.2 # Falls in as it is drawn.
+	var y := -h * 0.75 - drop + sin(t * 2.6 + figure_seed) * h * 0.04 - lunge * h * 0.08
+	var box := Rect2(Vector2(-h * 0.55, y - h * 0.22), Vector2(h * 1.1, h * 0.44))
+	_round_rect(Rect2(box.position + Vector2(2, 4), box.size), h * 0.12, Color(0, 0, 0, 0.1 * col.a))
+	_round_rect(box, h * 0.12, Color(1, 1, 1, 0.95 * col.a))
+	Ink.stroke(self, _round_rect_points(box, h * 0.12), Color(col.darkened(0.3), col.a), w * 0.8, s, 0.4)
+	var icon := Rect2(box.position + Vector2(h * 0.06, h * 0.07), Vector2(h * 0.3, h * 0.3))
+	_round_rect(icon, h * 0.08, col)
+	var ic := icon.get_center()
+	for k in 2:
+		var ex := ic + Vector2((k - 0.5) * h * 0.12, -h * 0.02)
+		Ink.disc(self, ex, h * 0.03, Color(1, 1, 1, col.a))
+		draw_line(ex + Vector2(-h * 0.04, -h * (0.07 if k == 0 else 0.05)), ex + Vector2(h * 0.04, -h * (0.05 if k == 0 else 0.07)), Color(1, 1, 1, col.a), 1.8)
+	draw_line(ic + Vector2(-h * 0.06, h * 0.08), ic + Vector2(h * 0.06, h * 0.08), Color(1, 1, 1, col.a), 1.8)
+	var ink := Color(Ink.PLAYER, 0.55 * col.a)
+	draw_line(Vector2(icon.end.x + h * 0.06, y - h * 0.07), Vector2(box.end.x - h * 0.1, y - h * 0.07), Color(Ink.PLAYER, 0.75 * col.a), maxf(2.0, h * 0.05))
+	draw_line(Vector2(icon.end.x + h * 0.06, y + h * 0.08), Vector2(box.end.x - h * 0.28, y + h * 0.08), ink, maxf(1.5, h * 0.035))
+	# Its own little red badge in the corner: the badges it bursts into.
+	Ink.disc(self, Vector2(box.end.x - h * 0.03, box.position.y + h * 0.02), h * 0.09, Color("e23b3b", col.a))
+
+
+## Badge: a little red bubble with a number in it, hurrying on short legs.
+func _draw_badge(col: Color, w: float, s: int, t: float, grow: float) -> void:
+	var h := height
+	var c := Vector2(0, -h * 0.6 - absf(sin(_walk_phase * 2.0)) * h * 0.08)
+	Ink.disc(self, c, h * 0.45, Color(col, 0.95 * col.a))
+	Ink.circle(self, c, h * 0.45, Color(1, 1, 1, col.a), maxf(1.5, w), s, 0.4)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(grow, grow)) # Not mirrored, so the number reads right.
+	Ink.text(self, c + Vector2(0, h * 0.2), str(1 + figure_seed % 9), int(h * 0.6), Color(1, 1, 1, col.a))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing * grow, grow))
+
+
+## Typing Bubble: a chat bubble with an angry little face; while it winds up the "..." fills in
+## one dot at a time, then the message flies.
+func _draw_typing(col: Color, w: float, s: int, t: float) -> void:
+	var h := height
+	var y := -h * 0.75 + sin(t * 2.0 + figure_seed) * h * 0.05 - lunge * h * 0.1
+	var box := Rect2(Vector2(-h * 0.42, y - h * 0.3), Vector2(h * 0.84, h * 0.6))
+	var tail := PackedVector2Array([Vector2(-h * 0.2, box.end.y - 2), Vector2(-h * 0.36, box.end.y + h * 0.18), Vector2(-h * 0.02, box.end.y - 2)])
+	draw_colored_polygon(tail, col)
+	_round_rect(box, h * 0.22, col)
+	Ink.stroke(self, _round_rect_points(box, h * 0.22), Color(col.darkened(0.35), col.a), w * 0.8, s, 0.4)
+	var white := Color(1, 1, 1, col.a)
+	# Cross eyebrows over two eyes.
+	for k in 2:
+		var ex := Vector2((k - 0.5) * h * 0.3, y - h * 0.1)
+		Ink.disc(self, ex, h * 0.035, white)
+		draw_line(ex + Vector2(-h * 0.06, -h * (0.1 if k == 0 else 0.07)), ex + Vector2(h * 0.06, -h * (0.07 if k == 0 else 0.1)), white, 2.0)
+	var charge := -1.0
+	if _windup_left >= 0.0:
+		charge = clampf(1.0 - _windup_left / maxf(windup, 0.01), 0.0, 1.0)
+	for k in 3:
+		var dot := Vector2((k - 1) * h * 0.15, y + h * 0.12)
+		if charge >= 0.0:
+			var on := charge * 3.0 > k
+			Ink.disc(self, dot, h * (0.05 if on else 0.035), Color(1, 1, 1, col.a * (1.0 if on else 0.4)))
+		else:
+			dot.y -= maxf(0.0, sin(t * 6.0 - k * 0.9)) * h * 0.05
+			Ink.disc(self, dot, h * 0.04, Color(1, 1, 1, 0.8 * col.a))
+
+
+## Low Battery: an upright battery on stubby legs with a nearly empty red level and sleepy eyes.
+## Its drain circle (where your weapons slow down) is drawn faintly round it.
+func _draw_battery(col: Color, w: float, s: int, t: float) -> void:
+	var h := height
+	if not portrait and drain_radius > 0.0 and not dying:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var c0 := body_center() - position
+		Ink.disc(self, c0, drain_radius, Color(Ink.HIT, 0.05 * col.a))
+		var dashes := 28
+		for k in dashes:
+			var a0 := TAU * k / dashes + t * 0.3
+			Ink.arc(self, c0, drain_radius, a0, a0 + TAU / dashes * 0.5, 4, Color(Ink.HIT, 0.35 * col.a), 2.0)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing, 1.0) * (0.6 + 0.4 * clampf(reveal, 0.0, 1.0)))
+	var bob := absf(sin(_walk_phase)) * h * 0.04
+	for k in 2:
+		var hip := Vector2((k - 0.5) * h * 0.2, -h * 0.16 - bob)
+		var foot := Vector2((k - 0.5) * h * 0.22 + sin(_walk_phase + k * PI) * h * 0.06, 0)
+		Ink.stroke(self, PackedVector2Array([hip, foot]), col.darkened(0.4), w, s + k, 0.3)
+	var box := Rect2(Vector2(-h * 0.24, -h * 0.82 - bob), Vector2(h * 0.48, h * 0.68))
+	_round_rect(Rect2(Vector2(-h * 0.09, box.position.y - h * 0.07), Vector2(h * 0.18, h * 0.09)), h * 0.03, Color(col.darkened(0.3), col.a))
+	_round_rect(box, h * 0.07, Color(1, 1, 1, 0.92 * col.a))
+	# The charge left: a thin red sliver at the bottom that flickers.
+	var level := 0.16 + 0.04 * sin(t * 5.0)
+	var fill := Rect2(Vector2(box.position.x + 4, box.end.y - 4 - (box.size.y - 8) * level), Vector2(box.size.x - 8, (box.size.y - 8) * level))
+	draw_rect(fill, Color(Ink.HIT, 0.85 * col.a))
+	Ink.stroke(self, _round_rect_points(box, h * 0.07), Color(col.darkened(0.35), col.a), w, s + 3, 0.5)
+	# Sleepy half-shut eyes and a flat mouth.
+	var face := box.get_center() + Vector2(0, -h * 0.08)
+	var ink := Color(col.darkened(0.5), col.a)
+	for k in 2:
+		var ex := face + Vector2((k - 0.5) * h * 0.2, 0)
+		Ink.arc(self, ex, h * 0.05, 0.0, PI, 6, ink, 2.2)
+	draw_line(face + Vector2(-h * 0.06, h * 0.12), face + Vector2(h * 0.06, h * 0.12), ink, 2.0)
+	# A tiny lightning bolt with a cross through it: no charge.
+	var zc := face + Vector2(0, -h * 0.2)
+	Ink.stroke(self, PackedVector2Array([zc + Vector2(h * 0.03, -h * 0.06), zc + Vector2(-h * 0.02, 0), zc + Vector2(h * 0.02, 0), zc + Vector2(-h * 0.03, h * 0.06)]), Color(col, col.a), 2.0, s + 5, 0.2)
+
+
+## The Group Chat: one big bubble with a face, and above it a stack of reply bubbles, one per hit
+## it can still shrug off. New replies pile back on; in its last phase it's ALL CAPS and red.
+func _draw_chat(col: Color, w: float, s: int, t: float) -> void:
+	var h := height
+	var caps := not phases.is_empty() and phase >= phases.size()
+	var main_col := Color("e0524a") if caps else col
+	var y := -h * 0.55 + sin(t * 1.8 + figure_seed) * h * 0.04 - lunge * h * 0.05
+	var box := Rect2(Vector2(-h * 0.46, y - h * 0.26), Vector2(h * 0.92, h * 0.52))
+	var tail := PackedVector2Array([Vector2(h * 0.18, box.end.y - 2), Vector2(h * 0.38, box.end.y + h * 0.2), Vector2(h * 0.0, box.end.y - 2)])
+	draw_colored_polygon(tail, Color(main_col, col.a))
+	_round_rect(box, h * 0.2, Color(main_col, col.a))
+	Ink.stroke(self, _round_rect_points(box, h * 0.2), Color(main_col.darkened(0.35), col.a), w * 0.7, s, 0.4)
+	var white := Color(1, 1, 1, col.a)
+	for k in 2:
+		var ex := Vector2((k - 0.5) * h * 0.34, y - h * 0.06)
+		Ink.disc(self, ex, h * 0.04, white)
+		draw_line(ex + Vector2(-h * 0.07, -h * (0.1 if k == 0 else 0.06)), ex + Vector2(h * 0.07, -h * (0.06 if k == 0 else 0.1)), white, 3.0)
+	var mouth := PackedVector2Array()
+	for k in 7:
+		var u := k / 6.0
+		mouth.append(Vector2(lerpf(-h * 0.16, h * 0.16, u), y + h * 0.12 + sin(u * PI * 4.0 + t * 10.0) * h * 0.025))
+	Ink.stroke(self, mouth, white, 3.0, s + 2, 0.3)
+	# The reply stack: bubbles alternating left and right, the newest on top.
+	var top := box.position.y
+	for i in armor_hits:
+		var left := i % 2 == 0
+		var bw := h * (0.62 - 0.06 * (i % 3))
+		var bh := h * 0.2
+		var bx := -h * 0.5 if left else h * 0.5 - bw
+		var b := Rect2(Vector2(bx, top - h * 0.05 - bh * (i + 1) - h * 0.04 * i), Vector2(bw, bh))
+		var fillc := Color(1, 1, 1, 0.95 * col.a) if left else Color(col.lightened(0.35), 0.95 * col.a)
+		_round_rect(b, bh * 0.45, fillc)
+		Ink.stroke(self, _round_rect_points(b, bh * 0.45), Color(col.darkened(0.35), col.a), 2.0, s + 10 + i, 0.3)
+		if caps:
+			# "!!!" reads the same mirrored, so no need to undo the facing flip.
+			Ink.text(self, b.get_center() + Vector2(0, bh * 0.3), "!!!", int(bh * 0.8), Color(Ink.HIT, col.a))
+		else:
+			for q in 2:
+				var lx := b.position.x + bh * 0.4
+				draw_line(Vector2(lx, b.position.y + bh * (0.35 + 0.3 * q)), Vector2(b.end.x - bh * (0.4 + 0.8 * q), b.position.y + bh * (0.35 + 0.3 * q)), Color(Ink.PLAYER, 0.5 * col.a), 2.0)
 
 
 ## Bug: a little beetle with six skittering legs and feelers.

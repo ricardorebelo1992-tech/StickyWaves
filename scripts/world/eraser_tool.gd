@@ -7,6 +7,9 @@ extends Node2D
 var target := Vector2.ZERO
 var rubbing := false
 var digital := false ## In the digital world: a selection box dragged over the Doodle, then Delete.
+var touch := false ## On the phone: a finger swiping the Doodle away, sparkles instead of crumbs.
+var _trail: Array = []
+const FINGER := preload("res://scripts/world/finger.gd")
 var _anchor := Vector2.INF ## Where the selection drag started (digital).
 var _alpha := 0.0
 var _leaving := false
@@ -38,6 +41,8 @@ func _process(delta: float) -> void:
 		_alpha = move_toward(_alpha, 1.0, delta * 4.0)
 		# Small, quick scrubs right on the line it is rubbing out.
 		var rub := Vector2(sin(_time * 34.0) * 7.0, cos(_time * 27.0) * 4.0) if rubbing and not digital else Vector2.ZERO
+		if touch and rubbing:
+			rub = Vector2(sin(_time * 9.0) * 46.0, 0.0) # Big side-to-side swipes.
 		position = position.lerp(target + rub, minf(1.0, delta * 24.0))
 		if rubbing and randf() < 0.6:
 			# Rolled-up eraser crumbs flick off the rubbing corner and drop to the page.
@@ -55,12 +60,17 @@ func _process(delta: float) -> void:
 	for p in _puffs:
 		p["age"] += delta
 	_puffs = _puffs.filter(func(p: Dictionary) -> bool: return p["age"] < 0.8)
+	if touch:
+		FINGER.track(_trail, position, delta, 0.3)
 	if _leaving and _alpha <= 0.0 and _crumbs.is_empty() and _puffs.is_empty():
 		queue_free()
 	queue_redraw()
 
 
 func _draw() -> void:
+	if touch:
+		_draw_swipe()
+		return
 	if digital:
 		_draw_select()
 		return
@@ -136,3 +146,18 @@ func _draw_select() -> void:
 		if k > 0.0:
 			var sz: float = pf["size"] * 0.35 * (1.0 - k)
 			draw_rect(Rect2(pf["pos"] - position + Vector2(0, -k * 30.0) - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), Color(0.25, 0.5, 0.95, 0.6 * (1.0 - k)))
+
+
+## The phone eraser: a finger swiping side to side, the bits it wipes off flying away as little
+## glowing sparks.
+func _draw_swipe() -> void:
+	for c in _crumbs:
+		var p: Vector2 = c["pos"] - position
+		var fade: float = (1.0 - smoothstep(0.5, 1.0, c["age"] / CRUMB_LIFE)) * 0.9
+		Ink.disc(self, p, c["size"] * 1.6, Color(0.42, 0.55, 1.0, 0.25 * fade))
+		Ink.disc(self, p, c["size"] * 0.7, Color(1, 1, 1, fade))
+	for pf in _puffs:
+		var k: float = clampf(pf["age"] / 0.8, 0.0, 1.0)
+		if k > 0.0:
+			Ink.disc(self, pf["pos"] - position + Vector2(0, -k * 30.0), pf["size"] * 0.3 * (1.0 - k), Color(0.42, 0.55, 1.0, 0.5 * (1.0 - k)))
+	FINGER.draw(self, position, _trail, _alpha, Color("ff7a9a"), 0.3)

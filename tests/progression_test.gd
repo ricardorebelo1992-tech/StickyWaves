@@ -687,7 +687,7 @@ func _world_tests() -> void:
 			n.free()
 
 	print("World bosses:")
-	_check([10, 20, 30, 40, 50, 60].map(func(l): return bf.boss_for_line(l)) == ["eraser", "compass", "spill", "pad", "frozen_window", "frozen_window"], "each world has its own boss (Lines 10/20/30/40/50+)")
+	_check([10, 20, 30, 40, 50, 60].map(func(l): return bf.boss_for_line(l)) == ["eraser", "compass", "spill", "pad", "frozen_window", "group_chat"], "each world has its own boss (Lines 10/20/30/40/50/60)")
 	# The Retro Desktop (Book 5).
 	_check(String(_gs.world(41).get("id", "")) == "desktop" and String(_gs.world(40).get("id", "")) == "sticky", "Book 5 is the Retro Desktop")
 	var dk_theme: Script = load("res://scripts/world/book_theme.gd")
@@ -729,6 +729,58 @@ func _world_tests() -> void:
 	_check("digital" in dk_pen and "digital" in dk_er and String(_gs.world(45).get("tools", "")) == "digital", "the desktop swaps the pen for a cursor and the eraser for Select + Delete")
 	dk_pen.free()
 	dk_er.free()
+	# The Phone Screen (Book 6).
+	_check(String(_gs.world(51).get("id", "")) == "phone" and String(_gs.world(50).get("id", "")) == "desktop", "Book 6 is the Phone Screen")
+	_check(dk_theme.DRAWERS.has("phone") and String(dk_theme.of_line(55).get("paper", {}).get("drawer", "")) == "phone", "the phone has its own wallpaper")
+	_gs.line = 55
+	var ph_seen := {}
+	for i in 400:
+		ph_seen[bf._pick_enemy_type()] = true
+	_check(ph_seen.has("notification") and ph_seen.has("typing") and ph_seen.has("battery_low") and not ph_seen.has("popup") and not ph_seen.has("badge"), "phone Scribbles show up on the phone (Badges only from Notifications)")
+	bf._spawn_enemy("notification")
+	var ph_note: Node2D = bf.enemies[-1]
+	_check(ph_note.type_id == "notification" and ph_note.position.y < bf.ring.position.y - 100.0, "a Notification drops in from the top")
+	var ph_n: int = bf.enemies.size()
+	ph_note.reveal = 1.0
+	ph_note.take_hit(9999.0, Vector2.UP, 0.0, "", {"crit": -1.0})
+	var ph_badges: Array = bf.enemies.filter(func(x): return x.type_id == "badge")
+	_check(ph_badges.size() == 3 and bf.enemies.size() == ph_n - 1 + 3, "a popped Notification bursts into three Badges")
+	var ph_type: Node2D = enemy_script.new()
+	bf._place_enemy(ph_type, "typing", bf.ring.position + Vector2(0, -260))
+	ph_type.reveal = 1.0
+	ph_type.aim_at = bf.ring.position + Vector2(200, 0)
+	var ph_shots0: int = bf.get_node("Projectiles").get_child_count()
+	bf.enemy_attacks(ph_type)
+	var ph_kids: Array = bf.get_node("Projectiles").get_children()
+	var ph_shot = ph_kids[-1]
+	_check(ph_kids.size() > ph_shots0 and str(ph_shot.get("kind")) == "bubble" and ph_shot.velocity.x > 1.0, "a Typing Bubble sends its message where you were when it started typing")
+	_check(is_equal_approx(bf.weapon_drain(), 1.0), "no Low Battery: weapons at full speed")
+	var ph_bat: Node2D = enemy_script.new()
+	bf._place_enemy(ph_bat, "battery_low", bf.ring.position + Vector2(120, 0))
+	ph_bat.reveal = 1.0
+	_check(is_equal_approx(bf.weapon_drain(), 0.5), "a Low Battery nearby halves the weapons' speed")
+	ph_bat.position = bf.ring.position + Vector2(500, 0)
+	_check(is_equal_approx(bf.weapon_drain(), 1.0), "step out of its circle and they're back to full speed")
+	var ph_chat: Node2D = enemy_script.new()
+	bf._place_enemy(ph_chat, "group_chat", bf.ring.position + Vector2(0, -350))
+	ph_chat.reveal = 1.0
+	var ph_hp0: float = ph_chat.hp
+	ph_chat.take_hit(10.0, Vector2.UP, 0.0, "", {"crit": -1.0})
+	_check(ph_chat.armor_hits == 2 and is_equal_approx(ph_chat.hp, ph_hp0), "a hit on The Group Chat pops a reply bubble, not the chat")
+	ph_chat.armor_hits = 0
+	ph_chat.take_hit(ph_chat.max_hp * 0.36, Vector2.UP, 0.0, "", {"crit": -1.0})
+	_check(ph_chat.phase == 1 and ph_chat.shot_count == 3, "then it starts typing a lot: three messages at once")
+	ph_chat.take_hit(ph_chat.max_hp * 0.34, Vector2.UP, 0.0, "", {"crit": -1.0})
+	_check(ph_chat.phase == 2 and ph_chat.shot_count == 5 and ph_chat.max_armor == 4, "and finally ALL CAPS: five at once and a taller stack")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	for n in bf.get_node("Projectiles").get_children():
+		n.free()
+	var ph_pen: Node2D = load("res://scripts/world/redraw_pen.gd").new()
+	var ph_er: Node2D = load("res://scripts/world/eraser_tool.gd").new()
+	_check("touch" in ph_pen and "touch" in ph_er and String(_gs.world(55).get("tools", "")) == "touch", "the phone swaps the pen and eraser for a fingertip and a swipe")
+	ph_pen.free()
+	ph_er.free()
 	_gs.line = 20
 	var compass: Node2D = enemy_script.new()
 	bf._place_enemy(compass, "compass", bf.ring.position + Vector2(0, -300))

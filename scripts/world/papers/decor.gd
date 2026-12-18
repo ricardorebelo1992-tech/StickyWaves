@@ -1,6 +1,6 @@
 extends RefCounted
 ## Decorations any theme can list in "decor": the red margin, punched holes, a coffee ring,
-## a sticky note's glue strip, a chalk ledge, desktop icons.
+## a sticky note's glue strip, a chalk ledge, desktop icons, phone apps.
 
 
 static func draw(ci: CanvasItem, r: Rect2, theme: Dictionary, id: String, scale := 1.0) -> void:
@@ -34,6 +34,8 @@ static func draw(ci: CanvasItem, r: Rect2, theme: Dictionary, id: String, scale 
 					[Color("f4f1e6"), Color("f2a7b8"), Color("a7d0f2")][i])
 		"desktop_icons":
 			_desktop_icons(ci, r, scale)
+		"phone_apps":
+			_phone_apps(ci, r, scale)
 
 
 ## A column of old desktop icons down the left side: a folder, the Recycle Bin, a notepad.
@@ -66,3 +68,42 @@ static func _desktop_icons(ci: CanvasItem, r: Rect2, scale: float) -> void:
 					ci.draw_line(Vector2(c.x - s * 0.5, ly), Vector2(c.x + s * 0.5, ly), Color(ink, 0.4), 1.0)
 		if scale >= 0.6:
 			Ink.text(ci, c + Vector2(0, s * 1.75), names[i], int(17 * scale), Color(Ink.PLAYER, 0.55))
+
+
+## A column of rounded phone app icons down the left side: a camera, a chat app, a clock.
+static func _phone_apps(ci: CanvasItem, r: Rect2, scale: float) -> void:
+	if r.size.y < 600.0:
+		return # Too small (a Bookshelf thumbnail): just the wallpaper.
+	var names := ["Camera", "Chats", "Clock"]
+	var fills := [Color("8f95a8"), Color("49b86f"), Color("2c2f3a")]
+	var a := 0.55
+	for i in 3:
+		var c := r.position + Vector2(52.0, 250.0 + 120.0 * i) * scale
+		var s := 24.0 * scale
+		var box := Rect2(c - Vector2(s, s), Vector2(s, s) * 2.0)
+		_rounded(ci, box, s * 0.45, Color(fills[i], a))
+		var white := Color(1, 1, 1, 0.85 * a)
+		match i:
+			0: # A camera: a body with a big lens.
+				ci.draw_rect(Rect2(c + Vector2(-s * 0.6, -s * 0.35), Vector2(s * 1.2, s * 0.8)), white)
+				Ink.disc(ci, c + Vector2(0, s * 0.05), s * 0.3, Color(fills[0], a))
+				Ink.disc(ci, c + Vector2(0, s * 0.05), s * 0.17, white)
+			1: # A speech bubble.
+				_rounded(ci, Rect2(c + Vector2(-s * 0.6, -s * 0.5), Vector2(s * 1.2, s * 0.8)), s * 0.3, white)
+				ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.3, s * 0.25), c + Vector2(-s * 0.5, s * 0.6), c + Vector2(0, s * 0.28)]), white)
+			2: # A clock face.
+				Ink.disc(ci, c, s * 0.62, white)
+				ci.draw_line(c, c + Vector2(0, -s * 0.45), Color(fills[2], a), maxf(1.0, 2.0 * scale))
+				ci.draw_line(c, c + Vector2(s * 0.3, s * 0.1), Color(fills[2], a), maxf(1.0, 2.0 * scale))
+		Ink.text(ci, c + Vector2(0, s * 1.75), names[i], int(13 * scale), Color(Ink.PLAYER, 0.5))
+
+
+## A rectangle with rounded corners, filled.
+static func _rounded(ci: CanvasItem, box: Rect2, radius: float, color: Color) -> void:
+	radius = minf(radius, minf(box.size.x, box.size.y) * 0.5)
+	ci.draw_rect(Rect2(box.position + Vector2(radius, 0), Vector2(box.size.x - radius * 2.0, box.size.y)), color)
+	ci.draw_rect(Rect2(box.position + Vector2(0, radius), Vector2(radius, box.size.y - radius * 2.0)), color)
+	ci.draw_rect(Rect2(Vector2(box.end.x - radius, box.position.y + radius), Vector2(radius, box.size.y - radius * 2.0)), color)
+	for corner in [box.position + Vector2(radius, radius), Vector2(box.end.x - radius, box.position.y + radius),
+			box.end - Vector2(radius, radius), Vector2(box.position.x + radius, box.end.y - radius)]:
+		Ink.disc(ci, corner, radius, color)
