@@ -2361,6 +2361,7 @@
       "from_line": 51,
       "theme": "phone",
       "tools": "touch",
+      "hp_bar": "battery",
       "story": "Book 6: the Doodle gets texted to a phone. Everything is swipes and buzzing notifications now, and the battery is running low.",
       "boss": "group_chat"
     }

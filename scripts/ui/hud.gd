@@ -214,6 +214,9 @@ func _draw_hp_bar(w: float, s: int) -> void:
 	var ink := Ink.PLAYER
 	var shake := Vector2(randf_range(-4, 4), randf_range(-2, 2)) * _bar_shake
 	var bar := Rect2(Vector2(84, 114) + shake, Vector2(w - 84 - 26, 22))
+	if String(GameState.world().get("hp_bar", "")) == "battery":
+		_draw_battery_bar(Rect2(bar.position, bar.size - Vector2(12, 0)))
+		return
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * _fill, bar.size.y)), Color(Ink.HIT, 0.55))
 	for c in _chunks:
 		var hi := float(c["hi"])
@@ -262,3 +265,47 @@ func _draw_hp_bar(w: float, s: int) -> void:
 		Ink.stroke(self, box, ink, 2.2, s + 3, 1.2)
 	draw_string(Ink.FONT, bar.position + Vector2(8, 18), "%d / %d" % [ceili(GameState.hp), int(GameState.max_hp)],
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Ink.HIT.darkened(0.3) if low else ink)
+
+
+## The phone's HP bar: a battery. Green when full, yellow below half, red and blinking below a
+## quarter; lost charge drains away as a pale slice, and a lightning bolt shows while it heals.
+func _draw_battery_bar(bar: Rect2) -> void:
+	var ink := Ink.PLAYER
+	var low := _fill < 0.25 and GameState.hp > 0.0
+	var level := Color("4cbf6b") if _fill >= 0.5 else (Color("f2b632") if _fill >= 0.25 else Ink.HIT)
+	var inner := bar.grow(-3.0)
+	draw_rect(bar, Color(1, 1, 1, 0.55))
+	for c in _chunks:
+		# Lost charge: a pale slice that drains away to the left.
+		var k := clampf(float(c["age"]) / (SCRIBBLE_TIME + RUB_TIME), 0.0, 1.0)
+		var x0 := inner.position.x + inner.size.x * float(c["lo"])
+		var x1 := lerpf(inner.position.x + inner.size.x * float(c["hi"]), x0, k)
+		if x1 > x0 + 0.5:
+			draw_rect(Rect2(Vector2(x0, inner.position.y), Vector2(x1 - x0, inner.size.y)), Color(level, 0.3 * (1.0 - k * 0.5)))
+	var alpha := 0.6 + 0.4 * sin(Time.get_ticks_msec() / 130.0) if low else 0.9
+	draw_rect(Rect2(inner.position, Vector2(inner.size.x * _fill, inner.size.y)), Color(level, alpha))
+	# Cell lines, like the segments on a battery icon.
+	for i in range(1, 10):
+		var x := inner.position.x + inner.size.x * i / 10.0
+		draw_line(Vector2(x, inner.position.y), Vector2(x, inner.end.y), Color(1, 1, 1, 0.35), 1.0)
+	var round := bar.size.y * 0.35
+	var outline := PackedVector2Array()
+	var corners := [bar.end - Vector2(round, round), Vector2(bar.position.x + round, bar.end.y - round),
+		bar.position + Vector2(round, round), Vector2(bar.end.x - round, bar.position.y + round)]
+	for k in 4:
+		for q in 5:
+			outline.append(corners[k] + Vector2.from_angle(k * PI * 0.5 + q * PI / 8.0) * round)
+	outline.append(outline[0])
+	Ink.line(self, outline, Ink.HIT if low else ink, 2.4)
+	# The terminal cap on the right.
+	draw_rect(Rect2(Vector2(bar.end.x + 1, bar.position.y + bar.size.y * 0.28), Vector2(7, bar.size.y * 0.44)), Ink.HIT if low else ink)
+	var pct := "%d%%" % ceili(_fill * 100.0)
+	var text := "%d / %d" % [ceili(GameState.hp), int(GameState.max_hp)]
+	draw_string(Ink.FONT, bar.position + Vector2(8, 18), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ink)
+	var pw := Ink.FONT.get_string_size(pct, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+	draw_string(Ink.FONT, Vector2(bar.end.x - pw - 10, bar.position.y + 18), pct, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ink)
+	if _fill < clampf(GameState.hp / maxf(1.0, GameState.max_hp), 0.0, 1.0) - 0.001:
+		# Charging: a little lightning bolt by the percentage.
+		var c := Vector2(bar.end.x - pw - 26, bar.get_center().y)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(3, -10), c + Vector2(-5, 2), c + Vector2(0, 2), c + Vector2(-3, 10),
+			c + Vector2(5, -2), c + Vector2(0, -2)]), Color("f2b632"))

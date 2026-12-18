@@ -586,8 +586,9 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   a lot!" (3 messages a throw), at 1/3 "TURNED ON ALL CAPS!" (red, 5 a throw, 4 bubbles).
   `RedrawPen.touch` / `EraserTool.touch` draw a fingertip with a glowing swipe trail
   (`scripts/world/finger.gd`); the eraser swipes side to side and wipes the Doodle off as sparks.
-  Not done from the vision doc: the HP bar as a battery, a Lightning weapon family (the Bolt
-  family already covers lightning).
+  The HP bar is a battery here (world `"hp_bar": "battery"`, `Hud._draw_battery_bar`): green,
+  yellow below half, red and blinking below a quarter, lost charge drains away as a pale slice,
+  a lightning bolt while it refills. Not done: a Lightning weapon family (Bolt already covers it).
 - **Smooth scrolling (Dec 16):** every notebook screen scrolls through `SmoothScroll`: the mouse
   wheel glides, a finger flick keeps going and slows to a stop, and the content fades into the
   paper at the top/bottom edges (only where there's more to scroll) instead of being cut off.
@@ -631,7 +632,9 @@ levels) change often, so check the official pages linked there. Short version:
 1. In Godot: Editor > Manage Export Templates > Download and Install.
 2. Install Android Studio (for the SDK) and a JDK 17+; set both paths in Editor Settings > Export > Android.
 3. Project > Export > Android > Export Project with "Export With Debug" → `build/TheLastDoodle.apk`.
-   Version 0.1.0 (build 1) was installed on a phone this way.
+   Version 0.1.0 (build 1) was installed on a phone this way. 0.2.0 (build 2, Dec 18, up to Book 6)
+   was built headless in a cloud session: `godot --headless --export-debug Android build/TheLastDoodle.apk`
+   (SDK in the session scratchpad, JDK 21, Godot's debug keystore). Bump `version/code` each build.
 
 **Android (Google Play release):**
 1. Play Console developer account ($25 once, ID check). A new *personal* account must run a closed
