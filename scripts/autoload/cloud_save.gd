@@ -127,7 +127,8 @@ func delete_account() -> bool:
 		return false
 	await _request(_doc_url(), HTTPClient.METHOD_DELETE)
 	await _request(_score_url(), HTTPClient.METHOD_DELETE)
-	var res := await _request(_auth_url("accounts:delete"), HTTPClient.METHOD_POST, JSON.stringify({"idToken": _id_token}))
+	# The token goes in the body only: identitytoolkit refuses a Firebase token as a Bearer header.
+	var res := await _request(_auth_url("accounts:delete"), HTTPClient.METHOD_POST, JSON.stringify({"idToken": _id_token}), false)
 	if res["ok"]:
 		uid = ""
 		_id_token = ""

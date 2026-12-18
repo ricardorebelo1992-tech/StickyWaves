@@ -556,6 +556,19 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   over REST with throwaway guests: sign-up, write/read own save OK; another guest's read and a
   non-string `code` are refused (403). Not yet checked from inside the running game.
   Google/Apple account linking is later.
+- **Hall of Fame online (Dec 18):** after each cloud backup, `CloudSave.post_score()` writes
+  `scores/<uid>` = {name, best_line, edition, kills}; name is a made-up guest name from the uid
+  (`guest_name`: "Sleepy Pencil #4821", 20 adjectives × 16 nouns × 4 digits), so no typed names
+  to moderate yet. Settings → Saving → "Show me in the Hall of Fame" (`Settings.hall_of_fame`,
+  default on) deletes the row when off; Delete cloud save removes it too. The Hall of Fame tab
+  (`HallOfFameScreen`) shows the top 25 (`runQuery`, orderBy best_line desc) and your place
+  (`runAggregationQuery` count of best_line > yours, + 1), refreshed at most once a minute.
+  Firestore rules for `scores/` are in docs/cloud_save_setup.md and published on the live project.
+  Checked live: own row writes, others' rows/extra fields/best_line 0 refused, unsigned reads
+  refused, the game's own GDScript flow (start → board → hide → delete) works. **Not cheat-proof:**
+  rules only check the shape; a server check (Cloud Function) is needed before prizes.
+  Also fixed: `delete_account` sent the Firebase token as a Bearer header, which identitytoolkit
+  rejects (401), so the guest account was never deleted; it now goes in the body only.
 - **Smooth scrolling (Dec 16):** every notebook screen scrolls through `SmoothScroll`: the mouse
   wheel glides, a finger flick keeps going and slows to a stop, and the content fades into the
   paper at the top/bottom edges (only where there's more to scroll) instead of being cut off.
