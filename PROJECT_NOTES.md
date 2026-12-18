@@ -550,7 +550,12 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   `upload_every_seconds` and on pause, on start a cloud copy that's ahead is loaded, in-app
   delete. Account kept in user://cloud_account.json. **Off until `data/cloud.json` has
   firebase_api_key + firebase_project_id** (Ricardo creates the project: docs/cloud_save_setup.md,
-  rules included). Not yet tested against a live project. Google/Apple account linking is later.
+  rules included). **Live since Dec 18:** Firebase project "Last Doodle"
+  (`project-6d908a9e-45c3-4900-af8`, Blaze plan with a €5/month budget alert), Anonymous sign-in on
+  (auto clean-up off), Firestore `(default)` in production mode with the rules from the doc. Checked
+  over REST with throwaway guests: sign-up, write/read own save OK; another guest's read and a
+  non-string `code` are refused (403). Not yet checked from inside the running game.
+  Google/Apple account linking is later.
 - **Smooth scrolling (Dec 16):** every notebook screen scrolls through `SmoothScroll`: the mouse
   wheel glides, a finger flick keeps going and slows to a stop, and the content fades into the
   paper at the top/bottom edges (only where there's more to scroll) instead of being cut off.
