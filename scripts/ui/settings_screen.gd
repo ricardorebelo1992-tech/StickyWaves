@@ -47,6 +47,9 @@ func _cloud() -> void:
 	del.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(del)
 	body.add_child(row)
+	_toggle("Show me in the Hall of Fame", "hall_of_fame",
+		"Other players see your furthest page under a made-up name (%s). Nothing else about you is shared." % CloudSave.guest_name(CloudSave.uid)
+		if CloudSave.uid != "" else "Other players see your furthest page under a made-up name. Nothing else about you is shared.")
 
 
 func _on_delete_cloud() -> void:

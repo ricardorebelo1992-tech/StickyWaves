@@ -12,6 +12,7 @@ var screen_shake := true
 var damage_numbers := true
 var music := true
 var sounds := true
+var hall_of_fame := true ## Show this player's furthest page (under a made-up guest name) to others.
 var music_volume := 0.8 ## 0..1
 var sounds_volume := 0.8 ## 0..1
 
@@ -20,7 +21,7 @@ func _ready() -> void:
 	if FileAccess.file_exists(PATH):
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 		if parsed is Dictionary:
-			for key: String in ["night_page", "screen_shake", "damage_numbers", "music", "sounds"]:
+			for key: String in ["night_page", "screen_shake", "damage_numbers", "music", "sounds", "hall_of_fame"]:
 				if parsed.has(key):
 					set(key, bool(parsed[key]))
 			for key: String in ["music_volume", "sounds_volume"]:
@@ -52,5 +53,5 @@ func _save() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"night_page": night_page, "screen_shake": screen_shake,
-			"damage_numbers": damage_numbers, "music": music, "sounds": sounds,
+			"damage_numbers": damage_numbers, "music": music, "sounds": sounds, "hall_of_fame": hall_of_fame,
 			"music_volume": music_volume, "sounds_volume": sounds_volume}, "\t"))

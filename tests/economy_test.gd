@@ -340,7 +340,19 @@ func _initialize() -> void:
 	var sc_doc: Dictionary = cs.firestore_doc(sg.snapshot())
 	_check(sc_doc["fields"].has("code") and int(sc_doc["fields"]["best_line"]["integerValue"]) == sbk.best_line_ever, "the cloud copy holds the save code and the progress")
 	_check(int(cs.from_firestore_doc(sc_doc).get("sketchbook", {}).get("ink", 0)) == 4321 and cs.from_firestore_doc({}).is_empty(), "the cloud copy reads back")
-	_check(not cs.is_configured() and cs.state == 0, "cloud save stays off until Firebase is set up")
+	_check(cs.state == 0, "cloud save stays off in headless runs")
+
+	print("Hall of Fame:")
+	var hf_name: String = cs.guest_name("abc123")
+	_check(hf_name == cs.guest_name("abc123") and hf_name.contains(" #") and hf_name != cs.guest_name("xyz789"), "each guest gets a steady made-up name")
+	var hf_doc: Dictionary = cs.score_doc("abc123", sg.snapshot())
+	_check(hf_doc["fields"]["name"]["stringValue"] == hf_name and int(hf_doc["fields"]["best_line"]["integerValue"]) == sbk.best_line_ever, "the score holds the name and the furthest page")
+	_check(not hf_doc["fields"].has("code") and hf_doc["fields"].size() == 4, "the score shares nothing else")
+	var hf_rows: Array = cs.scores_from_query([{"readTime": "x"},
+		{"document": {"name": "projects/p/databases/(default)/documents/scores/u1", "fields": {"name": {"stringValue": "Brave Quill #0001"}, "best_line": {"integerValue": "42"}, "edition": {"integerValue": "3"}}}},
+		{"document": {"name": "projects/p/databases/(default)/documents/scores/u2", "fields": {}}}])
+	_check(hf_rows.size() == 2 and hf_rows[0]["uid"] == "u1" and hf_rows[0]["best_line"] == 42 and hf_rows[1]["best_line"] == 1, "Hall of Fame rows read back from Firestore")
+	_check(cs.count_from_aggregation([{"result": {"aggregateFields": {"ahead": {"integerValue": "7"}}}}]) == 7 and cs.count_from_aggregation([]) == 0, "your place reads back from Firestore")
 	sbk.ink = sc_ink
 
 
