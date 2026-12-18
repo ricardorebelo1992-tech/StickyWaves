@@ -662,6 +662,10 @@ func _drop_loot(e: Enemy) -> void:
 	var kind_key := "boss" if Balance.enemy(e.type_id).get("boss", false) else ("elite" if e.elite else ("smudge" if e.type_id == "smudge" else ""))
 	if kind_key != "" and randf() < float(sticker_drops.get(kind_key, 0.0)) * (1.0 + GameState.note_bonus("sticker_drops")):
 		GameState.add_sticker(GameState.roll_sticker())
+	if kind_key in ["boss", "elite"]:
+		var gem := GameState.roll_gem_drop(kind_key)
+		if gem != "":
+			spawn_combo_text(e.body_center() + Vector2(0, -e.height * 0.9), "GEM!", GameState.gem_color(gem))
 	if e.elite:
 		GameState.announce("Elite beaten!")
 		if randf() < float(Balance.section("waves").get("elite_drop_chance", 0.0)):
@@ -960,6 +964,19 @@ func chain_lightning(from: Enemy, damage: float) -> void:
 			e.apply_element("frost", 0.0)
 			e.apply_element("frost", 0.0)
 
+
+## Topaz: a crit arcs on to the `count` nearest Scribbles round `from`, each taking part of the hit.
+func gem_arc(from: Enemy, damage: float, count: int) -> void:
+	var gems := Balance.section("gems")
+	var at := from.body_center()
+	var col := Color(String(GameState.gem_def("topaz")["color"]))
+	var near := enemies_near(at, float(gems["chain_range"])).filter(func(e: Enemy) -> bool: return e != from and e.is_targetable())
+	near.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.body_center().distance_squared_to(at) < b.body_center().distance_squared_to(at))
+	for e: Enemy in near.slice(0, count):
+		var zap := _effect(InkEffect.Kind.ZAP, at, 0.3)
+		zap.direction = e.body_center() - at
+		zap.color = col
+		e.take_hit(damage * float(gems["chain_damage"]), e.body_center() - at, 30.0)
 
 ## A bolt from the sky onto `target`, then jumping on to `chains` more Scribbles nearby (each
 ## jump to the nearest one not hit yet, within `chain_range` of one already hit; `chain_mult` less each).

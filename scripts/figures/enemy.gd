@@ -223,6 +223,10 @@ func take_hit(amount: float, from_dir: Vector2, knock := 120.0, element := "", b
 		battlefield.spawn_combo_text(body_center() + Vector2(0, -height * 0.7), "MELT!", Color(String(Balance.element("fire")["color"])))
 	amount *= damage_taken_mult()
 	hp -= amount
+	var is_boss := bool(Balance.enemy(type_id).get("boss", false))
+	if hp > 0.0 and not is_boss and hp / max_hp < float(bonus.get("gem_execute", 0.0)):
+		hp = 0.0 # Onyx: finished off.
+		battlefield.spawn_combo_text(body_center() + Vector2(0, -height * 0.7), "EXECUTE!", Color(String(GameState.gem_def("onyx").get("color", "333333"))))
 	hit_flash = 1.0
 	_knockback += from_dir.normalized() * knock * knockback_taken
 	battlefield.spawn_damage_text(body_center() + Vector2(0, -height * 0.5), amount, Color(0, 0, 0, 0), crit)
@@ -234,7 +238,23 @@ func take_hit(amount: float, from_dir: Vector2, knock := 120.0, element := "", b
 		if float(bonus.get("heal_on_kill", 0.0)) > 0.0:
 			GameState.heal(GameState.max_hp * float(bonus["heal_on_kill"])) # Vampire Fangs.
 		die(true)
+		if randf() < float(bonus.get("gem_explode", 0.0)):
+			# Ruby: it bursts and hurts the ones round it (no bonus passed on, so no endless chain).
+			var gems := Balance.section("gems")
+			battlefield.blast(body_center(), float(gems["explode_radius"]), amount * float(gems["explode_damage"]),
+				Color(String(GameState.gem_def("ruby")["color"])), self)
+		if crit and int(bonus.get("gem_chain", 0.0)) > 0:
+			battlefield.gem_arc(self, amount, int(bonus["gem_chain"]))
 		return
+	if crit:
+		if float(bonus.get("gem_freeze", 0.0)) > 0.0:
+			# Sapphire: a crit freezes it solid.
+			var t := float(bonus["gem_freeze"]) * (0.5 if is_boss else 1.0)
+			frozen = maxf(frozen, t)
+			stuck = maxf(stuck, t)
+			_windup_left = -1.0
+		if int(bonus.get("gem_chain", 0.0)) > 0:
+			battlefield.gem_arc(self, amount, int(bonus["gem_chain"]))
 	if element != "":
 		apply_element(element, amount)
 

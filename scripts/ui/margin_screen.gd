@@ -11,6 +11,7 @@ func _init() -> void:
 	GameState.loadout_changed.connect(_on_loadout_changed)
 	Sketchbook.friends_changed.connect(mark_dirty)
 	GameState.stickers_changed.connect(mark_dirty)
+	Sketchbook.gems_changed.connect(mark_dirty)
 	GameState.notes_changed.connect(mark_dirty)
 	GameState.page_started.connect(mark_dirty)
 	Sketchbook.ink_changed.connect(func(_i: int) -> void: mark_dirty())
@@ -59,6 +60,7 @@ func rebuild() -> void:
 		add_note("You have spares to merge: pick a weapon up to feed it 2 spares of its rarity.", 0.9)
 
 	_stickers()
+	_gems()
 
 	var spares := GameState.spare_weapons()
 	add_section("Spare weapons (%d)" % spares.size())
@@ -116,6 +118,77 @@ func _stickers() -> void:
 	if not room:
 		add_note("No room: peel one off, or merge this weapon for more slots.", 0.6)
 
+
+## Gems: the picked-up weapon's sockets, the gem pouch, and merging 3 into 1.
+func _gems() -> void:
+	var pouch: Dictionary = Sketchbook.gems
+	var keys: Array = pouch.keys()
+	keys.sort_custom(func(a: String, b: String) -> bool:
+		return GameState.gem_tier(a) > GameState.gem_tier(b) if GameState.gem_tier(a) != GameState.gem_tier(b) else a < b)
+	var sockets := GameState.gem_sockets(_selected)
+	if keys.is_empty() and (sockets == 0 or _selected.get("gems", []).is_empty()):
+		return # Nothing to show until the first gem drops.
+	add_section("Gems")
+	if not _selected.is_empty():
+		var on: Array = _selected.get("gems", [])
+		if sockets == 0:
+			add_note("Only Epic and better weapons have gem sockets.", 0.6)
+		else:
+			add_note("Sockets: %d/%d (up to %s) — tap a gem to take it out." % [on.size(), sockets,
+				Balance.section("gems")["tiers"][GameState.gem_max_tier(_selected) - 1]], 0.7)
+			var row := _flow()
+			for k in on.size():
+				var key := String(on[k])
+				var b := _gem_button("✕ " + GameState.gem_name(key), key, _on_unsocket.bind(k))
+				b.tooltip_text = GameState.gem_desc(key)
+				row.add_child(b)
+			if on.is_empty():
+				add_note("Empty.", 0.5)
+			body.add_child(row)
+	if keys.is_empty():
+		add_note("Your pouch is empty. Bosses and Elites drop gems from Book 3 on.", 0.6)
+		return
+	add_note("Your pouch (kept forever)%s:" % (" — tap to socket" if sockets > 0 else ""), 0.7)
+	var need := int(Balance.section("gems")["merge"])
+	var top := int(Balance.section("gems")["tiers"].size())
+	for key: String in keys:
+		var row := _flow()
+		var b := _gem_button("%s ×%d" % [GameState.gem_name(key), int(pouch[key])], key, _on_socket.bind(key))
+		b.disabled = _selected.is_empty() or GameState.socket_block(_selected, key) != ""
+		row.add_child(b)
+		if int(pouch[key]) >= need and GameState.gem_tier(key) < top:
+			var up := "%s:%d" % [GameState.gem_kind(key), GameState.gem_tier(key) + 1]
+			row.add_child(_gem_button("Merge %d → %s" % [need, GameState.gem_name(up)], up, _on_merge_gems.bind(key)))
+		body.add_child(row)
+		add_note("   " + GameState.gem_desc(key), 0.55)
+
+
+func _flow() -> HFlowContainer:
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 8)
+	row.add_theme_constant_override("v_separation", 8)
+	return row
+
+
+func _gem_button(text: String, key: String, on_press: Callable) -> Button:
+	var b := make_button("◆ " + text, on_press)
+	b.add_theme_color_override("font_color", GameState.gem_color(key).darkened(0.25))
+	return b
+
+
+func _on_socket(key: String) -> void:
+	GameState.socket(_selected, key)
+	mark_dirty()
+
+
+func _on_unsocket(index: int) -> void:
+	GameState.unsocket(_selected, index)
+	mark_dirty()
+
+
+func _on_merge_gems(key: String) -> void:
+	GameState.merge_gems(key)
+	mark_dirty()
 
 func _sticker_button(text: String, d: Dictionary, on_press: Callable) -> Button:
 	var b := make_button(text, on_press)

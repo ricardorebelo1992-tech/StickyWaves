@@ -13,7 +13,7 @@ func _init(w: Dictionary = {}, caption := "") -> void:
 	weapon = w
 	toggle_mode = true
 	focus_mode = Control.FOCUS_NONE
-	custom_minimum_size = Vector2(176, 250) # Room for name, rarity, stats, range, traits and a perk.
+	custom_minimum_size = Vector2(176, 270) # Room for name, rarity, stats, range, traits and a perk.
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -76,3 +76,10 @@ func _refresh(caption: String) -> void:
 		for k in slots:
 			marks += "●" if k < on.size() else "○"
 		_stats.text += "\nStickers " + marks
+	var sockets := GameState.gem_sockets(weapon)
+	if sockets > 0:
+		var gems: Array = weapon.get("gems", [])
+		var marks := ""
+		for k in sockets:
+			marks += "◆" if k < gems.size() else "◇"
+		_kind.text += "  " + marks # Gem sockets next to the rarity: ◆ full, ◇ empty.

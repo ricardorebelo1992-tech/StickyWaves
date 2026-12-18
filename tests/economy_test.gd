@@ -272,6 +272,54 @@ func _initialize() -> void:
 	_gs.merge(s1)
 	_check(int(_gs.stickers.get("bolt", 0)) == bolts + 1, "merging gives back the eaten weapons' stickers")
 
+	print("Gems:")
+	var keep_gems: Dictionary = sbk.gems.duplicate()
+	sbk.gems = {}
+	_check(_gs.gem_sockets(_gs.make_weapon("sword", "rare")) == 0 and _gs.gem_sockets(_gs.make_weapon("sword", "epic")) == 1 \
+		and _gs.gem_sockets(_gs.make_weapon("sword", "mythic")) == 2, "sockets: none below Epic, 1 on Epic, 2 on Mythic")
+	_check(_gs.gem_name("ruby:2") == "Polished Ruby", "gems are named by tier")
+	var gem_epic: Dictionary = _gs.make_weapon("sword", "epic")
+	_check(not _gs.socket(gem_epic, "ruby:1"), "can't socket a gem you don't have")
+	for i in 3:
+		_gs.add_gem("ruby:1", true)
+	_check(_gs.socket(gem_epic, "ruby:1") and _gs.gem_value(gem_epic, "explode") > 0.0 and int(sbk.gems["ruby:1"]) == 2, "socketing moves a gem from the pouch into the weapon")
+	_check(not _gs.socket(gem_epic, "ruby:1"), "an Epic has only 1 socket")
+	_check(float(_gs.hit_bonus(gem_epic).get("gem_explode", 0.0)) > 0.0, "a socketed gem changes the weapon's hits")
+	_check(_gs.unsocket(gem_epic, 0) and int(sbk.gems["ruby:1"]) == 3 and gem_epic["gems"].is_empty(), "taking it out puts it back in the pouch")
+	_check(_gs.merge_gems("ruby:1") and not sbk.gems.has("ruby:1") and int(sbk.gems.get("ruby:2", 0)) == 1, "3 Chipped merge into 1 Polished")
+	_check(not _gs.merge_gems("ruby:2"), "can't merge without 3")
+	sbk.gems["onyx:4"] = 1
+	_check(_gs.socket_block(gem_epic, "onyx:4") != "" and not _gs.socket(gem_epic, "onyx:4"), "a Flawless gem is too strong for an Epic")
+	var gm_amy: Dictionary = _gs.make_weapon("sword", "mythic")
+	sbk.gems["amethyst:5"] = 1
+	_check(_gs.socket(gm_amy, "amethyst:5") and _gs.socket(gm_amy, "onyx:4") and _gs.gem_value(gm_amy, "charge") > 0.5, "a Mythic takes 2 gems, up to Radiant")
+	_check(sbk.to_dict().has("gems"), "the gem pouch is saved")
+	var gm_cleaned: Dictionary = _gs._clean_weapon(gm_amy)
+	_check(gm_cleaned["gems"] == ["amethyst:5", "onyx:4"], "socketed gems are saved with the weapon")
+	_gs.weapons.append(gm_amy)
+	var pouch_before: int = _gs.gem_count()
+	_gs.start_page()
+	_check(_gs.gem_count() == pouch_before + 2, "a New Edition gives socketed gems back: they're kept forever")
+	var gm_e1: Dictionary = _gs.make_weapon("bow", "epic")
+	var gm_e2: Dictionary = _gs.make_weapon("bow", "epic")
+	var gm_e3: Dictionary = _gs.make_weapon("bow", "epic")
+	for x in [gm_e1, gm_e2, gm_e3]:
+		_gs.weapons.append(x)
+	var gm_food: Array = _gs.merge_partners(gm_e1)
+	gm_food[0]["gems"] = ["topaz:1"]
+	var topaz_n: int = int(sbk.gems.get("topaz:1", 0))
+	_gs.page_best = 999
+	_gs.best_line = 999
+	_gs.merge(gm_e1)
+	_check(int(sbk.gems.get("topaz:1", 0)) == topaz_n + 1, "merging gives back the eaten weapons' gems")
+	_gs.line = 5
+	_check(_gs.roll_gem_drop("boss") == "", "no gems before Book 3")
+	_gs.line = 25
+	var gm_drop: String = _gs.roll_gem_drop("boss")
+	_check(gm_drop.ends_with(":1") and _gs.gem_valid(gm_drop), "a Book 3 boss drops a Chipped gem")
+	_gs.line = 1
+	sbk.gems = keep_gems
+
 
 
 func _process(_delta: float) -> bool:

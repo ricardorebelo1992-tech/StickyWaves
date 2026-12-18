@@ -24,6 +24,7 @@ const HINTS := {
 	"move": "Drag on the page to walk. Your weapons spin around you and hit what's in front of them.",
 	"windup": "A red \"!\" means a big hit is coming. Walk away, or step off the dotted line!",
 	"sticker": "You found a sticker! Pick a weapon in the Margin and stick it on.",
+	"gem": "You found a gem! Gems go into Epic and better weapons, in the Margin. 3 of a kind merge into a better one, and they're kept forever.",
 	"pack": "You have 60 shavings: push a weapon up a rarity in the Pencil Case.",
 	"loot": "The boss dropped weapons into your Margin. Feed 2 spares of the same rarity to a weapon to merge it up a rarity.",
 	"erased": "Erased! You go back 5 pages. Upgrade weapons, or spend Ink in the Sketchbook.",
@@ -71,6 +72,8 @@ func start_page() -> void:
 	line = 1
 	page_best = 1
 	shavings = int(Sketchbook.bonus("start_shavings"))
+	for w in weapons:
+		return_gems(w) # Gems outlive the Edition: back to the pouch.
 	weapons.clear()
 	pending_loot.clear()
 	equipped.clear()
@@ -199,7 +202,7 @@ func announce(text: String) -> void:
 # --- Weapons ---------------------------------------------------------------
 
 func make_weapon(type_id: String, rarity_id: String) -> Dictionary:
-	var w := {"id": _next_weapon_id, "type": type_id, "rarity": rarity_id, "traits": [], "stickers": []}
+	var w := {"id": _next_weapon_id, "type": type_id, "rarity": rarity_id, "traits": [], "stickers": [], "gems": []}
 	_next_weapon_id += 1
 	fill_traits(w)
 	return w
@@ -242,7 +245,8 @@ func traits_text(w: Dictionary) -> String:
 ## Extras every hit from this weapon carries: crit chance and bonus damage to bosses.
 func hit_bonus(w: Dictionary) -> Dictionary:
 	return {"crit": trait_value(w, "crit") + sticker_value(w, "crit") + note_bonus("crit"), "boss": trait_value(w, "boss"),
-		"heal_on_kill": sticker_value(w, "heal_on_kill")}
+		"heal_on_kill": sticker_value(w, "heal_on_kill"), "gem_explode": gem_value(w, "explode"),
+		"gem_freeze": gem_value(w, "freeze"), "gem_chain": gem_value(w, "chain"), "gem_execute": gem_value(w, "execute")}
 
 
 ## Leans rarity weights toward higher tiers: tier i is multiplied by 1 + amount × i.
@@ -684,6 +688,168 @@ func peel(w: Dictionary, index: int) -> bool:
 	return true
 
 
+# --- Gems -----------------------------------------------------------------------
+# A gem is a "kind:tier" key ("ruby:2" = a Polished Ruby). Loose ones live in the gem pouch
+# (Sketchbook.gems, kept forever); socketed ones in w["gems"]. They come back to the pouch
+# when their weapon goes (merged away, or a New Edition).
+
+func gem_def(kind: String) -> Dictionary:
+	return Balance.section("gems")["kinds"].get(kind, {})
+
+
+static func gem_kind(key: String) -> String:
+	return key.get_slice(":", 0)
+
+
+static func gem_tier(key: String) -> int:
+	return int(key.get_slice(":", 1))
+
+
+func gem_valid(key: String) -> bool:
+	return not gem_def(gem_kind(key)).is_empty() and gem_tier(key) >= 1 \
+		and gem_tier(key) <= Balance.section("gems")["tiers"].size()
+
+
+## "Polished Ruby".
+func gem_name(key: String) -> String:
+	var tiers: Array = Balance.section("gems")["tiers"]
+	return "%s %s" % [tiers[clampi(gem_tier(key) - 1, 0, tiers.size() - 1)], gem_def(gem_kind(key)).get("name", gem_kind(key))]
+
+
+func gem_color(key: String) -> Color:
+	return Color(String(gem_def(gem_kind(key)).get("color", "888888")))
+
+
+## The gem's effect strength at its tier.
+func gem_effect_value(key: String) -> float:
+	var values: Array = gem_def(gem_kind(key)).get("values", [0.0])
+	return float(values[clampi(gem_tier(key) - 1, 0, values.size() - 1)])
+
+
+## What the gem does, e.g. "Kills can explode: 22% chance".
+func gem_desc(key: String) -> String:
+	var d := gem_def(gem_kind(key))
+	var v := gem_effect_value(key)
+	var shown := "%d%%" % roundi(v * 100.0) if d.get("percent", false) else ("%d" % int(v) if v == floorf(v) else "%.1f" % v)
+	return String(d.get("desc", "")).replace("{v}", shown)
+
+
+func gem_sockets(w: Dictionary) -> int:
+	var sockets: Array = Balance.section("gems")["sockets"]
+	return 0 if w.is_empty() else int(sockets[mini(Balance.rarity_index(w["rarity"]), sockets.size() - 1)])
+
+
+## The highest gem tier `w` can hold.
+func gem_max_tier(w: Dictionary) -> int:
+	var tiers: Array = Balance.section("gems")["max_tier"]
+	return 0 if w.is_empty() else int(tiers[mini(Balance.rarity_index(w["rarity"]), tiers.size() - 1)])
+
+
+## The sum of one gem effect (explode, freeze, chain, execute, charge) over `w`'s gems.
+func gem_value(w: Dictionary, effect: String) -> float:
+	var total := 0.0
+	for key: String in w.get("gems", []):
+		if String(gem_def(gem_kind(key)).get("effect", "")) == effect:
+			total += gem_effect_value(key)
+	return total
+
+
+func add_gem(key: String, quiet := false) -> void:
+	Sketchbook.gems[key] = int(Sketchbook.gems.get(key, 0)) + 1
+	Sketchbook.gems_changed.emit()
+	if not quiet:
+		announce("New gem: %s!" % gem_name(key))
+		request_hint("gem")
+
+
+## A random Chipped gem.
+func roll_gem() -> String:
+	var kinds: Array = Balance.section("gems")["kinds"].keys()
+	return "%s:1" % String(kinds.pick_random())
+
+
+## Can `key` go into `w` right now? "" if yes, else why not.
+func socket_block(w: Dictionary, key: String) -> String:
+	if int(Sketchbook.gems.get(key, 0)) <= 0:
+		return "You don't have one."
+	if w.get("gems", []).size() >= gem_sockets(w):
+		return "No free socket." if gem_sockets(w) > 0 else "Only Epic and better weapons have sockets."
+	if gem_tier(key) > gem_max_tier(w):
+		return "Too strong for a %s weapon." % Balance.rarity(w["rarity"])["name"]
+	return ""
+
+
+func socket(w: Dictionary, key: String) -> bool:
+	if socket_block(w, key) != "":
+		return false
+	if not w.has("gems"):
+		w["gems"] = []
+	_take_gem(key)
+	w["gems"].append(key)
+	Audio.play("discover", 0.0)
+	Sketchbook.gems_changed.emit()
+	loadout_changed.emit()
+	return true
+
+
+## Takes gem number `index` out of `w` back into the pouch.
+func unsocket(w: Dictionary, index: int) -> bool:
+	var list: Array = w.get("gems", [])
+	if index < 0 or index >= list.size():
+		return false
+	var key := String(list[index])
+	list.remove_at(index)
+	add_gem(key, true)
+	Audio.play("tap", 0.0)
+	loadout_changed.emit()
+	return true
+
+
+## Merges 3 of `key` in the pouch into 1 of the next tier.
+func merge_gems(key: String) -> bool:
+	var need := int(Balance.section("gems")["merge"])
+	if int(Sketchbook.gems.get(key, 0)) < need or gem_tier(key) >= Balance.section("gems")["tiers"].size():
+		return false
+	for i in need:
+		_take_gem(key)
+	var up := "%s:%d" % [gem_kind(key), gem_tier(key) + 1]
+	add_gem(up, true)
+	Audio.play("upgrade", 0.0)
+	announce("Merged into a %s!" % gem_name(up))
+	return true
+
+
+func _take_gem(key: String) -> void:
+	Sketchbook.gems[key] = int(Sketchbook.gems.get(key, 0)) - 1
+	if Sketchbook.gems[key] <= 0:
+		Sketchbook.gems.erase(key)
+
+
+## Puts `w`'s gems back in the pouch (the weapon is going away).
+func return_gems(w: Dictionary) -> void:
+	for key: String in w.get("gems", []):
+		add_gem(key, true)
+	w["gems"] = []
+
+
+## How many gems are in the pouch.
+func gem_count() -> int:
+	var n := 0
+	for key in Sketchbook.gems:
+		n += int(Sketchbook.gems[key])
+	return n
+
+
+## Rolls the gem drop for a beaten Scribble ("boss" or "elite").
+func roll_gem_drop(kind_key: String) -> String:
+	var cfg := Balance.section("gems")
+	if line < int(cfg.get("first_line", 1)) or randf() >= float(cfg["drops"].get(kind_key, 0.0)):
+		return ""
+	var key := roll_gem()
+	add_gem(key)
+	return key
+
+
 ## Why `w` can't go up a rarity yet ("" if it can, or if it's simply at the top).
 func next_rarity_lock(w: Dictionary) -> String:
 	var next := Balance.rarity_index(w["rarity"]) + 1
@@ -715,6 +881,7 @@ func merge(w: Dictionary) -> bool:
 	for other in merge_partners(w):
 		for kind: String in other.get("stickers", []):
 			stickers[kind] = int(stickers.get(kind, 0)) + 1 # Its stickers go back on the sheet.
+		return_gems(other)
 		weapons.erase(other)
 	w["rarity"] = Balance.rarity_at(Balance.rarity_index(w["rarity"]) + 1)["id"]
 	fill_traits(w)
@@ -939,6 +1106,12 @@ func _clean_weapon(w: Dictionary) -> Dictionary:
 	for kind in w.get("stickers", []):
 		if Balance.section("stickers")["kinds"].has(String(kind)) and clean["stickers"].size() < sticker_slots(clean):
 			clean["stickers"].append(String(kind))
+	clean["gems"] = []
+	for key in w.get("gems", []):
+		if gem_valid(String(key)) and clean["gems"].size() < gem_sockets(clean) and gem_tier(String(key)) <= gem_max_tier(clean):
+			clean["gems"].append(String(key))
+		elif gem_valid(String(key)):
+			add_gem(String(key), true) # Doesn't fit any more: back to the pouch.
 	return clean
 
 

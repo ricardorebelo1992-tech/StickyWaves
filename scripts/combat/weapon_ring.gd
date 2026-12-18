@@ -432,7 +432,7 @@ func _charge_skill(s: Slot, origin: Vector2, dir: Vector2) -> void:
 	var def := skill_def(s.weapon)
 	if def.is_empty():
 		return
-	s.skill += (1.0 + GameState.sticker_value(s.weapon, "charge")) * (1.0 + GameState.note_bonus("skill_charge")) / maxf(1.0, float(def["hits"]))
+	s.skill += (1.0 + GameState.sticker_value(s.weapon, "charge") + GameState.gem_value(s.weapon, "charge")) * (1.0 + GameState.note_bonus("skill_charge")) / maxf(1.0, float(def["hits"]))
 	if s.skill >= 1.0 and fire_skill(s, origin, dir):
 		s.skill = 0.0
 		s.skill_flash = 1.0
@@ -665,4 +665,12 @@ func _draw() -> void:
 			var sp := pos - dir * 20.0 + dir.orthogonal() * (k - (st.size() - 1) * 0.5) * 9.0
 			Ink.disc(self, sp, 4.0, Color.WHITE)
 			Ink.disc(self, sp, 3.0, Color(String(GameState.sticker_def(String(st[k])).get("color", "#888888"))))
+		# Gems in it: little diamonds a bit further in.
+		var gm: Array = s.weapon.get("gems", [])
+		for k in gm.size():
+			var gp := pos - dir * 31.0 + dir.orthogonal() * (k - (gm.size() - 1) * 0.5) * 12.0
+			var r := 4.0 + GameState.gem_tier(String(gm[k])) * 0.6
+			Ink.fill(self, PackedVector2Array([gp, gp + Vector2(0, -r - 1.5), gp + Vector2(r + 1.5, 0), gp + Vector2(0, r + 1.5), gp + Vector2(-r - 1.5, 0), gp + Vector2(0, -r - 1.5)]), Ink.DARK_INK)
+			Ink.fill(self, PackedVector2Array([gp, gp + Vector2(0, -r), gp + Vector2(r, 0), gp + Vector2(0, r), gp + Vector2(-r, 0), gp + Vector2(0, -r)]), GameState.gem_color(String(gm[k])))
+			Ink.disc(self, gp + Vector2(-r * 0.3, -r * 0.3), 1.2, Color(1, 1, 1, 0.9))
 

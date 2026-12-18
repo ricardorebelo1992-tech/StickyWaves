@@ -2495,6 +2495,62 @@
       "reach_mult": 1.6
     }
   },
+  "gems": {
+    "_doc": "Gems socket into Epic and better weapons and change how they work. Kept forever in the gem pouch (Sketchbook.gems), they survive a New Edition: when the weapons go, their gems come back. 3 of one gem merge into 1 of the next tier. Never sold. sockets/max_tier: per rarity (common..mythic). values: the effect at each tier (Chipped..Radiant). first_line: no gem drops before this Line.",
+    "tiers": ["Chipped", "Polished", "Brilliant", "Flawless", "Radiant"],
+    "merge": 3,
+    "sockets": [0, 0, 0, 1, 1, 2],
+    "max_tier": [0, 0, 0, 2, 3, 5],
+    "first_line": 21,
+    "drops": {
+      "boss": 1.0,
+      "elite": 0.08
+    },
+    "explode_radius": 80,
+    "explode_damage": 0.6,
+    "chain_damage": 0.5,
+    "chain_range": 200,
+    "kinds": {
+      "ruby": {
+        "name": "Ruby",
+        "color": "e0384a",
+        "effect": "explode",
+        "desc": "Kills can explode: {v} chance",
+        "values": [0.15, 0.22, 0.3, 0.4, 0.5],
+        "percent": true
+      },
+      "sapphire": {
+        "name": "Sapphire",
+        "color": "3a6fe0",
+        "effect": "freeze",
+        "desc": "Crits freeze for {v}s (half on bosses)",
+        "values": [0.6, 0.8, 1.0, 1.3, 1.6]
+      },
+      "topaz": {
+        "name": "Topaz",
+        "color": "f0a020",
+        "effect": "chain",
+        "desc": "Crits arc to {v} more Scribbles",
+        "values": [1, 1, 2, 2, 3]
+      },
+      "onyx": {
+        "name": "Onyx",
+        "color": "3b3348",
+        "effect": "execute",
+        "desc": "Finishes off Scribbles under {v} HP (not bosses)",
+        "values": [0.06, 0.08, 0.1, 0.13, 0.16],
+        "percent": true
+      },
+      "amethyst": {
+        "name": "Amethyst",
+        "color": "9b4fd0",
+        "effect": "charge",
+        "desc": "Skill charges {v} faster",
+        "values": [0.15, 0.25, 0.35, 0.5, 0.7],
+        "percent": true
+      }
+    }
+  },
   "stickers": {
     "_doc": "Stickers stick onto weapons (slots by rarity) and can be peeled off and moved. Element stickers only work on weapons without an element.",
     "slots": [

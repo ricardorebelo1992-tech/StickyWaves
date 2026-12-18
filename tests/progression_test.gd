@@ -683,6 +683,43 @@ func _world_tests() -> void:
 		x.die(false)
 	for n in bf.get_node("Projectiles").get_children():
 		n.free()
+	# Gems in combat.
+	var gem_foe := func(pos: Vector2) -> Node2D:
+		var gf: Node2D = enemy_script.new()
+		bf._place_enemy(gf, "crumbs", bf.ring.position + pos)
+		gf.reveal = 1.0
+		gf.max_hp = 1000.0
+		gf.hp = 1000.0
+		return gf
+	var gm_low: Node2D = gem_foe.call(Vector2(0, 300))
+	gm_low.take_hit(905.0, Vector2.UP, 0.0, "", {"crit": -1.0, "gem_execute": 0.1})
+	_check(gm_low.dying, "Onyx finishes off a Scribble under 10% HP")
+	var gm_mid_hp: Node2D = gem_foe.call(Vector2(0, 300))
+	gm_mid_hp.take_hit(500.0, Vector2.UP, 0.0, "", {"crit": -1.0, "gem_execute": 0.1})
+	_check(not gm_mid_hp.dying, "Onyx leaves healthier ones alone")
+	var gm_boss_ex: Node2D = enemy_script.new()
+	bf._place_enemy(gm_boss_ex, "eraser", bf.ring.position + Vector2(0, 300))
+	gm_boss_ex.hp = gm_boss_ex.max_hp * 0.02
+	gm_boss_ex.phase = 99
+	gm_boss_ex.take_hit(1.0, Vector2.UP, 0.0, "", {"crit": -1.0, "gem_execute": 0.5})
+	_check(not gm_boss_ex.dying, "Onyx never executes a boss")
+	var gm_frz: Node2D = gem_foe.call(Vector2(0, 300))
+	gm_frz.take_hit(1.0, Vector2.UP, 0.0, "", {"crit": 5.0, "gem_freeze": 1.0})
+	_check(is_equal_approx(gm_frz.frozen, 1.0), "Sapphire: a crit freezes")
+	var gm_nofrz: Node2D = gem_foe.call(Vector2(0, 300))
+	gm_nofrz.take_hit(1.0, Vector2.UP, 0.0, "", {"crit": -1.0, "gem_freeze": 1.0})
+	_check(gm_nofrz.frozen <= 0.0, "Sapphire needs a crit")
+	var gm_arc_from: Node2D = gem_foe.call(Vector2(-300, -250))
+	var gm_arc_to: Node2D = gem_foe.call(Vector2(-240, -250))
+	gm_arc_from.take_hit(100.0, Vector2.UP, 0.0, "", {"crit": 5.0, "gem_chain": 1})
+	_check(gm_arc_to.hp < 1000.0, "Topaz: a crit arcs to the next Scribble")
+	var gm_boom: Node2D = gem_foe.call(Vector2(0, 300))
+	var gm_by: Node2D = gem_foe.call(Vector2(30, 300))
+	gm_boom.take_hit(2000.0, Vector2.UP, 0.0, "", {"crit": -1.0, "gem_explode": 1.0})
+	_check(gm_boom.dying and gm_by.hp < 1000.0, "Ruby: a kill explodes and hurts the ones round it")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	gm_boss_ex.die(false)
 	_gs.hp = _gs.max_hp
 	var before: int = bf.enemies.size()
 	var spill: Node2D = enemy_script.new()

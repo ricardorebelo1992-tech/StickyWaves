@@ -8,6 +8,7 @@ signal achievements_changed
 signal friends_changed
 signal skin_changed
 signal stars_changed
+signal gems_changed
 
 var ink := 0
 var pages := 1 ## Which page this is (1 = first run).
@@ -23,6 +24,7 @@ var friend := "" ## The friend that comes along ("" = none).
 var hints_seen: Array = [] ## Tutorial hints already shown (each shows once, ever).
 var unread_guide := false ## A new Field Guide entry you haven't opened yet.
 var stars: Dictionary = {} ## Book stars earned, kept forever: {"2": ["boss", "clean"]}.
+var gems: Dictionary = {} ## The gem pouch, kept forever: "ruby:2" -> how many (see GameState gems).
 var skin: Dictionary = {} ## The Doodle Studio drawing (see DoodleSkin). Kept forever, like Ink.
 
 
@@ -220,7 +222,7 @@ func check_achievements() -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"skin": skin, "ink": ink, "pages": pages, "best_line_ever": best_line_ever, "ranks": ranks, "met": met, "hints_seen": hints_seen, "stats": stats, "achieved": achieved, "friends": friends, "friend": friend, "stars": stars}
+	return {"skin": skin, "ink": ink, "pages": pages, "best_line_ever": best_line_ever, "ranks": ranks, "met": met, "hints_seen": hints_seen, "stats": stats, "achieved": achieved, "friends": friends, "friend": friend, "stars": stars, "gems": gems}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -242,6 +244,12 @@ func from_dict(d: Dictionary) -> void:
 	for b: String in saved_stars:
 		stars[b] = Array(saved_stars[b]).map(func(x: Variant) -> String: return String(x))
 	stars_changed.emit()
+	gems = {}
+	var saved_gems: Dictionary = d.get("gems", {})
+	for key: String in saved_gems:
+		if GameState.gem_valid(key) and int(saved_gems[key]) > 0:
+			gems[key] = int(saved_gems[key])
+	gems_changed.emit()
 	stats = {}
 	var saved_stats: Dictionary = d.get("stats", {})
 	for k: String in saved_stats:

@@ -520,6 +520,24 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   **All 5 planned families are in** (bomb B3, gun B4, launcher B5, flame B6, bolt B7). Remaining
   named weapons from big_vision.md (Zip Bomb, Firewall, Pixel Blaster, Tesla Pencil, Comet
   Launcher, Black Hole Bomb...) belong to Books that don't exist yet.
+- **Gems (Dec 18):** a tier above Stickers (big_vision.md section 6, option B). A gem is a
+  `"kind:tier"` key ("ruby:2" = Polished Ruby). Tiers Chipped, Polished, Brilliant, Flawless,
+  Radiant; 3 of one merge into 1 of the next (`GameState.merge_gems`). The pouch is
+  `Sketchbook.gems` (saved there, **kept forever**): a New Edition (`start_page`) and merging a
+  weapon away hand socketed gems back (`return_gems`). Sockets by rarity `gems.sockets`
+  [0,0,0,1,1,2] (Epic 1, Legendary 1, Mythic 2) up to `gems.max_tier` (Epic Polished, Legendary
+  Brilliant, Mythic Radiant). `socket()`/`unsocket()`/`socket_block()` mirror stick/peel; saved
+  in `w["gems"]` (`_clean_weapon` puts gems that no longer fit back in the pouch). 5 kinds, each
+  with `values` per tier: Ruby (kills can explode, `explode_radius`/`explode_damage`), Sapphire
+  (crits freeze, half on bosses), Topaz (crits arc to N more, `Battlefield.gem_arc`), Onyx
+  (execute non-bosses under X% HP, "EXECUTE!"), Amethyst (skill charge, in `_charge_skill`).
+  Hits get them via `hit_bonus()` keys gem_explode/gem_freeze/gem_chain/gem_execute, handled in
+  `Enemy.take_hit` (follow-up hits pass no bonus, so no endless chains). Drops from line
+  `gems.first_line` 21 (Book 3): every boss, 8% of Elites ("GEM!" text + announce + hint "gem").
+  **Never sold** (money rule). UI: a Gems section in the Margin under the stickers (sockets, the
+  pouch with descriptions, Merge 3 → buttons), ◆/◇ next to the rarity on weapon cards (cards
+  are 270 tall now), little diamonds on ring weapons. Not done yet from the vision doc: Emerald,
+  Opal, Diamond, Moonstone, and "skill fires twice".
 - **Smooth scrolling (Dec 16):** every notebook screen scrolls through `SmoothScroll`: the mouse
   wheel glides, a finger flick keeps going and slows to a stop, and the content fades into the
   paper at the top/bottom edges (only where there's more to scroll) instead of being cut off.
