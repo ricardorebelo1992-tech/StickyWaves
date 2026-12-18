@@ -44,6 +44,15 @@ var slam_radius := 0.0 ## The Compass: size of the circle it marks.
 var drain_radius := 0.0 ## Low Battery: the Doodle's weapons slow down inside this circle round it.
 var drain_mult := 1.0 ## ...to this share of their normal speed.
 var armor_text := "peeled" ## What pops up when a hit takes off one of its armor pieces.
+var step_interval := 0.0 ## Block Invader: moves in hops, one every this many seconds, instead of walking.
+var _step_timer := 0.0
+var _steps := 0
+var bounce := false ## Bouncer: flies straight and bounces off the edges of the screen.
+var _bounce_vel := Vector2.ZERO
+
+## A 3x5 pixel font for The High Score's digits: each row is 3 bits, top row first.
+const PIXEL_DIGITS := [[7, 5, 5, 5, 7], [2, 6, 2, 2, 7], [7, 1, 7, 4, 7], [7, 1, 7, 1, 7], [5, 5, 7, 1, 1],
+	[7, 4, 7, 1, 7], [7, 4, 7, 5, 7], [7, 1, 2, 2, 2], [7, 5, 7, 5, 7], [7, 5, 7, 1, 7]]
 var body := "" ## "" = a stick figure; "paper", "car", "horse", "rider" or "blob" for the odd ones.
 var flier := false ## Flying Paper: floats over traps and puddles.
 var zigzag := 0.0 ## Radians it swerves left and right of its path (horses, fluttering paper).
@@ -114,6 +123,10 @@ func setup(id: String, line: int) -> void:
 	drain_radius = float(def.get("drain_radius", 0.0))
 	drain_mult = float(def.get("drain_mult", 1.0))
 	armor_text = String(def.get("armor_text", "peeled"))
+	step_interval = float(def.get("step_interval", 0.0))
+	_step_timer = step_interval
+	bounce = bool(def.get("bounce", false))
+	_bounce_vel = Vector2.ZERO
 	body = String(def.get("body", ""))
 	flier = bool(def.get("flier", false))
 	zigzag = float(def.get("zigzag", 0.0))
@@ -152,10 +165,10 @@ func body_segment() -> PackedVector2Array:
 	match body:
 		"car", "horse", "rider":
 			return PackedVector2Array([position + Vector2(-height * 0.45, -height * 0.42), position + Vector2(height * 0.45, -height * 0.42)])
-		"blob", "paper", "spinner", "bug", "badge":
+		"blob", "paper", "spinner", "bug", "badge", "bouncer", "pixel_slime", "invader":
 			var c := body_center()
 			return PackedVector2Array([c + Vector2(-1, 0), c + Vector2(1, 0)])
-		"notification", "chat":
+		"notification", "chat", "score":
 			var c := body_center()
 			return PackedVector2Array([c + Vector2(-height * 0.28, 0), c + Vector2(height * 0.28, 0)])
 		"typing":
@@ -194,6 +207,14 @@ func body_width() -> float:
 			return height * 0.24
 		"chat":
 			return height * 0.32
+		"invader":
+			return height * 0.4
+		"pixel_slime":
+			return height * 0.42
+		"bouncer":
+			return height * 0.45
+		"score":
+			return height * 0.32
 	return height * 0.17
 
 
@@ -217,8 +238,12 @@ func body_center() -> Vector2:
 			return position + Vector2(0, -height * 0.6)
 		"battery":
 			return position + Vector2(0, -height * 0.5)
-		"chat":
+		"chat", "score":
 			return position + Vector2(0, -height * 0.7)
+		"invader", "bouncer":
+			return position + Vector2(0, -height * 0.6)
+		"pixel_slime":
+			return position + Vector2(0, -height * 0.42)
 	return position + Vector2(0, -height * 0.5)
 
 
@@ -466,6 +491,10 @@ func _process(delta: float) -> void:
 		animate(delta)
 		return
 
+	if bounce:
+		_bounce_move(delta)
+		animate(delta)
+		return
 	# Melee Scribbles walk right up to the Doodle and hit its body; the weapons on the ring
 	# turn inward to deal with them (see WeaponRing). Ranged ones stop at their range.
 	var to_player := battlefield.ring.position - body_center()
@@ -496,7 +525,16 @@ func _process(delta: float) -> void:
 			# Horses and fluttering paper swerve from side to side on the way in.
 			dir = dir.rotated(sin(_time * zigzag_rate + figure_seed) * zigzag)
 		var vel := dir * speed * _speed_mult() * battlefield.slow_at(position) * (0.3 if reveal < 1.0 else 1.0) + battlefield.separation(self)
-		position += vel * delta
+		if step_interval > 0.0:
+			# Block Invaders hop: still between hops, then one jump of a whole step's distance.
+			_step_timer -= delta
+			if _step_timer <= 0.0:
+				_step_timer = step_interval
+				_steps += 1
+				position += vel * step_interval
+				lunge = 0.5
+		else:
+			position += vel * delta
 		move_speed = vel.length()
 		if absf(dir.x) > 0.15:
 			facing = signf(dir.x)
@@ -530,6 +568,39 @@ func _process(delta: float) -> void:
 				battlefield.enemy_attacks(self)
 	position += _knockback * delta
 	animate(delta)
+
+
+## Bouncer: flies in a straight line, bounces off the edges of the screen (turning a little toward
+## the Doodle each time) and hurts the Doodle if it flies into it.
+func _bounce_move(delta: float) -> void:
+	if _bounce_vel == Vector2.ZERO:
+		var aim := (battlefield.ring.position - body_center()).normalized()
+		_bounce_vel = aim.rotated(randf_range(-0.5, 0.5)) * speed
+	var v := _bounce_vel * _speed_mult() * battlefield.slow_at(position) * (0.3 if reveal < 1.0 else 1.0)
+	position += v * delta
+	move_speed = v.length()
+	facing = signf(v.x) if absf(v.x) > 1.0 else facing
+	var r := battlefield.play_rect.grow(-height * 0.5)
+	var bounced := false
+	if (position.x < r.position.x and _bounce_vel.x < 0.0) or (position.x > r.end.x and _bounce_vel.x > 0.0):
+		_bounce_vel.x = -_bounce_vel.x
+		bounced = true
+	var top := r.position.y + height * 0.6
+	if (position.y < top and _bounce_vel.y < 0.0) or (position.y > r.end.y and _bounce_vel.y > 0.0):
+		_bounce_vel.y = -_bounce_vel.y
+		bounced = true
+	if bounced:
+		# Turn a bit toward the Doodle, so it doesn't just bounce round the edges forever.
+		var aim := (battlefield.ring.position - body_center()).normalized()
+		_bounce_vel = _bounce_vel.normalized().slerp(aim, 0.3).normalized() * speed
+		lunge = 1.0
+		Audio.play("tap")
+	_attack_timer -= delta
+	if _attack_timer <= 0.0 and body_center().distance_to(battlefield.ring.position) <= battlefield.player_body_radius() + body_width():
+		_attack_timer = attack_interval
+		battlefield.enemy_attacks(self)
+		# It bounces off the Doodle too.
+		_bounce_vel = (body_center() - battlefield.ring.position).normalized() * speed
 
 
 ## Folded Note: vanishes in a puff and is redrawn further along toward the Doodle.
@@ -582,7 +653,7 @@ func _draw() -> void:
 		draw_rect(r, Color("#fff3a6", minf(1.0, stuck * 2.0)))
 		draw_rect(Rect2(r.position + Vector2(r.size.x * 0.3, -3), Vector2(r.size.x * 0.4, 7)), Color(1, 1, 1, 0.6 * minf(1.0, stuck * 2.0)))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if armor_hits > 0 and not dying and body not in ["window", "chat"]:
+	if armor_hits > 0 and not dying and body not in ["window", "chat", "score"]:
 		# The sticky notes stuck over its body, one per hit it can still shrug off.
 		for i in armor_hits:
 			draw_set_transform(Vector2(facing * height * 0.03 * i, -height * (0.5 - 0.12 * i)), -0.15 + 0.3 * i, Vector2.ONE)
@@ -791,6 +862,14 @@ func _draw_body() -> void:
 			_draw_battery(col, w, s, t)
 		"chat":
 			_draw_chat(col, w, s, t)
+		"invader":
+			_draw_invader(col, t)
+		"pixel_slime":
+			_draw_pixel_slime(col, t)
+		"bouncer":
+			_draw_bouncer(col, t, grow)
+		"score":
+			_draw_score(col, t, grow)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if dying:
 		_draw_cross_out(s)
@@ -1016,6 +1095,127 @@ func _draw_chat(col: Color, w: float, s: int, t: float) -> void:
 			for q in 2:
 				var lx := b.position.x + bh * 0.4
 				draw_line(Vector2(lx, b.position.y + bh * (0.35 + 0.3 * q)), Vector2(b.end.x - bh * (0.4 + 0.8 * q), b.position.y + bh * (0.35 + 0.3 * q)), Color(Ink.PLAYER, 0.5 * col.a), 2.0)
+
+
+## Draws a pixel-art sprite: `rows` of strings, "#" = a square of `col`, "o" = white, "." = empty,
+## centered on `center` with squares `px` wide.
+func _sprite(rows: Array, center: Vector2, px: float, col: Color) -> void:
+	var w := float(String(rows[0]).length())
+	var origin := center - Vector2(w, rows.size()) * px * 0.5
+	for y in rows.size():
+		var row := String(rows[y])
+		for x in row.length():
+			var ch := row[x]
+			if ch == ".":
+				continue
+			var c := col if ch == "#" else (Color(1, 1, 1, col.a) if ch == "o" else Color(0.05, 0.05, 0.1, col.a))
+			draw_rect(Rect2(origin + Vector2(x, y) * px, Vector2(px + 0.5, px + 0.5)), c)
+
+
+## Block Invader: our own pixel critter: a square body with two antenna-ears, big square eyes
+## and legs that swap every hop.
+func _draw_invader(col: Color, t: float) -> void:
+	var h := height
+	var px := h / 9.0
+	var up := _steps % 2 == 0
+	var rows := [
+		"..#...#..",
+		"...#.#...",
+		"..#####..",
+		".##ooo##.",
+		"###oxo###" if not up else "##oxo####",
+		"#########",
+		".#######.",
+		"#.#...#.#" if up else ".#.#.#.#.",
+	]
+	Ink.glow_dot(self, Vector2(0, -h * 0.6), h * 0.55, col, 0.25 * col.a)
+	_sprite(rows, Vector2(0, -h * 0.6 - lunge * px), px, col)
+
+
+## Pixel Slime: a wobbly square blob made of squares, with two eyes; it squashes as it moves.
+func _draw_pixel_slime(col: Color, t: float) -> void:
+	var h := height
+	var px := maxf(3.0, h / 8.0)
+	var squash := 1.0 + sin(_walk_phase * 2.0) * 0.08
+	var rows := [
+		"..####..",
+		".######.",
+		"##o##o##",
+		"##x##x##",
+		"########",
+		"########",
+	]
+	draw_set_transform(Vector2(0, 0), 0.0, Vector2(facing * squash, 1.0 / squash))
+	Ink.glow_dot(self, Vector2(0, -h * 0.4), h * 0.5, col, 0.2 * col.a)
+	_sprite(rows, Vector2(0, -px * 3.0), px, col)
+	draw_rect(Rect2(Vector2(-px * 2.5, -px * 5.0), Vector2(px, px)), Color(1, 1, 1, 0.6 * col.a)) # Shine.
+
+
+## Bouncer: a chunky pixel ball with a short trail of squares behind it.
+func _draw_bouncer(col: Color, t: float, grow: float) -> void:
+	var h := height
+	var px := h / 7.0
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(grow, grow))
+	var c := Vector2(0, -h * 0.6)
+	if _bounce_vel != Vector2.ZERO and not portrait:
+		var back := -_bounce_vel.normalized()
+		for k in 4:
+			var p := c + back * (h * 0.35 + k * px * 1.6)
+			var sz := px * (1.6 - k * 0.3)
+			draw_rect(Rect2(p - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), Color(col, (0.5 - k * 0.11) * col.a))
+	Ink.glow_dot(self, c, h * 0.6, col, 0.3 * col.a)
+	var rows := [
+		"..###..",
+		".#####.",
+		"##o#o##",
+		"##x#x##",
+		"#######",
+		".##.##.",
+		"..###..",
+	]
+	_sprite(rows, c, px, col)
+
+
+## The High Score: a row of big glowing pixel digits (one per hit it can still soak up) over an
+## arcade screen with a pixel face. In its last phase the digits flash.
+func _draw_score(col: Color, t: float, grow: float) -> void:
+	var h := height
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(grow, grow)) # Never mirrored: digits must read right.
+	var y := -h * 0.6 + sin(t * 1.7 + figure_seed) * h * 0.04 - lunge * h * 0.05
+	var screen := Rect2(Vector2(-h * 0.42, y - h * 0.2), Vector2(h * 0.84, h * 0.46))
+	Ink.glow_dot(self, screen.get_center(), h * 0.7, col, 0.25 * col.a)
+	draw_rect(screen.grow(6.0), Color(0.2, 0.15, 0.4, col.a))
+	draw_rect(screen, Color(0.05, 0.04, 0.1, col.a))
+	draw_rect(screen.grow(6.0), Color(col, col.a), false, 3.0)
+	var px := h * 0.06
+	var face := [
+		"#........#",
+		".#......#.",
+		"..##..##..",
+		"..##..##..",
+		"..........",
+		"..######..",
+		".#......#.",
+	]
+	_sprite(face, screen.get_center() + Vector2(0, px * 0.3), px * 0.8, col)
+	# The digits: "9" repeated, one per armor hit left, in the pixel font.
+	var n := armor_hits
+	if n <= 0 or dying:
+		return
+	var flash := phase >= phases.size() and phases.size() > 0 and int(t * 6.0) % 2 == 0
+	var dcol := Color(Ink.HIT, col.a) if flash else Color(col, col.a)
+	var dpx := h * 0.045
+	var dw := dpx * 4.0
+	var x0 := -dw * n * 0.5
+	var top := screen.position.y - dpx * 7.5
+	var digits := str(int(pow(10.0, n)) - 1) # 9, 99, 999...
+	for i in n:
+		var d := int(digits[i]) if i < digits.length() else 9
+		var glyph: Array = PIXEL_DIGITS[d]
+		for row in 5:
+			for colm in 3:
+				if int(glyph[row]) & (4 >> colm):
+					draw_rect(Rect2(Vector2(x0 + i * dw + colm * dpx, top + row * dpx), Vector2(dpx + 0.5, dpx + 0.5)), dcol)
 
 
 ## Bug: a little beetle with six skittering legs and feelers.

@@ -687,7 +687,7 @@ func _world_tests() -> void:
 			n.free()
 
 	print("World bosses:")
-	_check([10, 20, 30, 40, 50, 60].map(func(l): return bf.boss_for_line(l)) == ["eraser", "compass", "spill", "pad", "frozen_window", "group_chat"], "each world has its own boss (Lines 10/20/30/40/50/60)")
+	_check([10, 20, 30, 40, 50, 60, 70].map(func(l): return bf.boss_for_line(l)) == ["eraser", "compass", "spill", "pad", "frozen_window", "group_chat", "high_score"], "each world has its own boss (Lines 10 to 70)")
 	# The Retro Desktop (Book 5).
 	_check(String(_gs.world(41).get("id", "")) == "desktop" and String(_gs.world(40).get("id", "")) == "sticky", "Book 5 is the Retro Desktop")
 	var dk_theme: Script = load("res://scripts/world/book_theme.gd")
@@ -781,6 +781,71 @@ func _world_tests() -> void:
 	_check("touch" in ph_pen and "touch" in ph_er and String(_gs.world(55).get("tools", "")) == "touch", "the phone swaps the pen and eraser for a fingertip and a swipe")
 	ph_pen.free()
 	ph_er.free()
+	# The Arcade (Book 7).
+	_check(String(_gs.world(61).get("id", "")) == "arcade" and String(_gs.world(60).get("id", "")) == "phone", "Book 7 is the Arcade")
+	var ar_theme: Dictionary = dk_theme.of_line(65)
+	_check(String(ar_theme.get("paper", {}).get("drawer", "")) == "arcade" and dk_theme.DRAWERS.has("arcade") and ar_theme.has("ink"), "the Arcade has a dark screen and light ink for the Doodle")
+	_gs.line = 65
+	var ar_seen := {}
+	for i in 400:
+		ar_seen[bf._pick_enemy_type()] = true
+	_check(ar_seen.has("invader") and ar_seen.has("pixel_slime") and ar_seen.has("bouncer") and not ar_seen.has("notification") and not ar_seen.has("pixel_slime_m"), "Arcade Scribbles show up in the Arcade")
+	var ar_n0: int = bf.enemies.size()
+	bf._spawn_enemy("invader")
+	var ar_row: Array = bf.enemies.slice(ar_n0)
+	_check(ar_row.size() == 5 and ar_row.all(func(x): return x.type_id == "invader" and is_equal_approx(x._step_timer, ar_row[0]._step_timer)), "Block Invaders come in a row of five, hopping in step")
+	var ar_inv: Node2D = ar_row[0]
+	ar_inv.reveal = 1.0
+	ar_inv._step_timer = 0.3
+	var ar_p0: Vector2 = ar_inv.position
+	ar_inv._process(0.1)
+	var ar_still: bool = ar_inv.position.distance_to(ar_p0) < 0.01
+	ar_inv._process(0.25)
+	_check(ar_still and ar_inv.position.distance_to(ar_p0) > 15.0, "a Block Invader stays put between hops, then jumps a whole square")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	var ar_slime: Node2D = enemy_script.new()
+	bf._place_enemy(ar_slime, "pixel_slime", bf.ring.position + Vector2(0, -300))
+	ar_slime.reveal = 1.0
+	ar_slime.take_hit(9999.0, Vector2.UP, 0.0, "", {"crit": -1.0})
+	_check(bf.enemies.filter(func(x): return x.type_id == "pixel_slime_m").size() == 2, "a Pixel Slime splits into two Slime Blocks")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	var ar_b: Node2D = enemy_script.new()
+	bf._place_enemy(ar_b, "bouncer", Vector2(bf.play_rect.end.x - 10.0, bf.ring.position.y - 300.0))
+	ar_b.reveal = 1.0
+	ar_b._bounce_vel = Vector2(200, 0)
+	ar_b._process(0.016)
+	_check(ar_b._bounce_vel.x < 0.0, "a Bouncer bounces off the edge of the screen")
+	var ar_hp0: float = _gs.hp
+	ar_b.position = bf.ring.position + Vector2(0, ar_b.height * 0.6)
+	ar_b._attack_timer = 0.0
+	ar_b._process(0.016)
+	_check(_gs.hp < ar_hp0 and ar_b._bounce_vel.length() > 1.0, "a Bouncer that flies into the Doodle hurts it, then bounces off")
+	_gs.set_hp(_gs.max_hp)
+	ar_b.die(false)
+	var ar_hs: Node2D = enemy_script.new()
+	bf._place_enemy(ar_hs, "high_score", bf.ring.position + Vector2(0, -350))
+	ar_hs.reveal = 1.0
+	var ar_hs0: float = ar_hs.hp
+	ar_hs.take_hit(10.0, Vector2.UP, 0.0, "", {"crit": -1.0})
+	_check(ar_hs.armor_hits == 3 and is_equal_approx(ar_hs.hp, ar_hs0), "a hit on The High Score knocks a digit off, not its HP")
+	ar_hs.armor_hits = 0
+	ar_hs.take_hit(ar_hs.max_hp * 0.36, Vector2.UP, 0.0, "", {"crit": -1.0})
+	_check(ar_hs.phase == 1 and ar_hs.armor_hits == 6, "NEW HIGH SCORE: it comes back with six digits")
+	var ar_n1: int = bf.enemies.size()
+	ar_hs._summon_timer = 0.0
+	ar_hs._process(0.016)
+	_check(bf.enemies.size() == ar_n1 + 5, "The High Score calls in a whole row of Block Invaders")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	for n in bf.get_node("Projectiles").get_children():
+		n.free()
+	var ar_pen: Node2D = load("res://scripts/world/redraw_pen.gd").new()
+	var ar_er: Node2D = load("res://scripts/world/eraser_tool.gd").new()
+	_check("pixel" in ar_pen and "pixel" in ar_er and String(_gs.world(65).get("tools", "")) == "pixel", "the Arcade swaps the pen and eraser for pixel ones")
+	ar_pen.free()
+	ar_er.free()
 	_gs.line = 20
 	var compass: Node2D = enemy_script.new()
 	bf._place_enemy(compass, "compass", bf.ring.position + Vector2(0, -300))

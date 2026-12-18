@@ -589,6 +589,21 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   The HP bar is a battery here (world `"hp_bar": "battery"`, `Hud._draw_battery_bar`): green,
   yellow below half, red and blinking below a quarter, lost charge drains away as a pale slice,
   a lightning bolt while it refills. Not done: a Lightning weapon family (Bolt already covers it).
+- **Book 7: The Arcade (Dec 18):** world `arcade` from Line 61, `"tools": "pixel"`. Theme
+  `arcade` has an `ink` block (light Doodle ink on the dark screen, like the chalkboard theme);
+  drawer `papers/arcade.gd` (near-black, purple pixel grid, scanlines, dark corners) + decor
+  `arcade_credit` (pixel stars, "CREDIT 00" / "PRESS START"). Scribbles are pixel sprites
+  (`Enemy._sprite` draws rows of "#"/"o"/"x"): **Block Invader** (`formation` 5: spawns as a row
+  across its path via `Battlefield._spawn_formation`, all sharing one hop timer; `step_interval`
+  makes it hop instead of walk; shoots `"shot": "pixel"`), **Pixel Slime** -> 2 **Slime Blocks**
+  -> 2 **Slime Bits**, **Bouncer** (`bounce`: flies straight, reflects off the screen edges,
+  turning 30% toward the Doodle each bounce, hurts on contact and bounces off it). Boss
+  **The High Score** (Line 70): pixel digits = `armor_hits` 4 (`armor_text` "-1000"), summons a
+  row of Invaders; at 2/3 "NEW HIGH SCORE" (+2 digits, 3 shots), at 1/3 "BONUS ROUND" (+1
+  digit, red flashing digits, 5 shots, faster). `RedrawPen.pixel` / `EraserTool.pixel` are an
+  8-bit pencil and a blocky eraser with square crumbs. Not done from the vision: coins instead
+  of shavings, a "Ready?" countdown page turn. The vision's "Mythic gems from here" doesn't fit:
+  gem tiers go by weapon rarity, not Book.
 - **Smooth scrolling (Dec 16):** every notebook screen scrolls through `SmoothScroll`: the mouse
   wheel glides, a finger flick keeps going and slows to a stop, and the content fades into the
   paper at the top/bottom edges (only where there's more to scroll) instead of being cut off.
@@ -634,7 +649,7 @@ levels) change often, so check the official pages linked there. Short version:
 3. Project > Export > Android > Export Project with "Export With Debug" → `build/TheLastDoodle.apk`.
    Version 0.1.0 (build 1) was installed on a phone this way. 0.2.0 (build 2, Dec 18, up to Book 6)
    was built headless in a cloud session: `godot --headless --export-debug Android build/TheLastDoodle.apk`
-   (SDK in the session scratchpad, JDK 21, Godot's debug keystore). Bump `version/code` each build.
+   (SDK in the session scratchpad, JDK 21, Godot's debug keystore). Bump `version/code` each build. 0.3.0 (build 3) adds Book 7.
 
 **Android (Google Play release):**
 1. Play Console developer account ($25 once, ID check). A new *personal* account must run a closed

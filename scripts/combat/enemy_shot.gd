@@ -5,7 +5,7 @@ extends Node2D
 
 var source := "" ## Which Scribble type threw it.
 var kind := "blot" ## "blot" (ink ball), "arrow" (a Bow Scribble's arrow), "error" (a pop-up's error message)
-## or "bubble" (a Typing Bubble's nasty message).
+## "bubble" (a Typing Bubble's nasty message) or "pixel" (an arcade block shot).
 var battlefield: Battlefield
 var velocity := Vector2.ZERO
 var damage := 1.0
@@ -60,6 +60,14 @@ func _draw() -> void:
 		draw_line(Vector2(1, 5), Vector2(7, 5), Color(0.3, 0.3, 0.35), 1.2)
 		Ink.stroke(self, PackedVector2Array([box.position, box.position + Vector2(box.size.x, 0), box.end, box.position + Vector2(0, box.size.y), box.position]), color.darkened(0.4), 1.6, Ink.boil_seed(_seed), 0.3)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
+	if kind == "pixel":
+		# A chunky plus-shaped block of pixels that flickers between two colors.
+		var px := 5.0
+		var c := color if int(Time.get_ticks_msec() / 80.0 + _seed) % 2 == 0 else Color(1, 1, 1)
+		Ink.glow_dot(self, Vector2.ZERO, 16.0, color, 0.5)
+		for d in [Vector2.ZERO, Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			draw_rect(Rect2(d * px - Vector2(px, px) * 0.5, Vector2(px, px)), c)
 		return
 	if kind == "bubble":
 		# A small chat bubble with an angry "#!?" in it, wobbling as it flies.

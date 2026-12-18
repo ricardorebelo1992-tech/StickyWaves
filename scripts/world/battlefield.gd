@@ -365,6 +365,7 @@ func _erase_doodle() -> void:
 	_eraser = EraserTool.new()
 	_eraser.digital = String(GameState.world().get("tools", "")) == "digital"
 	_eraser.touch = String(GameState.world().get("tools", "")) == "touch"
+	_eraser.pixel = String(GameState.world().get("tools", "")) == "pixel"
 	_eraser.position = player.erase_tip() + Vector2(-240, -260)
 	_eraser.target = player.erase_tip()
 	_eraser.rubbing = true
@@ -399,6 +400,7 @@ func _process_erase(delta: float) -> void:
 				_pen = RedrawPen.new()
 				_pen.digital = String(GameState.world().get("tools", "")) == "digital"
 				_pen.touch = String(GameState.world().get("tools", "")) == "touch"
+				_pen.pixel = String(GameState.world().get("tools", "")) == "pixel"
 				_pen.position = player.reveal_tip() + Vector2(160, -220)
 				_fx.add_child(_pen)
 				Audio.play("pen", 0.0)
@@ -568,10 +570,33 @@ func _spawn_enemy(type_id: String) -> void:
 	if Balance.enemy(type_id).get("from_top", false):
 		# Notifications drop in from the top of the screen.
 		pos = _around_player(Vector2(randf_range(-0.7, 0.7), -1.0).normalized())
+	if int(Balance.enemy(type_id).get("formation", 0)) > 1:
+		_spawn_formation(type_id, pos)
+		return
 	_place_enemy(Enemy.new(), type_id, pos)
 	# Crumbs and the like arrive as a little group.
 	for i in int(Balance.enemy(type_id).get("group", 1)) - 1:
 		_place_enemy(Enemy.new(), type_id, pos + Vector2(randf_range(-45, 45), randf_range(-45, 45)))
+
+
+## Block Invaders arrive as a row, side by side across the way they're coming in, all hopping in
+## step (they share one hop timer).
+func _spawn_formation(type_id: String, center: Vector2, reveal_from := 0.0) -> void:
+	var n := int(Balance.enemy(type_id).get("formation", 1))
+	var across := (player.position - center).normalized().orthogonal()
+	if across == Vector2.ZERO:
+		across = Vector2.RIGHT
+	var gap := float(Balance.enemy(type_id).get("size", 40)) * 1.3
+	var first: Enemy = null
+	for i in n:
+		var e := Enemy.new()
+		_place_enemy(e, type_id, center + across * (i - (n - 1) * 0.5) * gap)
+		e.reveal = reveal_from
+		if first == null:
+			first = e
+		else:
+			e._step_timer = first._step_timer
+			e.speed = first.speed
 
 
 ## An Elite and its escort, all from one spot on the edge.
@@ -727,6 +752,11 @@ func enemy_attacks(e: Enemy) -> void:
 ## A boss calls in helpers (The Big Spill shakes Crumbs loose).
 func summon(from: Enemy, type_id: String) -> void:
 	if enemies.size() >= 40 or _state == State.ERASED:
+		return
+	if int(Balance.enemy(type_id).get("formation", 0)) > 1:
+		_spawn_formation(type_id, from.position + (player.position - from.position).normalized() * 90.0, 0.3)
+		Audio.play("splat")
+		enemies_left_changed.emit(enemies.size() + _spawn_queue.size())
 		return
 	for i in int(Balance.enemy(type_id).get("group", 1)):
 		var e := Enemy.new()

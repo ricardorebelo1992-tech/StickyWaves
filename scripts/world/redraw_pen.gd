@@ -6,6 +6,7 @@ extends Node2D
 var target := Vector2.ZERO
 var digital := false ## In the digital world: a mouse cursor with a pencil tool instead of a pen.
 var touch := false ## On the phone: a fingertip drawing with a swipe trail.
+var pixel := false ## In the Arcade: an 8-bit pencil made of squares.
 var _trail: Array = []
 const FINGER := preload("res://scripts/world/finger.gd")
 var _alpha := 0.0
@@ -38,6 +39,9 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if pixel:
+		_draw_pixel_pencil()
+		return
 	if touch:
 		FINGER.draw(self, position, _trail, _alpha, Color("6a8cff"))
 		return
@@ -85,3 +89,20 @@ func _draw_cursor() -> void:
 	draw_rect(Rect2(-3, -19, 6, 3), Color("e0828f", a))
 	draw_rect(Rect2(-3, -19, 6, 25), Color(0.1, 0.1, 0.1, a), false, 1.2)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## The Arcade's pencil: a chunky 8-bit pencil drawn as a staircase of squares, its tip at the origin.
+func _draw_pixel_pencil() -> void:
+	var px := 6.0
+	var a := _alpha
+	var cols := {"t": Color(0.1, 0.1, 0.12, a), "w": Color("e8c9a0", a), "y": Color("f2c230", a), "Y": Color("c99a1a", a),
+		"g": Color("b8b8c8", a), "p": Color("ff7aa8", a)}
+	# Each step up-right along the diagonal is one row of the pencil, from the tip to the eraser end.
+	var rows := ["t", "ww", "wwy", "yyY", "yyY", "yyY", "yyY", "yyY", "ggg", "pp"]
+	for i in rows.size():
+		var row := String(rows[i])
+		for k in row.length():
+			var p := Vector2(i + k * 0.5, -i + k * 0.5) * px + Vector2(0, -px)
+			draw_rect(Rect2(p, Vector2(px + 0.5, px + 0.5)), cols[row[k]])
+	if not _leaving:
+		draw_rect(Rect2(Vector2(-2, -2), Vector2(4, 4)), Color(Ink.PLAYER, a))

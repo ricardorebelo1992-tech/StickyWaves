@@ -1,6 +1,6 @@
 extends RefCounted
 ## Decorations any theme can list in "decor": the red margin, punched holes, a coffee ring,
-## a sticky note's glue strip, a chalk ledge, desktop icons, phone apps.
+## a sticky note's glue strip, a chalk ledge, desktop icons, phone apps, an arcade's credit counter.
 
 
 static func draw(ci: CanvasItem, r: Rect2, theme: Dictionary, id: String, scale := 1.0) -> void:
@@ -36,6 +36,8 @@ static func draw(ci: CanvasItem, r: Rect2, theme: Dictionary, id: String, scale 
 			_desktop_icons(ci, r, scale)
 		"phone_apps":
 			_phone_apps(ci, r, scale)
+		"arcade_credit":
+			_arcade_credit(ci, r, scale)
 
 
 ## A column of old desktop icons down the left side: a folder, the Recycle Bin, a notepad.
@@ -107,3 +109,21 @@ static func _rounded(ci: CanvasItem, box: Rect2, radius: float, color: Color) ->
 	for corner in [box.position + Vector2(radius, radius), Vector2(box.end.x - radius, box.position.y + radius),
 			box.end - Vector2(radius, radius), Vector2(box.position.x + radius, box.end.y - radius)]:
 		Ink.disc(ci, corner, radius, color)
+
+
+## Arcade screen extras: a few pixel stars, and "CREDIT 00" / "PRESS START" in blocky letters
+## near the bottom.
+static func _arcade_credit(ci: CanvasItem, r: Rect2, scale: float) -> void:
+	var px := 4.0 * scale
+	var stars := [Vector2(0.12, 0.22), Vector2(0.86, 0.18), Vector2(0.7, 0.42), Vector2(0.08, 0.62), Vector2(0.92, 0.7), Vector2(0.3, 0.9)]
+	for i in stars.size():
+		var c: Vector2 = r.position + r.size * stars[i]
+		var col := Color(1, 1, 1, 0.35) if i % 2 == 0 else Color(1.0, 0.35, 0.82, 0.35)
+		ci.draw_rect(Rect2(c - Vector2(px, px) * 0.5, Vector2(px, px)), col)
+		for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			ci.draw_rect(Rect2(c + d * px - Vector2(px, px) * 0.5, Vector2(px, px)), Color(col, col.a * 0.5))
+	if r.size.y < 600.0:
+		return # Too small (a Bookshelf thumbnail).
+	var y := r.end.y - 240.0 * scale
+	Ink.text(ci, Vector2(r.position.x + 90.0 * scale, y), "CREDIT 00", int(22 * scale), Color(0.36, 0.95, 0.42, 0.45))
+	Ink.text(ci, Vector2(r.end.x - 110.0 * scale, y), "PRESS START", int(22 * scale), Color(1.0, 0.82, 0.25, 0.45))

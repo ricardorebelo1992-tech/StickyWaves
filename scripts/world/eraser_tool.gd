@@ -8,6 +8,7 @@ var target := Vector2.ZERO
 var rubbing := false
 var digital := false ## In the digital world: a selection box dragged over the Doodle, then Delete.
 var touch := false ## On the phone: a finger swiping the Doodle away, sparkles instead of crumbs.
+var pixel := false ## In the Arcade: a blocky 8-bit eraser that leaves square crumbs.
 var _trail: Array = []
 const FINGER := preload("res://scripts/world/finger.gd")
 var _anchor := Vector2.INF ## Where the selection drag started (digital).
@@ -68,6 +69,9 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if pixel:
+		_draw_pixel_eraser()
+		return
 	if touch:
 		_draw_swipe()
 		return
@@ -161,3 +165,27 @@ func _draw_swipe() -> void:
 		if k > 0.0:
 			Ink.disc(self, pf["pos"] - position + Vector2(0, -k * 30.0), pf["size"] * 0.3 * (1.0 - k), Color(0.42, 0.55, 1.0, 0.5 * (1.0 - k)))
 	FINGER.draw(self, position, _trail, _alpha, Color("ff7a9a"), 0.3)
+
+
+## The Arcade's eraser: a pink-and-blue block of pixels; the Doodle comes off as square crumbs.
+func _draw_pixel_eraser() -> void:
+	var a := _alpha
+	for c in _crumbs:
+		var p: Vector2 = c["pos"] - position
+		var fade: float = (1.0 - smoothstep(0.6, 1.0, c["age"] / CRUMB_LIFE)) * 0.9
+		var r: float = c["size"] * 1.4
+		draw_rect(Rect2(p - Vector2(r, r) * 0.5, Vector2(r, r)), Color(Ink.PLAYER, fade))
+	for pf in _puffs:
+		var k: float = clampf(pf["age"] / 0.8, 0.0, 1.0)
+		if k > 0.0:
+			var sz: float = pf["size"] * 0.4 * (1.0 - k)
+			draw_rect(Rect2(pf["pos"] - position + Vector2(0, -k * 30.0) - Vector2(sz, sz) * 0.5, Vector2(sz, sz)), Color(1.0, 0.48, 0.66, 0.6 * (1.0 - k)))
+	var px := 7.0
+	var rows := ["..bbbbbbb", ".bbbbbbbb", "ppppbbbbb", "ppppbbbbb", "pppppppp.", "PPPPPPP.."]
+	var cols := {"b": Color("4a7ee0", a), "p": Color("ff8fb5", a), "P": Color("d9668e", a)}
+	var origin := Vector2(-2, -rows.size()) * px
+	for y in rows.size():
+		var row := String(rows[y])
+		for x in row.length():
+			if row[x] != ".":
+				draw_rect(Rect2(origin + Vector2(x, y) * px, Vector2(px + 0.5, px + 0.5)), cols[row[x]])
