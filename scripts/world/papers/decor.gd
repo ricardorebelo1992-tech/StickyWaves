@@ -1,6 +1,6 @@
 extends RefCounted
 ## Decorations any theme can list in "decor": the red margin, punched holes, a coffee ring,
-## a sticky note's glue strip, a chalk ledge, desktop icons, phone apps, an arcade's credit counter.
+## a sticky note's glue strip, a chalk ledge, desktop icons, phone apps, an arcade's credit counter, neon signs.
 
 
 static func draw(ci: CanvasItem, r: Rect2, theme: Dictionary, id: String, scale := 1.0) -> void:
@@ -38,6 +38,8 @@ static func draw(ci: CanvasItem, r: Rect2, theme: Dictionary, id: String, scale 
 			_phone_apps(ci, r, scale)
 		"arcade_credit":
 			_arcade_credit(ci, r, scale)
+		"neon_signs":
+			_neon_signs(ci, r, scale)
 
 
 ## A column of old desktop icons down the left side: a folder, the Recycle Bin, a notepad.
@@ -127,3 +129,23 @@ static func _arcade_credit(ci: CanvasItem, r: Rect2, scale: float) -> void:
 	var y := r.end.y - 240.0 * scale
 	Ink.text(ci, Vector2(r.position.x + 90.0 * scale, y), "CREDIT 00", int(22 * scale), Color(0.36, 0.95, 0.42, 0.45))
 	Ink.text(ci, Vector2(r.end.x - 110.0 * scale, y), "PRESS START", int(22 * scale), Color(1.0, 0.82, 0.25, 0.45))
+
+
+## Neon City: two glowing signs on the left side ("HOTEL" going down, "OPEN" in a box).
+static func _neon_signs(ci: CanvasItem, r: Rect2, scale: float) -> void:
+	if r.size.y < 600.0:
+		return # Too small (a Bookshelf thumbnail): just the skyline.
+	var cyan := Color("7cf7ff")
+	var pink := Color("ff5ad1")
+	var x := r.position.x + 44.0 * scale
+	var word := "HOTEL"
+	for i in word.length():
+		var p := Vector2(x, r.position.y + (250.0 + 46.0 * i) * scale)
+		Ink.glow_dot(ci, p + Vector2(0, -10) * scale, 26.0 * scale, cyan, 0.35)
+		Ink.text(ci, p, word[i], int(38 * scale), Color(cyan, 0.85))
+	var box := Rect2(r.position + Vector2(18.0, 540.0) * scale, Vector2(92.0, 44.0) * scale)
+	var pts := PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y), box.position])
+	Ink.glow(ci, pts, pink, 10.0 * scale, 0.4)
+	Ink.line(ci, pts, Color(pink, 0.85), 2.0 * scale)
+	Ink.glow_dot(ci, box.get_center(), 40.0 * scale, pink, 0.3)
+	Ink.text(ci, box.get_center() + Vector2(0, 11) * scale, "OPEN", int(30 * scale), Color(pink, 0.9))

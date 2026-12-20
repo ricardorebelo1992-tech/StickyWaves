@@ -604,6 +604,19 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   8-bit pencil and a blocky eraser with square crumbs. Not done from the vision: coins instead
   of shavings, a "Ready?" countdown page turn. The vision's "Mythic gems from here" doesn't fit:
   gem tiers go by weapon rarity, not Book.
+- **Book 8: Neon City (Dec 20):** world `neon` from Line 71 (default pen/eraser, light ink from
+  the theme's `ink` block). Drawer `papers/neon.gd` (dark sky, skyline of glowing pink/cyan tube
+  buildings with lit windows, stars) + decor `neon_signs` (HOTEL down the left, an OPEN box).
+  Glow helpers in Enemy: `_neon(points, col, width)` and `_neon_letter(...)`. Scribbles:
+  **Flicker** (stick figure; `flicker_on`/`flicker_off`: while dark `phased` is true, it fades to
+  12% and `is_targetable()`/`take_hit` ignore it), **Sign Snake** (body "snake", `snake_text`
+  "OPEN": its letters are laid along `_trail`, the head's past path; only the head is hittable;
+  the word flips so it always reads left to right), **Neon Moth** (`eats_beams`: in
+  `Battlefield.beam` hits are sorted nearest first and a moth stops the beam, heals by half its
+  damage and shows "nom!"). Boss **The Broken Sign** (Line 80, "DINER"): phases use
+  `"drop_letters": 2`, so `Battlefield.drop_letters` pulls the last letters off `word` and spawns
+  them as **Fallen Letters** (`neon_letter`, tough walkers); shoots `"shot": "spark"`, summons
+  Moths, hangs more crooked each phase.
 - **Floating joystick (Dec 20, Ricardo's request):** movement is no longer "drag to a spot".
   Touch and hold anywhere on the open page and a `Joystick` (`scripts/world/joystick.gd`, a child
   of the Battlefield) appears under the finger; slide and the Doodle walks that way at
@@ -656,7 +669,7 @@ levels) change often, so check the official pages linked there. Short version:
 3. Project > Export > Android > Export Project with "Export With Debug" → `build/TheLastDoodle.apk`.
    Version 0.1.0 (build 1) was installed on a phone this way. 0.2.0 (build 2, Dec 18, up to Book 6)
    was built headless in a cloud session: `godot --headless --export-debug Android build/TheLastDoodle.apk`
-   (SDK in the session scratchpad, JDK 21, Godot's debug keystore). Bump `version/code` each build. 0.3.0 (build 3) adds Book 7; 0.4.0 (build 4) the joystick.
+   (SDK in the session scratchpad, JDK 21, Godot's debug keystore). Bump `version/code` each build. 0.3.0 (build 3) adds Book 7; 0.4.0 (build 4) the joystick; 0.5.0 (build 5) Book 8.
 
 **Android (Google Play release):**
 1. Play Console developer account ($25 once, ID check). A new *personal* account must run a closed

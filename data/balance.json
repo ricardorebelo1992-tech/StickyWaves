@@ -33,6 +33,11 @@
     "pixel_slime_s": {"world": "arcade", "spawnable": false, "first_line": 61, "weight": 0, "hp": 4, "speed": 80, "damage": 2, "attack_interval": 0.8, "shavings": 1, "size": 32, "line_width": 2.0, "color": "#38d6f2", "gait": "sprint", "knockback_taken": 1.2, "head": "scribble", "body": "pixel_slime", "name": "Slime Bit", "desc": "The last, smallest square of a Pixel Slime. Quick, but it pops for good.", "tip": "Anything finishes it.", "guide_order": 38, "guide_line": 61},
     "bouncer": {"world": "arcade", "first_line": 62, "weight": 3, "hp": 16, "speed": 210, "damage": 5, "attack_interval": 0.8, "shavings": 3, "size": 40, "line_width": 2.6, "color": "#ff5ad1", "gait": "sprint", "knockback_taken": 0.0, "head": "scribble", "body": "bouncer", "flier": true, "bounce": true, "name": "Bouncer", "desc": "A pixel ball that never stops. It flies in a straight line and bounces off the edges of the screen, and it hurts if it hits you.", "tip": "Watch where it's going to bounce and step out of the way.", "guide_order": 39, "guide_line": 62},
     "high_score": {"special": true, "boss": true, "phases": [{"at": 0.66, "text": "set a NEW HIGH SCORE!", "set": {"max_armor_add": 2, "summon_interval_mult": 0.7, "shot_count": 3}}, {"at": 0.33, "text": "BONUS ROUND!", "set": {"shot_count": 5, "attack_interval_mult": 0.7, "speed_mult": 1.4, "max_armor_add": 1}}], "first_line": 9999, "weight": 0, "shavings": 80, "knockback_taken": 0.05, "gait": "stomp", "line_width": 7.0, "attack_interval": 2.2, "hp": 210, "speed": 22, "damage": 9, "size": 150, "color": "#ffd23f", "head": "scribble", "body": "score", "flier": true, "armor_hits": 4, "armor_text": "-1000", "summon": "invader", "summon_interval": 10.0, "name": "The High Score", "desc": "Boss of the Arcade. A giant glowing score that fights back. Each of its digits soaks up one hit, and it calls in rows of Block Invaders.", "tip": "Knock its digits off first: with no score left, the screen itself takes damage.", "guide_order": 40, "guide_line": 70, "attack_range": 9999, "keep_range": 220, "shot_speed": 300, "shot": "pixel", "showcase": "legendary"},
+    "flicker": {"world": "neon", "first_line": 71, "weight": 4, "hp": 22, "speed": 70, "damage": 5, "attack_interval": 1.1, "shavings": 2, "size": 56, "line_width": 3.0, "color": "#7cf7ff", "gait": "sprint", "knockback_taken": 0.9, "head": "scribble", "flicker_on": 1.2, "flicker_off": 1.0, "name": "Flicker", "desc": "A buzzing neon Scribble whose tube keeps cutting out. While it's dark, nothing can hit it.", "tip": "Wait for it to light up, then hit it hard.", "guide_order": 41, "guide_line": 71},
+    "sign_snake": {"world": "neon", "first_line": 71, "weight": 3, "hp": 40, "speed": 75, "damage": 6, "attack_interval": 1.2, "shavings": 4, "size": 46, "line_width": 3.0, "color": "#ff5ad1", "gait": "sprint", "knockback_taken": 0.3, "head": "scribble", "body": "snake", "snake_text": "OPEN", "zigzag": 0.8, "zigzag_rate": 2.4, "name": "Sign Snake", "desc": "A glowing word that slid off its sign and winds across the page like a snake.", "tip": "Only its head can be hit: aim for the front letter.", "guide_order": 42, "guide_line": 71},
+    "moth": {"world": "neon", "first_line": 72, "weight": 3, "hp": 16, "speed": 90, "damage": 3, "attack_interval": 0.9, "shavings": 3, "size": 40, "line_width": 2.4, "color": "#d9c7ff", "gait": "sprint", "knockback_taken": 1.2, "head": "scribble", "body": "moth", "flier": true, "zigzag": 0.7, "zigzag_rate": 6.0, "eats_beams": true, "name": "Neon Moth", "desc": "Loves bright light. It flies into your beams and eats them: the beam stops at the moth and heals it.", "tip": "Swords, bows and bombs work fine. Keep your beams for after it's gone.", "guide_order": 43, "guide_line": 72},
+    "neon_letter": {"world": "neon", "spawnable": false, "first_line": 71, "weight": 0, "hp": 45, "speed": 55, "damage": 7, "attack_interval": 1.2, "shavings": 5, "size": 72, "line_width": 3.4, "color": "#ffd23f", "gait": "stomp", "knockback_taken": 0.2, "head": "scribble", "body": "letter", "name": "Fallen Letter", "desc": "A letter that dropped off The Broken Sign and came after you on little legs.", "tip": "Each one is tough: take them out before the sign drops more.", "guide_order": 44, "guide_line": 80},
+    "broken_sign": {"special": true, "boss": true, "phases": [{"at": 0.66, "text": "drops its first letters!", "set": {"drop_letters": 2, "shot_count": 3}}, {"at": 0.33, "text": "is falling apart!", "set": {"drop_letters": 2, "shot_count": 5, "attack_interval_mult": 0.7, "speed_mult": 1.3}}], "first_line": 9999, "weight": 0, "shavings": 90, "knockback_taken": 0.05, "gait": "stomp", "line_width": 7.0, "attack_interval": 2.2, "hp": 230, "speed": 20, "damage": 9, "size": 160, "color": "#ff5ad1", "head": "scribble", "body": "sign", "sign_text": "DINER", "flier": true, "summon": "moth", "summon_interval": 11.0, "name": "The Broken Sign", "desc": "Boss of Neon City. A huge buzzing sign for a diner nobody remembers. When it gets hurt its letters fall off, and each one fights you on its own.", "tip": "Clear the Fallen Letters fast, or you'll be fighting the whole word.", "guide_order": 45, "guide_line": 80, "attack_range": 9999, "keep_range": 230, "shot_speed": 300, "shot": "spark", "showcase": "legendary"},
     "frozen_window": {"special": true, "boss": true, "phases": [{"at": 0.66, "text": "is Not Responding!", "set": {"max_armor_add": 2, "armor_regen": 4.0, "summon_interval_mult": 0.7}}, {"at": 0.33, "text": "crashes! Windows everywhere!", "set": {"shot_count": 5, "attack_interval_mult": 0.75, "blink_interval": 4.0, "speed_mult": 1.3}}], "first_line": 9999, "weight": 0, "shavings": 60, "knockback_taken": 0.05, "gait": "stomp", "line_width": 7.0, "attack_interval": 2.3, "hp": 170, "speed": 24, "damage": 8, "size": 150, "color": "#2f55b8", "head": "scribble", "body": "window", "flier": true, "summon": "bug", "summon_interval": 8.0, "blink_distance": 180, "name": "The Frozen Window", "desc": "Boss of the desktop. A huge window that froze solid. It throws errors, spills Bugs, stops responding and finally crashes.", "tip": "Kill the Bugs, then hit it fast while it's Not Responding: its frozen panes grow back.", "guide_order": 29, "guide_line": 50, "attack_range": 9999, "keep_range": 200, "shot_speed": 320, "shot": "error", "showcase": "legendary"},
     "group_chat": {"special": true, "boss": true, "phases": [{"at": 0.66, "text": "is typing... a lot!", "set": {"shot_count": 3, "armor_regen_mult": 0.7, "summon_interval_mult": 0.7}}, {"at": 0.33, "text": "TURNED ON ALL CAPS!", "set": {"shot_count": 5, "attack_interval_mult": 0.7, "speed_mult": 1.3, "max_armor_add": 1}}], "first_line": 9999, "weight": 0, "shavings": 70, "knockback_taken": 0.05, "gait": "stomp", "line_width": 7.0, "attack_interval": 2.2, "hp": 190, "speed": 22, "damage": 8, "size": 150, "color": "#3fae6a", "head": "scribble", "body": "chat", "flier": true, "armor_hits": 3, "armor_regen": 5.0, "armor_text": "popped", "summon": "notification", "summon_interval": 9.0, "name": "The Group Chat", "desc": "Boss of the phone. A tower of chat bubbles that never stops replying. Every bubble on the stack soaks up one hit, and new replies keep piling on.", "tip": "Pop the bubbles faster than it can reply: once the stack is gone, the chat itself takes damage.", "guide_order": 34, "guide_line": 60, "attack_range": 9999, "keep_range": 210, "shot_speed": 300, "shot": "bubble", "showcase": "legendary"},
     "notification": {"world": "phone", "first_line": 51, "weight": 4, "hp": 14, "speed": 95, "damage": 4, "attack_interval": 1.0, "shavings": 2, "size": 58, "line_width": 2.8, "color": "#e0703a", "gait": "shamble", "knockback_taken": 1.0, "head": "scribble", "body": "notification", "flier": true, "from_top": true, "splits_into": "badge", "split_count": 3, "split_text": "+3", "name": "Notification", "desc": "Drops in from the top of the screen and dives at you. Pop it and it bursts into three little red badges.", "tip": "Auras and staff blasts clear the badges it leaves behind.", "guide_order": 30, "guide_line": 51},
@@ -2318,6 +2323,19 @@
         "arcade_credit"
       ]
     },
+    "neon": {
+      "ink": {"paper": "#0d0b1a", "player": "#fff4fb", "pencil": "#f0e6ffa0", "rule": "#ff5ad11a", "margin": "#7cf7ff80", "hole": "#07060f"},
+      "name": "Neon city",
+      "spine": "#ff5ad1",
+      "paper": {
+        "drawer": "neon",
+        "base": "#0d0b1a",
+        "base_night": "#09080f"
+      },
+      "decor": [
+        "neon_signs"
+      ]
+    },
     "chalkboard": {
         "ink": {"paper": "#2b4536", "player": "#f4f1e6", "pencil": "#e8e4d8a0", "rule": "#ffffff1a", "margin": "#ff8a7a80", "hole": "#1f3328"},
       "name": "Chalkboard",
@@ -2393,6 +2411,14 @@
       "tools": "pixel",
       "story": "Book 7: the phone opens an old arcade game, and the Doodle falls right into it. Everything here is made of squares, and the Scribbles hop in step. Press start!",
       "boss": "high_score"
+    },
+    {
+      "id": "neon",
+      "name": "Neon City",
+      "from_line": 71,
+      "theme": "neon",
+      "story": "Book 8: game over... and the Doodle wakes up in a city at night. Every line glows here, the signs buzz, and some of them have started to move.",
+      "boss": "broken_sign"
     }
   ],
   "elements": {

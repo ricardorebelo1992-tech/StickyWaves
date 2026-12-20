@@ -710,6 +710,7 @@ func _world_tests() -> void:
 
 	print("World bosses:")
 	_check([10, 20, 30, 40, 50, 60, 70].map(func(l): return bf.boss_for_line(l)) == ["eraser", "compass", "spill", "pad", "frozen_window", "group_chat", "high_score"], "each world has its own boss (Lines 10 to 70)")
+	_check(bf.boss_for_line(80) == "broken_sign", "Neon City's boss is The Broken Sign (Line 80)")
 	# The Retro Desktop (Book 5).
 	_check(String(_gs.world(41).get("id", "")) == "desktop" and String(_gs.world(40).get("id", "")) == "sticky", "Book 5 is the Retro Desktop")
 	var dk_theme: Script = load("res://scripts/world/book_theme.gd")
@@ -868,6 +869,59 @@ func _world_tests() -> void:
 	_check("pixel" in ar_pen and "pixel" in ar_er and String(_gs.world(65).get("tools", "")) == "pixel", "the Arcade swaps the pen and eraser for pixel ones")
 	ar_pen.free()
 	ar_er.free()
+	# Neon City (Book 8).
+	_check(String(_gs.world(71).get("id", "")) == "neon" and String(_gs.world(70).get("id", "")) == "arcade", "Book 8 is Neon City")
+	var ne_theme: Dictionary = dk_theme.of_line(75)
+	_check(String(ne_theme.get("paper", {}).get("drawer", "")) == "neon" and dk_theme.DRAWERS.has("neon") and ne_theme.has("ink"), "Neon City has its own night skyline and light ink")
+	_gs.line = 75
+	var ne_seen := {}
+	for i in 400:
+		ne_seen[bf._pick_enemy_type()] = true
+	_check(ne_seen.has("flicker") and ne_seen.has("sign_snake") and ne_seen.has("moth") and not ne_seen.has("neon_letter") and not ne_seen.has("invader"), "Neon Scribbles show up in Neon City")
+	var ne_f: Node2D = enemy_script.new()
+	bf._place_enemy(ne_f, "flicker", bf.ring.position + Vector2(0, -300))
+	ne_f.reveal = 1.0
+	ne_f._flicker_t = 0.0
+	ne_f._process(0.016)
+	var ne_lit: bool = ne_f.is_targetable()
+	ne_f._flicker_t = ne_f.flicker_on + 0.1
+	ne_f._process(0.016)
+	var ne_hp0: float = ne_f.hp
+	ne_f.take_hit(5.0, Vector2.UP, 0.0, "", {"crit": -1.0})
+	_check(ne_lit and ne_f.phased and not ne_f.is_targetable() and is_equal_approx(ne_f.hp, ne_hp0), "a Flicker can be hit while lit, but not while it's dark")
+	ne_f.die(false)
+	var ne_m: Node2D = enemy_script.new()
+	var ne_b: Node2D = enemy_script.new()
+	bf._place_enemy(ne_m, "moth", bf.ring.position + Vector2(120, 0))
+	bf._place_enemy(ne_b, "basic", bf.ring.position + Vector2(260, 0))
+	ne_m.reveal = 1.0
+	ne_b.reveal = 1.0
+	ne_m.hp = ne_m.max_hp * 0.5
+	var ne_m0: float = ne_m.hp
+	var ne_b0: float = ne_b.hp
+	bf.beam(bf.ring.position, Vector2.RIGHT, 400.0, 20.0, 5.0, "", {"crit": -1.0}, Color.WHITE)
+	_check(ne_m.hp > ne_m0 and is_equal_approx(ne_b.hp, ne_b0), "a Neon Moth eats a beam: it heals and shields what's behind it")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	var ne_s: Node2D = enemy_script.new()
+	bf._place_enemy(ne_s, "sign_snake", bf.ring.position + Vector2(0, -300))
+	ne_s.reveal = 1.0
+	for i in 30:
+		ne_s._process(0.05)
+	_check(ne_s.word == "OPEN" and ne_s._trail.size() > 5, "a Sign Snake winds along, its word trailing behind")
+	ne_s.die(false)
+	var ne_sign: Node2D = enemy_script.new()
+	bf._place_enemy(ne_sign, "broken_sign", bf.ring.position + Vector2(0, -350))
+	ne_sign.reveal = 1.0
+	ne_sign.take_hit(ne_sign.max_hp * 0.36, Vector2.UP, 0.0, "", {"crit": -1.0})
+	var ne_letters: Array = bf.enemies.filter(func(x): return x.type_id == "neon_letter")
+	_check(ne_sign.word == "DIN" and ne_letters.size() == 2 and ne_letters.map(func(x): return x.letter) == ["R", "E"], "The Broken Sign drops its last two letters, which fight as Fallen Letters")
+	ne_sign.take_hit(ne_sign.max_hp * 0.34, Vector2.UP, 0.0, "", {"crit": -1.0})
+	_check(ne_sign.word == "D" and ne_sign.shot_count == 5, "then it falls apart: two more letters, five sparks at once")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	for n in bf.get_node("Projectiles").get_children():
+		n.free()
 	_gs.line = 20
 	var compass: Node2D = enemy_script.new()
 	bf._place_enemy(compass, "compass", bf.ring.position + Vector2(0, -300))

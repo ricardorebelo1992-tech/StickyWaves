@@ -743,6 +743,20 @@ func enemy_attacks(e: Enemy) -> void:
 	hurt_player(e.damage, e.type_id)
 
 
+## The Broken Sign loses the last `count` letters of its word; each falls off and fights as a
+## Fallen Letter.
+func drop_letters(from: Enemy, count: int) -> void:
+	for i in mini(count, from.word.length() - 1):
+		var ch := from.word[from.word.length() - 1]
+		from.word = from.word.substr(0, from.word.length() - 1)
+		var e := Enemy.new()
+		_place_enemy(e, "neon_letter", from.position + Vector2((i - 0.5) * 120.0, 60.0))
+		e.letter = ch
+		e.reveal = 0.4
+	shake(8.0)
+	enemies_left_changed.emit(enemies.size() + _spawn_queue.size())
+
+
 ## A boss calls in helpers (The Big Spill shakes Crumbs loose).
 func summon(from: Enemy, type_id: String) -> void:
 	if enemies.size() >= 40 or _state == State.ERASED:
@@ -1107,12 +1121,23 @@ func enemy_shots_near(pos: Vector2, radius: float) -> int:
 ## A beam from `origin` along `dir`: every Scribble it touches is hit.
 func beam(origin: Vector2, dir: Vector2, length: float, width: float, damage: float, element: String, bonus: Dictionary, color: Color) -> void:
 	var end := origin + dir * length
-	for e in enemies.duplicate():
+	var hits: Array[Enemy] = []
+	for e in enemies:
 		if not e.is_targetable():
 			continue
 		var p := Geometry2D.get_closest_point_to_segment(e.body_center(), origin, end)
 		if e.touches(p, width):
-			e.take_hit(damage, dir, 60.0, element, bonus)
+			hits.append(e)
+	# Nearest first: a Neon Moth in the way eats the beam, so nothing behind it gets hit.
+	hits.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.body_center().distance_squared_to(origin) < b.body_center().distance_squared_to(origin))
+	for e in hits:
+		if e.eats_beams:
+			e.hp = minf(e.max_hp, e.hp + damage * 0.5)
+			e.hit_flash = 0.5
+			spawn_combo_text(e.body_center() + Vector2(0, -e.height * 0.6), "nom!", e.ink_color)
+			length = origin.distance_to(e.body_center())
+			break
+		e.take_hit(damage, dir, 60.0, element, bonus)
 	var fx := _effect(InkEffect.Kind.BEAM, origin, 0.22)
 	fx.direction = dir * length
 	fx.size = width

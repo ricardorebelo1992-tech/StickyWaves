@@ -5,7 +5,8 @@ extends Node2D
 
 var source := "" ## Which Scribble type threw it.
 var kind := "blot" ## "blot" (ink ball), "arrow" (a Bow Scribble's arrow), "error" (a pop-up's error message)
-## "bubble" (a Typing Bubble's nasty message) or "pixel" (an arcade block shot).
+## "bubble" (a Typing Bubble's nasty message), "pixel" (an arcade block shot) or "spark" (a
+## neon spark from The Broken Sign).
 var battlefield: Battlefield
 var velocity := Vector2.ZERO
 var damage := 1.0
@@ -60,6 +61,15 @@ func _draw() -> void:
 		draw_line(Vector2(1, 5), Vector2(7, 5), Color(0.3, 0.3, 0.35), 1.2)
 		Ink.stroke(self, PackedVector2Array([box.position, box.position + Vector2(box.size.x, 0), box.end, box.position + Vector2(0, box.size.y), box.position]), color.darkened(0.4), 1.6, Ink.boil_seed(_seed), 0.3)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
+	if kind == "spark":
+		# A buzzing four-pointed neon spark.
+		var spin := Time.get_ticks_msec() / 120.0 + _seed
+		Ink.glow_dot(self, Vector2.ZERO, 18.0, color, 0.6)
+		for k in 4:
+			var d := Vector2.from_angle(spin + k * PI * 0.5)
+			draw_line(-d * 2.0, d * 11.0, Color(1, 1, 1, 0.9), 2.0)
+		Ink.disc(self, Vector2.ZERO, 3.5, color)
 		return
 	if kind == "pixel":
 		# A chunky plus-shaped block of pixels that flickers between two colors.

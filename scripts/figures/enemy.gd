@@ -48,6 +48,14 @@ var step_interval := 0.0 ## Block Invader: moves in hops, one every this many se
 var _step_timer := 0.0
 var _steps := 0
 var bounce := false ## Bouncer: flies straight and bounces off the edges of the screen.
+var flicker_on := 0.0 ## Flicker: seconds lit (hittable), then `flicker_off` seconds dark (can't be hit).
+var flicker_off := 0.0
+var _flicker_t := 0.0
+var phased := false ## True while a Flicker is dark.
+var eats_beams := false ## Neon Moth: a beam stops at it and heals it.
+var word := "" ## Sign Snake / The Broken Sign: the glowing letters it's made of (letters still on it).
+var letter := "" ## Fallen Letter: which letter it is.
+var _trail: Array[Vector2] = [] ## Sign Snake: where its head has been, newest first.
 var _bounce_vel := Vector2.ZERO
 
 ## A 3x5 pixel font for The High Score's digits: each row is 3 bits, top row first.
@@ -126,6 +134,13 @@ func setup(id: String, line: int) -> void:
 	step_interval = float(def.get("step_interval", 0.0))
 	_step_timer = step_interval
 	bounce = bool(def.get("bounce", false))
+	flicker_on = float(def.get("flicker_on", 0.0))
+	flicker_off = float(def.get("flicker_off", 0.0))
+	_flicker_t = randf() * (flicker_on + flicker_off)
+	phased = false
+	eats_beams = bool(def.get("eats_beams", false))
+	word = String(def.get("snake_text", def.get("sign_text", "")))
+	_trail.clear()
 	_bounce_vel = Vector2.ZERO
 	body = String(def.get("body", ""))
 	flier = bool(def.get("flier", false))
@@ -168,6 +183,12 @@ func body_segment() -> PackedVector2Array:
 		"blob", "paper", "spinner", "bug", "badge", "bouncer", "pixel_slime", "invader":
 			var c := body_center()
 			return PackedVector2Array([c + Vector2(-1, 0), c + Vector2(1, 0)])
+		"snake":
+			var head := body_center()
+			return PackedVector2Array([head, head + 0.01 * Vector2.ONE])
+		"sign":
+			var c := body_center()
+			return PackedVector2Array([c + Vector2(-height * 0.4, 0), c + Vector2(height * 0.4, 0)])
 		"notification", "chat", "score":
 			var c := body_center()
 			return PackedVector2Array([c + Vector2(-height * 0.28, 0), c + Vector2(height * 0.28, 0)])
@@ -215,6 +236,14 @@ func body_width() -> float:
 			return height * 0.45
 		"score":
 			return height * 0.32
+		"snake":
+			return height * 0.42
+		"moth":
+			return height * 0.4
+		"letter":
+			return height * 0.3
+		"sign":
+			return height * 0.24
 	return height * 0.17
 
 
@@ -244,6 +273,14 @@ func body_center() -> Vector2:
 			return position + Vector2(0, -height * 0.6)
 		"pixel_slime":
 			return position + Vector2(0, -height * 0.42)
+		"snake":
+			return position + Vector2(0, -height * 0.5)
+		"moth":
+			return position + Vector2(0, -height * 0.7)
+		"letter":
+			return position + Vector2(0, -height * 0.55)
+		"sign":
+			return position + Vector2(0, -height * 0.65)
 	return position + Vector2(0, -height * 0.5)
 
 
@@ -264,11 +301,11 @@ func blocks(shot_velocity: Vector2) -> bool:
 
 
 func is_targetable() -> bool:
-	return not dying and reveal > 0.5
+	return not dying and reveal > 0.5 and not phased
 
 
 func take_hit(amount: float, from_dir: Vector2, knock := 120.0, element := "", bonus := {}) -> void:
-	if dying:
+	if dying or phased:
 		return
 	if armor_hits > 0:
 		# Peel one sticky note off instead of taking damage.
@@ -355,6 +392,8 @@ func enter_phase(def: Dictionary) -> void:
 			set(key, float(set_[key]))
 	if set_.has("blink_interval"):
 		_blink_timer = float(set_["blink_interval"]) * 0.5
+	if set_.has("drop_letters"):
+		battlefield.drop_letters(self, int(set_["drop_letters"]))
 	if set_.has("max_armor_add"):
 		max_armor += int(set_["max_armor_add"])
 		armor_hits = max_armor
@@ -464,6 +503,18 @@ func _process(delta: float) -> void:
 		return
 	reveal = minf(1.0, reveal + delta * 2.5)
 	_rage = maxf(0.0, _rage - delta * 0.8)
+	if flicker_on > 0.0:
+		_flicker_t = fmod(_flicker_t + delta, flicker_on + flicker_off)
+		var was := phased
+		phased = _flicker_t > flicker_on
+		if phased != was:
+			modulate.a = 0.12 if phased else 1.0
+			queue_redraw()
+	if body == "snake":
+		if _trail.is_empty() or _trail[0].distance_to(position) > 4.0:
+			_trail.push_front(position)
+			if _trail.size() > 80:
+				_trail.pop_back()
 	_tick_statuses(delta)
 	if dying:
 		return
@@ -870,6 +921,14 @@ func _draw_body() -> void:
 			_draw_bouncer(col, t, grow)
 		"score":
 			_draw_score(col, t, grow)
+		"snake":
+			_draw_snake(col, t, grow)
+		"moth":
+			_draw_moth(col, w, s, t)
+		"letter":
+			_draw_letter(col, w, s, t, grow)
+		"sign":
+			_draw_sign(col, w, s, t, grow)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if dying:
 		_draw_cross_out(s)
@@ -1216,6 +1275,124 @@ func _draw_score(col: Color, t: float, grow: float) -> void:
 			for colm in 3:
 				if int(glyph[row]) & (4 >> colm):
 					draw_rect(Rect2(Vector2(x0 + i * dw + colm * dpx, top + row * dpx), Vector2(dpx + 0.5, dpx + 0.5)), dcol)
+
+
+## A neon tube: a wide soft glow, the colored tube, and a thin white-hot core.
+func _neon(points: PackedVector2Array, col: Color, width: float) -> void:
+	Ink.glow(self, points, col, width * 3.5, 0.45 * col.a)
+	Ink.line(self, points, col, width)
+	Ink.line(self, points, Color(1, 1, 1, 0.7 * col.a), maxf(1.0, width * 0.35))
+
+
+## A glowing letter: a halo and the letter in tube color, with a white core.
+func _neon_letter(c: Vector2, ch: String, size: int, col: Color) -> void:
+	Ink.glow_dot(self, c + Vector2(0, -size * 0.3), size * 0.7, col, 0.45 * col.a)
+	Ink.text(self, c + Vector2(1.5, 1.5), ch, size, Color(col.darkened(0.3), col.a))
+	Ink.text(self, c, ch, size, col)
+
+
+## Sign Snake: its word strung out along the path its head took, the first letter as the head
+## (with two little eyes).
+func _draw_snake(col: Color, t: float, grow: float) -> void:
+	var h := height
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(grow, grow)) # Never mirrored: letters must read right.
+	var gap := h * 0.8
+	var pts: Array[Vector2] = [Vector2.ZERO]
+	var want := gap
+	var walked := 0.0
+	for i in range(1, _trail.size()):
+		var seg := _trail[i - 1].distance_to(_trail[i])
+		while walked + seg >= want and pts.size() < word.length():
+			var u := (want - walked) / maxf(seg, 0.001)
+			pts.append(_trail[i - 1].lerp(_trail[i], u) - position)
+			want += gap
+		walked += seg
+		if pts.size() >= word.length():
+			break
+	while pts.size() < word.length():
+		pts.append(pts[-1] + Vector2(-gap * facing, 0)) # Not enough path walked yet: trail straight behind.
+	# A tube linking the letters, then the letters, tail first so the head is on top.
+	var link := PackedVector2Array()
+	for p in pts:
+		link.append(p + Vector2(0, -h * 0.5))
+	if link.size() >= 2:
+		Ink.glow(self, link, col, h * 0.5, 0.18 * col.a)
+	# Keep the word reading left to right: heading right, the head is the word's last letter.
+	var backwards := pts[-1].x < pts[0].x - 1.0
+	for i in range(word.length() - 1, -1, -1):
+		var p := pts[i] + Vector2(0, -h * 0.5 + sin(t * 6.0 - i * 0.8) * h * 0.06)
+		var ch := word[word.length() - 1 - i] if backwards else word[i]
+		_neon_letter(p + Vector2(0, h * 0.35), ch, int(h * (1.0 if i == 0 else 0.85)), col)
+	var head := pts[0] + Vector2(0, -h * 0.5)
+	for k in 2:
+		Ink.disc(self, head + Vector2((k - 0.5) * h * 0.3, -h * 0.42), h * 0.07, Color(1, 1, 1, col.a))
+		Ink.disc(self, head + Vector2((k - 0.5) * h * 0.3, -h * 0.42), h * 0.035, Color(0.05, 0.05, 0.1, col.a))
+
+
+## Neon Moth: two fluttering pairs of glowing wings and a little body with feelers.
+func _draw_moth(col: Color, w: float, s: int, t: float) -> void:
+	var h := height
+	var c := Vector2(0, -h * 0.7 + sin(t * 3.0 + figure_seed) * h * 0.08)
+	var flap := 0.55 + 0.45 * absf(sin(t * 14.0 + figure_seed))
+	for side in [-1.0, 1.0]:
+		var top := PackedVector2Array([c, c + Vector2(side * h * 0.55 * flap, -h * 0.4), c + Vector2(side * h * 0.6 * flap, -h * 0.05), c])
+		var low := PackedVector2Array([c, c + Vector2(side * h * 0.42 * flap, h * 0.1), c + Vector2(side * h * 0.25 * flap, h * 0.35), c])
+		draw_colored_polygon(top, Color(col, 0.35 * col.a))
+		draw_colored_polygon(low, Color(col, 0.25 * col.a))
+		_neon(top, col, maxf(1.5, w * 0.7))
+		_neon(low, col, maxf(1.2, w * 0.55))
+		Ink.disc(self, c + Vector2(side * h * 0.35 * flap, -h * 0.2), h * 0.06, Color(Ink.HIT, 0.8 * col.a))
+	_neon(PackedVector2Array([c + Vector2(0, -h * 0.15), c + Vector2(0, h * 0.3)]), col.lightened(0.3), w * 1.4)
+	for k in 2:
+		_neon(PackedVector2Array([c + Vector2(0, -h * 0.15), c + Vector2((k - 0.5) * h * 0.3, -h * 0.42)]), col, 1.4)
+
+
+## Fallen Letter: one big glowing letter walking on two little tube legs.
+func _draw_letter(col: Color, w: float, s: int, t: float, grow: float) -> void:
+	var h := height
+	var step := sin(_walk_phase)
+	for k in 2:
+		var hip := Vector2((k - 0.5) * h * 0.22, -h * 0.22)
+		var foot := Vector2((k - 0.5) * h * 0.26 + step * (1.0 if k == 0 else -1.0) * h * 0.1, 0)
+		_neon(PackedVector2Array([hip, foot]), col, w * 0.8)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(grow, grow))
+	_neon_letter(Vector2(0, -h * 0.2 - absf(step) * h * 0.04), letter if letter != "" else "?", int(h * 0.85), col)
+
+
+## The Broken Sign: a big sign board in a buzzing tube frame, hanging off two chains, with its
+## word on it. Letters that have dropped off leave faint gaps, and once hurt a letter buzzes.
+func _draw_sign(col: Color, w: float, s: int, t: float, grow: float) -> void:
+	var h := height
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(grow, grow)) # Never mirrored: letters must read right.
+	var y := -h * 0.65 + sin(t * 1.5 + figure_seed) * h * 0.03 - lunge * h * 0.05
+	var full := String(Balance.enemy(type_id).get("sign_text", word))
+	var bw := h * 0.24 * full.length() + h * 0.2
+	var board := Rect2(Vector2(-bw * 0.5, y - h * 0.22), Vector2(bw, h * 0.44))
+	# It hangs more crooked with every phase. Letters drop off the end of the word first.
+	draw_set_transform(Vector2.ZERO, 0.06 * phase, Vector2(grow, grow))
+	for k in 2:
+		var top := Vector2(board.position.x + board.size.x * (0.2 + 0.6 * k), board.position.y)
+		Ink.line(self, PackedVector2Array([top, top + Vector2(0, -h * 0.3)]), Color(0.6, 0.6, 0.7, 0.7 * col.a), 2.0)
+	draw_rect(board, Color(0.08, 0.05, 0.14, 0.92 * col.a))
+	var frame := PackedVector2Array([board.position, Vector2(board.end.x, board.position.y), board.end, Vector2(board.position.x, board.end.y), board.position])
+	_neon(frame, col, maxf(2.0, w * 0.5))
+	var buzz := int(t * 9.0 + figure_seed) % 7
+	for i in full.length():
+		var c := Vector2(board.position.x + h * 0.1 + h * 0.24 * (i + 0.5), board.end.y - h * 0.11)
+		var ch := full[i]
+		if i >= word.length():
+			# Fallen off: just the empty bracket where the tube was.
+			Ink.text(self, c, ch, int(h * 0.3), Color(0.35, 0.3, 0.4, 0.35 * col.a))
+			continue
+		var lit := Color("ffd23f", col.a)
+		if i == buzz and phase > 0:
+			lit.a *= 0.35 # A letter buzzing on and off.
+		_neon_letter(c, ch, int(h * 0.3), lit)
+	# An angry face made of two tube eyes above the word.
+	for k in 2:
+		var ex := Vector2((k - 0.5) * bw * 0.35, board.position.y + h * 0.13)
+		_neon(PackedVector2Array([ex + Vector2(-h * 0.05, -h * 0.03 * (1 if k == 0 else -1)), ex + Vector2(h * 0.05, h * 0.03 * (1 if k == 0 else -1))]), col, 3.0)
+		Ink.disc(self, ex + Vector2(0, h * 0.05), h * 0.025, Color(1, 1, 1, col.a))
 
 
 ## Bug: a little beetle with six skittering legs and feelers.
