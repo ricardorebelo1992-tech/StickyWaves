@@ -686,6 +686,28 @@ func _world_tests() -> void:
 		if n.has_method("_nearest_unhit") or "weapon_type" in n:
 			n.free()
 
+	print("Joystick:")
+	var js: Node2D = bf.joystick
+	var js_p0: Vector2 = bf.player.position
+	js.press(js_p0 + Vector2(0, 200))
+	js.drag(js_p0 + Vector2(5, 200))
+	bf._move_doodle(0.5)
+	_check(bf.player.position.distance_to(js_p0) < 0.01, "a tiny wobble of the finger doesn't move the Doodle")
+	js.drag(js_p0 + Vector2(60, 200))
+	bf._move_doodle(0.5)
+	_check(bf.player.position.x > js_p0.x + 40.0 and absf(bf.player.position.y - js_p0.y) < 1.0, "slide right and the Doodle walks right")
+	var js_half: float = bf.player.position.x - js_p0.x
+	js.drag(js_p0 + Vector2(1000, 200))
+	_check(js.knob.length() <= 70.01 and js.origin.x > js_p0.x + 500.0, "slide past the rim and the stick follows the finger")
+	var js_p1: Vector2 = bf.player.position
+	bf._move_doodle(0.5)
+	_check(bf.player.position.x - js_p1.x > js_half, "push all the way and it walks faster")
+	js.release()
+	var js_p2: Vector2 = bf.player.position
+	bf._move_doodle(0.5)
+	_check(bf.player.position.distance_to(js_p2) < 0.01, "let go and the Doodle stops")
+	bf.recenter()
+
 	print("World bosses:")
 	_check([10, 20, 30, 40, 50, 60, 70].map(func(l): return bf.boss_for_line(l)) == ["eraser", "compass", "spill", "pad", "frozen_window", "group_chat", "high_score"], "each world has its own boss (Lines 10 to 70)")
 	# The Retro Desktop (Book 5).

@@ -21,7 +21,7 @@ signal path_changed(id: String)
 
 ## First-page tips, each shown once ever, when it's useful.
 const HINTS := {
-	"move": "Drag on the page to walk. Your weapons spin around you and hit what's in front of them.",
+	"move": "Touch and hold anywhere on the page, then slide your finger: the Doodle walks that way. Your weapons spin around you and hit what's in front of them.",
 	"windup": "A red \"!\" means a big hit is coming. Walk away, or step off the dotted line!",
 	"sticker": "You found a sticker! Pick a weapon in the Margin and stick it on.",
 	"gem": "You found a gem! Gems go into Epic and better weapons, in the Margin. 3 of a kind merge into a better one, and they're kept forever.",

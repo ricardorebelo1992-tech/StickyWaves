@@ -47,10 +47,10 @@ var _shake := 0.0
 var _redrawn := false
 var base_position := Vector2.ZERO
 
-## Drag on the page to walk the Doodle there; let go and it stays and keeps fighting.
+## Touch and hold anywhere on the page: a joystick appears under the finger and the Doodle walks
+## the way you slide it. Let go and it stops and keeps fighting.
 const MOVE_SPEED := 230.0
-var _move_target := Vector2.ZERO
-var _dragging := false
+var joystick := Joystick.new()
 
 
 func _ready() -> void:
@@ -100,12 +100,13 @@ func _sync_friend() -> void:
 	friend.battlefield = self
 	friend.position = player.position + Vector2(-70, 10)
 	_actors.add_child(friend)
+	add_child(joystick)
 
 
 ## Puts the Doodle back in the middle of the page (called while a page turn hides it).
 func recenter() -> void:
 	player.position = Vector2.ZERO
-	_move_target = Vector2.ZERO
+	joystick.release()
 	ring.position = player.position + Vector2(0, -player.height * 0.5)
 
 
@@ -121,7 +122,7 @@ func _on_page_started() -> void:
 	_eraser = null
 	_pen = null
 	player.position = Vector2.ZERO
-	_move_target = Vector2.ZERO
+	joystick.release()
 	player.redraw()
 	_redrawn = true
 	_pause(1.8)
@@ -138,45 +139,38 @@ func combat_active() -> bool:
 	return _state != State.ERASED
 
 
-## Only a drag that starts on the open page moves the Doodle: taps do nothing, and
-## presses on the sticky-note bar, the gear or an open screen are left to the UI.
-const DRAG_START := 14.0
-var _press_pos := Vector2.ZERO
-var _pressed_on_page := false
-
-
+## Only a press that starts on the open page grabs the joystick: presses on the sticky-note bar,
+## the gear or an open screen are left to the UI.
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed:
-			_pressed_on_page = get_viewport().gui_get_hovered_control() == null
-			_press_pos = event.position
-		else:
-			_pressed_on_page = false
-			_dragging = false
-	elif event is InputEventMouseMotion and _pressed_on_page:
-		if not _dragging and event.position.distance_to(_press_pos) >= DRAG_START:
-			_dragging = true
-		if _dragging:
-			_set_move_target(event.position)
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		if get_viewport().gui_get_hovered_control() == null:
+			joystick.press(_to_local_pos(event.position))
 
 
-func _set_move_target(screen_pos: Vector2) -> void:
-	var local := get_global_transform_with_canvas().affine_inverse() * screen_pos
-	# Aim the feet a little below the finger so the Doodle isn't hidden under it.
-	var r := play_rect.grow_individual(-50, -110, -50, -30)
-	_move_target = (local + Vector2(0, 40)).clamp(r.position, r.end)
+## Once the stick is held, sliding and letting go count wherever the finger is, even over a
+## button, so the stick never gets stuck on.
+func _input(event: InputEvent) -> void:
+	if not joystick.active:
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		joystick.release()
+	elif event is InputEventMouseMotion:
+		joystick.drag(_to_local_pos(event.position))
+
+
+func _to_local_pos(screen_pos: Vector2) -> Vector2:
+	return get_global_transform_with_canvas().affine_inverse() * screen_pos
 
 
 func _move_doodle(delta: float) -> void:
-	var can_move := _state != State.ERASED
-	var to := _move_target - player.position
-	if can_move and to.length() > 3.0:
-		var step := to.limit_length(MOVE_SPEED * slow_at(player.position) * delta)
-		player.position += step
-		player.move_speed = MOVE_SPEED
+	var dir := joystick.direction() if _state != State.ERASED else Vector2.ZERO
+	if dir != Vector2.ZERO:
+		var r := play_rect.grow_individual(-50, -110, -50, -30)
+		player.position = (player.position + dir * MOVE_SPEED * slow_at(player.position) * delta).clamp(r.position, r.end)
+		player.move_speed = MOVE_SPEED * dir.length()
 		player.gait = StickFigure.Gait.WALK
-		if absf(to.x) > 2.0:
-			player.facing = signf(to.x)
+		if absf(dir.x) > 0.1:
+			player.facing = signf(dir.x)
 	else:
 		player.move_speed = move_toward(player.move_speed, 0.0, delta * 900.0)
 		if player.move_speed <= 0.0:

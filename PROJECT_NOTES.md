@@ -604,6 +604,13 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   8-bit pencil and a blocky eraser with square crumbs. Not done from the vision: coins instead
   of shavings, a "Ready?" countdown page turn. The vision's "Mythic gems from here" doesn't fit:
   gem tiers go by weapon rarity, not Book.
+- **Floating joystick (Dec 20, Ricardo's request):** movement is no longer "drag to a spot".
+  Touch and hold anywhere on the open page and a `Joystick` (`scripts/world/joystick.gd`, a child
+  of the Battlefield) appears under the finger; slide and the Doodle walks that way at
+  `MOVE_SPEED` scaled by how far the knob is pushed (dead zone 18% of the 70 px radius, then
+  35%..100% speed). Past the rim the stick's base follows the finger. Let go and it fades out and
+  the Doodle stops. The press is taken in `_unhandled_input` (so UI buttons still win), but
+  slides and the release are read in `_input`, so letting go over a button never leaves it stuck.
 - **Smooth scrolling (Dec 16):** every notebook screen scrolls through `SmoothScroll`: the mouse
   wheel glides, a finger flick keeps going and slows to a stop, and the content fades into the
   paper at the top/bottom edges (only where there's more to scroll) instead of being cut off.
@@ -649,7 +656,7 @@ levels) change often, so check the official pages linked there. Short version:
 3. Project > Export > Android > Export Project with "Export With Debug" → `build/TheLastDoodle.apk`.
    Version 0.1.0 (build 1) was installed on a phone this way. 0.2.0 (build 2, Dec 18, up to Book 6)
    was built headless in a cloud session: `godot --headless --export-debug Android build/TheLastDoodle.apk`
-   (SDK in the session scratchpad, JDK 21, Godot's debug keystore). Bump `version/code` each build. 0.3.0 (build 3) adds Book 7.
+   (SDK in the session scratchpad, JDK 21, Godot's debug keystore). Bump `version/code` each build. 0.3.0 (build 3) adds Book 7; 0.4.0 (build 4) the joystick.
 
 **Android (Google Play release):**
 1. Play Console developer account ($25 once, ID check). A new *personal* account must run a closed
