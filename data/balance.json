@@ -1605,15 +1605,11 @@
     {
       "type": "bow",
       "rarity": "common"
-    },
-    {
-      "type": "sword",
-      "rarity": "common"
     }
   ],
   "loot": {
-    "miniboss_first_line": 3,
-    "miniboss_chance": 0.4,
+    "miniboss_first_line": 5,
+    "miniboss_chance": 0.25,
     "miniboss_weights": [
       45,
       35,
@@ -1622,14 +1618,14 @@
       0
     ],
     "boss_every": 10,
-    "boss_drops_min": 3,
-    "boss_drops_max": 4,
+    "boss_drops_min": 1,
+    "boss_drops_max": 2,
     "boss_weights": [
-      0,
-      30,
-      40,
-      24,
-      6
+      10,
+      45,
+      35,
+      10,
+      0
     ],
     "boss_line_enemy_factor": 0.5,
     "boss_tier_hp_bonus": 0.0,
@@ -2563,7 +2559,7 @@
     "elite_damage": 1.5,
     "elite_shavings": 5,
     "elite_escorts": 4,
-    "elite_drop_chance": 0.5
+    "elite_drop_chance": 0.25
   },
   "skills": {
     "_doc": "Each family's signature move. A weapon charges it a little with every attack (`hits` attacks to fill) and fires it by itself when full.",

@@ -21,7 +21,8 @@ func _initialize() -> void:
 	_gs = root.get_node("GameState")
 	_gs.start_page()
 	print("Economy:")
-	_check(_gs.weapons.size() == 2, "starts with 2 weapons")
+	var start_n: int = root.get_node("Balance").data["starting_loadout"].size()
+	_check(_gs.weapons.size() == start_n, "starts with the starting loadout only (%d weapon)" % start_n)
 	_check(not _gs.has_method("buy_pack"), "weapons can't be bought: they only drop")
 	_gs.page_best = 30
 	var common: Dictionary = _gs.weapons[0]
@@ -29,7 +30,7 @@ func _initialize() -> void:
 	_gs.add_shavings(5000)
 	var w: Dictionary = _gs.make_weapon("bow", "common")
 	_gs.add_weapon(w)
-	_check(_gs.slot_of(w) == 2, "a new weapon fills the first empty ring slot")
+	_check(_gs.slot_of(w) == start_n, "a new weapon fills the first empty ring slot")
 	_check(_gs.upgrade(common) and common["rarity"] == "uncommon" and _gs.shavings == 4940, "upgrade common -> uncommon for 60")
 	var legend: Dictionary = _gs.make_weapon("sword", "legendary")
 	_check(_gs.upgrade_cost(legend) == -1, "legendary can't be upgraded")
@@ -165,9 +166,9 @@ func _initialize() -> void:
 	sb.pages = keep_pages
 
 	print("Equipping:")
-	for i in 4:
+	while _gs.spare_weapons().is_empty() and _gs.weapons.size() < 7:
 		_gs.add_weapon(_gs.make_weapon("sword", "common"))
-	_check(_gs.spare_weapons().size() == 1, "7th weapon goes to the Margin")
+	_check(_gs.weapons.size() == 7 and _gs.spare_weapons().size() == 1, "7th weapon goes to the Margin")
 	var spare: Dictionary = _gs.spare_weapons()[0]
 	var replaced: Dictionary = _gs.equipped[0]
 	_gs.equip(spare, 0)
@@ -365,7 +366,8 @@ func _process(_delta: float) -> bool:
 	if _gs.line > 10 or _frame > 60 * 240:
 		_check(_saw_boss, "an Eraser Spawn appeared")
 		_check(_gs.line == 11, "Line 10 was cleared")
-		_check(_gs.weapons.size() >= _start_weapons + 3, "it dropped 3-4 weapons")
+		var drops_min := int(root.get_node("Balance").section("loot")["boss_drops_min"])
+		_check(_gs.weapons.size() >= _start_weapons + drops_min, "it dropped at least %d weapon(s)" % drops_min)
 		print("TESTS ", "PASSED" if _failures == 0 else "FAILED (%d)" % _failures)
 		quit(0 if _failures == 0 else 1)
 		return true

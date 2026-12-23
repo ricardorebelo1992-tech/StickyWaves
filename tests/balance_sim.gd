@@ -29,6 +29,9 @@ const SKETCH_PRIORITY := ["damage", "attack_speed", "max_hp", "armor", "ink_mult
 
 
 var _first_rarity := {} ## Rarity id -> second it first turned up (owned or as loot).
+var _drops: Array[String] = [] ## "m:ss L<line> <what>" for every weapon that dropped.
+var _min_hp := {} ## Line -> lowest HP share seen on it (how close the Doodle came to being erased).
+var _start_override := "" ## Optional 4th arg: "none", "sword", "bow"... the starting loadout to test.
 
 
 func _process(_delta: float) -> bool:
@@ -38,10 +41,26 @@ func _process(_delta: float) -> bool:
 		if args.size() > 0: _strategy = args[0]
 		if args.size() > 1: _minutes = int(args[1])
 		seed(int(args[2]) if args.size() > 2 else 1)
+		# Optional 5th arg: a JSON file whose sections are merged over data/balance.json,
+		# to try a tuning without editing the real file.
+		if args.size() > 4 and args[4] != "":
+			var patch: Variant = JSON.parse_string(FileAccess.get_file_as_string(args[4]))
+			if patch is Dictionary:
+				_merge(root.get_node("Balance").data, patch)
+		# Optional 4th arg: the starting loadout ("default", "sword", "bow+sword", "none").
+		if args.size() > 3 and args[3] != "default":
+			_start_override = args[3]
+			var loadout: Array = []
+			if _start_override != "none":
+				for t in _start_override.split("+"):
+					loadout.append({"type": t, "rarity": "common"})
+			root.get_node("Balance").data["starting_loadout"] = loadout
 		_gs = root.get_node("GameState")
 		_sb = root.get_node("Sketchbook")
 		_gs.announced.connect(_on_announced)
 		root.add_child(load("res://scenes/main.tscn").instantiate())
+		if args.size() > 3:
+			_gs.start_page() # Re-deal the page with the override in place.
 		print("strategy=%s seed=%s" % [_strategy, args[2] if args.size() > 2 else "1"])
 		return false
 	if _strategy != "idle" and _frame % 30 == 0:
@@ -54,6 +73,9 @@ func _process(_delta: float) -> bool:
 				_first_rarity[w["rarity"]] = _frame / 60
 	if not _reached.has(_gs.line):
 		_reached[_gs.line] = _frame / 60
+	var frac: float = _gs.hp / maxf(1.0, _gs.max_hp)
+	if frac < float(_min_hp.get(_gs.line, 2.0)):
+		_min_hp[_gs.line] = frac
 	if _gs.line > _page_best:
 		_page_best = _gs.line
 		_page_erasures = 0 # Still making progress on this page.
@@ -79,12 +101,21 @@ func _process(_delta: float) -> bool:
 		for r in ["rare", "epic", "legendary", "mythic"]:
 			firsts.append("%s@%s" % [r, ("%.1fm" % (_first_rarity[r] / 60.0)) if _first_rarity.has(r) else "-"])
 		print("  RESULT firsts " + " ".join(firsts))
+		print("  RESULT drops (%d): %s" % [_drops.size(), " | ".join(_drops)])
+		var lows: Array[String] = []
+		for l in range(1, 21):
+			if _min_hp.has(l):
+				lows.append("L%d:%d%%" % [l, int(_min_hp[l] * 100.0)])
+		print("  RESULT lowest_hp " + " ".join(lows))
 		quit()
 		return true
 	return false
 
 
 func _on_announced(text: String) -> void:
+	if text.contains("dropped a") or text.begins_with("Dropped:") or text.begins_with("First time beaten"):
+		var t := _frame / 60
+		_drops.append("%d:%02d L%d %s" % [t / 60, t % 60, _gs.line, text.replace("The Smudge dropped a ", "smudge:").replace("The Elite dropped a ", "elite:").replace("Dropped: ", "boss:")])
 	if text == "Erased!":
 		_erased += 1
 		_erased_at.append(_gs.line)
@@ -95,6 +126,14 @@ func _on_announced(text: String) -> void:
 			_first_boss_s = _frame / 60
 	elif text.ends_with("an Eraser Spawn is coming!"):
 		_boss_attempts += 1
+
+
+func _merge(into: Dictionary, patch: Dictionary) -> void:
+	for k in patch:
+		if patch[k] is Dictionary and into.get(k) is Dictionary:
+			_merge(into[k], patch[k])
+		else:
+			into[k] = patch[k]
 
 
 func _ring() -> String:

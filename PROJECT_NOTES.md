@@ -654,6 +654,42 @@ What changed and why:
    sword 100°; ring speed 1.1→1.4; enemies per Line: 7 + 1 per Line (was 6 + 2); slower spawn speed-up.
 3. First Eraser Spawn: HP 200→140, damage 18→12.
 
+### Second pass: a harder start, weapons are earned (Dec 23, Ricardo's request)
+
+Ricardo: the start was far too easy ("a bow and a sword from the start is ridiculous") and weapons
+came too freely. He wants getting a good weapon to take farming and boss kills, and to be able to
+lose early. Measured first with the simulator (20-minute runs, several seeds), then tuned.
+
+The simulator now also takes a starting loadout and a balance patch, and logs every weapon drop
+(time, Line, source) and the lowest HP share on each Line:
+
+```bash
+godot --headless --fixed-fps 60 -s res://tests/balance_sim.gd -- active 20 1 bow /path/patch.json
+#   4th arg: "default", "bow", "sword", "bow+sword", "none"; 5th: JSON merged over balance.json
+```
+
+| Active player, 20 min | Before (bow + sword) | After (bow only, less loot) |
+|---|---|---|
+| First weapon drop | ~1 min, every run | 2–9 min |
+| Weapons dropped | 31–33 | 10–18 |
+| First erasure | minute 4–7 | minute 2–4 |
+| First boss (Line 10) beaten | 3–9 min | 6–13 min |
+| First Epic | 3–9 min | 6–13 min (mostly from the boss) |
+| Best Line | 28–30 | 20–30 |
+
+Findings that drove it: before, Lines 1–4 never cost any HP, the first Smudge dropped a weapon at
+about one minute, the ring was full of six weapons by minute 10, and only the bosses on Lines
+10/20/30 ever erased the Doodle. Idle play reached Line 21, almost as far as active play.
+Starting with the sword alone was tested too and is a wall: standing still it never got past
+Line 3–6 in 20 minutes and never reached the Lines where loot starts, so it's not used.
+
+Changes: `starting_loadout` is only a Common **Doodle Bow** (the Sketchbook's head-start weapon
+still adds one); Smudges from Line 5 (was 3) at 25% a Line (was 40%); Elites drop a weapon 25%
+of the time (was 50%); bosses drop 1–2 weapons (was 3–4) weighted `[10, 45, 35, 10, 0]` (was
+`[0, 30, 40, 24, 6]`, no more Legendaries from a boss before the gates allow). The first-kill
+showcase weapon is kept: beating a boss is the big reward. Not tuned yet: Lines 11–30 still go
+quickly once the first boss loot arrives (one seed reached Line 30 in 12 minutes).
+
 Known limits: `main.gd` calls `randomize()`, so the simulator's seed doesn't make runs repeatable;
 compare several runs. The active bot shops simply, so real players should do a bit better.
 Balance beyond Line 15 (Ink pacing, Sketchbook costs, when a New Page pays off) is not tuned yet.
@@ -669,7 +705,7 @@ levels) change often, so check the official pages linked there. Short version:
 3. Project > Export > Android > Export Project with "Export With Debug" → `build/TheLastDoodle.apk`.
    Version 0.1.0 (build 1) was installed on a phone this way. 0.2.0 (build 2, Dec 18, up to Book 6)
    was built headless in a cloud session: `godot --headless --export-debug Android build/TheLastDoodle.apk`
-   (SDK in the session scratchpad, JDK 21, Godot's debug keystore). Bump `version/code` each build. 0.3.0 (build 3) adds Book 7; 0.4.0 (build 4) the joystick; 0.5.0 (build 5) Book 8.
+   (SDK in the session scratchpad, JDK 21, Godot's debug keystore). Bump `version/code` each build. 0.3.0 (build 3) adds Book 7; 0.4.0 (build 4) the joystick; 0.5.0 (build 5) Book 8; 0.6.0 (build 6) the harder start.
 
 **Android (Google Play release):**
 1. Play Console developer account ($25 once, ID check). A new *personal* account must run a closed
