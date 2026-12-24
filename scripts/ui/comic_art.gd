@@ -1,175 +1,203 @@
 class_name ComicArt
 extends RefCounted
-## Little pencil drawings for comic-book story panels. Each one draws inside `r` (a square
-## in the panel's own coordinates) and animates with `t`, the seconds since the panel arrived.
+## Comic-book drawing helpers for the story panels (see ComicScene): sound-effect bursts,
+## speech bubbles, speed lines, halftone dots, and the big glass inkwell of Volume 1's ending.
 
-const INK_BLUE := Color(0.15, 0.2, 0.45)
-const PARCHMENT := Color(0.93, 0.84, 0.62)
-const GOLD := Color(0.78, 0.62, 0.25)
-
-
-static func draw(ci: CanvasItem, art: String, r: Rect2, t: float, seed_v: int) -> void:
-	match art:
-		"inkwell_found":
-			_inkwell_found(ci, r, t, seed_v)
-		"unfinished":
-			_unfinished(ci, r, t, seed_v)
-		"lid":
-			_lid(ci, r, t, seed_v)
-		"soak":
-			_soak(ci, r, t, seed_v)
+const INK_POOL := Color(0.08, 0.06, 0.15, 0.95)
+const INK_SHINE := Color(0.45, 0.4, 0.75, 0.7)
+const GLASS := Color(0.78, 0.88, 0.96, 0.55)
+const GOLD := Color(0.86, 0.66, 0.22)
+const LABEL := Color(0.96, 0.9, 0.74)
+const YELLOW := Color(1.0, 0.86, 0.25)
 
 
-static func _line(ci: CanvasItem, pts: Array, col: Color, w: float, seed_v: int) -> void:
-	Ink.stroke(ci, PackedVector2Array(pts), col, w, seed_v, 0.6)
+## Text with a thick dark outline, its left end at `pos` (baseline).
+static func outlined(ci: CanvasItem, pos: Vector2, value: String, font_size: int, col: Color, outline := 6) -> void:
+	ci.draw_string_outline(Ink.FONT, pos, value, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, outline, Ink.DARK_INK)
+	ci.draw_string(Ink.FONT, pos, value, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, col)
 
 
-## A tiny stick Doodle standing at `p` (feet), `h` tall. `arm` raises the right arm (0..1).
-static func doodle(ci: CanvasItem, p: Vector2, h: float, seed_v: int, arm := 0.0) -> void:
-	var ink := Ink.DARK_INK
-	var head := p + Vector2(0, -h * 0.82)
-	Ink.circle(ci, head, h * 0.15, ink, 3.0, seed_v, 0.4)
-	var neck := head + Vector2(0, h * 0.15)
-	var hip := p + Vector2(0, -h * 0.38)
-	_line(ci, [neck, hip], ink, 3.0, seed_v + 1)
-	_line(ci, [hip, p + Vector2(-h * 0.16, 0)], ink, 3.0, seed_v + 2)
-	_line(ci, [hip, p + Vector2(h * 0.16, 0)], ink, 3.0, seed_v + 3)
-	var sh := neck + Vector2(0, h * 0.08)
-	_line(ci, [sh, sh + Vector2(-h * 0.2, h * 0.18)], ink, 3.0, seed_v + 4)
-	_line(ci, [sh, sh + Vector2(h * 0.22, lerpf(h * 0.18, -h * 0.12, arm))], ink, 3.0, seed_v + 5)
-	Ink.dot(ci, head + Vector2(-h * 0.05, -h * 0.02), 2.2, ink)
-	Ink.dot(ci, head + Vector2(h * 0.05, -h * 0.02), 2.2, ink)
-
-
-static func _inkwell_shape(c: Vector2, s: float) -> PackedVector2Array:
-	return PackedVector2Array([c + Vector2(-0.7, 0.9) * s, c + Vector2(-0.8, 0.2) * s, c + Vector2(-0.4, -0.1) * s,
-		c + Vector2(0.4, -0.1) * s, c + Vector2(0.8, 0.2) * s, c + Vector2(0.7, 0.9) * s])
-
-
-static func _closed(pts: PackedVector2Array) -> PackedVector2Array:
-	var out := pts.duplicate()
-	out.append(pts[0])
-	return out
-
-
-## Panel 1: a map with a dotted trail to the X, and the pool of ink shrinking into a tipped-over inkwell.
-static func _inkwell_found(ci: CanvasItem, r: Rect2, t: float, seed_v: int) -> void:
-	ci.draw_rect(r, PARCHMENT)
-	var c := r.get_center()
-	var s := r.size.x
-	# The dotted trail, drawn in as the panel arrives.
-	var trail := [r.position + Vector2(0.1, 0.85) * s, r.position + Vector2(0.3, 0.6) * s, r.position + Vector2(0.2, 0.35) * s, r.position + Vector2(0.45, 0.2) * s]
-	var shown := clampf(t / 1.0, 0.0, 1.0)
-	for i in 3:
-		var a: Vector2 = trail[i]
-		var b: Vector2 = trail[i + 1]
-		for k in 6:
-			var f := (i * 6 + k) / 18.0
-			if f <= shown:
-				var p := a.lerp(b, k / 6.0)
-				ci.draw_line(p, p + (b - a).normalized() * 6.0, Color(0.55, 0.3, 0.15), 3.0)
-	# The X.
-	var x := r.position + Vector2(0.66, 0.62) * s
-	_line(ci, [x + Vector2(-16, -16), x + Vector2(16, 16)], Ink.HIT, 5.0, seed_v)
-	_line(ci, [x + Vector2(16, -16), x + Vector2(-16, 16)], Ink.HIT, 5.0, seed_v + 1)
-	# The pool shrinks...
-	var pool := lerpf(0.42, 0.16, clampf((t - 0.3) / 1.4, 0.0, 1.0)) * s
-	ci.draw_set_transform(x + Vector2(0, 10), 0.0, Vector2(1.0, 0.45))
-	Ink.disc(ci, Vector2.ZERO, pool, INK_BLUE)
+## A sound effect ("GLUB!", "CLICK!"): a jagged star burst with big outlined letters, popping in
+## with `pop` (0 = gone, 1 = full size; a little more = the overshoot of the pop).
+static func burst(ci: CanvasItem, c: Vector2, value: String, font_size: int, fill: Color, text_col: Color,
+		angle: float, pop: float) -> void:
+	if pop <= 0.01:
+		return
+	ci.draw_set_transform(c, angle, Vector2.ONE * pop)
+	var tw := Ink.FONT.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var rx := tw * 0.5 + font_size * 0.55
+	var ry := font_size * 0.9
+	var pts := PackedVector2Array()
+	for i in 22:
+		var a := TAU * i / 22.0
+		var r := 1.0 if i % 2 == 0 else 0.74 + 0.06 * sin(i * 1.7)
+		pts.append(Vector2(cos(a) * rx * r, sin(a) * ry * r))
+	ci.draw_colored_polygon(pts, fill)
+	pts.append(pts[0])
+	ci.draw_polyline(pts, Ink.DARK_INK, 2.5, true)
+	outlined(ci, Vector2(-tw * 0.5, font_size * 0.33), value, font_size, text_col, maxi(4, font_size / 6))
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	# ...into a tipped-over inkwell.
-	var appear := clampf((t - 1.2) / 0.5, 0.0, 1.0)
-	if appear > 0.0:
-		ci.draw_set_transform(x + Vector2(-6, -10), -1.25, Vector2.ONE * appear)
-		var body := _inkwell_shape(Vector2.ZERO, s * 0.12)
-		Ink.fill(ci, body, Color(INK_BLUE, 0.9))
-		Ink.stroke(ci, _closed(body), Ink.DARK_INK, 3.0, seed_v + 3, 0.5)
+
+
+## A round speech bubble centred on `c` with its tail pointing at `tail`.
+static func bubble(ci: CanvasItem, c: Vector2, value: String, font_size: int, tail: Vector2, pop: float) -> void:
+	if pop <= 0.05:
+		return
+	var tw := Ink.FONT.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var half := Vector2(tw * 0.5 + font_size * 0.6, font_size * 0.75) * pop
+	var to := c.lerp(tail, pop)
+	var side := (to - c).orthogonal().normalized() * half.y * 0.45
+	var base := c + (to - c).normalized() * half.y * 0.6
+	var tri := PackedVector2Array([base + side, to, base - side])
+	ci.draw_colored_polygon(tri, Color.WHITE)
+	ci.draw_polyline(PackedVector2Array([base + side, to, base - side]), Ink.DARK_INK, 2.5, true)
+	var ring := PackedVector2Array()
+	for i in 33:
+		var a := TAU * i / 32.0
+		ring.append(c + Vector2(cos(a) * half.x, sin(a) * half.y))
+	ci.draw_colored_polygon(ring.slice(0, 32), Color.WHITE)
+	ci.draw_polyline(ring, Ink.DARK_INK, 2.5, true)
+	if pop > 0.7:
+		ci.draw_string(Ink.FONT, c + Vector2(-tw * 0.5, font_size * 0.33), value, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			font_size, Color(Ink.DARK_INK, clampf((pop - 0.7) / 0.3, 0.0, 1.0)))
+
+
+## Ease-out-back pop for a thing appearing at `start`, `dur` seconds long (0 before, ~1.1 at the
+## peak, 1 after).
+static func pop(t: float, start: float, dur := 0.25) -> float:
+	var k := clampf((t - start) / dur, 0.0, 1.0)
+	if k <= 0.0:
+		return 0.0
+	var c1 := 2.2
+	return 1.0 + (c1 + 1.0) * pow(k - 1.0, 3.0) + c1 * pow(k - 1.0, 2.0)
+
+
+## Shows between `start` and `stop`: pops in, then shrinks away.
+static func window(t: float, start: float, stop: float) -> float:
+	if t < start or t > stop:
+		return 0.0
+	return minf(pop(t, start), clampf((stop - t) / 0.15, 0.0, 1.0))
+
+
+## Speed lines streaming away from `dir` behind something at `c`.
+static func speed_lines(ci: CanvasItem, c: Vector2, dir: Vector2, length: float, spread: float, t: float, col: Color) -> void:
+	var d := dir.normalized()
+	var n := d.orthogonal()
+	for i in 6:
+		var off := (i - 2.5) / 2.5 * spread
+		var shift := fposmod(t * 3.0 + i * 0.37, 1.0)
+		var a := c + n * off - d * length * (0.15 + 0.3 * shift)
+		var b := a - d * length * (0.35 + 0.25 * Ink.rand01(i, 7))
+		ci.draw_line(a, b, col, 2.5, true)
+
+
+## Lines rushing in toward `c` (something shrinking or being pulled in).
+static func focus_lines(ci: CanvasItem, c: Vector2, r_out: float, r_in: float, t: float, col: Color) -> void:
+	for i in 14:
+		var a := TAU * i / 14.0 + 0.2 * sin(i * 3.1)
+		var k := fposmod(t * 2.2 + i * 0.29, 1.0)
+		var r1 := lerpf(r_out, r_in, k)
+		var r2 := r1 + (r_out - r_in) * 0.3
+		ci.draw_line(c + Vector2.from_angle(a) * r1, c + Vector2.from_angle(a) * r2, Color(col, col.a * (1.0 - k * 0.6)), 2.5, true)
+
+
+## Printed-comic halftone dots in a corner of `r`, fading towards the middle.
+static func halftone(ci: CanvasItem, r: Rect2, corner: Vector2, col: Color) -> void:
+	var step := 9.0
+	var reach := minf(r.size.x, r.size.y) * 0.55
+	var y := r.position.y
+	var row := 0
+	while y < r.end.y:
+		var x := r.position.x + (step * 0.5 if row % 2 == 1 else 0.0)
+		while x < r.end.x:
+			var d := Vector2(x, y).distance_to(corner)
+			if d < reach:
+				ci.draw_circle(Vector2(x, y), 2.4 * (1.0 - d / reach), col)
+			x += step
+		y += step
+		row += 1
+
+
+## The ink pool a Kraken sinks into: a dark ellipse with a shiny rim.
+static func pool(ci: CanvasItem, c: Vector2, rx: float, ry: float, t: float) -> void:
+	if rx <= 3.0:
+		return
+	var pts := PackedVector2Array()
+	for i in 29:
+		var a := TAU * i / 28.0
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry) * (1.0 + 0.05 * sin(a * 5.0 + t * 3.0)))
+	ci.draw_colored_polygon(pts.slice(0, 28), INK_POOL)
+	ci.draw_polyline(pts, Color(0.2, 0.15, 0.32), 2.0, true)
+	Ink.arc(ci, c + Vector2(-rx * 0.1, -ry * 0.15), rx * 0.6, PI * 1.15, PI * 1.45, 6, INK_SHINE, 2.0)
+
+
+## The big glass inkwell, its base centred on `pos`, `w` wide, turned by `rot` (0 = upright).
+## `level` is how full of ink it is (0..1), `slosh` tilts the ink's surface. With `lid` the screw
+## lid sits on its neck, raised by `lid_lift` and tipped by `lid_tilt`; `ridge` (0..1, repeating)
+## turns its grip ridges round, so it looks like it is being twisted.
+static func inkwell(ci: CanvasItem, pos: Vector2, rot: float, w: float, level: float, slosh: float,
+		lid: bool, lid_lift: float, lid_tilt: float, ridge: float, seed_v: int) -> void:
+	var xf := Transform2D(rot, pos)
+	ci.draw_set_transform_matrix(xf)
+	# A soft shadow under it.
+	if absf(rot) < 0.3:
+		ci.draw_set_transform_matrix(xf * Transform2D(0.0, Vector2(1.0, 0.25), 0.0, Vector2.ZERO))
+		Ink.disc(ci, Vector2.ZERO, w * 0.62, Color(0.1, 0.08, 0.05, 0.22))
+		ci.draw_set_transform_matrix(xf)
+	var shape := PackedVector2Array()
+	for p: Vector2 in [Vector2(-0.42, 0.0), Vector2(-0.5, -0.08), Vector2(-0.5, -0.7), Vector2(-0.44, -0.82), Vector2(-0.27, -0.9),
+			Vector2(-0.22, -0.94), Vector2(-0.22, -1.06), Vector2(0.22, -1.06), Vector2(0.22, -0.94), Vector2(0.27, -0.9),
+			Vector2(0.44, -0.82), Vector2(0.5, -0.7), Vector2(0.5, -0.08), Vector2(0.42, 0.0)]:
+		shape.append(p * w)
+	ci.draw_colored_polygon(shape, GLASS)
+	# The ink inside, its surface tilting as it sloshes.
+	if level > 0.0:
+		var top := -0.78 * w * level
+		var ink := PackedVector2Array([Vector2(-0.4 * w, -0.04 * w), Vector2(-0.44 * w, -0.1 * w)])
+		for i in 9:
+			var f := i / 8.0
+			var x := lerpf(-0.44, 0.44, f) * w
+			ink.append(Vector2(x, top + (f - 0.5) * slosh * w * 0.3 + sin(f * 9.0 + slosh * 6.0) * w * 0.012))
+		ink.append(Vector2(0.44 * w, -0.1 * w))
+		ink.append(Vector2(0.4 * w, -0.04 * w))
+		ci.draw_colored_polygon(ink, Color(0.13, 0.1, 0.32))
+		ci.draw_line(ink[2], ink[10], Color(0.4, 0.36, 0.75), 2.0, true)
+	# A paper label with INK on it.
+	var lab := PackedVector2Array([Vector2(-0.34, -0.56) * w, Vector2(0.34, -0.56) * w, Vector2(0.34, -0.3) * w, Vector2(-0.34, -0.3) * w])
+	ci.draw_colored_polygon(lab, LABEL)
+	ci.draw_polyline(lab + PackedVector2Array([lab[0]]), Color(0.45, 0.32, 0.18), 2.0, true)
+	var fs := int(w * 0.17)
+	var tw := Ink.FONT.get_string_size("INK", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	ci.draw_string(Ink.FONT, Vector2(-tw * 0.5, -0.36 * w), "INK", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.35, 0.2, 0.12))
+	# Glass shine and the pencil outline.
+	ci.draw_line(Vector2(-0.4, -0.66) * w, Vector2(-0.4, -0.16) * w, Color(1, 1, 1, 0.75), w * 0.04, true)
+	ci.draw_line(Vector2(-0.33, -0.8) * w, Vector2(-0.22, -0.86) * w, Color(1, 1, 1, 0.6), w * 0.025, true)
+	Ink.stroke(ci, shape + PackedVector2Array([shape[0]]), Ink.DARK_INK, maxf(2.5, w * 0.025), seed_v, 0.7)
+	if lid:
+		ci.draw_set_transform_matrix(xf * Transform2D(lid_tilt, Vector2(0.0, -1.04 * w - lid_lift)))
+		var cap := Rect2(Vector2(-0.29, -0.2) * w, Vector2(0.58, 0.2) * w)
+		ci.draw_rect(cap, GOLD)
+		ci.draw_rect(Rect2(cap.position, Vector2(cap.size.x, cap.size.y * 0.22)), GOLD.lightened(0.3))
+		for i in 8:
+			# Grip ridges, rolling round as it turns.
+			var f := fposmod(i / 8.0 + ridge, 1.0)
+			var x := -cos(f * PI) * cap.size.x * 0.46
+			ci.draw_line(Vector2(x, cap.position.y + cap.size.y * 0.3), Vector2(x, cap.end.y - 2.0), Color(0.5, 0.35, 0.1, sin(f * PI)), maxf(2.0, w * 0.018), true)
+		var box := PackedVector2Array([cap.position, Vector2(cap.end.x, cap.position.y), cap.end, Vector2(cap.position.x, cap.end.y), cap.position])
+		Ink.stroke(ci, box, Ink.DARK_INK, maxf(2.5, w * 0.025), seed_v + 3, 0.5)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## A pair of glowing eyes in the dark, `open` 0..1 (squashed shut to wide open), angry brows.
+static func eyes(ci: CanvasItem, c: Vector2, gap: float, r: float, open: float, col: Color) -> void:
+	if open <= 0.0:
+		return
+	for j in 2:
+		var e := c + Vector2((j - 0.5) * gap, 0)
+		Ink.glow_dot(ci, e, r * 1.6, col, open)
+		ci.draw_set_transform(e, 0.0, Vector2(1.0, maxf(0.08, open)))
+		Ink.disc(ci, Vector2.ZERO, r, col)
+		Ink.disc(ci, Vector2(0, r * 0.15), r * 0.42, Color(0.1, 0.05, 0.05))
 		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	# The Kraken's last tentacle sinking out of sight.
-	var sink := clampf(t / 1.2, 0.0, 1.0)
-	if sink < 1.0:
-		var base := x + Vector2(22, 4)
-		var tip := base + Vector2(14, -60 * (1.0 - sink))
-		_line(ci, [base, base.lerp(tip, 0.5) + Vector2(-10, 0), tip], INK_BLUE.darkened(0.2), 7.0 * (1.0 - sink) + 1.0, seed_v + 4)
-
-
-## Panel 2: half-finished doodles, and drips of ink finishing them into Scribbles.
-static func _unfinished(ci: CanvasItem, r: Rect2, t: float, seed_v: int) -> void:
-	ci.draw_rect(r, Ink.PAPER)
-	var s := r.size.x
-	var dashed := Color(Ink.DARK_INK, 0.35)
-	# A face with only half its outline, and a stick figure with no legs.
-	var face := r.position + Vector2(0.3, 0.32) * s
-	Ink.arc(ci, face, s * 0.16, PI * 0.5, PI * 1.5, 12, Ink.DARK_INK, 3.0)
-	Ink.dot(ci, face + Vector2(-8, -4), 3.0, Ink.DARK_INK)
-	var fig := r.position + Vector2(0.7, 0.6) * s
-	_line(ci, [fig + Vector2(0, -60), fig + Vector2(0, -10)], Ink.DARK_INK, 3.0, seed_v)
-	Ink.circle(ci, fig + Vector2(0, -74), 13.0, Ink.DARK_INK, 3.0, seed_v + 1, 0.4)
-	_line(ci, [fig + Vector2(0, -10), fig + Vector2(-14, 18)], dashed, 2.0, seed_v + 2)
-	_line(ci, [fig + Vector2(0, -10), fig + Vector2(14, 18)], dashed, 2.0, seed_v + 3)
-	# Ink drips down and finishes them: the face gets its other half (with angry teeth)...
-	var drip := clampf((t - 0.5) / 1.2, 0.0, 1.0)
-	if drip > 0.0:
-		Ink.arc(ci, face, s * 0.16, PI * 1.5, PI * 1.5 + PI * drip, 12, INK_BLUE, 3.5)
-	if drip >= 1.0:
-		Ink.dot(ci, face + Vector2(8, -4), 3.0, INK_BLUE)
-		_line(ci, [face + Vector2(-12, 12), face + Vector2(-6, 6), face + Vector2(0, 12), face + Vector2(6, 6), face + Vector2(12, 12)], INK_BLUE, 2.5, seed_v + 5)
-	# ...and the figure gets wobbly ink legs.
-	if drip > 0.0:
-		_line(ci, [fig + Vector2(0, -10), fig + Vector2(-16 * drip, 20 * drip)], INK_BLUE, 3.5, seed_v + 6)
-		_line(ci, [fig + Vector2(0, -10), fig + Vector2(18 * drip, 20 * drip)], INK_BLUE, 3.5, seed_v + 7)
-	# Falling drops from the top edge.
-	for k in 3:
-		var y := fposmod(t * 140.0 + k * 60.0, s * 0.9)
-		Ink.disc(ci, r.position + Vector2(s * (0.2 + 0.3 * k), y), 4.0, INK_BLUE)
-
-
-## Panel 3: the Doodle stands the inkwell up and screws the lid on.
-static func _lid(ci: CanvasItem, r: Rect2, t: float, seed_v: int) -> void:
-	ci.draw_rect(r, Ink.PAPER)
-	var s := r.size.x
-	var c := r.position + Vector2(0.38, 0.6) * s
-	var body := _inkwell_shape(c, s * 0.2)
-	Ink.fill(ci, body, Color(INK_BLUE, 0.9))
-	Ink.stroke(ci, _closed(body), Ink.DARK_INK, 3.5, seed_v, 0.6)
-	var lid := clampf((t - 0.4) / 1.0, 0.0, 1.0)
-	var lift := (1.0 - lid) * 40.0
-	var twist := sin(t * 9.0) * 0.12 * (1.0 - lid)
-	ci.draw_set_transform(c + Vector2(0, -s * 0.06 - lift), twist, Vector2.ONE)
-	var cap := PackedVector2Array([Vector2(-24, 0), Vector2(-24, -22), Vector2(24, -22), Vector2(24, 0)])
-	Ink.fill(ci, cap, GOLD)
-	Ink.stroke(ci, _closed(cap), Ink.DARK_INK, 3.0, seed_v + 1, 0.4)
-	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	# The Doodle reaching up to turn it, and the little "turn" marks.
-	doodle(ci, r.position + Vector2(0.8, 0.92) * s, s * 0.55, seed_v + 3, 1.0)
-	if lid < 1.0:
-		Ink.arc(ci, c + Vector2(0, -s * 0.06 - lift - 30), 30.0, PI * 1.1, PI * 1.9, 8, Ink.DARK_INK, 2.0)
-	else:
-		# Done: a little shine and "click".
-		var p := c + Vector2(36, -s * 0.2)
-		for k in 3:
-			var ang := -0.6 + k * 0.6
-			_line(ci, [p + Vector2.from_angle(ang) * 8, p + Vector2.from_angle(ang) * 20], Ink.DARK_INK, 2.5, seed_v + 10 + k)
-
-
-## Panel 4: the ink soaks through the notebook's cover, and other notebooks wake up.
-static func _soak(ci: CanvasItem, r: Rect2, t: float, seed_v: int) -> void:
-	ci.draw_rect(r, Color(0.22, 0.24, 0.32))
-	var s := r.size.x
-	# The notebook's cover, a stain spreading on it.
-	var cover := Rect2(r.position + Vector2(0.08, 0.12) * s, Vector2(0.48, 0.66) * s)
-	ci.draw_rect(cover, Color(0.55, 0.25, 0.22))
-	ci.draw_rect(Rect2(cover.position + Vector2(cover.size.x * 0.15, cover.size.y * 0.12), Vector2(cover.size.x * 0.7, 22)), Color(0.95, 0.92, 0.85))
-	var stain := clampf(t / 2.0, 0.0, 1.0)
-	Ink.disc(ci, cover.position + cover.size * Vector2(0.6, 0.7), s * 0.2 * stain, Color(INK_BLUE, 0.85))
-	# Other notebooks in the dark, their eyes opening one by one.
-	for k in 3:
-		var nb := Rect2(r.position + Vector2(0.62 + 0.0 * k, 0.1 + 0.28 * k) * s, Vector2(0.3, 0.22) * s)
-		ci.draw_rect(nb, [Color(0.3, 0.45, 0.6), Color(0.45, 0.55, 0.3), Color(0.6, 0.45, 0.25)][k])
-		var open := clampf((t - 0.8 - k * 0.5) / 0.3, 0.0, 1.0)
-		if open > 0.0:
-			var e := nb.get_center()
-			ci.draw_set_transform(e, 0.0, Vector2(1.0, open))
-			Ink.disc(ci, Vector2(-10, 0), 5.0, Color(1.0, 0.9, 0.3))
-			Ink.disc(ci, Vector2(10, 0), 5.0, Color(1.0, 0.9, 0.3))
-			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var s := -1.0 if j == 0 else 1.0
+		ci.draw_line(e + Vector2(-s * r * 1.2, -r * 1.6), e + Vector2(s * r * 0.9, -r * 1.05), col, maxf(2.0, r * 0.35), true)

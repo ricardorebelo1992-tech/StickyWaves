@@ -2,23 +2,27 @@ class_name StoryPage
 extends Control
 ## A comic-book page of story, shown at the big moments (the end of a Volume): the fight
 ## pauses, a clean page covers the screen, and the panels slide in one at a time, from the
-## left and the right in turn, each with its own little animated drawing (ComicArt) and its
-## caption. Then a "THE END" stamp, a teaser line and a button to carry on. A tap brings
-## the next panel in straight away. Shown by `GameState.story_page_requested`.
+## left and the right in turn. Each panel is a little live scene made of the game's own art
+## (ComicScene) that tells its part of the story in pictures, with sound effects for words.
+## Then a "THE END" stamp, a teaser line and a button to carry on. A tap brings the next panel
+## in straight away. Shown by `GameState.story_page_requested`.
 ##
-## Page: {"title", "panels": [{"text", "art"}], "footer", "button"}.
+## Page: {"title", "panels": [{"art", "text" (optional, a few words)}], "footer", "button"}.
 
-const PANEL_TIME := 2.6 ## Seconds between panels.
+const PANEL_TIME := 3.2 ## Seconds between panels.
 const SLIDE := 0.5 ## Seconds a panel takes to slide in.
 const TOP := 150.0
-const PANEL_H := 222.0
 const GAP := 16.0
 const MARGIN := 26.0
+const COMIC_PAPER := Color("fbf8ef") ## The page itself, the same whatever the Book's colors.
+## Panel layout, as shares of the page width and heights in pixels: [column, columns wide, row y, height].
+const LAYOUT := [[0, 2, 0.0, 280.0], [0, 2, 296.0, 280.0], [0, 1, 592.0, 360.0], [1, 1, 592.0, 360.0]]
 
 var _page: Dictionary = {}
 var _t := 0.0
 var _arrived: Array[float] = [] ## When each panel started sliding in (-1 = not yet).
-var _labels: Array[Label] = []
+var _scenes: Array[ComicScene] = []
+var _overlay: Control
 var _button: Button
 var _footer_label: Label
 
@@ -54,38 +58,34 @@ func _panels() -> Array:
 
 func _panel_rect(i: int) -> Rect2:
 	var view := get_viewport_rect().size
-	return Rect2(MARGIN, TOP + i * (PANEL_H + GAP), view.x - MARGIN * 2.0, PANEL_H)
+	var full := view.x - MARGIN * 2.0
+	var col_w := (full - GAP) * 0.5
+	var l: Array = LAYOUT[mini(i, LAYOUT.size() - 1)]
+	var w := full if int(l[1]) == 2 else col_w
+	var y := TOP + float(l[2]) + (0.0 if i < LAYOUT.size() else (i - LAYOUT.size() + 1) * 376.0)
+	return Rect2(MARGIN + int(l[0]) * (col_w + GAP), y, w, float(l[3]))
 
 
-## The square the drawing sits in, on the side the panel came in from.
-func _art_rect(i: int) -> Rect2:
-	var pr := _panel_rect(i)
-	var side := PANEL_H - 24.0
-	var x := pr.position.x + 12.0 if i % 2 == 0 else pr.end.x - 12.0 - side
-	return Rect2(x, pr.position.y + 12.0, side, side)
+## Which side panel `i` slides in from: -1 left, 1 right.
+func _side(i: int) -> float:
+	return -1.0 if i % 2 == 0 else 1.0
 
 
 func _build() -> void:
 	for c in get_children():
 		c.queue_free()
-	_labels.clear()
+	_scenes.clear()
 	var view := get_viewport_rect().size
 	for i in _panels().size():
-		var pr := _panel_rect(i)
-		var ar := _art_rect(i)
-		var l := Label.new()
-		l.text = String(_panels()[i].get("text", ""))
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		var w := pr.size.x - ar.size.x - 48.0
-		l.size = Vector2(w, PANEL_H - 24.0)
-		l.position = Vector2(ar.end.x + 18.0 if i % 2 == 0 else pr.position.x + 18.0, pr.position.y + 12.0)
-		l.add_theme_font_override("font", Ink.FONT)
-		l.add_theme_font_size_override("font_size", 23)
-		l.add_theme_color_override("font_color", Ink.DARK_INK)
-		l.visible = false
-		add_child(l)
-		_labels.append(l)
+		var sc := ComicScene.new(String(_panels()[i].get("art", "")), _panel_rect(i).size)
+		sc.visible = false
+		add_child(sc)
+		_scenes.append(sc)
+	_overlay = Control.new()
+	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overlay.draw.connect(_draw_overlay)
+	add_child(_overlay)
 	_footer_label = Label.new()
 	_footer_label.text = String(_page.get("footer", ""))
 	_footer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -145,7 +145,7 @@ func _all_in_time() -> float:
 		if a < 0.0:
 			return INF
 		last = maxf(last, a)
-	return last + SLIDE + 0.8
+	return last + SLIDE + 4.0
 
 
 ## How far panel `i` still is from its place (0 = home): it comes from its own side with a
@@ -158,8 +158,7 @@ func _slide_offset(i: int) -> float:
 	var c1 := 1.6
 	var ease := 1.0 + (c1 + 1.0) * pow(k - 1.0, 3.0) + c1 * pow(k - 1.0, 2.0) # ease-out-back
 	var view_w := get_viewport_rect().size.x
-	var from := -view_w if i % 2 == 0 else view_w
-	return from * (1.0 - ease)
+	return _side(i) * view_w * (1.0 - ease)
 
 
 func _process(delta: float) -> void:
@@ -169,18 +168,17 @@ func _process(delta: float) -> void:
 	var nxt := _next_panel()
 	if nxt >= 0 and _t >= 0.8 + PANEL_TIME * nxt and (nxt == 0 or _t - _arrived[nxt - 1] >= PANEL_TIME * 0.6):
 		_arrive(nxt)
-	for i in _labels.size():
+	for i in _scenes.size():
 		var off := _slide_offset(i)
-		_labels[i].visible = off != INF
+		_scenes[i].visible = off != INF
 		if off != INF:
-			var ar := _art_rect(i)
-			var pr := _panel_rect(i)
-			_labels[i].position.x = (ar.end.x + 18.0 if i % 2 == 0 else pr.position.x + 18.0) + off
-			_labels[i].modulate.a = clampf((_t - _arrived[i] - SLIDE * 0.6) / 0.5, 0.0, 1.0)
+			_scenes[i].position = _panel_rect(i).position + Vector2(off, 0)
+			_scenes[i].play(_t - _arrived[i])
 	var done := _all_in_time()
 	_footer_label.modulate.a = clampf((_t - done - 0.6) / 0.5, 0.0, 1.0)
 	_button.visible = _t >= done + 1.0
 	queue_redraw()
+	_overlay.queue_redraw()
 
 
 func _draw() -> void:
@@ -188,7 +186,7 @@ func _draw() -> void:
 		return
 	var view := get_viewport_rect().size
 	var a := clampf(_t / 0.4, 0.0, 1.0)
-	draw_rect(Rect2(Vector2.ZERO, view), Color(Ink.PAPER, a))
+	draw_rect(Rect2(Vector2.ZERO, view), Color(COMIC_PAPER, a))
 	# Halftone dots in the gutters, like printed comics.
 	for y in range(0, int(view.y), 22):
 		for x in range(0, int(view.x), 22):
@@ -198,7 +196,7 @@ func _draw() -> void:
 	var title := String(_page.get("title", ""))
 	var tsize := 52
 	var tw := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, tsize).x
-	draw_string_outline(font, Vector2(view.x * 0.5 - tw * 0.5, 100), title, HORIZONTAL_ALIGNMENT_LEFT, -1, tsize, 8, Color(Ink.PAPER, a))
+	draw_string_outline(font, Vector2(view.x * 0.5 - tw * 0.5, 100), title, HORIZONTAL_ALIGNMENT_LEFT, -1, tsize, 8, Color(COMIC_PAPER, a))
 	draw_string(font, Vector2(view.x * 0.5 - tw * 0.5, 100), title, HORIZONTAL_ALIGNMENT_LEFT, -1, tsize, Color(Ink.DARK_INK, a))
 	var under := clampf((_t - 0.2) / 0.5, 0.0, 1.0)
 	if under > 0.0:
@@ -209,33 +207,54 @@ func _draw() -> void:
 			continue
 		var pr := _panel_rect(i)
 		pr.position.x += off
-		var ar := _art_rect(i)
-		ar.position.x += off
-		# The panel: a white box with a thick pencil border and a drop shadow.
+		# Speed lines trailing a panel while it slides in.
+		if absf(off) > 2.0:
+			for q in 5:
+				var y := pr.position.y + pr.size.y * (0.15 + 0.17 * q)
+				var x := pr.position.x if off < 0.0 else pr.end.x
+				var dir := -1.0 if off < 0.0 else 1.0
+				draw_line(Vector2(x + dir * 20.0, y), Vector2(x + dir * (90.0 + 40.0 * (q % 2)), y), Color(Ink.DARK_INK, 0.35), 3.0)
 		draw_rect(Rect2(pr.position + Vector2(6, 7), pr.size), Color(0, 0, 0, 0.18))
-		draw_rect(pr, Color(1.0, 0.99, 0.95))
+
+
+## Drawn over the panels' scenes: their pencil borders and number tabs, captions, THE END.
+func _draw_overlay() -> void:
+	var ci := _overlay
+	var view := get_viewport_rect().size
+	var seed_v := Ink.boil_seed(57)
+	var font := Ink.FONT
+	for i in _panels().size():
+		var off := _slide_offset(i)
+		if off == INF:
+			continue
+		var pr := _panel_rect(i)
+		pr.position.x += off
 		var box := PackedVector2Array([pr.position, Vector2(pr.end.x, pr.position.y), pr.end, Vector2(pr.position.x, pr.end.y), pr.position])
-		Ink.stroke(self, box, Ink.DARK_INK, 4.5, seed_v + i * 7, 0.6)
-		# The drawing, clipped to its square.
-		var local_t := _t - _arrived[i]
-		ComicArt.draw(self, String(_panels()[i].get("art", "")), ar, local_t, seed_v + 100 + i * 13)
-		var frame := PackedVector2Array([ar.position, Vector2(ar.end.x, ar.position.y), ar.end, Vector2(ar.position.x, ar.end.y), ar.position])
-		Ink.stroke(self, frame, Ink.DARK_INK, 3.0, seed_v + 50 + i, 0.5)
-		# A yellow caption tab with the panel's number, comic style.
-		var tab := Rect2(ar.position + Vector2(-6, -10), Vector2(34, 30))
-		draw_rect(tab, Color(1.0, 0.88, 0.35))
-		Ink.stroke(self, PackedVector2Array([tab.position, Vector2(tab.end.x, tab.position.y), tab.end, Vector2(tab.position.x, tab.end.y), tab.position]), Ink.DARK_INK, 2.5, seed_v + 70 + i, 0.4)
-		draw_string(font, tab.position + Vector2(10, 23), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Ink.DARK_INK)
+		Ink.stroke(ci, box, Ink.DARK_INK, 5.0, seed_v + i * 7, 0.6)
+		# A yellow tab with the panel's number, comic style.
+		var tab := Rect2(pr.position + Vector2(-6, -10), Vector2(34, 30))
+		ci.draw_rect(tab, Color(1.0, 0.88, 0.35))
+		Ink.stroke(ci, PackedVector2Array([tab.position, Vector2(tab.end.x, tab.position.y), tab.end, Vector2(tab.position.x, tab.end.y), tab.position]), Ink.DARK_INK, 2.5, seed_v + 70 + i, 0.4)
+		ci.draw_string(font, tab.position + Vector2(10, 23), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Ink.DARK_INK)
+		# An optional caption of a few words, in a box along the top.
+		var cap := String(_panels()[i].get("text", ""))
+		if cap != "":
+			var cw := font.get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 20.0
+			var cr := Rect2(pr.position + Vector2(36, 4), Vector2(cw, 30))
+			ci.draw_rect(cr, Color(1.0, 0.95, 0.75))
+			ci.draw_rect(cr, Ink.DARK_INK, false, 2.0)
+			ci.draw_string(font, cr.position + Vector2(10, 22), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Ink.DARK_INK)
 	# THE END, stamped across the last panel once everything is in.
 	var stamp := clampf((_t - _all_in_time() + 0.2) / 0.25, 0.0, 1.0)
 	if stamp > 0.0 and not _panels().is_empty():
 		var last := _panel_rect(_panels().size() - 1)
-		var c := Vector2(view.x * 0.5, last.end.y - 8.0)
-		var sc := lerpf(2.2, 1.0, stamp)
-		draw_set_transform(c, -0.12, Vector2.ONE * sc)
+		var c := Vector2(view.x * 0.27, last.end.y - 14.0)
+		var sc := lerpf(2.2, 0.85, stamp)
+		ci.draw_set_transform(c, -0.12, Vector2.ONE * sc)
 		var text := "THE END"
 		var sz := 64
 		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
-		draw_rect(Rect2(Vector2(-w * 0.5 - 18, -58), Vector2(w + 36, 76)), Color(Ink.HIT, 0.9 * stamp))
-		draw_string(font, Vector2(-w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(1, 1, 1, stamp))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		ci.draw_rect(Rect2(Vector2(-w * 0.5 - 18, -58), Vector2(w + 36, 76)), Color(Ink.HIT, 0.9 * stamp))
+		ci.draw_rect(Rect2(Vector2(-w * 0.5 - 12, -52), Vector2(w + 24, 64)), Color(1, 1, 1, 0.8 * stamp), false, 3.0)
+		ci.draw_string(font, Vector2(-w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(1, 1, 1, stamp))
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
