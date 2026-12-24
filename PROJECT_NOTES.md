@@ -793,8 +793,8 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   Block Invader damage 4 → 3 and Group Chat 8 → 7 (Bruno's walls). Result (20–30 min runs): active
   agents climb ~1.5–2 Lines a minute between bosses; Black Hole, Final Exam and The Machine fall
   first try or in 3–5 min; Carla went 81 → 120 in 18 min without an erasure. With the head up 9 s
-  the Kraken held a 300-HP Carla 25+ min (twice) and Diogo 10+ min; with 12 s two Carlas beat it
-  first try. Bruno (casual, never moves) is slower (71 → 91 in 25 min, 91 → 110 in 30) and his
+  the Kraken held a 300-HP Carla 25+ min (twice) and Diogo 10+ min; with 12 s two Carlas (300
+  and 600 HP) beat it first try. Bruno (casual, never moves) is slower (71 → 91 in 25 min, 91 → 110 in 30) and his
   wall is The Machine (Line 110, 20+ min at 300 HP): next candidate. Max HP (300–1200, from the
   Notes) decides boss time more than anything. Biggest damage left: the plain Archers/Shooters
   (22%), as in Books 1–5; the charging Rider ~4%. If the late Books feel too quick, try
