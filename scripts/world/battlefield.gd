@@ -56,6 +56,7 @@ var drift := 0.0
 ## The Black Hole on the page, if there is one: it drags the Doodle and the Doodle's shots in.
 var hole: Enemy = null
 var _horizon_timer := 0.0
+var _dust: Array[Enemy] = [] ## Chalk Dust clouds on the page (refreshed every frame).
 
 
 func _ready() -> void:
@@ -211,6 +212,10 @@ func _pull_doodle(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	StickFigure.crowd = enemies.size()
+	_dust.clear()
+	for e in enemies:
+		if e.dust_radius > 0.0 and not e.dying:
+			_dust.append(e)
 	_move_doodle(delta)
 	_shake = move_toward(_shake, 0.0, delta * 30.0)
 	position = base_position + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake
@@ -815,6 +820,54 @@ func enemy_attacks(e: Enemy) -> void:
 		Audio.play("bow" if e.gear == "bow" else "blot")
 		return
 	hurt_player(e.damage, e.type_id)
+
+
+## True if `e` is inside a Chalk Dust cloud (not a cloud itself): weapons can't aim at it.
+func hidden_in_dust(e: Enemy) -> bool:
+	if e.dust_radius > 0.0:
+		return false
+	for d in _dust:
+		if is_instance_valid(d) and not d.dying and e.body_center().distance_squared_to(d.body_center()) < d.dust_radius * d.dust_radius:
+			return true
+	return false
+
+
+## The Final Exam writes `count` questions on the board round itself; while any is left it's
+## shielded (see Enemy.damage_taken_mult).
+func write_questions(from: Enemy, count: int) -> void:
+	var r := play_rect.grow(-80.0)
+	for i in count:
+		var a := PI * 0.5 + (i - (count - 1) * 0.5) * 0.9
+		var e := Enemy.new()
+		_place_enemy(e, "exam_question", (from.position + Vector2.from_angle(a) * 230.0).clamp(r.position, r.end))
+		e.reveal = 0.4
+	spawn_combo_text(from.body_center() + Vector2(0, -from.height * 0.7), "Q1 Q2 Q3", from.ink_color)
+	shake(5.0)
+	enemies_left_changed.emit(enemies.size() + _spawn_queue.size())
+
+
+func questions_left(from: Enemy) -> int:
+	var n := 0
+	for e in enemies:
+		if e.type_id == "exam_question" and not e.dying:
+			n += 1
+	return n
+
+
+## Pop Quiz: poof, it swaps places with another Scribble (not a boss).
+func quiz_swap(q: Enemy) -> void:
+	var others := enemies.filter(func(x: Enemy) -> bool: return x != q and not x.dying and not x.is_special and x.reveal >= 1.0)
+	if others.is_empty():
+		return
+	var o: Enemy = others.pick_random()
+	var p := q.position
+	q.position = o.position
+	o.position = p
+	q._trail.clear()
+	o._trail.clear()
+	spawn_splat(q.body_center(), Color(1, 1, 1, 0.5), 16.0)
+	spawn_splat(o.body_center(), Color(1, 1, 1, 0.5), 16.0)
+	spawn_combo_text(q.body_center() + Vector2(0, -q.height * 0.6), "?!", q.ink_color)
 
 
 ## The Broken Sign loses the last `count` letters of its word; each falls off and fights as a

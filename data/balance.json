@@ -43,6 +43,11 @@
     "comet": {"world": "starchart", "first_line": 81, "weight": 3, "hp": 16, "speed": 250, "damage": 7, "attack_interval": 0.8, "shavings": 3, "size": 46, "line_width": 2.6, "color": "#ff9a4a", "gait": "sprint", "knockback_taken": 0.0, "head": "scribble", "body": "comet", "flier": true, "comet": true, "name": "Comet", "desc": "Streaks straight across the page with a burning tail, swings round past the edge and comes back for another pass. It hurts if it hits you.", "tip": "Step aside as it comes in: it can't turn in the middle of a pass.", "guide_order": 48, "guide_line": 81},
     "satellite": {"world": "starchart", "first_line": 82, "weight": 3, "hp": 24, "speed": 70, "damage": 4, "attack_interval": 1.6, "shavings": 3, "size": 52, "line_width": 2.6, "color": "#9fd8ff", "gait": "shamble", "knockback_taken": 0.8, "head": "scribble", "body": "satellite", "flier": true, "orbit": true, "keep_range": 240, "attack_range": 320, "shot_speed": 300, "shot": "spark", "name": "Satellite", "desc": "Circles round you at a distance and beams little sparks inward.", "tip": "It keeps its distance: bows, beams and bolts reach it.", "guide_order": 49, "guide_line": 82},
     "black_hole": {"special": true, "boss": true, "phases": [{"at": 0.66, "text": "grows bigger!", "set": {"pull_mult": 1.4, "shot_count": 3, "summon_interval_mult": 0.7}}, {"at": 0.33, "text": "swallows the light!", "set": {"pull_mult": 1.3, "shot_count": 5, "attack_interval_mult": 0.7}}], "first_line": 9999, "weight": 0, "shavings": 100, "knockback_taken": 0.0, "gait": "stomp", "line_width": 6.0, "attack_interval": 2.4, "hp": 250, "speed": 16, "damage": 10, "size": 170, "color": "#8a6bff", "head": "scribble", "body": "blackhole", "flier": true, "pull": 55, "pull_radius": 900, "summon": "comet", "summon_interval": 10.0, "attack_range": 9999, "keep_range": 250, "shot_speed": 260, "shot": "spark", "name": "The Black Hole", "desc": "Boss of the Star Chart. A hole in the page that pulls everything toward it: you, and even your shots. Get too close to its middle and it starts eating you.", "tip": "Keep walking away from it while your weapons work. Its pull bends your shots into it, so they still land.", "guide_order": 50, "guide_line": 90, "showcase": "legendary"},
+    "times_table": {"world": "chalkboard", "first_line": 91, "weight": 4, "hp": 30, "speed": 60, "damage": 5, "attack_interval": 1.4, "shavings": 3, "size": 78, "line_width": 4.2, "color": "#f4f1e6", "gait": "stomp", "knockback_taken": 0.7, "head": "scribble", "body": "times", "double_hit": 0.25, "name": "Times Table", "desc": "A big chalk × on two legs. Every hit comes twice: one, then another right after.", "tip": "Its hits are small but double: keep it off you.", "guide_order": 51, "guide_line": 91},
+    "pop_quiz": {"world": "chalkboard", "first_line": 91, "weight": 3, "hp": 22, "speed": 65, "damage": 4, "attack_interval": 1.1, "shavings": 3, "size": 76, "line_width": 4.0, "color": "#f2a7b8", "gait": "sprint", "knockback_taken": 0.9, "head": "scribble", "body": "quiz", "swap_interval": 4.0, "name": "Pop Quiz", "desc": "A chalk question mark. Every few seconds, poof: it swaps places with another Scribble on the page.", "tip": "Blasts and auras hit it wherever it ends up.", "guide_order": 52, "guide_line": 91},
+    "chalk_dust": {"world": "chalkboard", "first_line": 92, "weight": 2, "hp": 40, "speed": 30, "damage": 3, "attack_interval": 1.5, "shavings": 4, "size": 80, "line_width": 2.0, "color": "#e8e4d8", "gait": "shamble", "knockback_taken": 0.4, "head": "scribble", "body": "dust", "flier": true, "dust_radius": 120, "name": "Chalk Dust", "desc": "A drifting cloud of chalk dust. Scribbles inside it can't be seen, so your weapons can't aim at them.", "tip": "Blow the cloud away first: then everything inside is fair game.", "guide_order": 53, "guide_line": 92},
+    "exam_question": {"world": "chalkboard", "spawnable": false, "first_line": 91, "weight": 0, "hp": 55, "speed": 0, "damage": 4, "attack_interval": 2.6, "shavings": 3, "size": 86, "line_width": 3.0, "color": "#fff3b0", "gait": "stomp", "knockback_taken": 0.0, "head": "scribble", "body": "question", "flier": true, "keep_range": 9999, "attack_range": 9999, "shot_speed": 240, "shot": "blot", "name": "Exam Question", "desc": "A question The Final Exam wrote on the board. While any is left, the Exam is shielded.", "tip": "Answer them (break them) and the Exam takes full damage again.", "guide_order": 54, "guide_line": 100},
+    "final_exam": {"special": true, "boss": true, "phases": [{"at": 0.66, "text": "hands out more questions!", "set": {"questions": 3, "shot_count": 3}}, {"at": 0.33, "text": "says: pencils down!", "set": {"questions": 3, "shot_count": 5, "attack_interval_mult": 0.7}}], "first_line": 9999, "weight": 0, "shavings": 110, "knockback_taken": 0.05, "gait": "stomp", "line_width": 6.0, "attack_interval": 2.3, "hp": 260, "speed": 18, "damage": 10, "size": 160, "color": "#f4f1e6", "head": "scribble", "body": "exam", "flier": true, "questions": 3, "question_shield": 0.15, "summon": "pop_quiz", "summon_interval": 12.0, "attack_range": 9999, "keep_range": 240, "shot_speed": 280, "shot": "blot", "name": "The Final Exam", "desc": "Boss of the Chalkboard. A giant test sheet that writes questions on the board. While any question is still unanswered, it's shielded and shrugs off most damage.", "tip": "Break the questions first, then hit the Exam hard before it hands out more.", "guide_order": 55, "guide_line": 100, "showcase": "legendary"},
     "frozen_window": {"special": true, "boss": true, "phases": [{"at": 0.66, "text": "is Not Responding!", "set": {"max_armor_add": 2, "armor_regen": 4.0, "summon_interval_mult": 0.7}}, {"at": 0.33, "text": "crashes! Windows everywhere!", "set": {"shot_count": 5, "attack_interval_mult": 0.75, "blink_interval": 4.0, "speed_mult": 1.3}}], "first_line": 9999, "weight": 0, "shavings": 60, "knockback_taken": 0.05, "gait": "stomp", "line_width": 7.0, "attack_interval": 2.3, "hp": 170, "speed": 24, "damage": 8, "size": 150, "color": "#2f55b8", "head": "scribble", "body": "window", "flier": true, "summon": "bug", "summon_interval": 8.0, "blink_distance": 180, "name": "The Frozen Window", "desc": "Boss of the desktop. A huge window that froze solid. It throws errors, spills Bugs, stops responding and finally crashes.", "tip": "Kill the Bugs, then hit it fast while it's Not Responding: its frozen panes grow back.", "guide_order": 29, "guide_line": 50, "attack_range": 9999, "keep_range": 200, "shot_speed": 320, "shot": "error", "showcase": "legendary"},
     "group_chat": {"special": true, "boss": true, "phases": [{"at": 0.66, "text": "is typing... a lot!", "set": {"shot_count": 3, "armor_regen_mult": 0.7, "summon_interval_mult": 0.7}}, {"at": 0.33, "text": "TURNED ON ALL CAPS!", "set": {"shot_count": 5, "attack_interval_mult": 0.7, "speed_mult": 1.3, "max_armor_add": 1}}], "first_line": 9999, "weight": 0, "shavings": 70, "knockback_taken": 0.05, "gait": "stomp", "line_width": 7.0, "attack_interval": 2.2, "hp": 190, "speed": 22, "damage": 8, "size": 150, "color": "#3fae6a", "head": "scribble", "body": "chat", "flier": true, "armor_hits": 3, "armor_regen": 5.0, "armor_text": "popped", "summon": "notification", "summon_interval": 9.0, "name": "The Group Chat", "desc": "Boss of the phone. A tower of chat bubbles that never stops replying. Every bubble on the stack soaks up one hit, and new replies keep piling on.", "tip": "Pop the bubbles faster than it can reply: once the stack is gone, the chat itself takes damage.", "guide_order": 34, "guide_line": 60, "attack_range": 9999, "keep_range": 210, "shot_speed": 300, "shot": "bubble", "showcase": "legendary"},
     "notification": {"world": "phone", "first_line": 51, "weight": 4, "hp": 14, "speed": 95, "damage": 4, "attack_interval": 1.0, "shavings": 2, "size": 58, "line_width": 2.8, "color": "#e0703a", "gait": "shamble", "knockback_taken": 1.0, "head": "scribble", "body": "notification", "flier": true, "from_top": true, "splits_into": "badge", "split_count": 3, "split_text": "+3", "name": "Notification", "desc": "Drops in from the top of the screen and dives at you. Pop it and it bursts into three little red badges.", "tip": "Auras and staff blasts clear the badges it leaves behind.", "guide_order": 30, "guide_line": 51},
@@ -1620,6 +1625,52 @@
         "perk": "Broad beam: +60% width",
         "width_mult": 1.6
       }
+    },
+    "board_duster": {
+      "name": "Board Duster",
+      "family": "bomb",
+      "art": "duster",
+      "element": "graphite",
+      "ink": "#8a6a48",
+      "first_line": 91,
+      "damage": 17,
+      "cooldown": 2.6,
+      "range": 380,
+      "blast_radius": 80,
+      "fuse": 0.4,
+      "puddle_radius": 70,
+      "puddle_life": 4,
+      "puddle_damage": 0.2,
+      "desc": "Slapped down on the biggest crowd: a puff of chalk, and a dust cloud that keeps smudging them.",
+      "epic": {
+        "perk": "Bigger boom: +25% blast",
+        "aoe_mult": 1.25
+      },
+      "legendary": {
+        "perk": "Huge boom: +50% blast",
+        "aoe_mult": 1.5
+      }
+    },
+    "abacus": {
+      "name": "Abacus",
+      "family": "throw",
+      "art": "abacus",
+      "first_line": 92,
+      "damage": 9,
+      "cooldown": 1.1,
+      "range": 400,
+      "projectile_speed": 600,
+      "fire_degrees": 120,
+      "bounces": 4,
+      "desc": "Counts Scribbles out loud: bounces between 5 of them.",
+      "epic": {
+        "perk": "Ricochet: +1 bounce",
+        "bounces_bonus": 1
+      },
+      "legendary": {
+        "perk": "Ricochet: +2 bounces",
+        "bounces_bonus": 2
+      }
     }
   },
   "rarities": [
@@ -1745,7 +1796,7 @@
       "eraser_shield",
       "stapler_turret",
       "mouse_trap",
-      "glue_puddle", "chalk_bomb", "water_balloon", "ink_grenade", "staple_gun", "squirt_pen", "nail_gun", "rivet_rifle", "bottle_rocket", "pirate_cannon", "firework_launcher", "hot_sauce", "dragon_kettle", "frost_spray", "static_balloon", "cable_whip", "thunder_jar", "cursor_clicker", "drag_select", "delete_key", "comet_launcher", "black_hole_bomb", "orbital_laser"
+      "glue_puddle", "chalk_bomb", "water_balloon", "ink_grenade", "staple_gun", "squirt_pen", "nail_gun", "rivet_rifle", "bottle_rocket", "pirate_cannon", "firework_launcher", "hot_sauce", "dragon_kettle", "frost_spray", "static_balloon", "cable_whip", "thunder_jar", "cursor_clicker", "drag_select", "delete_key", "comet_launcher", "black_hole_bomb", "orbital_laser", "board_duster", "abacus"
     ]
   },
   "offline": {
@@ -2516,6 +2567,15 @@
       "drift": 0.2,
       "story": "Book 9: the city lights go out and the Doodle looks up. The page is a star chart now: the stars join up into little figures, comets streak past, and right in the middle something is eating the light.",
       "boss": "black_hole"
+    },
+    {
+      "id": "chalkboard",
+      "name": "The Chalkboard",
+      "from_line": 91,
+      "theme": "chalkboard",
+      "tools": "chalk",
+      "story": "Book 10: the stars fade into chalk dust, and the Doodle is standing on a school chalkboard. Somebody has written sums all over it, the sums have legs, and the last lesson ends with a test.",
+      "boss": "final_exam"
     }
   ],
   "elements": {

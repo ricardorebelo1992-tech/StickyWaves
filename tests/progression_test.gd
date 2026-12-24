@@ -1053,6 +1053,79 @@ func _world_tests() -> void:
 		x.die(false)
 	for n in bf.get_node("Projectiles").get_children():
 		n.free()
+	# The Chalkboard (Book 10).
+	_check(String(_gs.world(91).get("id", "")) == "chalkboard" and String(_gs.world(90).get("id", "")) == "starchart", "Book 10 is the Chalkboard")
+	_check(bf.boss_for_line(100) == "final_exam" and String(_gs.world(95).get("tools", "")) == "chalk", "its boss is The Final Exam (Line 100), and the tools turn to chalk")
+	var cb_pen = load("res://scripts/world/redraw_pen.gd").new()
+	var cb_er = load("res://scripts/world/eraser_tool.gd").new()
+	_check("chalk" in cb_pen and "chalk" in cb_er, "a chalk stick and a board duster")
+	cb_pen.free()
+	cb_er.free()
+	_gs.line = 95
+	var cb_seen := {}
+	for i in 400:
+		cb_seen[bf._pick_enemy_type()] = true
+	_check(cb_seen.has("times_table") and cb_seen.has("pop_quiz") and cb_seen.has("chalk_dust") and not cb_seen.has("exam_question") and not cb_seen.has("comet"), "Chalkboard Scribbles show up on the Chalkboard")
+	var cb_t: Node2D = enemy_script.new()
+	bf._place_enemy(cb_t, "times_table", bf.ring.position + Vector2(0, 30))
+	cb_t.reveal = 1.0
+	cb_t._attack_timer = 0.0
+	var cb_hp0: float = _gs.hp
+	_gs.max_hp = 1e9
+	_gs.hp = 1e9
+	cb_hp0 = _gs.hp
+	cb_t._process(0.016)
+	var cb_hp1: float = _gs.hp
+	for i in 20:
+		cb_t._process(0.016)
+	_check(cb_hp1 < cb_hp0 and _gs.hp < cb_hp1, "a Times Table's hit lands twice")
+	cb_t.die(false)
+	var cb_q: Node2D = enemy_script.new()
+	var cb_o: Node2D = enemy_script.new()
+	bf._place_enemy(cb_q, "pop_quiz", bf.ring.position + Vector2(-300, -300))
+	bf._place_enemy(cb_o, "basic", bf.ring.position + Vector2(300, -300))
+	cb_q.reveal = 1.0
+	cb_o.reveal = 1.0
+	var cb_qp: Vector2 = cb_q.position
+	var cb_op: Vector2 = cb_o.position
+	bf.quiz_swap(cb_q)
+	_check(cb_q.position == cb_op and cb_o.position == cb_qp, "a Pop Quiz swaps places with another Scribble")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	var cb_d: Node2D = enemy_script.new()
+	var cb_in: Node2D = enemy_script.new()
+	bf._place_enemy(cb_d, "chalk_dust", bf.ring.position + Vector2(0, -300))
+	bf._place_enemy(cb_in, "basic", bf.ring.position + Vector2(0, -300))
+	cb_d.reveal = 1.0
+	cb_in.reveal = 1.0
+	cb_in.position = cb_d.body_center() - (cb_in.body_center() - cb_in.position)
+	bf._process(0.0)
+	var cb_hidden: bool = not cb_in.is_targetable() and cb_d.is_targetable()
+	cb_d.die(false)
+	bf._process(0.0)
+	_check(cb_hidden and cb_in.is_targetable(), "Scribbles inside Chalk Dust can't be aimed at, until the cloud is gone")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	var fx_ex: Node2D = enemy_script.new()
+	bf._place_enemy(fx_ex, "final_exam", bf.ring.position + Vector2(0, -350))
+	fx_ex.reveal = 1.0
+	fx_ex._process(0.016)
+	var cb_qs: Array = bf.enemies.filter(func(x): return x.type_id == "exam_question")
+	var fx_ex0: float = fx_ex.hp
+	fx_ex.take_hit(100.0, Vector2.UP, 0.0, "", {"crit": -1.0})
+	var cb_shielded: float = fx_ex0 - fx_ex.hp
+	for q in cb_qs:
+		q.die(false)
+	var fx_ex1: float = fx_ex.hp
+	fx_ex.take_hit(100.0, Vector2.UP, 0.0, "", {"crit": -1.0})
+	_check(cb_qs.size() == 3 and cb_shielded < 20.0 and fx_ex1 - fx_ex.hp > 90.0, "The Final Exam writes 3 questions and is shielded until they're answered")
+	fx_ex.take_hit(fx_ex.max_hp * 0.36, Vector2.UP, 0.0, "", {"crit": -1.0})
+	_check(bf.enemies.filter(func(x): return x.type_id == "exam_question" and not x.dying).size() == 3 and fx_ex.shot_count == 3, "when hurt it hands out 3 more")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	_check("board_duster" in _gs.weapon_types() and "abacus" in _gs.weapon_types(), "new weapons: Board Duster and Abacus")
+	for n in bf.get_node("Projectiles").get_children():
+		n.free()
 	_gs.line = 20
 	var compass: Node2D = enemy_script.new()
 	bf._place_enemy(compass, "compass", bf.ring.position + Vector2(0, -300))

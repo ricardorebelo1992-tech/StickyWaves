@@ -242,6 +242,23 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 				PackedVector2Array([Vector2(13, 0), Vector2(18, 0)]),
 			]
 			widths = [2.2, 1.8, 1.6]
+		"duster":
+			# A board duster: a wooden block on a strip of felt.
+			shapes = [
+				PackedVector2Array([Vector2(-15, -9), Vector2(15, -9), Vector2(15, 1), Vector2(-15, 1), Vector2(-15, -9)]),
+				PackedVector2Array([Vector2(-15, 1), Vector2(15, 1), Vector2(15, 7), Vector2(-15, 7), Vector2(-15, 1)]),
+				PackedVector2Array([Vector2(-9, -5), Vector2(9, -5)]),
+			]
+			widths = [2.2, 1.8, 1.4]
+		"abacus":
+			# An abacus: a frame with three rods of beads.
+			shapes = [
+				PackedVector2Array([Vector2(-14, -12), Vector2(14, -12), Vector2(14, 12), Vector2(-14, 12), Vector2(-14, -12)]),
+				PackedVector2Array([Vector2(-14, -5), Vector2(14, -5)]),
+				PackedVector2Array([Vector2(-14, 1), Vector2(14, 1)]),
+				PackedVector2Array([Vector2(-14, 7), Vector2(14, 7)]),
+			]
+			widths = [2.4, 1.2, 1.2, 1.2]
 		"comet":
 			# A comet launcher: a stubby tube with a star sight, a comet peeking out the end.
 			shapes = [
@@ -427,6 +444,13 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 			Ink.fill(ci, PackedVector2Array([Vector2(-12, 8), Vector2(-14, -2), Vector2(-8, -9), Vector2(4, -9), Vector2(10, -2), Vector2(8, 8)]), Color("9aa5b1", 0.7))
 		"sprayer":
 			Ink.fill(ci, PackedVector2Array([Vector2(-14, -6), Vector2(8, -6), Vector2(8, 6), Vector2(-14, 6)]), Color("8fd3ff", 0.75))
+		"duster":
+			Ink.fill(ci, PackedVector2Array([Vector2(-15, -9), Vector2(15, -9), Vector2(15, 1), Vector2(-15, 1)]), Color("a8794c", 0.9))
+			Ink.fill(ci, PackedVector2Array([Vector2(-15, 1), Vector2(15, 1), Vector2(15, 7), Vector2(-15, 7)]), Color("8d9196", 0.9))
+		"abacus":
+			for row in 3:
+				for b in 3:
+					Ink.disc(ci, Vector2(-8 + b * 5 + row * 3, -5 + row * 6), 2.4, Color(["e05a4f", "f2c230", "5b8def"][row], 0.95))
 		"comet":
 			Ink.fill(ci, PackedVector2Array([Vector2(-16, -6), Vector2(10, -6), Vector2(10, 6), Vector2(-16, 6)]), Color("3a4a7a", 0.75))
 			Ink.disc(ci, Vector2(16, 0), 5.0, Color("ffb046", 0.95))

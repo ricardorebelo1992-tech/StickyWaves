@@ -57,6 +57,14 @@ var orbit := false ## Satellite: circles round the Doodle at its range instead o
 var pull := 0.0 ## The Black Hole: how fast it drags the Doodle (and shots) toward it.
 var pull_radius := 0.0
 var _orbit_dir := 1.0
+var double_hit := 0.0 ## Times Table: its melee hit lands again this many seconds later.
+var _second_hit := -1.0
+var swap_interval := 0.0 ## Pop Quiz: swaps places with another Scribble this often.
+var _swap_timer := 0.0
+var dust_radius := 0.0 ## Chalk Dust: Scribbles inside this radius can't be targeted.
+var questions := 0 ## The Final Exam: Exam Questions it writes when it arrives.
+var question_shield := 1.0 ## Damage it takes while any of its questions is left.
+var _wrote := false
 var flicker_on := 0.0 ## Flicker: seconds lit (hittable), then `flicker_off` seconds dark (can't be hit).
 var flicker_off := 0.0
 var _flicker_t := 0.0
@@ -147,6 +155,14 @@ func setup(id: String, line: int) -> void:
 	orbit = bool(def.get("orbit", false))
 	_orbit_dir = 1.0 if randf() < 0.5 else -1.0
 	pull = float(def.get("pull", 0.0))
+	double_hit = float(def.get("double_hit", 0.0))
+	_second_hit = -1.0
+	swap_interval = float(def.get("swap_interval", 0.0))
+	_swap_timer = swap_interval * randf_range(0.5, 1.0)
+	dust_radius = float(def.get("dust_radius", 0.0))
+	questions = int(def.get("questions", 0))
+	question_shield = float(def.get("question_shield", 1.0))
+	_wrote = false
 	pull_radius = float(def.get("pull_radius", 0.0))
 	flicker_on = float(def.get("flicker_on", 0.0))
 	flicker_off = float(def.get("flicker_off", 0.0))
@@ -194,7 +210,7 @@ func body_segment() -> PackedVector2Array:
 	match body:
 		"car", "horse", "rider":
 			return PackedVector2Array([position + Vector2(-height * 0.45, -height * 0.42), position + Vector2(height * 0.45, -height * 0.42)])
-		"blob", "paper", "spinner", "bug", "badge", "bouncer", "pixel_slime", "invader", "star", "comet", "satellite", "blackhole":
+		"blob", "paper", "spinner", "bug", "badge", "bouncer", "pixel_slime", "invader", "star", "comet", "satellite", "blackhole", "dust", "question":
 			var c := body_center()
 			return PackedVector2Array([c + Vector2(-1, 0), c + Vector2(1, 0)])
 		"snake":
@@ -203,7 +219,7 @@ func body_segment() -> PackedVector2Array:
 		"sign":
 			var c := body_center()
 			return PackedVector2Array([c + Vector2(-height * 0.4, 0), c + Vector2(height * 0.4, 0)])
-		"notification", "chat", "score":
+		"notification", "chat", "score", "exam":
 			var c := body_center()
 			return PackedVector2Array([c + Vector2(-height * 0.28, 0), c + Vector2(height * 0.28, 0)])
 		"typing":
@@ -268,6 +284,14 @@ func body_width() -> float:
 			return height * 0.36
 		"blackhole":
 			return height * 0.36
+		"times", "quiz":
+			return height * 0.28
+		"dust":
+			return height * 0.42
+		"question":
+			return height * 0.34
+		"exam":
+			return height * 0.3
 	return height * 0.17
 
 
@@ -305,8 +329,10 @@ func body_center() -> Vector2:
 			return position + Vector2(0, -height * 0.55)
 		"sign":
 			return position + Vector2(0, -height * 0.65)
-		"satellite", "blackhole":
+		"satellite", "blackhole", "dust", "question":
 			return position + Vector2(0, -height * 0.6)
+		"exam":
+			return position + Vector2(0, -height * 0.7)
 	return position + Vector2(0, -height * 0.5)
 
 
@@ -327,7 +353,7 @@ func blocks(shot_velocity: Vector2) -> bool:
 
 
 func is_targetable() -> bool:
-	return not dying and reveal > 0.5 and not phased
+	return not dying and reveal > 0.5 and not phased and not (battlefield != null and battlefield.hidden_in_dust(self))
 
 
 func take_hit(amount: float, from_dir: Vector2, knock := 120.0, element := "", bonus := {}) -> void:
@@ -420,6 +446,8 @@ func enter_phase(def: Dictionary) -> void:
 			set(key, float(set_[key]))
 	if set_.has("blink_interval"):
 		_blink_timer = float(set_["blink_interval"]) * 0.5
+	if set_.has("questions"):
+		battlefield.write_questions(self, int(set_["questions"]))
 	if set_.has("drop_letters"):
 		battlefield.drop_letters(self, int(set_["drop_letters"]))
 	if set_.has("max_armor_add"):
@@ -441,7 +469,10 @@ func enter_phase(def: Dictionary) -> void:
 
 ## Graphite smudges make it take more from every hit.
 func damage_taken_mult() -> float:
-	return 1.0 + shred * float(Balance.element("graphite").get("shred_per", 0.0))
+	var m := 1.0 + shred * float(Balance.element("graphite").get("shred_per", 0.0))
+	if questions > 0 and battlefield != null and battlefield.questions_left(self) > 0:
+		m *= question_shield # The Final Exam, while a question is still unanswered.
+	return m
 
 
 ## Puts an element's status on this Scribble. `amount` is the hit that carried it.
@@ -555,6 +586,19 @@ func _process(delta: float) -> void:
 			_armor_timer = 0.0
 			armor_hits += 1
 			queue_redraw()
+	if questions > 0 and not _wrote and reveal >= 1.0:
+		_wrote = true
+		battlefield.write_questions(self, questions)
+	if swap_interval > 0.0 and reveal >= 1.0 and stuck <= 0.0:
+		_swap_timer -= delta
+		if _swap_timer <= 0.0:
+			_swap_timer = swap_interval
+			battlefield.quiz_swap(self)
+	if _second_hit >= 0.0:
+		_second_hit -= delta
+		if _second_hit < 0.0 and body_center().distance_to(battlefield.ring.position) <= battlefield.player_body_radius() + hit_radius + 40.0:
+			lunge = 1.0
+			battlefield.hurt_player(damage, type_id)
 	if summon_id != "" and reveal >= 1.0 and stuck <= 0.0:
 		_summon_timer -= delta
 		if _summon_timer <= 0.0:
@@ -645,6 +689,8 @@ func _process(delta: float) -> void:
 			else:
 				lunge = 1.0
 				battlefield.enemy_attacks(self)
+				if double_hit > 0.0:
+					_second_hit = double_hit
 	if _windup_left >= 0.0:
 		_windup_left -= delta
 		if _windup_left < 0.0:
@@ -997,6 +1043,16 @@ func _draw_body() -> void:
 			_draw_satellite(col, w, s, t)
 		"blackhole":
 			_draw_blackhole(col, t, grow)
+		"times":
+			_draw_times(col, w, t)
+		"quiz":
+			_draw_quiz(col, w, t, grow)
+		"dust":
+			_draw_dust(col, t)
+		"question":
+			_draw_question(col, w, t, grow)
+		"exam":
+			_draw_exam(col, w, t, grow)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if dying:
 		_draw_cross_out(s)
@@ -1706,4 +1762,124 @@ func _draw_blackhole(col: Color, t: float, grow: float) -> void:
 		var e := c + Vector2((k - 0.5) * size * 0.8, -size * 0.1)
 		Ink.disc(self, e, size * 0.14, Color(1, 1, 1, col.a))
 		Ink.disc(self, e + Vector2(0, size * 0.03), size * 0.06, Color(col, col.a))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## A chalk stroke: rough and broken up, a little lighter in places, with dust specks beside it.
+func _chalk(a: Vector2, b: Vector2, col: Color, w: float) -> void:
+	var n := maxi(2, int(a.distance_to(b) / 5.0))
+	var side := (b - a).orthogonal().normalized()
+	for i in n:
+		var k := Ink.rand01(figure_seed + 3, i + int(a.x))
+		if k < 0.08:
+			continue # A gap where the chalk skipped.
+		var p0 := a.lerp(b, float(i) / n)
+		var p1 := a.lerp(b, float(i + 1) / n)
+		draw_line(p0, p1, Color(col, col.a * (0.6 + 0.4 * k)), w)
+		if k > 0.85:
+			Ink.disc(self, p0 + side * w * (1.2 if i % 2 == 0 else -1.2), 1.2, Color(col, 0.4 * col.a))
+
+
+func _chalk_legs(col: Color, w: float, hip_y: float) -> void:
+	var h := height
+	var step := sin(_walk_phase)
+	for k in 2:
+		var hip := Vector2((k - 0.5) * h * 0.16, hip_y)
+		var foot := Vector2((k - 0.5) * h * 0.26 + step * (1.0 if k == 0 else -1.0) * h * 0.1, 0)
+		_chalk(hip, foot, col, w * 0.8)
+
+
+## Times Table: a big chalk × on two legs, eyes where its strokes cross.
+func _draw_times(col: Color, w: float, t: float) -> void:
+	var h := height
+	var c := Vector2(0, -h * 0.58 - absf(sin(_walk_phase)) * h * 0.04)
+	var r := h * 0.34
+	_chalk_legs(col, w, -h * 0.26)
+	_chalk(c + Vector2(-r, -r), c + Vector2(r, r), col, w * 1.6)
+	_chalk(c + Vector2(r, -r), c + Vector2(-r, r), col, w * 1.6)
+	for k in 2:
+		Ink.disc(self, c + Vector2((k - 0.5) * h * 0.14, -h * 0.05), h * 0.05, Color(1, 1, 1, col.a))
+		Ink.disc(self, c + Vector2((k - 0.5) * h * 0.14, -h * 0.04), h * 0.025, Color(0.1, 0.16, 0.12, col.a))
+	if _second_hit >= 0.0:
+		Ink.text(self, c + Vector2(h * 0.35, -h * 0.25), "×2", int(h * 0.3), Color(Ink.HIT, col.a))
+
+
+## Pop Quiz: a big pink chalk question mark hopping on two legs.
+func _draw_quiz(col: Color, w: float, t: float, grow: float) -> void:
+	var h := height
+	_chalk_legs(col, w, -h * 0.2)
+	var c := Vector2(0, -h * 0.62 - absf(sin(_walk_phase)) * h * 0.05)
+	var pts := PackedVector2Array()
+	for i in 12:
+		var a := lerpf(PI * 1.05, PI * 2.45, i / 11.0)
+		pts.append(c + Vector2(cos(a), sin(a)) * h * 0.24 + Vector2(0, -h * 0.1))
+	pts.append(c + Vector2(0, h * 0.12))
+	for i in pts.size() - 1:
+		_chalk(pts[i], pts[i + 1], col, w * 1.5)
+	Ink.disc(self, c + Vector2(0, h * 0.22), w * 1.1, col)
+	for k in 2:
+		Ink.disc(self, c + Vector2((k - 0.5) * h * 0.12, -h * 0.12), h * 0.035, Color(1, 1, 1, col.a))
+
+
+## Chalk Dust: a slowly churning cloud of pale puffs, with two sleepy eyes.
+func _draw_dust(col: Color, t: float) -> void:
+	var h := height
+	var c := Vector2(0, -h * 0.6)
+	Ink.disc(self, c, dust_radius * 0.95, Color(col, 0.08 * col.a))
+	for i in 9:
+		var a := TAU * i / 9.0 + t * 0.4
+		var rr := dust_radius * (0.35 + 0.35 * Ink.rand01(figure_seed, i))
+		Ink.disc(self, c + Vector2.from_angle(a) * rr, h * (0.22 + 0.1 * sin(t * 2.0 + i)), Color(col, 0.16 * col.a))
+	Ink.disc(self, c, h * 0.34, Color(col, 0.45 * col.a))
+	for k in 2:
+		var e := c + Vector2((k - 0.5) * h * 0.22, 0)
+		draw_line(e - Vector2(h * 0.05, 0), e + Vector2(h * 0.05, 0), Color(0.15, 0.22, 0.18, col.a), 2.5)
+
+
+## Exam Question: a chalk box written on the board with a sum and a big "?".
+func _draw_question(col: Color, w: float, t: float, grow: float) -> void:
+	var h := height
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(grow, grow))
+	var box := Rect2(Vector2(-h * 0.42, -h * 0.85), Vector2(h * 0.84, h * 0.5))
+	var pts := [box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)]
+	for i in 4:
+		_chalk(pts[i], pts[(i + 1) % 4], col, w)
+	var sums := ["7×8=?", "12÷3=?", "9+6=?", "5×6=?", "15-8=?"]
+	Ink.text(self, box.get_center() + Vector2(0, h * 0.1), sums[figure_seed % sums.size()], int(h * 0.26), col)
+	var bob := sin(t * 3.0 + figure_seed) * h * 0.03
+	Ink.text(self, Vector2(box.end.x - h * 0.02, box.position.y + bob), "?", int(h * 0.36), Color(Ink.HIT, col.a))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## The Final Exam: a big test sheet with ruled lines, "FINAL EXAM" across the top, a red grade
+## box and an unimpressed face. While its questions are on the board, a chalk shield rings it.
+func _draw_exam(col: Color, w: float, t: float, grow: float) -> void:
+	var h := height
+	draw_set_transform(Vector2.ZERO, 0.04 * sin(t * 1.3) + 0.05 * phase, Vector2(grow, grow))
+	var y := -h * 0.7 + sin(t * 1.5 + figure_seed) * h * 0.03 - lunge * h * 0.05
+	var sheet := Rect2(Vector2(-h * 0.34, y - h * 0.44), Vector2(h * 0.68, h * 0.88))
+	draw_rect(sheet, Color(0.97, 0.96, 0.92, 0.97 * col.a))
+	for k in 6:
+		var ly := sheet.position.y + h * (0.24 + 0.1 * k)
+		draw_line(Vector2(sheet.position.x + h * 0.05, ly), Vector2(sheet.end.x - h * 0.05, ly), Color(0.55, 0.7, 0.9, 0.6 * col.a), 1.2)
+	draw_line(Vector2(sheet.position.x + h * 0.1, sheet.position.y), Vector2(sheet.position.x + h * 0.1, sheet.end.y), Color(0.9, 0.45, 0.45, 0.6 * col.a), 1.2)
+	draw_rect(sheet, Color(0.2, 0.2, 0.25, col.a), false, 2.5)
+	Ink.text(self, Vector2(0, sheet.position.y + h * 0.13), "FINAL EXAM", int(h * 0.1), Color(0.15, 0.15, 0.2, col.a))
+	var grade := Rect2(Vector2(sheet.end.x - h * 0.2, sheet.position.y + h * 0.18), Vector2(h * 0.14, h * 0.14))
+	draw_rect(grade, Color(Ink.HIT, col.a), false, 2.5)
+	Ink.text(self, grade.get_center() + Vector2(0, h * 0.045), "F" if phase >= 2 else ("D" if phase == 1 else "?"), int(h * 0.11), Color(Ink.HIT, col.a))
+	# The face: flat, cross eyebrows that get crosser each phase.
+	for k in 2:
+		var e := Vector2((k - 0.5) * h * 0.22, y - h * 0.02)
+		Ink.disc(self, e, h * 0.035, Color(0.15, 0.15, 0.2, col.a))
+		var tilt := (0.04 + 0.03 * phase) * h * (1 if k == 0 else -1)
+		draw_line(e + Vector2(-h * 0.06, -h * 0.06 - tilt), e + Vector2(h * 0.06, -h * 0.06 + tilt), Color(0.15, 0.15, 0.2, col.a), 3.0)
+	draw_line(Vector2(-h * 0.1, y + h * 0.14), Vector2(h * 0.1, y + h * 0.14), Color(0.15, 0.15, 0.2, col.a), 3.0)
+	if battlefield != null and questions > 0 and battlefield.questions_left(self) > 0:
+		var ring := PackedVector2Array()
+		for i in 25:
+			ring.append(Vector2(0, y) + Vector2.from_angle(TAU * i / 24.0 + t * 0.6) * h * 0.62)
+		for i in 24:
+			if i % 2 == 0:
+				_chalk(ring[i], ring[i + 1], Color(1, 1, 1, 0.8 * col.a), 3.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

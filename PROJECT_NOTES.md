@@ -651,6 +651,19 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   projectile kind, fire), **Black Hole Bomb** (bomb with `pull` 150: while the fuse burns it drags
   non-boss Scribbles within 2.2× its radius in), **Orbital Laser** (beam, range 950, fires any
   direction; the vision had it Mythic-only, here it's a normal drop from Line 82).
+- **Book 10: The Chalkboard (Dec 24):** world `chalkboard` from Line 91 (vision's Book 5, built
+  10th), reusing the old `chalkboard` theme (drawer `board`, decor `chalk_ledge`), `"tools":
+  "chalk"`: `RedrawPen.chalk` (a chalk stick dropping dust) and `EraserTool.chalk` (a felt board
+  duster, pale smear instead of crumbs). `Enemy._chalk(a, b, col, w)` draws a broken, dusty chalk
+  stroke. Scribbles: **Times Table** (a × on legs; `double_hit` 0.25: its melee hit lands again
+  0.25 s later if still in reach), **Pop Quiz** (a "?"; `swap_interval` 4: `Battlefield.quiz_swap`
+  swaps it with a random non-boss Scribble), **Chalk Dust** (`dust_radius` 120: the Battlefield
+  keeps `_dust` each frame and `hidden_in_dust` makes everything inside untargetable; the cloud
+  itself can be hit). Boss **The Final Exam** (Line 100): `questions` 3 =
+  `Battlefield.write_questions` puts 3 **Exam Questions** (stationary, they shoot) round it; while
+  any is alive `damage_taken_mult` × `question_shield` 0.15 (a dashed chalk ring shows it);
+  both phases write 3 more; summons Pop Quizzes; its grade box goes ? → D → F. Weapons: **Board
+  Duster** (bomb, graphite, leaves a dust puddle) and **Abacus** (throw, 4 bounces).
 - **Floating joystick (Dec 20, Ricardo's request):** movement is no longer "drag to a spot".
   Touch and hold anywhere on the open page and a `Joystick` (`scripts/world/joystick.gd`, a child
   of the Battlefield) appears under the finger; slide and the Doodle walks that way at
@@ -761,6 +774,10 @@ new weapon ≤ 4:20. Final (round 4): `miniboss_chance_late` 0.11 from `miniboss
 after 2 s without a hit). The full report with every round's numbers and parameters is the
 artifact "The Last Doodle: teste com 5 jogadores"; its generator and the raw logs are in the
 session scratchpad (`agents/`), not in the repo.
+Round 4 fixed the wait for the first weapon (1:25–2:41 for all) and brought Legendaries back (4 of
+5), but Line 30 was still a 20–38 minute wall. The Big Spill had more base HP than any other early
+boss (150 vs 110–130) and called Crumbs every 7 s: now 125 HP and every 9 s (round 5 checks it).
+Also fixed: a boss page could keep the previous page's event.
 
 Known limits: `main.gd` calls `randomize()`, so the simulator's seed doesn't make runs repeatable;
 compare several runs. The active bot shops simply, so real players should do a bit better.
@@ -777,7 +794,7 @@ levels) change often, so check the official pages linked there. Short version:
 3. Project > Export > Android > Export Project with "Export With Debug" → `build/TheLastDoodle.apk`.
    Version 0.1.0 (build 1) was installed on a phone this way. 0.2.0 (build 2, Dec 18, up to Book 6)
    was built headless in a cloud session: `godot --headless --export-debug Android build/TheLastDoodle.apk`
-   (SDK in the session scratchpad, JDK 21, Godot's debug keystore). Bump `version/code` each build. 0.3.0 (build 3) adds Book 7; 0.4.0 (build 4) the joystick; 0.5.0 (build 5) Book 8; 0.6.0 (build 6) the harder start; 0.6.1 (build 7) turns on cloud save and the online Hall of Fame (the Android preset needs `permissions/internet=true` for them); 0.6.2 (build 8) the stalled-page safety; 0.7.0 (build 9) the loot pacing and Book 9.
+   (SDK in the session scratchpad, JDK 21, Godot's debug keystore). Bump `version/code` each build. 0.3.0 (build 3) adds Book 7; 0.4.0 (build 4) the joystick; 0.5.0 (build 5) Book 8; 0.6.0 (build 6) the harder start; 0.6.1 (build 7) turns on cloud save and the online Hall of Fame (the Android preset needs `permissions/internet=true` for them); 0.6.2 (build 8) the stalled-page safety; 0.7.0 (build 9) the loot pacing and Book 9; 0.8.0 (build 10) a softer Line 30 boss and Book 10.
 
 **Android (Google Play release):**
 1. Play Console developer account ($25 once, ID check). A new *personal* account must run a closed
