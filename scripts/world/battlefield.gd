@@ -274,6 +274,9 @@ func _start_line() -> void:
 			GameState.announce("The Last Page: %s is back!" % _boss_name(boss_id))
 		else:
 			GameState.announce("Last page of Book %d! %s is coming!" % [GameState.book_of(GameState.line), _boss_name(boss_id)])
+		var taunt := String(Balance.enemy(boss_id).get("taunt", ""))
+		if taunt != "":
+			GameState.announce("\"%s\"" % taunt)
 		Audio.play("boss", 0.0)
 		Audio.play_music("boss")
 	else:
@@ -800,6 +803,7 @@ func _drop_loot(e: Enemy) -> void:
 		GameState.announce("%s beaten! +%d Ink" % [String(Balance.enemy(e.type_id).get("name", "Boss")), ink])
 		Sketchbook.bump("bosses")
 		GameState.boss_beaten_stars()
+		GameState.boss_story(e.type_id)
 		Audio.play("boss_beaten", 0.0)
 		Audio.play_music("calm")
 		GameState.announce("Dropped: " + ", ".join(PackedStringArray(got.map(func(w: Dictionary) -> String: return GameState.weapon_name(w)))))

@@ -31,6 +31,9 @@ func _ready() -> void:
 	var reveal := RareReveal.new()
 	reveal.name = "RareReveal"
 	reveal_layer.add_child(reveal)
+	var story := StoryPage.new()
+	story.name = "StoryPage"
+	reveal_layer.add_child(story)
 	var notes_picker := MarginNotesPicker.new()
 	notes_picker.name = "MarginNotesPicker"
 	reveal_layer.add_child(notes_picker)

@@ -14,6 +14,7 @@ signal announced(text: String)
 signal page_started
 signal rare_find(w: Dictionary) ## A Legendary or Mythic (or a first Epic) just turned up.
 signal hint_requested(id: String, text: String)
+signal story_page_requested(page: Dictionary) ## A full page of story (the end of a Volume).
 signal notes_offered(choices: Array) ## Margin Notes to pick from (ids); the UI shows the picker.
 signal notes_changed
 signal paths_offered(choices: Array) ## The path fork: path ids to pick from for the next page.
@@ -1006,6 +1007,34 @@ func new_page_ink() -> int:
 func request_hint(id: String) -> void:
 	if HINTS.has(id):
 		show_note_once(id, HINTS[id])
+
+
+const VOLUME_1_END := {
+	"title": "The End of Volume 1",
+	"art": "inkwell",
+	"paragraphs": [
+		"The Ink Kraken sinks back into its pool, and the pool shrinks... and shrinks... until all that's left is a tipped-over inkwell, right on the X of the map.",
+		"So that's where the Scribbles came from. Every one of them is a doodle somebody started and never finished. The spilt ink got tired of waiting and finished them itself.",
+		"You stand the inkwell up and screw the lid on tight. The notebook goes quiet. For the first time since the start, nothing is scribbling.",
+		"But the ink has already soaked through the cover. Somewhere, in other people's notebooks, new Scribbles are waking up.",
+	],
+	"footer": "Volume 2: Other People's Notebooks · coming soon",
+	"button": "Turn to The Last Page",
+}
+
+
+## A world's boss was just beaten: the first time ever, its Book's closing note (and after
+## the Ink Kraken, the end of Volume 1). Called by the battlefield.
+func boss_story(boss_id: String) -> void:
+	for w: Dictionary in Balance.data.get("worlds", []):
+		if String(w.get("boss", "")) != boss_id or bool(w.get("endless", false)):
+			continue
+		if w.has("outro"):
+			show_note_once("outro_" + String(w["id"]), String(w["outro"]))
+		if boss_id == "ink_kraken" and not "volume_1_end" in Sketchbook.hints_seen:
+			Sketchbook.hints_seen.append("volume_1_end")
+			story_page_requested.emit(VOLUME_1_END)
+		return
 
 
 ## Shows a sticky note (tip or story) once ever, remembered by `id`.
