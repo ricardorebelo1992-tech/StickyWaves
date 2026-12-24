@@ -1067,7 +1067,7 @@ func _draw() -> void:
 		var cw := height * 0.14
 		var crown := PackedVector2Array([top + Vector2(-cw, 0), top + Vector2(-cw, -cw * 0.9), top + Vector2(-cw * 0.4, -cw * 0.4),
 			top + Vector2(0, -cw * 1.1), top + Vector2(cw * 0.4, -cw * 0.4), top + Vector2(cw, -cw * 0.9), top + Vector2(cw, 0)])
-		draw_colored_polygon(crown, Color("f2c230"))
+		_fill_poly(crown, Color("f2c230"))
 		Ink.line(self, crown + PackedVector2Array([crown[0]]), Ink.PLAYER, 1.6)
 	if (is_special or elite) and not dying and reveal >= 1.0 and not portrait:
 		var bar := Rect2(-height * 0.4, -height * 1.32, height * 0.8, 9)
@@ -1102,7 +1102,7 @@ func _draw_statuses() -> void:
 			var base := Vector2(x, -height * 1.02)
 			var h := height * (0.16 + 0.06 * sin(t * 12.0 + k * 2.0))
 			var flame := PackedVector2Array([base + Vector2(-4, 0), base + Vector2(sin(t * 9.0 + k) * 3.0, -h), base + Vector2(4, 0)])
-			draw_colored_polygon(flame, Color(col, 0.75))
+			_fill_poly(flame, Color(col, 0.75))
 			Ink.stroke(self, flame, col.darkened(0.3), 1.6, s + k, 0.3)
 	if chill > 0 and frozen <= 0.0:
 		var col := Color(String(Balance.element("frost")["color"]))
@@ -1160,7 +1160,7 @@ func _draw_body() -> void:
 			var pts := PackedVector2Array([Vector2(-hw, -hh + hw * flap), Vector2(hw, -hh - hw * flap), Vector2(hw * 0.9, hh), Vector2(-hw * 0.9, hh)])
 			for i in pts.size():
 				pts[i] = pts[i].rotated(tilt) + Vector2(0, y)
-			draw_colored_polygon(pts, Color(1, 1, 0.97, 0.95 * col.a))
+			_fill_poly(pts, Color(1, 1, 0.97, 0.95 * col.a))
 			Ink.stroke(self, pts + PackedVector2Array([pts[0]]), col, w, s, 0.5)
 			for k in 3:
 				var ly := -hh * 0.35 + k * hh * 0.4
@@ -1177,7 +1177,7 @@ func _draw_body() -> void:
 			var shell := PackedVector2Array([Vector2(-h * 0.62, base), Vector2(h * 0.62, base), Vector2(h * 0.62, base - h * 0.24),
 				Vector2(h * 0.3, base - h * 0.28), Vector2(h * 0.14, base - h * 0.52), Vector2(-h * 0.34, base - h * 0.52),
 				Vector2(-h * 0.48, base - h * 0.26), Vector2(-h * 0.62, base - h * 0.24), Vector2(-h * 0.62, base)])
-			draw_colored_polygon(shell, Color(col, 0.35 * col.a))
+			_fill_poly(shell, Color(col, 0.35 * col.a))
 			Ink.stroke(self, shell, col, w, s, 0.6)
 			# The driver's scribbly head in the window.
 			var head := Vector2(-h * 0.08, base - h * 0.38)
@@ -1434,7 +1434,7 @@ func _draw_typing(col: Color, w: float, s: int, t: float) -> void:
 	var y := -h * 0.75 + sin(t * 2.0 + figure_seed) * h * 0.05 - lunge * h * 0.1
 	var box := Rect2(Vector2(-h * 0.42, y - h * 0.3), Vector2(h * 0.84, h * 0.6))
 	var tail := PackedVector2Array([Vector2(-h * 0.2, box.end.y - 2), Vector2(-h * 0.36, box.end.y + h * 0.18), Vector2(-h * 0.02, box.end.y - 2)])
-	draw_colored_polygon(tail, col)
+	_fill_poly(tail, col)
 	_round_rect(box, h * 0.22, col)
 	Ink.stroke(self, _round_rect_points(box, h * 0.22), Color(col.darkened(0.35), col.a), w * 0.8, s, 0.4)
 	var white := Color(1, 1, 1, col.a)
@@ -1503,7 +1503,7 @@ func _draw_chat(col: Color, w: float, s: int, t: float) -> void:
 	var y := -h * 0.55 + sin(t * 1.8 + figure_seed) * h * 0.04 - lunge * h * 0.05
 	var box := Rect2(Vector2(-h * 0.46, y - h * 0.26), Vector2(h * 0.92, h * 0.52))
 	var tail := PackedVector2Array([Vector2(h * 0.18, box.end.y - 2), Vector2(h * 0.38, box.end.y + h * 0.2), Vector2(h * 0.0, box.end.y - 2)])
-	draw_colored_polygon(tail, Color(main_col, col.a))
+	_fill_poly(tail, Color(main_col, col.a))
 	_round_rect(box, h * 0.2, Color(main_col, col.a))
 	Ink.stroke(self, _round_rect_points(box, h * 0.2), Color(main_col.darkened(0.35), col.a), w * 0.7, s, 0.4)
 	var white := Color(1, 1, 1, col.a)
@@ -1717,8 +1717,8 @@ func _draw_moth(col: Color, w: float, s: int, t: float) -> void:
 	for side in [-1.0, 1.0]:
 		var top := PackedVector2Array([c, c + Vector2(side * h * 0.55 * flap, -h * 0.4), c + Vector2(side * h * 0.6 * flap, -h * 0.05), c])
 		var low := PackedVector2Array([c, c + Vector2(side * h * 0.42 * flap, h * 0.1), c + Vector2(side * h * 0.25 * flap, h * 0.35), c])
-		draw_colored_polygon(top, Color(col, 0.35 * col.a))
-		draw_colored_polygon(low, Color(col, 0.25 * col.a))
+		_fill_poly(top, Color(col, 0.35 * col.a))
+		_fill_poly(low, Color(col, 0.25 * col.a))
 		_neon(top, col, maxf(1.5, w * 0.7))
 		_neon(low, col, maxf(1.2, w * 0.55))
 		Ink.disc(self, c + Vector2(side * h * 0.35 * flap, -h * 0.2), h * 0.06, Color(Ink.HIT, 0.8 * col.a))
@@ -1912,7 +1912,7 @@ func _twinkle(c: Vector2, r: float, col: Color, t: float) -> void:
 		pts.append(Vector2.from_angle(a) * (r * k if i % 2 == 0 else r * 0.32))
 	for i in pts.size():
 		pts[i] += c
-	draw_colored_polygon(pts, Color(col.lightened(0.4), col.a))
+	_fill_poly(pts, Color(col.lightened(0.4), col.a))
 
 
 ## Constellation: a stick figure drawn dot-to-dot, stars at the joints and dashed lines between.
@@ -2147,6 +2147,36 @@ func _bp(points: PackedVector2Array, col: Color, w: float) -> void:
 	draw_polyline(points, col, w)
 
 
+
+## Fills a polygon safely: drops a repeated closing point, skips degenerate shapes, and falls back
+## to the convex hull when the outline crosses itself, so the renderer never fails to triangulate.
+func _fill_poly(points: PackedVector2Array, color: Color) -> void:
+	if color.a <= 0.0:
+		return
+	var pts := PackedVector2Array()
+	for p in points:
+		if pts.is_empty() or pts[pts.size() - 1].distance_squared_to(p) > 0.0001:
+			pts.append(p)
+	while pts.size() > 3 and pts[0].distance_squared_to(pts[pts.size() - 1]) <= 0.0001:
+		pts.resize(pts.size() - 1)
+	if pts.size() < 3:
+		return
+	var area := 0.0
+	for i in pts.size():
+		area += pts[i].cross(pts[(i + 1) % pts.size()])
+	if absf(area) < 0.01:
+		return
+	var tris := Geometry2D.triangulate_polygon(pts)
+	if tris.is_empty():
+		pts = Geometry2D.convex_hull(pts)
+		pts.resize(pts.size() - 1)
+		if pts.size() < 3:
+			return
+		tris = Geometry2D.triangulate_polygon(pts)
+		if tris.is_empty():
+			return
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), tris, pts, PackedColorArray([color]))
+
 func _cog_points(c: Vector2, r: float, teeth: int, spin: float) -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	for i in teeth * 4 + 1:
@@ -2161,7 +2191,7 @@ func _draw_cog(col: Color, w: float, t: float) -> void:
 	var c := Vector2(0, -h * 0.5)
 	var spin := (position.x + position.y) * 0.03
 	var pts := _cog_points(c, h * 0.42, 8, spin)
-	draw_colored_polygon(pts, Color(0.12, 0.33, 0.62, 0.8 * col.a))
+	_fill_poly(pts, Color(0.12, 0.33, 0.62, 0.8 * col.a))
 	_bp(pts, col, w)
 	draw_arc(c, h * 0.14, 0, TAU, 16, col, w * 0.8)
 	for k in 2:
@@ -2179,7 +2209,7 @@ func _draw_triangle(col: Color, w: float, t: float) -> void:
 	var y := -h * 0.24 - absf(step) * h * 0.03
 	var outer := PackedVector2Array([Vector2(-h * 0.34, y), Vector2(h * 0.34, y), Vector2(-h * 0.34, y - h * 0.68), Vector2(-h * 0.34, y)])
 	var inner := PackedVector2Array([Vector2(-h * 0.24, y - h * 0.08), Vector2(h * 0.08, y - h * 0.08), Vector2(-h * 0.24, y - h * 0.42), Vector2(-h * 0.24, y - h * 0.08)])
-	draw_colored_polygon(outer, Color(0.6, 0.8, 1.0, 0.25 * col.a))
+	_fill_poly(outer, Color(0.6, 0.8, 1.0, 0.25 * col.a))
 	_bp(outer, col, w * 1.2)
 	_bp(inner, Color(col, 0.7 * col.a), w * 0.7)
 	for k in 6:
@@ -2329,7 +2359,7 @@ func _draw_skeleton(col: Color, w: float, t: float) -> void:
 	draw_line(skull + Vector2(-h * 0.04, h * 0.07), skull + Vector2(h * 0.04, h * 0.07), Color(0.15, 0.1, 0.08, col.a), 1.5)
 	if k >= 1.0:
 		var band := PackedVector2Array([skull + Vector2(-h * 0.13, -h * 0.04), skull + Vector2(-h * 0.1, -h * 0.13), skull + Vector2(h * 0.1, -h * 0.13), skull + Vector2(h * 0.13, -h * 0.04)])
-		draw_colored_polygon(band, Color(0.78, 0.2, 0.17, col.a))
+		_fill_poly(band, Color(0.78, 0.2, 0.17, col.a))
 		draw_line(skull + Vector2(-facing * h * 0.12, -h * 0.06), skull + Vector2(-facing * h * 0.22, h * 0.02), Color(0.78, 0.2, 0.17, col.a), 3.0)
 
 
@@ -2343,7 +2373,7 @@ func _draw_serpent(col: Color, w: float, t: float, grow: float) -> void:
 		Ink.disc(self, Vector2(0, -h * 0.03), h * 0.2, Color(0.2, 0.3, 0.35, 0.18 * col.a))
 		return
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing * grow, grow))
-	draw_colored_polygon(PackedVector2Array([Vector2(-h * 0.5, 0), Vector2(h * 0.55, 0), Vector2(h * 0.5, h * 0.05), Vector2(-h * 0.45, h * 0.05)]), Color(0.24, 0.42, 0.5, 0.25 * col.a))
+	_fill_poly(PackedVector2Array([Vector2(-h * 0.5, 0), Vector2(h * 0.55, 0), Vector2(h * 0.5, h * 0.05), Vector2(-h * 0.45, h * 0.05)]), Color(0.24, 0.42, 0.5, 0.25 * col.a))
 	var wave := sin(t * 5.0 + figure_seed) * h * 0.03
 	for k in 2:
 		var cx := -h * 0.38 + k * h * 0.3
@@ -2354,8 +2384,8 @@ func _draw_serpent(col: Color, w: float, t: float, grow: float) -> void:
 	draw_polyline(neck, Color(0.15, 0.32, 0.28, col.a), w + 8.0)
 	draw_polyline(neck, col, w + 5.0)
 	var head := Vector2(h * 0.36, -h * 0.5 - lunge * h * 0.06)
-	draw_colored_polygon(PackedVector2Array([head + Vector2(-h * 0.1, -h * 0.06), head + Vector2(h * 0.14, -h * 0.02), head + Vector2(h * 0.12, h * 0.06), head + Vector2(-h * 0.08, h * 0.07)]), col)
-	draw_colored_polygon(PackedVector2Array([head + Vector2(-h * 0.12, -h * 0.04), head + Vector2(-h * 0.2, -h * 0.16), head + Vector2(-h * 0.04, -h * 0.07)]), Color(0.85, 0.55, 0.2, col.a))
+	_fill_poly(PackedVector2Array([head + Vector2(-h * 0.1, -h * 0.06), head + Vector2(h * 0.14, -h * 0.02), head + Vector2(h * 0.12, h * 0.06), head + Vector2(-h * 0.08, h * 0.07)]), col)
+	_fill_poly(PackedVector2Array([head + Vector2(-h * 0.12, -h * 0.04), head + Vector2(-h * 0.2, -h * 0.16), head + Vector2(-h * 0.04, -h * 0.07)]), Color(0.85, 0.55, 0.2, col.a))
 	Ink.disc(self, head + Vector2(h * 0.03, -h * 0.02), h * 0.035, Color(1, 1, 1, col.a))
 	Ink.disc(self, head + Vector2(h * 0.04, -h * 0.02), h * 0.018, Color(0.1, 0.1, 0.1, col.a))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -2368,19 +2398,19 @@ func _draw_parrot(col: Color, w: float, t: float, grow: float) -> void:
 	var bob := sin(t * 6.0 + figure_seed) * h * 0.04
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing * grow, grow))
 	var c := Vector2(0, -h * 0.62 + bob)
-	draw_colored_polygon(PackedVector2Array([c + Vector2(-h * 0.12, h * 0.05), c + Vector2(-h * 0.42, h * 0.2), c + Vector2(-h * 0.38, h * 0.26), c + Vector2(-h * 0.1, h * 0.12)]), Color(0.2, 0.4, 0.8, col.a))
+	_fill_poly(PackedVector2Array([c + Vector2(-h * 0.12, h * 0.05), c + Vector2(-h * 0.42, h * 0.2), c + Vector2(-h * 0.38, h * 0.26), c + Vector2(-h * 0.1, h * 0.12)]), Color(0.2, 0.4, 0.8, col.a))
 	var body_pts := Ink.circle_points(c, h * 0.2, figure_seed, 0.5, 16)
-	draw_colored_polygon(body_pts, col)
+	_fill_poly(body_pts.slice(0, 16), col)
 	draw_polyline(body_pts, Color(0.1, 0.3, 0.15, col.a), 1.5)
 	var flap := sin(t * 16.0) * 0.9
 	var wing := PackedVector2Array([c + Vector2(-h * 0.02, -h * 0.04), c + Vector2(-h * 0.3, -h * 0.04 - flap * h * 0.25), c + Vector2(-h * 0.16, h * 0.08)])
-	draw_colored_polygon(wing, Color(0.85, 0.2, 0.18, col.a))
+	_fill_poly(wing, Color(0.85, 0.2, 0.18, col.a))
 	var head := c + Vector2(h * 0.14, -h * 0.17)
 	Ink.disc(self, head, h * 0.12, col)
 	Ink.disc(self, head + Vector2(h * 0.02, -h * 0.01), h * 0.07, Color(0.95, 0.85, 0.2, col.a))
 	Ink.disc(self, head + Vector2(h * 0.04, -h * 0.02), h * 0.03, Color(1, 1, 1, col.a))
 	Ink.disc(self, head + Vector2(h * 0.045, -h * 0.02), h * 0.016, Color(0.1, 0.1, 0.1, col.a))
-	draw_colored_polygon(PackedVector2Array([head + Vector2(h * 0.09, -h * 0.03), head + Vector2(h * 0.2, h * 0.01), head + Vector2(h * 0.12, h * 0.08), head + Vector2(h * 0.08, h * 0.04)]), Color(0.95, 0.75, 0.25, col.a))
+	_fill_poly(PackedVector2Array([head + Vector2(h * 0.09, -h * 0.03), head + Vector2(h * 0.2, h * 0.01), head + Vector2(h * 0.12, h * 0.08), head + Vector2(h * 0.08, h * 0.04)]), Color(0.95, 0.75, 0.25, col.a))
 	if stolen > 0:
 		var bag := c + Vector2(h * 0.02, h * 0.3)
 		draw_line(c + Vector2(0, h * 0.18), bag + Vector2(0, -h * 0.07), Color(0.3, 0.2, 0.1, col.a), 1.5)
@@ -2424,7 +2454,7 @@ func _draw_kraken(col: Color, w: float, t: float, grow: float) -> void:
 	for i in 25:
 		var a := TAU * i / 24.0
 		pool.append(Vector2(cos(a) * h * 0.55, sin(a) * h * 0.16) * (1.0 + 0.05 * sin(a * 5.0 + t * 2.0)))
-	draw_colored_polygon(pool, Color(0.08, 0.06, 0.15, 0.9 * col.a))
+	_fill_poly(pool, Color(0.08, 0.06, 0.15, 0.9 * col.a))
 	draw_polyline(pool, Color(0.2, 0.15, 0.3, col.a), 2.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(grow, grow))
 	if phased:
@@ -2452,13 +2482,13 @@ func _draw_kraken(col: Color, w: float, t: float, grow: float) -> void:
 		head.append(Vector2(cos(a) * h * 0.3, -h * 0.1 + sin(a) * h * 0.55 * (0.6 + 0.4 * absf(cos(a * 0.5)))))
 	head.append(Vector2(h * 0.3, -h * 0.05))
 	head.append(Vector2(-h * 0.3, -h * 0.05))
-	draw_colored_polygon(head, col)
+	_fill_poly(head, col)
 	draw_polyline(head, Color(0.12, 0.08, 0.2, col.a), 2.5)
 	for j in 2:
 		var e := Vector2((j - 0.5) * h * 0.24, top_y + h * 0.12)
 		Ink.disc(self, e, h * 0.06, Color(0.95, 0.85, 0.3, col.a))
 		Ink.disc(self, e + Vector2(0, h * 0.01), h * 0.03, Color(0.1, 0.05, 0.1, col.a))
-	draw_colored_polygon(PackedVector2Array([Vector2(-h * 0.05, -h * 0.12), Vector2(h * 0.05, -h * 0.12), Vector2(0, -h * 0.04)]), Color(0.9, 0.75, 0.3, col.a))
+	_fill_poly(PackedVector2Array([Vector2(-h * 0.05, -h * 0.12), Vector2(h * 0.05, -h * 0.12), Vector2(0, -h * 0.04)]), Color(0.9, 0.75, 0.3, col.a))
 	for k in 4:
 		Ink.disc(self, Vector2((k - 1.5) * h * 0.12, top_y - h * 0.02 + absf(k - 1.5) * h * 0.04), h * 0.025, Color(0.6, 0.45, 0.75, col.a))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
