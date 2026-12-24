@@ -176,7 +176,7 @@ func _initialize() -> void:
 	var screen = shelf_script.new()
 	root.add_child(screen)
 	screen.rebuild()
-	_check(screen.body.get_child_count() >= 4, "the Bookshelf builds its shelf and the current Book")
+	_check(screen.body.get_child_count() >= 3, "the Bookshelf builds its shelves and the current Book")
 	screen.queue_free()
 	sb.pages = 2
 	_check(_gs.rarity_cap() == bal.rarity_count() - 1, "after a New Page and Line 30, Mythic is open")

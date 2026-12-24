@@ -1,7 +1,7 @@
 extends SceneTree
-## The Bookshelf's story section: builds with nothing reached, and with every Book reached and
-## every strip seen (all entries unfolded), offers the right strips to watch again and the End of
-## Volume 1 button. Then every Book's comic strips are built and played through, and a strip
+## The Bookshelf: builds with nothing reached, and with every Book reached and every strip seen
+## each open Book offers the right strip thumbnails to watch again (the ending padlocked until
+## the boss falls; the Ink Kraken's runs on into the End of Volume 1). Then every Book's comic strips are built and played through, and a strip
 ## asked for plays and goes away by itself.
 ## Run: godot --headless --fixed-fps 60 -s res://tests/bookshelf_story_test.gd
 
@@ -28,31 +28,35 @@ func _initialize() -> void:
 	root.get_node("GameState").story_strip_requested.connect(func(st: Dictionary) -> void: _strips.append(st))
 
 
-func _texts() -> String:
-	var out := ""
-	for c in _screen.body.get_children():
-		if c.is_queued_for_deletion():
-			continue
-		if c is Label or c is Button:
-			out += String(c.text) + "\n"
-	return out
-
-
 func _check(cond: bool, what: String) -> void:
 	if not cond:
 		_ok = false
 		print("FAIL: ", what)
 
 
+## The open Book's strip thumbnails that can be watched (not padlocked), by name.
+func _thumbs() -> Dictionary:
+	var out := {}
+	for b in _screen.body.find_children("*", "Button", true, false):
+		if b.is_queued_for_deletion() or b.get_parent().is_queued_for_deletion():
+			continue
+		if String(b.name) in ["Opening", "Boss", "Ending"]:
+			out[String(b.name)] = b
+	return out
+
+
 func _press(label: String) -> int:
-	var n := 0
-	for c in _screen.body.get_children():
-		if c is HBoxContainer and not c.is_queued_for_deletion():
-			for b in c.get_children():
-				if b is Button and b.text == label:
-					n += 1
-					b.pressed.emit()
-	return n
+	var t := _thumbs()
+	if not t.has(label) or t[label].disabled:
+		return 0
+	t[label].pressed.emit()
+	return 1
+
+
+## Opens Book `book` on the shelf as a tap on its spine would.
+func _open(book: int) -> void:
+	_screen._selected = book
+	_rebuild()
 
 
 func _rebuild() -> void:
@@ -64,24 +68,22 @@ func _process(_delta: float) -> bool:
 	_frame += 1
 	var worlds: Array = root.get_node("Balance").data["worlds"]
 	var sb := root.get_node("Sketchbook")
+	var shelf_gd: GDScript = load("res://scripts/ui/bookshelf_screen.gd")
 	if _frame == 2:
 		_rebuild()
-		var t := _texts()
-		_check(not "The Story So Far" in t, "no story before any Book is reached")
-		# Reach Book 1 only: one folded entry, nothing of Book 2.
+		_check(_screen.body.get_children().filter(func(c: Node) -> bool: return not c.is_queued_for_deletion()).size() == 3, "two shelves and an open Book")
+		_check(_press("Opening") == 0, "no story before any Book is reached")
+		# Reach Book 1 only: its opening, nothing of Book 2.
 		sb.best_line_ever = 1
-		_rebuild()
-		t = _texts()
-		_check("The Story So Far" in t and "Volume 1" in t, "story heading at Book 1")
-		_check("Book 1: " in t and not "Book 2: Graph" in t, "only Book 1 listed")
-		_screen._story_open[1] = true
-		_rebuild()
-		t = _texts()
-		_check(_press("Opening") == 1, "Book 1 opening to watch when unfolded")
+		_open(1)
+		_check(_press("Opening") == 1, "Book 1 opening to watch")
 		_check(_strips.size() == 1 and _strips[0]["kind"] == "open" and _strips[0]["world"] == "notebook", "Opening replays Book 1's opening strip")
-		_check(_press("Ending") == 0 and _press("Boss") == 0, "no boss or ending before they're met")
-		_check("to see how this Book ends" in t, "Book 1 ending hidden before its boss")
-		_check(not "Read: The End of Volume 1" in t, "no Volume 1 end button yet")
+		_check(_press("Ending") == 0 and _press("Boss") == 0, "boss and ending padlocked before they're met")
+		_check(_thumbs().has("Ending") and _thumbs()["Ending"].disabled, "the ending is there, padlocked")
+		_open(2)
+		_check(_thumbs().is_empty(), "a locked Book shows no strips")
+		_check(not shelf_gd.unlocked(2), "Book 2 locked")
+		_check(shelf_gd.shelf_size() == worlds.size(), "one spine per Book")
 	if _frame == 4:
 		sb.best_line_ever = 200
 		for w: Dictionary in worlds:
@@ -90,24 +92,23 @@ func _process(_delta: float) -> bool:
 			if not w.get("endless", false):
 				sb.hints_seen.append("outro_" + String(w["id"]))
 		sb.hints_seen.append("volume_1_end")
-		for w: Dictionary in worlds:
-			_screen._story_open[(int(w["from_line"]) - 1) / 10 + 1] = true
-		_rebuild()
-		var t := _texts()
-		_check("The Last Page\n" in t, "The Last Page heading")
 		_strips.clear()
-		_check(_press("Opening") == worlds.size(), "every Book's opening to watch")
-		_check(_press("Ending") == worlds.size() - 1, "every Book's ending to watch (not The Last Page's)")
-		_check(_press("Boss") == worlds.size(), "every Book's boss to watch")
-		_check(_strips.size() == worlds.size() * 3 - 1, "each button asks for its strip")
-		_check(not "to see how this Book ends" in t, "no locked endings when all seen")
-		var found := false
-		for c in _screen.body.get_children():
-			if c is Button and c.text == "Read: The End of Volume 1" and not c.is_queued_for_deletion():
-				found = true
-				c.pressed.emit()
-		_check(found, "End of Volume 1 button")
-		_check(_pages == 1, "button asks for the story page")
+		var counts := {"Opening": 0, "Boss": 0, "Ending": 0}
+		for w: Dictionary in worlds:
+			_open((int(w["from_line"]) - 1) / 10 + 1)
+			for k: String in counts:
+				counts[k] += _press(k)
+		_check(counts["Opening"] == worlds.size(), "every Book's opening to watch")
+		_check(counts["Ending"] == worlds.size() - 1, "every Book's ending to watch (not The Last Page's)")
+		_check(counts["Boss"] == worlds.size(), "every Book's boss to watch")
+		_check(_strips.size() == worlds.size() * 3 - 1, "each thumbnail asks for its strip")
+		var kraken: Array = _strips.filter(func(st: Dictionary) -> bool: return st["kind"] == "outro" and st["world"] == "treasure")
+		_check(kraken.size() == 1 and kraken[0].get("then", {}).get("title", "") == "The End of Volume 1", "the Ink Kraken's ending runs on into the End of Volume 1")
+		_check(_strips.filter(func(st: Dictionary) -> bool: return st.has("then")).size() == 1, "only that one")
+		# Book 14, out past Volume 1, opens from The Last Page's spine.
+		root.get_node("GameState").line = 135
+		_check(shelf_gd.book_for_spine(worlds.size() - 1) == 14 and shelf_gd.spine_of(14) == worlds.size() - 1, "The Last Page's spine is every Book past Volume 1")
+		root.get_node("GameState").line = 1
 	if _frame == 6:
 		_play_all_strips(worlds)
 		_strips.clear()
