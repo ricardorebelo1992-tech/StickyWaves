@@ -1108,44 +1108,47 @@ func to_dict() -> Dictionary:
 		"notes": notes, "notes_upto": notes_upto, "path": path, "paths_upto": paths_upto, "erased_in_book": erased_in_book}
 
 
+## Takes in a saved page. Wrong types read as defaults and broken weapons are dropped.
 func from_dict(d: Dictionary) -> void:
-	line = int(d.get("line", 1))
-	best_line = int(d.get("best_line", line))
-	page_best = int(d.get("page_best", line))
-	shavings = int(d.get("shavings", 0))
-	_next_weapon_id = int(d.get("next_weapon_id", 1))
+	line = maxi(1, SaveFile.num(d.get("line"), 1))
+	best_line = maxi(line, SaveFile.num(d.get("best_line"), line))
+	page_best = maxi(1, SaveFile.num(d.get("page_best"), line))
+	shavings = maxi(0, SaveFile.num(d.get("shavings"), 0))
+	_next_weapon_id = maxi(1, SaveFile.num(d.get("next_weapon_id"), 1))
 	weapons.clear()
-	for w: Dictionary in d.get("weapons", []):
-		weapons.append(_clean_weapon(w))
+	for w: Variant in SaveFile.arr(d.get("weapons")):
+		if _weapon_ok(w):
+			weapons.append(_clean_weapon(w))
 	pending_loot.clear()
-	for w: Dictionary in d.get("pending_loot", []):
-		pending_loot.append(_clean_weapon(w))
+	for w: Variant in SaveFile.arr(d.get("pending_loot")):
+		if _weapon_ok(w):
+			pending_loot.append(_clean_weapon(w))
 	for w: Dictionary in weapons + pending_loot:
 		_next_weapon_id = maxi(_next_weapon_id, int(w["id"]) + 1) # Never reuse an id.
 	equipped.clear()
 	notes.clear()
-	for id in d.get("notes", []):
-		if not note_def(String(id)).is_empty():
-			notes.append(String(id))
-	notes_upto = int(d.get("notes_upto", 0))
-	paths_upto = int(d.get("paths_upto", 0))
-	erased_in_book = bool(d.get("erased_in_book", false))
-	path = String(d.get("path", ""))
+	for id: String in SaveFile.strings(d.get("notes")):
+		if not note_def(id).is_empty():
+			notes.append(id)
+	notes_upto = SaveFile.num(d.get("notes_upto"), 0)
+	paths_upto = SaveFile.num(d.get("paths_upto"), 0)
+	erased_in_book = SaveFile.flag(d.get("erased_in_book"))
+	path = SaveFile.text(d.get("path"))
 	if path_def(path).is_empty():
 		path = ""
 	recalculate()
-	var slots: Array = d.get("equipped", [])
+	var slots := SaveFile.arr(d.get("equipped"))
 	for i in mini(slots.size(), equipped.size()):
 		for w in weapons:
-			if int(w["id"]) == int(slots[i]):
+			if int(w["id"]) == SaveFile.num(slots[i], -1) and not w in equipped:
 				equipped[i] = w
 	keep_loot() # Boss loot no longer waits: older saves get theirs now.
 	stickers.clear()
-	var saved_stickers: Dictionary = d.get("stickers", {})
-	for kind: String in saved_stickers:
-		if Balance.section("stickers")["kinds"].has(kind) and int(saved_stickers[kind]) > 0:
-			stickers[kind] = int(saved_stickers[kind])
-	hp = clampf(float(d.get("hp", max_hp)), 1.0, max_hp)
+	var saved_stickers := SaveFile.dict(d.get("stickers"))
+	for kind: Variant in saved_stickers:
+		if Balance.section("stickers")["kinds"].has(kind) and SaveFile.num(saved_stickers[kind]) > 0:
+			stickers[String(kind)] = SaveFile.num(saved_stickers[kind])
+	hp = clampf(SaveFile.real(d.get("hp"), max_hp), 1.0, max_hp)
 	line_changed.emit(line)
 	shavings_changed.emit(shavings)
 	hp_changed.emit(hp, max_hp)
@@ -1154,20 +1157,29 @@ func from_dict(d: Dictionary) -> void:
 	page_started.emit()
 
 
+## True if a saved weapon has an id to keep (anything else about it can be mended).
+static func _weapon_ok(w: Variant) -> bool:
+	return w is Dictionary and SaveFile.num(w.get("id"), -1) >= 0
+
+
 ## JSON turns ints into floats; put weapon fields back in shape.
 func _clean_weapon(w: Dictionary) -> Dictionary:
-	var clean := {"id": int(w["id"]), "type": String(w["type"]), "rarity": String(w["rarity"]), "traits": []}
-	for t: Dictionary in w.get("traits", []):
-		clean["traits"].append({"id": String(t["id"]), "v": int(t["v"])})
+	var clean := {"id": SaveFile.num(w.get("id")), "type": SaveFile.text(w.get("type")), "rarity": SaveFile.text(w.get("rarity")), "traits": []}
+	var known_traits: Array = (Balance.section("traits")["list"] as Array).map(func(t: Dictionary) -> String: return String(t["id"]))
+	for t: Variant in SaveFile.arr(w.get("traits")):
+		if t is Dictionary and SaveFile.text(t.get("id")) in known_traits:
+			clean["traits"].append({"id": SaveFile.text(t.get("id")), "v": SaveFile.num(t.get("v"))})
 	if not Balance.data["weapons"].has(clean["type"]):
 		clean["type"] = "sword" # A weapon from a newer save that this build doesn't know.
+	if Balance.rarity(clean["rarity"])["id"] != clean["rarity"]:
+		clean["rarity"] = String(Balance.rarity_at(0)["id"])
 	fill_traits(clean) # Weapons saved before traits existed get theirs now.
 	clean["stickers"] = []
-	for kind in w.get("stickers", []):
-		if Balance.section("stickers")["kinds"].has(String(kind)) and clean["stickers"].size() < sticker_slots(clean):
+	for kind: String in SaveFile.strings(w.get("stickers")):
+		if Balance.section("stickers")["kinds"].has(kind) and clean["stickers"].size() < sticker_slots(clean):
 			clean["stickers"].append(String(kind))
 	clean["gems"] = []
-	for key in w.get("gems", []):
+	for key: String in SaveFile.strings(w.get("gems")):
 		if gem_valid(String(key)) and clean["gems"].size() < gem_sockets(clean) and gem_tier(String(key)) <= gem_max_tier(clean):
 			clean["gems"].append(String(key))
 		elif gem_valid(String(key)):

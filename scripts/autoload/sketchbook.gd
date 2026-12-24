@@ -237,45 +237,55 @@ func to_dict() -> Dictionary:
 	return {"skin": skin, "ink": ink, "pages": pages, "best_line_ever": best_line_ever, "ranks": ranks, "met": met, "hints_seen": hints_seen, "stats": stats, "achieved": achieved, "friends": friends, "friend": friend, "stars": stars, "gems": gems}
 
 
+## Takes in a saved Sketchbook. Wrong types read as defaults and ids this build doesn't know
+## (friends, Scribbles, upgrades) are dropped, so a damaged save still loads.
 func from_dict(d: Dictionary) -> void:
-	ink = int(d.get("ink", 0))
-	pages = int(d.get("pages", 1))
-	best_line_ever = int(d.get("best_line_ever", 1))
+	ink = maxi(0, SaveFile.num(d.get("ink"), 0))
+	pages = maxi(1, SaveFile.num(d.get("pages"), 1))
+	best_line_ever = maxi(1, SaveFile.num(d.get("best_line_ever"), 1))
 	skin = DoodleSkin.sanitize(d.get("skin", {}))
 	skin_changed.emit()
-	hints_seen = Array(d.get("hints_seen", []))
-	achieved = Array(d.get("achieved", []))
+	hints_seen = SaveFile.strings(d.get("hints_seen"))
+	achieved = SaveFile.strings(d.get("achieved"))
 	friends = {}
-	var saved_friends: Dictionary = d.get("friends", {})
-	for id: String in saved_friends:
-		friends[id] = int(saved_friends[id])
-	friend = String(d.get("friend", ""))
+	var defs: Dictionary = Balance.data.get("friends", {})
+	var saved_friends := SaveFile.dict(d.get("friends"))
+	for id: Variant in saved_friends:
+		if defs.has(id):
+			friends[String(id)] = maxi(1, SaveFile.num(saved_friends[id], 1))
+	friend = SaveFile.text(d.get("friend"))
+	if not friends.has(friend):
+		friend = ""
 	friends_changed.emit()
 	stars = {}
-	var saved_stars: Dictionary = d.get("stars", {})
-	for b: String in saved_stars:
-		stars[b] = Array(saved_stars[b]).map(func(x: Variant) -> String: return String(x))
+	var saved_stars := SaveFile.dict(d.get("stars"))
+	for b: Variant in saved_stars:
+		stars[String(b)] = SaveFile.strings(saved_stars[b])
 	stars_changed.emit()
 	gems = {}
-	var saved_gems: Dictionary = d.get("gems", {})
-	for key: String in saved_gems:
-		if GameState.gem_valid(key) and int(saved_gems[key]) > 0:
-			gems[key] = int(saved_gems[key])
+	var saved_gems := SaveFile.dict(d.get("gems"))
+	for key: Variant in saved_gems:
+		if GameState.gem_valid(String(key)) and SaveFile.num(saved_gems[key]) > 0:
+			gems[String(key)] = SaveFile.num(saved_gems[key])
 	gems_changed.emit()
 	stats = {}
-	var saved_stats: Dictionary = d.get("stats", {})
-	for k: String in saved_stats:
-		stats[k] = int(saved_stats[k])
+	var saved_stats := SaveFile.dict(d.get("stats"))
+	for k: Variant in saved_stats:
+		stats[String(k)] = SaveFile.num(saved_stats[k])
 	check_achievements.call_deferred() # Credit progress made before achievements existed.
 	met = {}
-	var saved_met: Dictionary = d.get("met", {})
-	for id: String in saved_met:
-		met[id] = int(saved_met[id])
+	var enemies: Dictionary = Balance.data.get("enemies", {})
+	var saved_met := SaveFile.dict(d.get("met"))
+	for id: Variant in saved_met:
+		if enemies.has(id):
+			met[String(id)] = maxi(0, SaveFile.num(saved_met[id]))
 	met_changed.emit()
 	ranks = {}
-	var saved: Dictionary = d.get("ranks", {})
-	for id: String in saved:
-		ranks[id] = int(saved[id])
+	var saved := SaveFile.dict(d.get("ranks"))
+	for id: Variant in saved:
+		var e := entry(String(id))
+		if not e.is_empty() or id in ["pack_luck", "reroll_discount"]:
+			ranks[String(id)] = clampi(SaveFile.num(saved[id]), 0, int(e.get("max", 50)))
 	# Weapon packs and loot rerolls are gone: Lucky Packs became Lucky Loot, and Ink spent
 	# on Cheap Rerolls comes back.
 	if ranks.has("pack_luck"):

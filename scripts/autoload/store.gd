@@ -44,6 +44,7 @@ var data: Dictionary = {}
 var owned: Array = [] ## Product ids, unlock ids and cosmetic ids.
 var equipped := _fresh_equipped()
 var enabled := DisplayServer.get_name() != "headless"
+var path := PATH ## Where the till is saved (tests point it at a temp folder).
 
 
 func _ready() -> void:
@@ -281,18 +282,11 @@ static func _shuffled(list: Array[String], seed_value: int) -> Array[String]:
 func save() -> void:
 	if not enabled:
 		return
-	var f := FileAccess.open(PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify({"owned": owned, "equipped": equipped}))
+	SaveFile.write_json(path, {"owned": owned, "equipped": equipped})
 
 
 func _load() -> void:
-	if not FileAccess.file_exists(PATH):
-		return
-	var f := FileAccess.open(PATH, FileAccess.READ)
-	var d: Variant = JSON.parse_string(f.get_as_text()) if f else null
-	if d is Dictionary:
-		apply_save(d)
+	apply_save(SaveFile.read_json(path))
 
 
 ## Takes in a saved till ({"owned": [...], "equipped": {...}}), old single-outfit saves too.
