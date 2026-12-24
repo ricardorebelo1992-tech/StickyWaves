@@ -710,6 +710,11 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   Line 50 was passed by 3 of 4 (22–62 min; was 2 of 4); best Line in 3 h 50–60. Kept. Regular
   **Archers** (5 base damage, ×1.06 per Line) are now the biggest damage source, even for the
   agents that dodge: next candidate. Round 9 repeats round 8 with new seeds to rule out luck.
+  **Round 9** (same values, new seeds): Line 40 31–67 min, Line 50 back to ~1 h+ (2 of 4 passed);
+  round 8 was partly luck. **Round 10** (10 agents, two seeds each): archer damage 5 → 4, Frozen
+  Window HP 140 → 120. Line 40 median ~40 min (was ~52), archer damage down ~40%; kept. Line 50
+  still the wall (3 of 7 failed in 3 h). Round 11 tries Frozen Window damage 8 → 7, final-phase
+  shots 5 → 4.
 - **Stuck nudge (Dec 24):** `GameState.apply_setback` counts erasures on the same Line; at 3 in a
   row it announces "Stuck here? A New Edition (Sketchbook) pays +N Ink now..." (only if
   `new_page_ink()` > 0), then counts again. Round 7's Ana stayed on Lines 20–27 for 2.5 h without
