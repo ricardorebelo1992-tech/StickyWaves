@@ -76,6 +76,34 @@ func _initialize() -> void:
 	_check(_gs.can_merge(e1), "from Line 30 they can")
 	var l1: Dictionary = _gs.make_weapon("bow", "legendary")
 	_check(_gs.next_rarity_lock(l1) == "Mythic after your first New Edition", "Mythic waits for a New Page")
+	# The Pencil Case tells it in pictures: a row per weapon, each top / locked / open.
+	var row_script := load("res://scripts/ui/pencil_case_row.gd")
+	var l1_row: Control = row_script.new(l1)
+	_check(l1_row.state() == "locked" and l1_row._lock_words() == "New Edition", "a Legendary row shows a padlock: New Edition")
+	var top_row: Control = row_script.new(_gs.make_weapon("bow", "mythic"))
+	_check(top_row.state() == "top", "a Mythic row shows the crown")
+	l1_row.free()
+	top_row.free()
+	var e2: Dictionary = _gs.make_weapon("bow", "epic")
+	for k in 3:
+		_gs.weapons.append(e2 if k == 0 else _gs.make_weapon("staff", "epic"))
+	var case_screen: Control = load("res://scripts/ui/pencil_case_screen.gd").new()
+	root.add_child(case_screen)
+	case_screen.rebuild()
+	var e2_row: Control = null
+	for r in case_screen.rows():
+		if r.weapon == e2:
+			e2_row = r
+	_check(e2_row != null and e2_row.state() == "open" and e2_row.merge_button and not e2_row.merge_button.disabled, "an Epic with 2 spare Epics gets a live Merge button")
+	_check(e2_row != null and e2_row._stats(e2_row._after())[0].size() == 3, "its damage shows before and after")
+	e2_row.merge_pressed.emit(e2)
+	_check(e2["rarity"] == "legendary" and case_screen._fx_kind == "merge", "pressing Merge raises it and queues the merge animation")
+	for c in case_screen.body.get_children():
+		case_screen.body.remove_child(c)
+		c.free()
+	case_screen.rebuild()
+	_check(case_screen._fx_id == -1 and case_screen.rows().size() == _gs.weapons.size(), "the page rebuilds with a row per weapon")
+	case_screen.free()
 	# Books and Pages: Lines on screen are Books of 10 Pages.
 	_check(_gs.page_label(1) == "Book 1 · Page 1" and _gs.page_label(10) == "Book 1 · Page 10", "Lines 1-10 are Book 1")
 	_check(_gs.page_label(14) == "Book 2 · Page 4" and _gs.page_words(40) == "Book 4, Page 10", "Line 14 is Book 2, Page 4")

@@ -2,10 +2,13 @@ class_name PencilCaseScreen
 extends NotebookScreen
 ## The Pencil Case: raise your weapons a rarity, either by spending shavings (Upgrade) or
 ## by feeding a weapon two spare weapons of the same rarity (Merge). New weapons only come
-## from Smudges and bosses.
+## from Smudges and bosses. Told in pictures: each weapon is a `PencilCaseRow`, and the
+## shavings you have sit at the top as a shaving and a number.
 
-## [Button, cost] pairs, re-enabled as shavings change without rebuilding the page.
-var _priced: Array = []
+var _rows: Array[PencilCaseRow] = []
+## The weapon that just went up and how ("upgrade"/"merge"), so its rebuilt row can show it.
+var _fx_id := -1
+var _fx_kind := ""
 
 
 func _init() -> void:
@@ -16,87 +19,88 @@ func _init() -> void:
 
 
 func rebuild() -> void:
-	_priced.clear()
-	add_note("You have %d shavings." % GameState.shavings, 1.0).name = "Wallet"
-	add_note("Raise a weapon one rarity: pay shavings, or merge it with 2 spare weapons of the same rarity (any kind; it keeps its own).")
-	var locks: Array[String] = []
-	for t in range(1, Balance.rarity_count()):
-		var why := GameState.rarity_lock_reason(t)
-		if why != "":
-			locks.append(why)
-	if not locks.is_empty():
-		add_note("Locked for now: " + ", ".join(locks) + ".", 0.75)
-
-	_weapon_rows("In your ring", GameState.equipped.filter(func(w: Dictionary) -> bool: return not w.is_empty()))
+	_rows.clear()
+	var wallet := Wallet.new()
+	wallet.name = "Wallet"
+	body.add_child(wallet)
+	_weapon_rows("Ring", GameState.equipped.filter(func(w: Dictionary) -> bool: return not w.is_empty()))
 	var spares := GameState.spare_weapons()
 	if not spares.is_empty():
-		_weapon_rows("In the Margin", spares)
+		_weapon_rows("Margin", spares)
+	_fx_id = -1
+	_fx_kind = ""
 	_update_prices()
+
+
+## All the weapon rows on the page (for tests).
+func rows() -> Array[PencilCaseRow]:
+	return _rows
 
 
 func _weapon_rows(title: String, list: Array) -> void:
 	add_section(title)
 	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return GameState.weapon_power(a) > GameState.weapon_power(b))
 	for w: Dictionary in list:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
-		var icon := WeaponIcon.new()
-		icon.custom_minimum_size = Vector2(72, 56)
-		icon.weapon = w
-		row.add_child(icon)
-		var label := Label.new()
-		label.text = GameState.weapon_name(w)
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.add_theme_font_size_override("font_size", 22)
-		label.add_theme_color_override("font_color", Balance.rarity_color(w["rarity"]).darkened(0.4))
-		row.add_child(label)
-		var tier := Balance.rarity_index(w["rarity"])
-		var lock := GameState.next_rarity_lock(w)
-		if tier >= Balance.rarity_count() - 1:
-			row.add_child(_small_label("Top rarity"))
-		elif lock != "":
-			row.add_child(_small_label(lock))
-		else:
-			var next_name: String = Balance.rarity_at(tier + 1)["name"]
-			var cost := GameState.upgrade_cost(w)
-			if cost >= 0:
-				var up := _priced_button("%d →\n%s" % [cost, next_name], cost, GameState.upgrade.bind(w))
-				up.add_theme_font_size_override("font_size", 18)
-				row.add_child(up)
-			var merge := make_button("Merge →\n%s" % next_name, _merge.bind(w), GameState.can_merge(w))
-			merge.add_theme_font_size_override("font_size", 18)
-			if not GameState.can_merge(w):
-				merge.tooltip_text = "Needs 2 spare %s weapons" % Balance.rarity(w["rarity"])["name"]
-			row.add_child(merge)
+		var row := PencilCaseRow.new(w)
+		row.upgrade_pressed.connect(_upgrade)
+		row.merge_pressed.connect(_merge)
 		body.add_child(row)
+		_rows.append(row)
+		if int(w.get("id", -2)) == _fx_id:
+			row.play.call_deferred(_fx_kind)
 
 
-func _small_label(text: String) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.custom_minimum_size = Vector2(150, 0)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override("font_size", 17)
-	l.modulate.a = 0.7
-	return l
+func _upgrade(w: Dictionary) -> void:
+	_raise(w, "upgrade", GameState.upgrade)
 
 
 func _merge(w: Dictionary) -> void:
-	GameState.merge(w)
+	_raise(w, "merge", GameState.merge)
 
 
-func _priced_button(text: String, cost: int, on_press: Callable) -> Button:
-	var b := make_button(text, on_press)
-	_priced.append([b, cost])
-	return b
+## Raises `w` with `how` and remembers it, so the rebuilt page animates that row.
+func _raise(w: Dictionary, kind: String, how: Callable) -> void:
+	_fx_id = int(w.get("id", -1))
+	_fx_kind = kind
+	if not how.call(w):
+		_fx_id = -1
+		_fx_kind = ""
 
 
 func _update_prices(_total := 0) -> void:
-	for pair: Array in _priced:
-		var b: Button = pair[0]
-		if is_instance_valid(b):
-			b.disabled = GameState.shavings < int(pair[1])
-	var wallet := body.get_node_or_null("Wallet") as Label
+	for row in _rows:
+		if is_instance_valid(row):
+			row.refresh_prices()
+	var wallet := body.get_node_or_null("Wallet") as Wallet
 	if wallet:
-		wallet.text = "You have %d shavings." % GameState.shavings
+		wallet.set_amount(GameState.shavings)
+
+
+## The shavings you have: a shaving and the number, which jiggles when it changes.
+class Wallet extends Control:
+	var amount := -1
+	var _kick := 0.0
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(0, 56)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_amount(GameState.shavings)
+
+	func set_amount(v: int) -> void:
+		if amount >= 0 and v != amount:
+			_kick = 1.0
+		amount = v
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		if _kick > 0.0:
+			_kick = maxf(0.0, _kick - delta * 3.0)
+			queue_redraw()
+
+	func _draw() -> void:
+		var wobble := sin(_kick * 18.0) * _kick * 0.12
+		var s := 1.0 + _kick * 0.15
+		draw_set_transform(Vector2(30, 28), wobble, Vector2(s, s))
+		Pics.shaving(self, Vector2.ZERO, 40.0, -PI * 0.5, 7, Ink.DARK_INK)
+		draw_string(Ink.FONT, Vector2(30, 14), Pics.group(amount), HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Ink.PLAYER)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
