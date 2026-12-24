@@ -34,25 +34,26 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
-	# The folded-back corner lying on the page: its long side is the fold (DogEarBox's slanted
-	# edge), its two short sides are pixel-exact 3 px edges meeting at the tip, all in the
-	# page's edge colour. The fold line is drawn again on top so the flap tucks under it.
+	# The corner folded back onto the page, like a real dog-ear: the page's back (a shade darker,
+	# no pencil outline) with a soft shadow fanning out under it. The only strong line is the
+	# fold itself, the same 3 px as the page's edge.
 	var t := DogEarBox.EDGE
 	var corner := Vector2(size.x, 0)
 	var inner := DogEarBox.fold_inner(corner)
 	var ends := DogEarBox.fold_ends(corner)
-	var ax := inner[0].x # the short vertical side's left edge
-	var by := inner[1].y # the short horizontal side's bottom edge
+	var ax := inner[0].x
+	var by := inner[1].y
 	var tip := Vector2(ax, by)
-	var flap := Ink.PAPER.darkened(0.16 if _pressed else 0.09)
-	# A thin shadow the lifted flap casts on the page (left of and under its short sides).
-	draw_rect(Rect2(Vector2(ax - t, t), Vector2(t, by - t + t)), Color(0, 0, 0, 0.10))
-	draw_rect(Rect2(Vector2(ax, by), Vector2(corner.x - t - ax, t)), Color(0, 0, 0, 0.10))
-	# The flap, reaching up to the fold's centre line (hidden under the fold line).
+	for k in 4:
+		var o := 2.0 + k * 2.0
+		draw_colored_polygon(PackedVector2Array([Vector2(ax, t), Vector2(corner.x - t, by),
+			Vector2(corner.x - t - o * 0.4, by + o), tip + Vector2(-o, o), Vector2(ax - o, t + o * 0.4)]), Color(0, 0, 0, 0.05))
+	var back := Ink.PAPER.darkened(0.12 if _pressed else 0.06).lerp(Ink.PLAYER, 0.06)
 	draw_colored_polygon(PackedVector2Array([Vector2(ax, t), Vector2(ends[0].x + t * 0.5, t),
-		Vector2(corner.x - t, ends[1].y - t * 0.5), Vector2(corner.x - t, by), tip]), flap)
-	draw_rect(Rect2(Vector2(ax, t), Vector2(t, by - t)), Ink.PLAYER) # short vertical side
-	draw_rect(Rect2(Vector2(ax, by - t), Vector2(corner.x - t - ax, t)), Ink.PLAYER) # short horizontal side
+		Vector2(corner.x - t, ends[1].y - t * 0.5), Vector2(corner.x - t, by), tip]), back)
+	# The flap's edges: just a faint crease, not a pencil line.
+	draw_line(Vector2(ax, t), tip, Color(Ink.PLAYER, 0.25), 1.0, true)
+	draw_line(tip, Vector2(corner.x - t, by), Color(Ink.PLAYER, 0.25), 1.0, true)
 	draw_line(ends[0], ends[1], Ink.PLAYER, t, true)
 	var a := inner[0]
 	var b := inner[1]

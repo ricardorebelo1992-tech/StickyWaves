@@ -1185,7 +1185,7 @@ design them in `The_Last_Doodle_GDD.md` before building.
   1.015–1.02). Line 121+ (The Last Page) is untuned.
 
 ## 0.13.1 fixes (Dec 24)
-- Close corner redone as a page folded in: DogEarBox draws the straight 3 px edges as pixel-exact rects and the fold as one smooth 3 px line; PageCloser's flap uses the same edge colour and exact corners (`DogEarBox.fold_ends()`, `fold_inner()`). No extra colours.
+- Close corner redone as a page folded in: DogEarBox draws the straight 3 px edges as pixel-exact rects and the fold as one smooth 3 px line; PageCloser's flap (Ricardo picked style B) is the page's back, a shade darker, no outline, faint 1 px creases and a soft 4-step shadow; the fold is the only strong line (`DogEarBox.fold_ends()`, `fold_inner()`).
 - Drag-to-scroll from buttons/cards never worked on a real phone: open notebook screens inherited the
   paused tree, so SmoothScroll._input never ran. Open screens now run PROCESS_MODE_ALWAYS (perf_test
   guards it). The drag also cancels a card's press with a fake move away first (toggle cards like
