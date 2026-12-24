@@ -55,6 +55,9 @@ func _ready() -> void:
 		(_screens[key] as NotebookScreen).close_requested.connect(_show_screen.bind("Page"))
 
 	_build_nav()
+	# Picture announcements fly into the tab where the new thing lives.
+	hud.tab_center = func(tab: String) -> Vector2:
+		return (_tab_buttons[tab] as Control).get_global_rect().get_center() if _tab_buttons.has(tab) else Vector2.INF
 	_build_gear()
 	# Tapping the "Book 2 · Page 4" heading opens the Bookshelf.
 	var heading_tap := Control.new()

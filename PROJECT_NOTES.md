@@ -1135,3 +1135,11 @@ design them in `The_Last_Doodle_GDD.md` before building.
   step at `OnScreen.ANIM_FPS` (30); lines that only boil redraw at `Ink.BOIL_FPS`. Closed notebook
   screens stop processing. Scribble separation uses a per-frame grid. Field Guide over a 60-Scribble
   fight: ~235 → ~37 redraws a frame. Guarded by `tests/perf_test.gd`.
+## Top bar and announcements, shown not told
+- Hud: a tiny red Scribble + number (Scribbles left), a shaving + short number (223.5M, `Hud.compact`),
+  an Ink drop + number, the Edition as a little notebook with "3rd"; HP numbers small inside the bar.
+- `GameState.announce(text, pic)`: `pic` ({"kind": ...}) shows an `AnnouncePic` card instead of text;
+  `announced(text)` still fires with the same words (agent_sim reads them). Kinds: scribble (the real
+  Scribble + NEW! stamp, flies to the Field Guide tab), erased (eraser rubs a mini Doodle out), redrawn
+  (page number counts back), outfit (gift drops on a mini Doodle, flies to the Bookshop), drop (weapons
+  in rarity circles, flies to the Pencil Case), shavings / ink (+amount). Rare messages stay text.

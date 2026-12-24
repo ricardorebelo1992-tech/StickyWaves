@@ -33,6 +33,7 @@ const HINTS := {
 	"new_page": "Past Page 10, a New Edition (Sketchbook) pays Ink. The further you got, the more.",
 }
 
+var announce_pic: Dictionary = {} ## The picture of the announcement being sent (see announce).
 ## Shown once by the HUD when the game opens, e.g. shavings earned while away.
 var welcome_message := ""
 
@@ -210,8 +211,13 @@ func set_hp(value: float) -> void:
 	hp_changed.emit(hp, max_hp)
 
 
-func announce(text: String) -> void:
+## Shows `text` under the HUD. `pic` ({"kind": ..., see AnnouncePic}) shows it as a picture
+## instead; listeners of `announced` still get the text, and read the picture from
+## `announce_pic` while the signal runs.
+func announce(text: String, pic: Dictionary = {}) -> void:
+	announce_pic = pic
 	announced.emit(text)
+	announce_pic = {}
 
 
 # --- Weapons ---------------------------------------------------------------
@@ -1026,7 +1032,7 @@ func boss_story(boss_id: String) -> void:
 	# Bookshop outfits earned by beating this boss (once ever, so a boss back on The Last Page
 	# gives nothing new).
 	for oid: String in Store.earn_for_boss(boss_id):
-		announce("New outfit: %s! Wear it in the Bookshop." % String(Store.outfit(oid).get("name", oid)))
+		announce("New outfit: %s! Wear it in the Bookshop." % String(Store.outfit(oid).get("name", oid)), {"kind": "outfit", "id": oid})
 	for w: Dictionary in Balance.data.get("worlds", []):
 		if String(w.get("boss", "")) != boss_id or bool(w.get("endless", false)):
 			continue

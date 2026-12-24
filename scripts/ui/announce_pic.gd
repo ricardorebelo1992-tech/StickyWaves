@@ -1,0 +1,207 @@
+class_name AnnouncePic
+extends Control
+## A picture announcement under the HUD, instead of a line of text. It pops in on a scrap of
+## paper, plays its little scene, then (if it has one) flies off into the tab where the new
+## thing lives and shrinks away. The Hud can cut `left` (seconds still to show) short, so a
+## queue of announcements hurries it along.
+##
+##   {"kind": "scribble", "id": type}   the real Scribble walking in place, a "NEW!" stamp,
+##                                      then off to the Field Guide
+##   {"kind": "erased"}                 a little eraser rubbing a mini Doodle out
+##   {"kind": "redrawn", "from": line, "to": line}   the page number counting back
+##   {"kind": "outfit", "id": outfit}   a gift drops on a mini Doodle, bursts, it's wearing the
+##                                      outfit and cheers; off to the Bookshop
+##   {"kind": "drop", "weapons": [...]} the weapons in their rarity glow; off to the Pencil Case
+##   {"kind": "shavings", "amount": n}  a tick and "+n" with a shaving
+##   {"kind": "ink", "amount": n}       an Ink drop and "+n"
+
+const KINDS := ["scribble", "erased", "redrawn", "outfit", "drop", "shavings", "ink"]
+const FLY_TIME := 0.6 ## The last part of its time: flying to its tab (or fading out).
+## Where each kind flies off to (a bottom tab's name).
+const TABS := {"scribble": "Field Guide", "outfit": "Bookshop", "drop": "Pencil Case"}
+
+var kind := ""
+var info: Dictionary = {}
+var left := 2.4 ## Seconds still to show (the Hud cuts it short when others are waiting).
+var target := Vector2.INF ## Where to fly to, in the parent's coordinates; INF = just fade.
+var _home := Vector2.ZERO ## Where the card sits (its centre).
+var _age := 0.0
+var _seed := 0
+var _fig: Node2D ## The Scribble or the Doodle on the card.
+var _doodle: DoodlePreview
+var _eraser: EraserTool
+var _worn := false
+
+
+## True if `pic` is one this class can draw.
+static func handles(pic: Dictionary) -> bool:
+	return String(pic.get("kind", "")) in KINDS
+
+
+func _init(pic: Dictionary, centre: Vector2) -> void:
+	kind = String(pic.get("kind", ""))
+	info = pic
+	_home = centre
+	_seed = randi() % 1000
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	size = _card_size()
+	pivot_offset = size * 0.5
+	position = centre - size * 0.5
+	match kind:
+		"scribble":
+			var e := Enemy.new()
+			var id := String(info.get("id", "basic"))
+			e.setup(id, 1)
+			e.portrait = true
+			e.move_speed = e.speed * 0.6
+			var wide := float(GuideCard.WIDE.get(String(Balance.enemy(id).get("body", "")), 1.2))
+			e.scale = Vector2.ONE * clampf(minf(80.0 / maxf(e.height, 1.0), 120.0 / (maxf(e.height, 1.0) * wide)), 0.3, 1.6)
+			e.position = Vector2(size.x * 0.42, size.y - 14)
+			_fig = e
+			add_child(e)
+		"erased", "outfit":
+			_doodle = DoodlePreview.new(Vector2(120, 130), 96.0, 3.4)
+			_doodle.position = Vector2(size.x * 0.5 - 60, size.y - 136)
+			_doodle.wear([], String(Store.equipped.get("ink", "black")))
+			add_child(_doodle)
+			if kind == "erased":
+				_eraser = EraserTool.new()
+				_eraser.scale = Vector2.ONE * 0.6
+				_eraser.rubbing = true
+				add_child(_eraser)
+
+
+func _card_size() -> Vector2:
+	match kind:
+		"drop":
+			return Vector2(40 + 74 * mini(5, (info.get("weapons", []) as Array).size()), 110)
+		"shavings", "ink":
+			return Vector2(240, 84)
+		"redrawn":
+			return Vector2(260, 110)
+	return Vector2(200, 150)
+
+
+func _process(delta: float) -> void:
+	_age += delta
+	left -= delta
+	# Pop in with a little overshoot, then sit; at the end fly to the tab (or just fade).
+	var pop := clampf(_age / 0.25, 0.0, 1.0)
+	var s := 1.0 + sin(pop * PI) * 0.15 if pop < 1.0 else 1.0
+	s *= pop
+	var fly := clampf(1.0 - left / FLY_TIME, 0.0, 1.0)
+	var at := _home
+	if fly > 0.0:
+		var k := smoothstep(0.0, 1.0, fly)
+		if target != Vector2.INF:
+			# A curved swoop down to the tab, shrinking into it.
+			var mid := _home.lerp(target, 0.5) + Vector2(90, -40)
+			at = _home.lerp(mid, k).lerp(mid.lerp(target, k), k)
+			s *= lerpf(1.0, 0.15, sqrt(fly))
+		modulate.a = 1.0 - smoothstep(0.7, 1.0, fly)
+	scale = Vector2.ONE * maxf(0.01, s)
+	position = at - size * 0.5
+	match kind:
+		"erased":
+			# The eraser rubs the Doodle out from the head down.
+			var rub := clampf((_age - 0.3) / 1.0, 0.0, 1.0)
+			_doodle.figure.erased = rub
+			_eraser.target = _doodle.position + _doodle.figure.erase_tip()
+			if rub >= 1.0 and _eraser.rubbing:
+				_eraser.leave()
+		"outfit":
+			if not _worn and _age > 0.75:
+				_worn = true
+				_doodle.wear(String(info.get("id", "")), String(Store.equipped.get("ink", "black")))
+				_doodle.figure.cheer = 1.0
+				Audio.play("loot")
+	if left <= 0.0:
+		queue_free()
+	queue_redraw()
+
+
+func _draw() -> void:
+	var s := Ink.boil_seed(_seed)
+	var r := Rect2(Vector2.ZERO, size)
+	Pics.paper(self, r, Ink.PAPER.lerp(Ink.PLAYER, 0.05), Color(Ink.PLAYER, 0.8), s, 2.5)
+	match kind:
+		"scribble":
+			# The "NEW!" stamp slams down a beat after the card.
+			var k := clampf((_age - 0.3) / 0.15, 0.0, 1.0)
+			if k > 0.0:
+				Pics.stamp(self, Vector2(size.x * 0.74, 36), "NEW!", int(lerpf(56.0, 28.0, k)), Ink.HIT, -0.22, s + 5)
+		"outfit":
+			_draw_gift(s)
+		"drop":
+			_draw_weapons(s)
+		"redrawn":
+			_draw_count_back(s)
+		"shavings":
+			Pics.tick_stamp(self, Vector2(42, size.y * 0.5), 24, s + 3)
+			Pics.amount(self, Vector2(size.x * 0.58, size.y * 0.5), int(info.get("amount", 0)), 38, s + 7, Ink.PLAYER)
+		"ink":
+			Pics.ink_drop(self, Vector2(48, size.y * 0.5), 50, s + 3)
+			var t := "+" + Pics.group(int(info.get("amount", 0)))
+			draw_string(Ink.FONT, Vector2(88, size.y * 0.5 + 14), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Ink.PLAYER)
+
+
+## The gift box falls onto the Doodle's head, then bursts into a puff of pencil lines.
+func _draw_gift(s: int) -> void:
+	var head := _doodle.position + _doodle.figure.position + Vector2(0, -96)
+	if _age < 0.75:
+		var fall := clampf(_age / 0.7, 0.0, 1.0)
+		var y := lerpf(-50.0, head.y - 14.0, fall * fall)
+		Pics.gift(self, Vector2(head.x, y), 30, s + 9)
+	else:
+		var k := clampf((_age - 0.75) / 0.35, 0.0, 1.0)
+		if k < 1.0:
+			for i in 8:
+				var d := Vector2.from_angle(TAU * i / 8.0 + 0.3)
+				var a := head + Vector2(0, -6) + d * lerpf(14, 44, k)
+				draw_line(a, a + d * 10.0 * (1.0 - k), Color(Ink.PLAYER, 1.0 - k), 2.5)
+
+
+## The dropped weapons in a row, each in a circle of its rarity colour, popping in one by one.
+func _draw_weapons(s: int) -> void:
+	var list: Array = info.get("weapons", [])
+	for i in mini(5, list.size()):
+		var w: Dictionary = list[i]
+		var k := clampf((_age - 0.1 - i * 0.12) / 0.2, 0.0, 1.0)
+		if k <= 0.0:
+			continue
+		var c := Vector2(57 + 74 * i, size.y * 0.5)
+		var rarity := Balance.rarity(String(w.get("rarity", "common")))
+		var col := Color(String(rarity.get("color", "#888888")))
+		var pop := k + sin(k * PI) * 0.25
+		Ink.glow_dot(self, c, 34 * pop, col, 0.6)
+		Ink.disc(self, c, 30 * pop, Color(col, 0.28))
+		Ink.circle(self, c, 30 * pop, col, 3.0, s + i * 7, 1.0)
+		draw_set_transform(c + Vector2(-2, 2), -PI / 4.0, Vector2.ONE * 1.35 * pop)
+		WeaponArt.draw(self, String(w.get("type", "sword")), col, float(rarity.get("glow", 0.0)) + 0.2, 1.0, 0.0, s + i)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if list.size() > 5:
+		draw_string(Ink.FONT, Vector2(size.x - 34, size.y - 10), "+%d" % (list.size() - 5), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Ink.PLAYER)
+
+
+## "Page 7" counting back down to the page the Doodle was sent back to, with a curly back arrow.
+func _draw_count_back(s: int) -> void:
+	var from := int(info.get("from", GameState.line))
+	var to := int(info.get("to", GameState.line))
+	var k := clampf((_age - 0.25) / 0.9, 0.0, 1.0)
+	var at := roundi(lerpf(from, to, k))
+	var word := "Page %d" % GameState.page_of(at)
+	if GameState.book_of(from) != GameState.book_of(to):
+		word = "%d · %d" % [GameState.book_of(at), GameState.page_of(at)]
+	# The number jumps a little each time it ticks down.
+	var tick := fposmod(lerpf(from, to, k), 1.0) if k < 1.0 else 0.0
+	var c := Vector2(size.x * 0.58, size.y * 0.5 + 16 - sin(tick * PI) * 6.0)
+	Ink.text(self, c, word, 46, Ink.PLAYER)
+	# The back arrow: a hook over the top, pointing back down to the left.
+	var pts := PackedVector2Array()
+	for i in 11:
+		var a := lerpf(0.0, PI * 0.95, i / 10.0)
+		pts.append(Vector2(50, size.y * 0.5 + 12) + Vector2(cos(a) * 26, -sin(a) * 24))
+	Ink.stroke(self, pts, Ink.HIT, 4.5, s + 2, 0.6)
+	var tip := pts[pts.size() - 1]
+	var back := (pts[pts.size() - 3] - tip).normalized() * 14.0
+	Ink.stroke(self, PackedVector2Array([tip + back.rotated(0.6), tip, tip + back.rotated(-0.6)]), Ink.HIT, 4.5, s + 3, 0.3)
