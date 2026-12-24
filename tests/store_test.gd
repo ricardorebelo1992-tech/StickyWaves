@@ -190,6 +190,60 @@ func _run() -> void:
 	sb.hints_seen = keep_seen
 	store.reset_for_tests()
 
+	print("Rings and trails:")
+	_check(store.ring_style() == "dashes" and store.trail_style() == "", "a fresh till has the pencil dashes and no trail")
+	_check(store.owns("dashes") and not store.owns("stars") and not store.owns("comet"), "the dashes are always owned, shop styles aren't")
+	var outfits_before: Dictionary = store.equipped.duplicate()
+	store.equip("ring", "stars")
+	store.equip("trail", "comet")
+	_check(store.ring_style() == "dashes" and store.trail_style() == "", "an unowned ring or trail can't be worn")
+	store.buy("ring_stars")
+	store.buy("trail_comet")
+	store.equip("ring", "stars")
+	store.equip("trail", "comet")
+	_check(store.ring_style() == "stars" and store.trail_style() == "comet", "bought ones can be worn")
+	for slot: String in ["head", "body", "legs", "ink"]:
+		_check(store.equipped[slot] == outfits_before[slot], "wearing a ring and trail leaves \"%s\" alone" % slot)
+	store.equip("ring", "comet")
+	store.equip("trail", "stars")
+	store.equip("head", "stars")
+	_check(store.ring_style() == "stars" and store.trail_style() == "comet" and store.equipped["head"] == "", "a trail can't be a ring, a ring can't be a trail or a hat")
+	store.equip("trail", "")
+	store.equip("ring", "")
+	_check(store.trail_style() == "" and store.ring_style() == "dashes", "taking them off: no trail, back to the dashes")
+	var keep_achieved: Array = sb.achieved.duplicate()
+	sb.achieved.erase("line_20")
+	sb.achieved.erase("kills_500")
+	_check(not store.owns("ruler") and not store.owns("graphite"), "the Ruler and Graphite start locked")
+	sb.achieved.append("line_20")
+	sb.achieved.append("kills_500")
+	_check(store.owns("ruler") and store.owns("graphite"), "their achievements unlock them for free")
+	store.equip("ring", "ruler")
+	store.equip("trail", "graphite")
+	_check(store.ring_style() == "ruler" and store.trail_style() == "graphite", "earned ones can be worn")
+	sb.achieved = keep_achieved
+	var styles := 0
+	var shop_styles := 0
+	for list: String in ["rings", "trails"]:
+		for e: Dictionary in store.data.get(list, []):
+			styles += 1
+			if String(e.get("source", "")) == "shop":
+				shop_styles += 1
+				var p: Dictionary = store.product(String(e.get("product", "")))
+				_check(not p.is_empty() and float(p["price_eur"]) == 0.99 and String(e["id"]) in p["grants"], "%s is sold for €0.99" % e["name"])
+	_check(styles == 11 and shop_styles == 8, "6 ring styles and 5 trails, 8 of them in the shop (%d, %d)" % [styles, shop_styles])
+	var showcased := false
+	for e: Dictionary in store.showcase():
+		showcased = showcased or not store.ring(String(e["id"])).is_empty() or not store.trail(String(e["id"])).is_empty()
+	_check(not showcased, "rings and trails stay out of the daily showcase")
+	store.reset_for_tests()
+	store.apply_save({"owned": ["chalk", "sparkles"], "equipped": {"ring": "chalk", "trail": "sparkles"}})
+	_check(store.ring_style() == "chalk" and store.trail_style() == "sparkles", "a saved ring and trail load back")
+	store.reset_for_tests()
+	store.apply_save({"owned": [], "equipped": {"ring": "chalk", "trail": "sparkles"}})
+	_check(store.ring_style() == "dashes" and store.trail_style() == "", "unowned saved ones are refused")
+	store.reset_for_tests()
+
 	print("Ads:")
 	ads.counts = {}
 	ads.day = ""

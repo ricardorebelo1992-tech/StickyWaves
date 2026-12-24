@@ -6,7 +6,8 @@ extends NotebookScreen
 ## showcase (10 picture cards, sets with a "3 in 1" badge, a small clock for the hours until it
 ## changes), a gift box for the Supporter Pack, a coffee cup for the tip. Prices hang on paper
 ## tags, owned things get a green tick stamp, and outfits won from bosses show as a padlocked
-## silhouette with the boss beside it. Looks only: nothing here makes the Doodle stronger, and
+## silhouette with the boss beside it. Ring styles and weapon trails get picture cards with a
+## little ring spinning in that style (tap to wear, tap a worn trail to take it off). Looks only: nothing here makes the Doodle stronger, and
 ## ads are never forced. Buying goes through Store; the screen refreshes on its signals. Every
 ## card's tooltip says in words what the picture shows.
 
@@ -61,6 +62,7 @@ func rebuild() -> void:
 	_your_doodle()
 	_wardrobe()
 	_showcase()
+	_rings_and_trails()
 	_studio()
 	_supporter_pack()
 	_shop()
@@ -309,6 +311,90 @@ func _showcase_piece(id: String) -> Button:
 	return b
 
 
+## Ring styles and weapon trails: each card spins a little ring in that style with three
+## weapons riding it. Owned ones are worn by a tap (a worn trail comes off with another tap).
+func _rings_and_trails() -> void:
+	add_section("Ring")
+	var rings := add_grid()
+	for e: Dictionary in Store.data.get("rings", []):
+		rings.add_child(_style_card(e, "ring"))
+	add_section("Trail")
+	var trails := add_grid()
+	for e: Dictionary in Store.data.get("trails", []):
+		trails.add_child(_style_card(e, "trail"))
+
+
+func _style_card(e: Dictionary, slot: String) -> Button:
+	var id := String(e["id"])
+	var owned := Store.owns(id)
+	var worn := (Store.ring_style() if slot == "ring" else Store.trail_style()) == id
+	var p := Store.product(String(e.get("product", "")))
+	var ach := _achievement(String(e.get("achievement", "")))
+	var on_press := Callable()
+	if owned:
+		on_press = func() -> void: Store.equip(slot, "" if worn and slot == "trail" else id)
+	elif not p.is_empty():
+		on_press = _buy.bind(String(p["id"]))
+	var tip := "%s: %s" % [String(e.get("name", id)), "Owned" if owned else (_price(p) if not p.is_empty() else String(ach.get("desc", "Earn it by playing")))]
+	var b := _card(200, on_press, on_press.is_valid(), worn, tip)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_animated.append(b)
+	var seed_v := 200 + id.length() * 7
+	_overlay(b, func(ci: Control) -> void:
+		var s := ci.size
+		var c := Vector2(s.x * 0.5, 76)
+		var r := minf(s.x * 0.28, 48.0)
+		var ink := Color(Ink.DARK_INK, 0.55)
+		var spin := _t * 1.6
+		ci.draw_set_transform(c, 0.0, Vector2.ONE)
+		if slot == "ring":
+			RingStyle.draw_ring(ci, id, r, ink, spin, false, seed_v)
+		else:
+			RingStyle.draw_ring(ci, Store.DEFAULT_RING, r, Color(ink, 0.3), 0.0, false, seed_v)
+		for k in 3:
+			var a := spin + TAU * k / 3.0
+			if slot == "trail":
+				RingStyle.draw_trail(ci, id, r, a, -1.0, 1.4, ink, _t, k)
+			ci.draw_set_transform(c + Vector2.from_angle(a) * r, a, Vector2.ONE * 0.85)
+			WeaponArt.draw(ci, ["sword", "bow", "staff"][k], Color("b8b8b8"), 0.3, 1.0, 0.0, seed_v + k, Ink.DARK_INK)
+			ci.draw_set_transform(c, 0.0, Vector2.ONE)
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if owned:
+			if worn:
+				Pics.tick_stamp(ci, Vector2(s.x - 24, s.y - 26), 17.0, seed_v + 5)
+		elif not p.is_empty():
+			Pics.price_tag(ci, Vector2(s.x * 0.5 + 10, s.y - 44), _price(p), 22, seed_v + 6, -0.06)
+		else:
+			# Earned by playing: a padlock and a picture of the goal.
+			Pics.padlock(ci, Vector2(s.x * 0.5 - 36, s.y - 30), 30.0, seed_v + 7)
+			_goal_pic(ci, Vector2(s.x * 0.5 + 18, s.y - 30), ach, seed_v + 8))
+	return b
+
+
+## A tiny picture of an achievement's goal: a book with its number for a Book goal, a
+## Scribble with a count for a Scribble goal.
+func _goal_pic(ci: Control, at: Vector2, ach: Dictionary, seed_v: int) -> void:
+	var goal := int(ach.get("goal", 0))
+	match String(ach.get("stat", "")):
+		"best_line":
+			var rect := Rect2(at + Vector2(-12, -15), Vector2(24, 30))
+			Ink.fill(ci, PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]), Color("3a7bd5"))
+			Ink.stroke(ci, PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y), rect.position]), Ink.DARK_INK, 2.0, seed_v, 0.4)
+			Ink.text(ci, at + Vector2(0, 7), str(GameState.book_of(goal)), 20, Color.WHITE)
+		"kills":
+			Ink.scribble_fill(ci, at + Vector2(-4, 0), 12.0, Ink.DARK_INK, 2.0, seed_v)
+			Ink.text(ci, at + Vector2(30, 8), str(goal), 20, Ink.DARK_INK)
+		_:
+			Ink.text(ci, at + Vector2(10, 8), str(goal), 20, Ink.DARK_INK)
+
+
+func _achievement(id: String) -> Dictionary:
+	for a: Dictionary in Balance.data.get("achievements", []):
+		if String(a["id"]) == id:
+			return a
+	return {}
+
+
 func _studio() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 12)
@@ -437,7 +523,10 @@ func _buy(product_id: String) -> void:
 func _on_purchased(product_id: String) -> void:
 	var p := Store.product(product_id)
 	var kind := String(p.get("kind", ""))
-	if kind == "outfit":
+	if kind == "ring" or kind == "trail":
+		for g: String in p.get("grants", []):
+			Store.equip(kind, g)
+	elif kind == "outfit":
 		# A new piece goes straight on, in its own slot.
 		for g: String in p.get("grants", []):
 			if not Store.outfit(g).is_empty():

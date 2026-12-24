@@ -1,5 +1,5 @@
 {
- "_doc": "Cosmetics: looks only, never power. Clothes sit in 3 slots the player mixes freely: 'head', 'body' (torso and arms) and 'legs'. A 'set' is one piece per slot (bought together for less, or piece by piece). 'earn' ones come free the first time a boss is beaten; 'shop' ones are bought in the Bookshop (a daily showcase of 10, deterministic by date, every shop item comes back in rotation); 'supporter' ones come with the Supporter Pack. Prices in euros are placeholders until the store is live.",
+ "_doc": "Cosmetics: looks only, never power. Clothes sit in 3 slots the player mixes freely: 'head', 'body' (torso and arms) and 'legs'. A 'set' is one piece per slot (bought together for less, or piece by piece). 'earn' ones come free the first time a boss is beaten; 'shop' ones are bought in the Bookshop (a daily showcase of 10, deterministic by date, every shop item comes back in rotation); 'supporter' ones come with the Supporter Pack. Prices in euros are placeholders until the store is live. 'rings' (how the orbit around the Doodle is drawn) and 'trails' (a fading trail behind the orbiting weapons) are looks only too: one of each is worn at a time (Store slots 'ring' and 'trail'); 'earn' ones come free with the named achievement, 'free' ones are always owned.",
  "outfits": [
   {
    "id": "party_hat",
@@ -349,6 +349,75 @@
    "name": "Gold Ink",
    "color": "#d4a82a",
    "source": "supporter"
+  }
+ ],
+ "rings": [
+  {
+   "id": "dashes",
+   "name": "Pencil Dashes",
+   "source": "free"
+  },
+  {
+   "id": "ruler",
+   "name": "Ruler",
+   "source": "earn",
+   "achievement": "line_20"
+  },
+  {
+   "id": "stars",
+   "name": "Gold Stars",
+   "source": "shop",
+   "product": "ring_stars"
+  },
+  {
+   "id": "clips",
+   "name": "Paper-Clip Chain",
+   "source": "shop",
+   "product": "ring_clips"
+  },
+  {
+   "id": "rainbow_ring",
+   "name": "Rainbow Highlighter",
+   "source": "shop",
+   "product": "ring_rainbow"
+  },
+  {
+   "id": "chalk",
+   "name": "Chalk",
+   "source": "shop",
+   "product": "ring_chalk"
+  }
+ ],
+ "trails": [
+  {
+   "id": "graphite",
+   "name": "Pencil Graphite",
+   "source": "earn",
+   "achievement": "kills_500"
+  },
+  {
+   "id": "rainbow_trail",
+   "name": "Rainbow Trail",
+   "source": "shop",
+   "product": "trail_rainbow"
+  },
+  {
+   "id": "sparkles",
+   "name": "Sparkles",
+   "source": "shop",
+   "product": "trail_sparkles"
+  },
+  {
+   "id": "ink_drips",
+   "name": "Ink Drips",
+   "source": "shop",
+   "product": "trail_ink"
+  },
+  {
+   "id": "comet",
+   "name": "Comet",
+   "source": "shop",
+   "product": "trail_comet"
   }
  ],
  "products": [
@@ -759,6 +828,86 @@
     "wizard_slippers"
    ],
    "desc": "Head, body and legs: all three pieces, cheaper together."
+  },
+  {
+   "id": "ring_stars",
+   "name": "Gold Stars",
+   "price_eur": 0.99,
+   "kind": "ring",
+   "grants": [
+    "stars"
+   ],
+   "desc": "A new look for the ring around your Doodle. Looks only."
+  },
+  {
+   "id": "ring_clips",
+   "name": "Paper-Clip Chain",
+   "price_eur": 0.99,
+   "kind": "ring",
+   "grants": [
+    "clips"
+   ],
+   "desc": "A new look for the ring around your Doodle. Looks only."
+  },
+  {
+   "id": "ring_rainbow",
+   "name": "Rainbow Highlighter",
+   "price_eur": 0.99,
+   "kind": "ring",
+   "grants": [
+    "rainbow_ring"
+   ],
+   "desc": "A new look for the ring around your Doodle. Looks only."
+  },
+  {
+   "id": "ring_chalk",
+   "name": "Chalk",
+   "price_eur": 0.99,
+   "kind": "ring",
+   "grants": [
+    "chalk"
+   ],
+   "desc": "A new look for the ring around your Doodle. Looks only."
+  },
+  {
+   "id": "trail_rainbow",
+   "name": "Rainbow Trail",
+   "price_eur": 0.99,
+   "kind": "trail",
+   "grants": [
+    "rainbow_trail"
+   ],
+   "desc": "A trail behind your orbiting weapons. Looks only."
+  },
+  {
+   "id": "trail_sparkles",
+   "name": "Sparkles",
+   "price_eur": 0.99,
+   "kind": "trail",
+   "grants": [
+    "sparkles"
+   ],
+   "desc": "A trail behind your orbiting weapons. Looks only."
+  },
+  {
+   "id": "trail_ink",
+   "name": "Ink Drips",
+   "price_eur": 0.99,
+   "kind": "trail",
+   "grants": [
+    "ink_drips"
+   ],
+   "desc": "A trail behind your orbiting weapons. Looks only."
+  },
+  {
+   "id": "trail_comet",
+   "name": "Comet",
+   "price_eur": 0.99,
+   "kind": "trail",
+   "grants": [
+    "comet"
+   ],
+   "desc": "A trail behind your orbiting weapons. Looks only."
   },
   {
    "id": "tip",
