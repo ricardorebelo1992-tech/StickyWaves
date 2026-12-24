@@ -12,6 +12,7 @@ const FINGER := preload("res://scripts/world/finger.gd")
 const TAP_LOOP := 2.6 ## Seconds per tap-tap of the tutorial finger.
 
 var selected: Dictionary = {} ## The picked-up weapon (in the ring or a spare), or empty.
+var takers: Array[int] = [] ## Slots that can take the sticker or gem being held: they pulse.
 var _t := 0.0
 var _seed := 0
 var _doodle: Player
@@ -97,7 +98,7 @@ func _demo_slots() -> Vector2i:
 ## 0..1 progress through the current tap-tap, and the finger's place along it.
 func _update_finger() -> void:
 	var demo := _demo_slots()
-	_finger.visible = demo.x >= 0 and selected.is_empty()
+	_finger.visible = demo.x >= 0 and selected.is_empty() and takers.is_empty()
 	if not _finger.visible:
 		return
 	var k := fmod(_t, TAP_LOOP) / TAP_LOOP
@@ -136,7 +137,7 @@ func _draw() -> void:
 	for i in 6:
 		var w := GameState.equipped[i]
 		var lifted := i == held or (demo_held and i == demo.x)
-		var target := (not selected.is_empty() and i != held) or (demo_held and i == demo.y)
+		var target := (not selected.is_empty() and i != held) or (demo_held and i == demo.y) or i in takers
 		_draw_slot(i, w, lifted, target, s)
 
 

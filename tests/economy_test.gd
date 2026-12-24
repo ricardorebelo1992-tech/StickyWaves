@@ -224,6 +224,40 @@ func _initialize() -> void:
 	margin._on_spare_pressed(spare2)
 	margin._on_slot_pressed(3)
 	_check(_gs.slot_of(spare2) == 3 and not ring_view.show_finger(), "tap a spare, tap a slot: it goes there, and the finger is done")
+	# Stickers and gems: tap one on the sheet / in the pouch, then tap the weapon it goes on.
+	var sheet_script: GDScript = load("res://scripts/ui/sticker_sheet.gd")
+	sb.hints_seen.erase(sheet_script.HINT)
+	var keep_stickers: Dictionary = _gs.stickers.duplicate()
+	_gs.stickers = {"battery": 2}
+	var target: Dictionary = _gs.equipped[3]
+	target["stickers"] = []
+	margin._on_sticker_tapped("battery")
+	_check(margin._held == {"sticker": "battery"} and margin.can_take(target), "tap a sticker: it's held, and a weapon with room can take it")
+	margin._on_slot_pressed(3)
+	_check(target["stickers"] == ["battery"] and int(_gs.stickers["battery"]) == 1 and margin._held.is_empty(), "then tap a ring weapon: it's stuck on")
+	_check(not sheet_script.show_finger(), "the sticker finger is done after the first sticker")
+	margin._on_sticker_tapped("battery")
+	margin._on_sticker_tapped("battery")
+	_check(margin._held.is_empty(), "tapping the held sticker again puts it down")
+	var full: Dictionary = _gs.make_weapon("sword", "common")
+	full["stickers"] = ["fire"]
+	margin._held = {"sticker": "battery"}
+	_check(not margin.can_take(full) and not margin._apply_held(full) and margin._held.has("sticker"), "a weapon with no free slot can't take it, and it stays held")
+	margin._held = {}
+	var keep_pouch: Dictionary = sb.gems.duplicate()
+	sb.gems = {"ruby:1": 3}
+	var gem_spare: Dictionary = _gs.make_weapon("sword", "epic")
+	_gs.weapons.append(gem_spare)
+	margin._on_gem_tapped("ruby:1")
+	margin._on_spare_pressed(gem_spare)
+	_check(gem_spare.get("gems", []) == ["ruby:1"] and int(sb.gems["ruby:1"]) == 2 and margin._held.is_empty(), "tap a gem, tap an Epic spare: it's set in")
+	var pouch_script: GDScript = load("res://scripts/ui/gem_pouch.gd")
+	_check(not pouch_script.can_merge("ruby:1", 2) and pouch_script.can_merge("ruby:1", 3) and not pouch_script.can_merge("ruby:5", 3) \
+		and pouch_script.next_tier("ruby:1") == "ruby:2", "3 → 1 shows for 3 of a gem below the top tier")
+	_gs.weapons.erase(gem_spare)
+	target["stickers"] = []
+	sb.gems = keep_pouch
+	_gs.stickers = keep_stickers
 	margin.free()
 	_check(load("res://scripts/ui/friend_level.gd").max_level() == int(bal.section("friend_levels")["max"]), "one pip per friend level")
 	_gs.equip_best()
