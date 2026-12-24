@@ -1,12 +1,17 @@
 class_name DoodleStudio
 extends Control
-## The Doodle Studio (premium). Two ways to make your Doodle your own:
+## The Doodle Studio. Two ways to make your Doodle your own:
 ## - "Draw anything": draw a whole character (a dog, a robot...) that replaces the stick figure
 ##   and moves as one piece.
 ## - "Dress the Doodle": draw on the stick figure's head, body, arms and legs; the drawings ride
 ##   on its bones, so they walk and swing with it.
 ## Pens, colours, eraser, mirror, undo, body ink, and live previews close up and at fight size.
 ## The fight waits while the Studio is open.
+##
+## Free tier: the pencil ink ("ink") only, fine and medium pens, "Dress the Doodle", the classic
+## body. Doodle Studio Pro (Store.studio_pro()) opens every pen colour, the bold pen, body colours
+## and "Draw anything". Locks only apply to the tools while editing: a saved drawing keeps showing
+## exactly as it is, Pro colours and all, and opening the Studio never changes it.
 
 signal closed
 
@@ -24,6 +29,8 @@ var _canvas: StudioCanvas
 var _big: StickFigure
 var _small: StickFigure
 var _note: Label
+var _pro_note: Label
+var _paywall: Control
 var _time := 0.0
 
 
@@ -40,6 +47,10 @@ func _init() -> void:
 	if _mode == "parts" and not DoodleSkin.has_drawing({"mode": "parts", "head": _parts["head"], "torso": _parts["torso"], "arm": _parts["arm"], "leg": _parts["leg"]}):
 		_mode = "free"
 	_body = String(saved.get("body", ""))
+	# Without Pro the Studio opens on "Dress the Doodle", unless there is a saved "Draw anything"
+	# drawing to show (it stays visible; drawing on it asks for Pro).
+	if not _pro() and not (_mode == "free" and not (_parts["free"] as Array).is_empty()):
+		_mode = "parts"
 
 
 func _ready() -> void:
@@ -58,6 +69,11 @@ func _ready() -> void:
 	title.text = "Doodle Studio"
 	title.add_theme_font_size_override("font_size", 46)
 	col.add_child(title)
+	_pro_note = Label.new()
+	_pro_note.text = "Free: pencil, fine and medium pens. Pro unlocks the rest."
+	_pro_note.add_theme_font_size_override("font_size", 22)
+	_pro_note.add_theme_color_override("font_color", Ink.PLAYER)
+	col.add_child(_pro_note)
 	_note = Label.new()
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note.add_theme_font_size_override("font_size", 21)
@@ -67,7 +83,7 @@ func _ready() -> void:
 	modes.add_theme_constant_override("separation", 8)
 	col.add_child(modes)
 	for m in [["free", "Draw anything"], ["parts", "Dress the Doodle"]]:
-		var b := _tool_button(m[1], func() -> void: _mode = m[0]; _changed_view())
+		var b := _tool_button(m[1], func() -> void: pick_mode(m[0]))
 		b.set_meta("mode", m[0])
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		modes.add_child(b)
@@ -101,14 +117,14 @@ func _ready() -> void:
 	_small = _preview(side, "In a fight", 76.0, 4.0, Vector2(150, 140))
 
 	col.add_child(_label("Pen colour"))
-	col.add_child(_swatches(DoodleSkin.COLORS, func(c: String) -> void: _color = c; _eraser = false; _refresh_tools(), "ink"))
+	col.add_child(_swatches(DoodleSkin.COLORS, pick_color, "ink"))
 	var tools := HFlowContainer.new()
 	tools.add_theme_constant_override("h_separation", 8)
 	tools.add_theme_constant_override("v_separation", 8)
 	col.add_child(tools)
 	var names := ["Fine", "Medium", "Bold"]
 	for k in 3:
-		var b := _tool_button(names[k], func() -> void: _width = DoodleSkin.WIDTHS[k]; _eraser = false; _refresh_tools())
+		var b := _tool_button(names[k], func() -> void: pick_width(DoodleSkin.WIDTHS[k]))
 		b.set_meta("width", DoodleSkin.WIDTHS[k])
 		tools.add_child(b)
 	tools.add_child(_tool_button("Eraser", func() -> void: _eraser = not _eraser; _refresh_tools(), "eraser"))
@@ -116,7 +132,7 @@ func _ready() -> void:
 	tools.add_child(_tool_button("Undo", _on_undo))
 	tools.add_child(_tool_button("Clear", _on_clear))
 	col.add_child(_label("Body ink"))
-	col.add_child(_swatches(DoodleSkin.BODY_COLORS, func(c: String) -> void: _body = c; _sync_previews(), "body"))
+	col.add_child(_swatches(DoodleSkin.BODY_COLORS, pick_body, "body"))
 
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -142,6 +158,18 @@ func _ready() -> void:
 	closer.offset_bottom = PageCloser.SIZE
 	closer.tapped.connect(close)
 	add_child(closer)
+	for b in find_children("*", "Button", true, false):
+		if b.has_meta("width") or b.has_meta("mode"):
+			var lock := Padlock.new()
+			lock.name = "Padlock"
+			# A little badge on the top-right corner, clear of the button's text.
+			lock.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+			lock.offset_left = -14
+			lock.offset_top = -12
+			lock.offset_right = 8
+			lock.offset_bottom = 14
+			b.add_child(lock)
+	Store.owned_changed.connect(_on_owned_changed)
 	_changed_view()
 
 
@@ -215,9 +243,167 @@ func _swatches(colors: Array, on_pick: Callable, group: String) -> HFlowContaine
 		sw.hex = c
 		sw.group = group
 		sw.studio = self
-		sw.tapped.connect(func() -> void: on_pick.call(c); _refresh_tools())
+		sw.tapped.connect(func() -> void: on_pick.call(c))
 		flow.add_child(sw)
 	return flow
+
+
+# --- Doodle Studio Pro --------------------------------------------------------
+
+func _pro() -> bool:
+	return Store.studio_pro()
+
+
+## True if `hex` is a Pro tool here: any pen colour but the pencil ink, any body colour but
+## the classic one.
+func locked(group: String, hex: String) -> bool:
+	if _pro():
+		return false
+	return hex != "" if group == "body" else hex != "ink"
+
+
+func width_locked(w: float) -> bool:
+	return not _pro() and is_equal_approx(w, DoodleSkin.WIDTHS[2])
+
+
+func mode_locked(m: String) -> bool:
+	return not _pro() and m == "free"
+
+
+## The tool pickers: each refuses a locked tool (and offers Pro instead). True if it took.
+func pick_color(c: String) -> bool:
+	if locked("ink", c):
+		show_paywall()
+		return false
+	_color = c
+	_eraser = false
+	_refresh_tools()
+	return true
+
+
+func pick_width(w: float) -> bool:
+	if width_locked(w):
+		show_paywall()
+		return false
+	_width = w
+	_eraser = false
+	_refresh_tools()
+	return true
+
+
+func pick_body(c: String) -> bool:
+	if locked("body", c):
+		show_paywall()
+		return false
+	_body = c
+	_sync_previews()
+	_refresh_tools()
+	return true
+
+
+func pick_mode(m: String) -> bool:
+	if mode_locked(m):
+		show_paywall()
+		return false
+	_mode = m
+	_changed_view()
+	return true
+
+
+func pen_color() -> String:
+	return _color
+
+
+func pen_width() -> float:
+	return _width
+
+
+func body() -> String:
+	return _body
+
+
+func mode() -> String:
+	return _mode
+
+
+func paywall_open() -> bool:
+	return _paywall != null and is_instance_valid(_paywall)
+
+
+## A small friendly panel offering Doodle Studio Pro.
+func show_paywall() -> void:
+	if paywall_open():
+		return
+	Audio.play("page")
+	_paywall = Control.new()
+	_paywall.name = "Paywall"
+	_paywall.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_paywall.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_paywall)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.35)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed:
+			hide_paywall())
+	_paywall.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_paywall.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(520, 0)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Ink.PAPER
+	sb.border_color = Ink.PLAYER
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(8)
+	sb.set_content_margin_all(26)
+	panel.add_theme_stylebox_override("panel", sb)
+	center.add_child(panel)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 14)
+	panel.add_child(col)
+	var lock := Padlock.new()
+	lock.custom_minimum_size = Vector2(44, 52)
+	lock.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(lock)
+	var p := Store.product("studio_pro")
+	var price := "€%.2f" % float(p.get("price_eur", 2.99))
+	var text := Label.new()
+	text.text = "Doodle Studio Pro: every pen colour, the bold pen, body colours and Draw Anything. %s — looks only, never power." % price
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	text.add_theme_font_size_override("font_size", 28)
+	text.add_theme_color_override("font_color", Ink.PLAYER)
+	col.add_child(text)
+	var buy := _wide_button("Unlock (free in this test build)" if Store.test_mode() else "Unlock for " + price, func() -> void:
+		Audio.play("tap")
+		Store.buy("studio_pro"))
+	buy.name = "Buy"
+	buy.add_theme_color_override("font_color", Color("1d2340"))
+	var bsb := StyleBoxFlat.new()
+	bsb.bg_color = Color("#ffe066")
+	bsb.border_color = Ink.PLAYER
+	bsb.set_border_width_all(3)
+	bsb.set_corner_radius_all(6)
+	buy.add_theme_stylebox_override("normal", bsb)
+	col.add_child(buy)
+	var later := _wide_button("Not now", hide_paywall)
+	later.name = "NotNow"
+	col.add_child(later)
+
+
+func hide_paywall() -> void:
+	if paywall_open():
+		_paywall.queue_free()
+	_paywall = null
+
+
+func _on_owned_changed() -> void:
+	if _pro():
+		hide_paywall()
+	_changed_view()
 
 
 func selected(group: String, hex: String) -> bool:
@@ -242,9 +428,19 @@ func _refresh_tools() -> void:
 		elif b.has_meta("part"):
 			on = _part == String(b.get_meta("part"))
 		var toggles := b.has_meta("width") or b.has_meta("tag") or b.has_meta("mode") or b.has_meta("part")
-		(b as Button).modulate = Color(1, 1, 1) if not toggles or on else Color(1, 1, 1, 0.45)
-	for sw in find_children("*", "Swatch", true, false):
-		(sw as Control).queue_redraw()
+		var shut := (b.has_meta("width") and width_locked(float(b.get_meta("width")))) \
+				or (b.has_meta("mode") and mode_locked(String(b.get_meta("mode"))))
+		(b as Button).modulate = Color(1, 1, 1) if not toggles or on or shut else Color(1, 1, 1, 0.45)
+		# Locked tools are greyed (the padlock on them stays crisp).
+		(b as Button).self_modulate = Color(0.55, 0.55, 0.55, 0.6) if shut and not on else Color(1, 1, 1)
+		var lock := b.get_node_or_null("Padlock")
+		if lock:
+			(lock as Control).visible = shut
+	if _pro_note:
+		_pro_note.visible = not _pro()
+	for sw in find_children("*", "Control", true, false):
+		if sw is Swatch:
+			(sw as Control).queue_redraw()
 
 
 # --- editing -----------------------------------------------------------------
@@ -265,7 +461,9 @@ func _changed_view() -> void:
 			"torso": "Draw the body, from the neck (top) to the hips (bottom): a shirt, armour, a cape...",
 			"arm": "Draw an arm, from the shoulder (top) to the hand (bottom). Both arms wear it and bend at the elbow.",
 			"leg": "Draw a leg, from the hip (top) to the foot (bottom). Both legs wear it and bend at the knee.",
-		}[current()] + "  Premium: free while the game is being made."
+		}[current()]
+		if mode_locked(_mode):
+			_note.text = "Your Draw anything Doodle stays as it is. Doodle Studio Pro lets you keep drawing it."
 	_refresh_tools()
 	_sync_previews()
 
@@ -283,6 +481,9 @@ func push_undo() -> void:
 
 
 func begin_stroke(u: Vector2) -> Dictionary:
+	if mode_locked(_mode):
+		show_paywall()
+		return {}
 	if _stroke_count() >= DoodleSkin.MAX_STROKES or _point_count() >= DoodleSkin.MAX_POINTS:
 		_note.text = "That's a full page! Erase or undo something to keep drawing."
 		return {}
@@ -304,6 +505,9 @@ func end_stroke(st: Dictionary) -> void:
 
 
 func erase_at(u: Vector2) -> void:
+	if mode_locked(_mode):
+		show_paywall()
+		return
 	var r := 0.07
 	var kept: Array = []
 	for st: Dictionary in strokes():
@@ -355,6 +559,9 @@ func _on_undo() -> void:
 
 
 func _on_clear() -> void:
+	if mode_locked(_mode):
+		show_paywall()
+		return
 	if strokes().is_empty():
 		return
 	push_undo()
@@ -533,7 +740,53 @@ class Swatch extends Control:
 	func _draw() -> void:
 		var c := size * 0.5
 		var col := Ink.PLAYER if hex == "" or hex == "ink" else Color(hex)
+		var shut := studio != null and studio.locked(group, hex)
 		if studio and studio.selected(group, hex):
 			Ink.disc(self, c, 25.0, Ink.HIGHLIGHT)
-		Ink.disc(self, c, 18.0, col)
-		Ink.arc(self, c, 18.0, 0.0, TAU, 24, Ink.PLAYER, 2.0)
+		if shut:
+			# Greyed out: a faded swatch with a pencil padlock on it.
+			var grey := col.lerp(Color(0.6, 0.6, 0.6), 0.55)
+			grey.a = 0.45
+			Ink.disc(self, c, 18.0, grey)
+			Ink.arc(self, c, 18.0, 0.0, TAU, 24, Color(Ink.PLAYER, 0.4), 2.0)
+			Padlock.paint(self, c + Vector2(9, 9), 0.6, Ink.PLAYER)
+		else:
+			Ink.disc(self, c, 18.0, col)
+			Ink.arc(self, c, 18.0, 0.0, TAU, 24, Ink.PLAYER, 2.0)
+
+
+# --- padlock -----------------------------------------------------------------
+
+## A small padlock drawn in pencil: a wobbly shackle, a hand-drawn body and a keyhole.
+class Padlock extends Control:
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		custom_minimum_size = Vector2(22, 26)
+
+	func _draw() -> void:
+		var s := minf(size.x / 22.0, size.y / 26.0)
+		Padlock.paint(self, size * 0.5, s, Ink.PLAYER)
+
+	## Draws the padlock centred on `c`; `s` 1.0 is about 22 x 26 px.
+	static func paint(ci: CanvasItem, c: Vector2, s: float, ink: Color) -> void:
+		var w := 18.0 * s
+		var h := 13.0 * s
+		var top := c.y - h * 0.5 + 5.0 * s
+		var lw := maxf(1.5, 2.4 * s)
+		# The shackle: a wobbly arch over the body.
+		var arch := PackedVector2Array()
+		for i in 9:
+			var a := PI + PI * i / 8.0
+			arch.append(Vector2(c.x, top) + Vector2(cos(a) * 6.0 * s, sin(a) * 8.0 * s))
+		arch.insert(0, Vector2(c.x - 6.0 * s, top + 1.0 * s))
+		arch.append(Vector2(c.x + 6.0 * s, top + 1.0 * s))
+		Ink.stroke(ci, arch, ink, lw, 31, 0.5 * s)
+		# The body: paper inside, a pencil outline that overshoots its start a little.
+		var r := Rect2(c.x - w * 0.5, top, w, h)
+		Ink.fill(ci, PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), Ink.PAPER)
+		var box := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end,
+				Vector2(r.position.x, r.end.y), r.position, r.position + Vector2(3.0 * s, -0.6 * s)])
+		Ink.stroke(ci, box, ink, lw, 57, 0.6 * s, 1.0)
+		# The keyhole.
+		Ink.disc(ci, r.get_center() + Vector2(0, -1.0 * s), 1.9 * s, ink)
+		ci.draw_line(r.get_center() + Vector2(0, -1.0 * s), r.get_center() + Vector2(0, 3.2 * s), ink, maxf(1.2, 1.6 * s))
