@@ -54,6 +54,12 @@ func _card_text(id: String) -> PackedStringArray:
 	return PackedStringArray([String(def.get("name", id)) + ("  ×%d" % (stacked + 1) if stacked > 0 else ""), String(def.get("desc", ""))])
 
 
+## Draws the card's picture on the left (the path fork has none). Returns true if it drew one.
+func _card_icon(id: String, at: Vector2, _a: float) -> bool:
+	NoteIcon.draw(self, id, at, 46.0, 31)
+	return true
+
+
 func _on_offered(choices: Array) -> void:
 	_choices = choices
 	_picked = ""
@@ -150,8 +156,11 @@ func _draw() -> void:
 		draw_rect(local, Color(_card_color(i, id), a * drop))
 		draw_rect(Rect2(Vector2(-40, local.position.y - 10), Vector2(80, 22)), Color(1, 1, 1, 0.55 * a * drop)) # tape
 		var text := _card_text(id)
-		Ink.text(self, Vector2(0, -16), text[0], 40, Color(ink, a * drop))
-		Ink.text(self, Vector2(0, 34), text[1], 28, Color(ink, 0.8 * a * drop))
+		var tx := 0.0
+		if drop > 0.5 and _card_icon(id, Vector2(local.position.x + 80.0, 0), a * drop):
+			tx = 60.0
+		Ink.text(self, Vector2(tx, -16), text[0], 40, Color(ink, a * drop))
+		Ink.text(self, Vector2(tx, 34), text[1], 28 if text[1].length() < 30 or tx == 0.0 else 22, Color(ink, 0.8 * a * drop))
 		if chosen:
 			# Ringed in red pen, with a tick in the corner.
 			var o := local.grow(8.0)

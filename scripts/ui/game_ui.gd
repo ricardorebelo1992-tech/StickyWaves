@@ -24,6 +24,8 @@ var _turn_only := Callable()
 var _page_flip: PageFlip
 var _gear: SettingsGear
 var _hint: HintNote
+var notes_strip: NotesStrip
+var notes_panel: NotesPanel
 
 
 func _ready() -> void:
@@ -68,6 +70,13 @@ func _ready() -> void:
 	add_child(heading_tap)
 	_hint = HintNote.new()
 	add_child(_hint)
+	# The powers picked this Edition, under the top bar; tap for the big cards.
+	notes_strip = NotesStrip.new()
+	notes_strip.position = Vector2(18, Hud.HEIGHT + 4)
+	add_child(notes_strip)
+	notes_panel = NotesPanel.new()
+	add_child(notes_panel)
+	notes_strip.tapped.connect(notes_panel.open)
 	GameState.hint_requested.connect(func(_id: String, text: String) -> void: _hint.show_hint(text))
 	# The first tip, once the launch card has faded.
 	get_tree().create_timer(4.5).timeout.connect(GameState.request_hint.bind("move"))
@@ -184,6 +193,7 @@ func _show_screen(tab: String) -> void:
 	_gear.active = tab == "Settings"
 	for key: String in _screens:
 		(_screens[key] as Control).visible = key == tab
+	notes_strip.visible = tab == "Page"
 	if tab == "Field Guide" and Sketchbook.unread_guide:
 		Sketchbook.unread_guide = false
 		_update_badges()

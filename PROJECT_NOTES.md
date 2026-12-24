@@ -977,3 +977,11 @@ design them in `The_Last_Doodle_GDD.md` before building.
 - Scripts that run with `-s` can't use `class_name` types or autoload names at compile time;
   load them by path (`load("res://...").new()`) and get autoloads with `root.get_node("GameState")`.
 - Autoloads finish `_ready()` after a test's `_initialize()`, so set up game state on the first frame.
+
+## Powers on screen (Margin Notes)
+- NotesStrip: the powers picked this Edition as tiny sticky notes under the top bar, each with
+  its picture (NoteIcon) and "×2" when stacked; a new one pops in. Hidden on notebook screens.
+- Tap the strip: NotesPanel, big cards with picture, the number (+15%) and the name; tap to close.
+- The pick cards show the same pictures. A small red heart with a minus marks a note with a downside.
+- SmoothScroll: dragging scrolls the page even when the finger starts on a button or card
+  (the button lets go without pressing); taps still press.

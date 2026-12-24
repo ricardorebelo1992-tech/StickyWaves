@@ -39,3 +39,7 @@ func _card_color(i: int, id: String) -> Color:
 func _card_text(id: String) -> PackedStringArray:
 	var def := GameState.path_def(id)
 	return PackedStringArray([String(def.get("name", id)), String(def.get("desc", ""))])
+
+
+func _card_icon(_id: String, _at: Vector2, _a: float) -> bool:
+	return false
