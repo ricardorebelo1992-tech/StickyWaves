@@ -854,6 +854,18 @@ func questions_left(from: Enemy) -> int:
 	return n
 
 
+## The Machine starts drawing a part next to itself (see Enemy._build).
+func spawn_part(from: Enemy, kind: String) -> Enemy:
+	var r := play_rect.grow(-80.0)
+	var side := -1.0 if from.built.size() % 2 == 0 else 1.0
+	var e := Enemy.new()
+	_place_enemy(e, "machine_part", (from.position + Vector2(side * 200.0, 90.0)).clamp(r.position, r.end))
+	e.word = kind
+	e.reveal = 0.4
+	enemies_left_changed.emit(enemies.size() + _spawn_queue.size())
+	return e
+
+
 ## Pop Quiz: poof, it swaps places with another Scribble (not a boss).
 func quiz_swap(q: Enemy) -> void:
 	var others := enemies.filter(func(x: Enemy) -> bool: return x != q and not x.dying and not x.is_special and x.reveal >= 1.0)

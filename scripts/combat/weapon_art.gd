@@ -242,6 +242,20 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 				PackedVector2Array([Vector2(13, 0), Vector2(18, 0)]),
 			]
 			widths = [2.2, 1.8, 1.6]
+		"setsquare":
+			# A set square: a right triangle with a triangle cut out of the middle.
+			shapes = [
+				PackedVector2Array([Vector2(-13, 11), Vector2(15, 11), Vector2(-13, -15), Vector2(-13, 11)]),
+				PackedVector2Array([Vector2(-7, 6), Vector2(3, 6), Vector2(-7, -4), Vector2(-7, 6)]),
+			]
+			widths = [2.4, 1.4]
+		"level":
+			# A laser level: a long box with a bubble window and a lens at the front.
+			shapes = [
+				PackedVector2Array([Vector2(-17, -6), Vector2(13, -6), Vector2(13, 6), Vector2(-17, 6), Vector2(-17, -6)]),
+				PackedVector2Array([Vector2(-8, -2), Vector2(2, -2), Vector2(2, 2), Vector2(-8, 2), Vector2(-8, -2)]),
+			]
+			widths = [2.2, 1.4]
 		"duster":
 			# A board duster: a wooden block on a strip of felt.
 			shapes = [
@@ -444,6 +458,12 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 			Ink.fill(ci, PackedVector2Array([Vector2(-12, 8), Vector2(-14, -2), Vector2(-8, -9), Vector2(4, -9), Vector2(10, -2), Vector2(8, 8)]), Color("9aa5b1", 0.7))
 		"sprayer":
 			Ink.fill(ci, PackedVector2Array([Vector2(-14, -6), Vector2(8, -6), Vector2(8, 6), Vector2(-14, 6)]), Color("8fd3ff", 0.75))
+		"setsquare":
+			Ink.fill(ci, PackedVector2Array([Vector2(-13, 11), Vector2(15, 11), Vector2(-13, -15)]), Color("8fc4ff", 0.45))
+		"level":
+			Ink.fill(ci, PackedVector2Array([Vector2(-17, -6), Vector2(13, -6), Vector2(13, 6), Vector2(-17, 6)]), Color("f2c230", 0.85))
+			Ink.disc(ci, Vector2(-3, 0), 2.0, Color("9be0a8"))
+			Ink.disc(ci, Vector2(15, 0), 2.0 + 1.5 * charge, Color("e83a3a"))
 		"duster":
 			Ink.fill(ci, PackedVector2Array([Vector2(-15, -9), Vector2(15, -9), Vector2(15, 1), Vector2(-15, 1)]), Color("a8794c", 0.9))
 			Ink.fill(ci, PackedVector2Array([Vector2(-15, 1), Vector2(15, 1), Vector2(15, 7), Vector2(-15, 7)]), Color("8d9196", 0.9))

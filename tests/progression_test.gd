@@ -1124,6 +1124,49 @@ func _world_tests() -> void:
 	for x in bf.enemies.duplicate():
 		x.die(false)
 	_check("board_duster" in _gs.weapon_types() and "abacus" in _gs.weapon_types(), "new weapons: Board Duster and Abacus")
+	# The Blueprint (Book 11).
+	_check(String(_gs.world(101).get("id", "")) == "blueprint" and String(_gs.world(100).get("id", "")) == "chalkboard", "Book 11 is the Blueprint")
+	_check(bf.boss_for_line(110) == "the_machine" and dk_theme.DRAWERS.has("blueprint"), "its boss is The Machine (Line 110), on blue blueprint paper")
+	_gs.line = 105
+	var bp_seen := {}
+	for i in 400:
+		bp_seen[bf._pick_enemy_type()] = true
+	_check(bp_seen.has("gearling") and bp_seen.has("drafting_triangle") and bp_seen.has("tape_worm") and not bp_seen.has("machine_part") and not bp_seen.has("pop_quiz"), "Blueprint Scribbles show up on the Blueprint")
+	var bp_t: Node2D = enemy_script.new()
+	bf._place_enemy(bp_t, "drafting_triangle", bf.ring.position + Vector2(0, -300))
+	_check(bp_t.blocks(Vector2(400, 0)) and bp_t.blocks(Vector2(-400, 0)) and not bp_t.blocks(Vector2(0, 400)) and not bp_t.blocks(Vector2(0, -400)), "a Drafting Triangle blocks shots from both sides, not from above or below")
+	bp_t.die(false)
+	var bp_w: Node2D = enemy_script.new()
+	bf._place_enemy(bp_w, "tape_worm", bf.ring.position + Vector2(0, -400))
+	bp_w.reveal = 1.0
+	bp_w._dash_t = 0.0
+	var bp_d0: float = bp_w.body_center().distance_to(bf.ring.position)
+	for i in 8:
+		bp_w._process(0.05)
+	var bp_d1: float = bp_w.body_center().distance_to(bf.ring.position)
+	for i in 10:
+		bp_w._process(0.05)
+	var bp_d2: float = bp_w.body_center().distance_to(bf.ring.position)
+	_check(bp_d0 - bp_d1 > 60.0 and bp_d2 > bp_d1 + 20.0, "a Measuring Tape Worm shoots out at the Doodle, then reels back")
+	bp_w.die(false)
+	var bp_m: Node2D = enemy_script.new()
+	bf._place_enemy(bp_m, "the_machine", bf.ring.position + Vector2(0, -350))
+	bp_m.reveal = 1.0
+	var bp_sp: float = bp_m.speed
+	bp_m._process(0.016)
+	var bp_parts: Array = bf.enemies.filter(func(x): return x.type_id == "machine_part")
+	_check(bp_parts.size() == 1 and bp_parts[0].word == "legs", "The Machine starts drawing its legs")
+	bp_parts[0].die(false)
+	bp_m._process(0.016)
+	bp_m._process(0.016)
+	var bp_left: float = bp_m._build_left
+	_check(bp_m.built.is_empty() and bp_left > float(bp_m.build_time) * 1.4, "break a part in time and it starts again, slower")
+	for i in 30:
+		bp_m._process(0.5)
+	_check(bp_m.built.has("legs") and bp_m.speed > bp_sp * 2.0, "left alone, the legs snap on and it walks faster")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	_check("set_square" in _gs.weapon_types() and "laser_level" in _gs.weapon_types(), "new weapons: Set Square and Laser Level")
 	for n in bf.get_node("Projectiles").get_children():
 		n.free()
 	_gs.line = 20

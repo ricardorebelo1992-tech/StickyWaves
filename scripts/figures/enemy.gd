@@ -65,6 +65,15 @@ var dust_radius := 0.0 ## Chalk Dust: Scribbles inside this radius can't be targ
 var questions := 0 ## The Final Exam: Exam Questions it writes when it arrives.
 var question_shield := 1.0 ## Damage it takes while any of its questions is left.
 var _wrote := false
+var dash_interval := 0.0 ## Measuring Tape Worm: shoots out at the Doodle this often, then reels back.
+var _dash_t := 0.0
+var builds: Array = [] ## The Machine: the parts it draws for itself, in order.
+var build_time := 0.0
+var built: Array[String] = []
+var _build_slow := 1.0
+var _build_left := 0.0
+var _part: Enemy = null
+var part_progress := 0.0 ## Machine Part: how far through being drawn it is (0..1).
 var flicker_on := 0.0 ## Flicker: seconds lit (hittable), then `flicker_off` seconds dark (can't be hit).
 var flicker_off := 0.0
 var _flicker_t := 0.0
@@ -163,6 +172,13 @@ func setup(id: String, line: int) -> void:
 	questions = int(def.get("questions", 0))
 	question_shield = float(def.get("question_shield", 1.0))
 	_wrote = false
+	dash_interval = float(def.get("dash_interval", 0.0))
+	_dash_t = randf() * dash_interval
+	builds = def.get("builds", [])
+	build_time = float(def.get("build_time", 0.0))
+	built.clear()
+	_build_slow = 1.0
+	_part = null
 	pull_radius = float(def.get("pull_radius", 0.0))
 	flicker_on = float(def.get("flicker_on", 0.0))
 	flicker_off = float(def.get("flicker_off", 0.0))
@@ -210,16 +226,16 @@ func body_segment() -> PackedVector2Array:
 	match body:
 		"car", "horse", "rider":
 			return PackedVector2Array([position + Vector2(-height * 0.45, -height * 0.42), position + Vector2(height * 0.45, -height * 0.42)])
-		"blob", "paper", "spinner", "bug", "badge", "bouncer", "pixel_slime", "invader", "star", "comet", "satellite", "blackhole", "dust", "question":
+		"blob", "paper", "spinner", "bug", "badge", "bouncer", "pixel_slime", "invader", "star", "comet", "satellite", "blackhole", "dust", "question", "gear", "part":
 			var c := body_center()
 			return PackedVector2Array([c + Vector2(-1, 0), c + Vector2(1, 0)])
-		"snake":
+		"snake", "tape":
 			var head := body_center()
 			return PackedVector2Array([head, head + 0.01 * Vector2.ONE])
 		"sign":
 			var c := body_center()
 			return PackedVector2Array([c + Vector2(-height * 0.4, 0), c + Vector2(height * 0.4, 0)])
-		"notification", "chat", "score", "exam":
+		"notification", "chat", "score", "exam", "machine":
 			var c := body_center()
 			return PackedVector2Array([c + Vector2(-height * 0.28, 0), c + Vector2(height * 0.28, 0)])
 		"typing":
@@ -292,6 +308,16 @@ func body_width() -> float:
 			return height * 0.34
 		"exam":
 			return height * 0.3
+		"gear":
+			return height * 0.42
+		"triangle":
+			return height * 0.3
+		"tape":
+			return height * 0.45
+		"part":
+			return height * 0.36
+		"machine":
+			return height * 0.3
 	return height * 0.17
 
 
@@ -333,6 +359,12 @@ func body_center() -> Vector2:
 			return position + Vector2(0, -height * 0.6)
 		"exam":
 			return position + Vector2(0, -height * 0.7)
+		"gear", "tape":
+			return position + Vector2(0, -height * 0.5)
+		"part":
+			return position + Vector2(0, -height * 0.6)
+		"machine":
+			return position + Vector2(0, -height * 0.62)
 	return position + Vector2(0, -height * 0.5)
 
 
@@ -346,9 +378,13 @@ func touches(point: Vector2, radius: float) -> bool:
 ## A shield-bearer blocks a shot travelling toward its front (from within about
 ## 60 degrees of the way it faces). Shots from above, below or behind get through.
 func blocks(shot_velocity: Vector2) -> bool:
-	if gear != "shield" or dying:
+	if dying:
 		return false
 	var incoming := -shot_velocity.normalized()
+	if gear == "triangle":
+		return absf(incoming.x) > 0.6 # Drafting Triangle: blocks from both sides, not from above or below.
+	if gear != "shield":
+		return false
 	return incoming.dot(Vector2(facing, 0.0)) > 0.5
 
 
@@ -569,7 +605,7 @@ func _process(delta: float) -> void:
 		if phased != was:
 			modulate.a = 0.12 if phased else 1.0
 			queue_redraw()
-	if body == "snake" or comet:
+	if body == "snake" or body == "tape" or comet:
 		if _trail.is_empty() or _trail[0].distance_to(position) > 4.0:
 			_trail.push_front(position)
 			if _trail.size() > (30 if comet else 80):
@@ -623,6 +659,12 @@ func _process(delta: float) -> void:
 		_comet_move(delta)
 		animate(delta)
 		return
+	if dash_interval > 0.0:
+		_tape_move(delta)
+		animate(delta)
+		return
+	if not builds.is_empty() and reveal >= 1.0:
+		_build(delta)
 	# Melee Scribbles walk right up to the Doodle and hit its body; the weapons on the ring
 	# turn inward to deal with them (see WeaponRing). Ranged ones stop at their range.
 	var to_player := battlefield.ring.position - body_center()
@@ -756,6 +798,70 @@ func _comet_move(delta: float) -> void:
 	if _attack_timer <= 0.0 and body_center().distance_to(battlefield.ring.position) <= battlefield.player_body_radius() + body_width():
 		_attack_timer = attack_interval
 		battlefield.enemy_attacks(self)
+
+
+## Measuring Tape Worm: creeps toward the Doodle, then every `dash_interval` shoots its end out
+## at four times its speed and reels back in. Its metal end hurts on contact.
+func _tape_move(delta: float) -> void:
+	_dash_t += delta
+	var k := fmod(_dash_t, dash_interval)
+	var mult := 4.0 if k < 0.45 else (-1.5 if k < 1.05 else 1.0)
+	var to_player := battlefield.ring.position - body_center()
+	var dist := to_player.length()
+	var reach := battlefield.player_body_radius() + hit_radius + 6.0
+	if dist > 1.0 and (dist > reach or mult < 0.0):
+		var dir := to_player / dist
+		var vel := dir * speed * mult * _speed_mult() * battlefield.slow_at(position) * (0.3 if reveal < 1.0 else 1.0) + battlefield.separation(self)
+		position += vel * delta
+		move_speed = absf(speed * mult)
+		if absf(dir.x) > 0.15:
+			facing = signf(dir.x)
+	lunge = 1.0 if k < 0.45 else lunge
+	_knockback = _knockback.move_toward(Vector2.ZERO, 700.0 * delta)
+	position += _knockback * delta
+	_attack_timer -= delta
+	if _attack_timer <= 0.0 and dist <= reach + 10.0:
+		_attack_timer = attack_interval
+		battlefield.enemy_attacks(self)
+
+
+## The Machine: draws its next part (a Machine Part next to it). If the part is still there when
+## the time's up it snaps on (legs: faster, arms: more shots, cannon: harder, quicker hits). If
+## the Doodle breaks it first, the Machine starts that part again, half as fast again.
+func _build(delta: float) -> void:
+	if built.size() >= builds.size():
+		return
+	var kind := String(builds[built.size()])
+	if _part == null:
+		_build_left = build_time * _build_slow
+		_part = battlefield.spawn_part(self, kind)
+		return
+	if not is_instance_valid(_part) or _part.dying:
+		_part = null
+		_build_slow *= 1.5
+		battlefield.spawn_combo_text(body_center() + Vector2(0, -height * 0.8), "BROKEN!", Ink.HIT)
+		GameState.announce("The Machine's %s broke! It starts again, slower." % kind)
+		return
+	_build_left -= delta
+	_part.part_progress = 1.0 - _build_left / (build_time * _build_slow)
+	if _build_left <= 0.0:
+		battlefield.enemies.erase(_part)
+		_part.queue_free()
+		_part = null
+		built.append(kind)
+		match kind:
+			"legs":
+				speed *= 2.2
+			"arms":
+				shot_count += 2
+			"cannon":
+				damage *= 1.4
+				attack_interval *= 0.75
+		lunge = 1.0
+		battlefield.shake(6.0)
+		GameState.announce("The Machine attaches its %s!" % kind)
+		battlefield.enemies_left_changed.emit(battlefield.enemies.size())
+		queue_redraw()
 
 
 ## Folded Note: vanishes in a puff and is redrawn further along toward the Doodle.
@@ -1053,6 +1159,16 @@ func _draw_body() -> void:
 			_draw_question(col, w, t, grow)
 		"exam":
 			_draw_exam(col, w, t, grow)
+		"gear":
+			_draw_cog(col, w, t)
+		"triangle":
+			_draw_triangle(col, w, t)
+		"tape":
+			_draw_tape(col, w, t, grow)
+		"part":
+			_draw_part(col, w, t, grow)
+		"machine":
+			_draw_machine(col, w, t, grow)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if dying:
 		_draw_cross_out(s)
@@ -1882,4 +1998,150 @@ func _draw_exam(col: Color, w: float, t: float, grow: float) -> void:
 		for i in 24:
 			if i % 2 == 0:
 				_chalk(ring[i], ring[i + 1], Color(1, 1, 1, 0.8 * col.a), 3.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## A ruler-straight blueprint line with a faint construction-line ghost beside it.
+func _bp(points: PackedVector2Array, col: Color, w: float) -> void:
+	draw_polyline(points, Color(col, 0.25 * col.a), w + 3.0)
+	draw_polyline(points, col, w)
+
+
+func _cog_points(c: Vector2, r: float, teeth: int, spin: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in teeth * 4 + 1:
+		var a := spin + TAU * i / (teeth * 4.0)
+		pts.append(c + Vector2.from_angle(a) * (r if (i % 4) < 2 else r * 0.78))
+	return pts
+
+
+## Gearling: a rolling cog with a hub and two eyes that stay upright.
+func _draw_cog(col: Color, w: float, t: float) -> void:
+	var h := height
+	var c := Vector2(0, -h * 0.5)
+	var spin := (position.x + position.y) * 0.03
+	var pts := _cog_points(c, h * 0.42, 8, spin)
+	draw_colored_polygon(pts, Color(0.12, 0.33, 0.62, 0.8 * col.a))
+	_bp(pts, col, w)
+	draw_arc(c, h * 0.14, 0, TAU, 16, col, w * 0.8)
+	for k in 2:
+		Ink.disc(self, c + Vector2((k - 0.5) * h * 0.2, -h * 0.02), h * 0.05, Color(1, 1, 1, col.a))
+		Ink.disc(self, c + Vector2((k - 0.5) * h * 0.2, -h * 0.01), h * 0.025, Color(0.1, 0.2, 0.4, col.a))
+
+
+## Drafting Triangle: a set square with its cut-out middle, walking on two straight legs.
+func _draw_triangle(col: Color, w: float, t: float) -> void:
+	var h := height
+	var step := sin(_walk_phase)
+	for k in 2:
+		var hip := Vector2((k - 0.5) * h * 0.2, -h * 0.24)
+		_bp(PackedVector2Array([hip, Vector2((k - 0.5) * h * 0.3 + step * (1.0 if k == 0 else -1.0) * h * 0.1, 0)]), col, w * 0.8)
+	var y := -h * 0.24 - absf(step) * h * 0.03
+	var outer := PackedVector2Array([Vector2(-h * 0.34, y), Vector2(h * 0.34, y), Vector2(-h * 0.34, y - h * 0.68), Vector2(-h * 0.34, y)])
+	var inner := PackedVector2Array([Vector2(-h * 0.24, y - h * 0.08), Vector2(h * 0.08, y - h * 0.08), Vector2(-h * 0.24, y - h * 0.42), Vector2(-h * 0.24, y - h * 0.08)])
+	draw_colored_polygon(outer, Color(0.6, 0.8, 1.0, 0.25 * col.a))
+	_bp(outer, col, w * 1.2)
+	_bp(inner, Color(col, 0.7 * col.a), w * 0.7)
+	for k in 6:
+		var x := -h * 0.3 + k * h * 0.1
+		draw_line(Vector2(x, y), Vector2(x, y - h * 0.05), Color(col, 0.8 * col.a), 1.2)
+	for k in 2:
+		Ink.disc(self, Vector2(-h * 0.08 + k * h * 0.12, y - h * 0.2), h * 0.035, Color(1, 1, 1, col.a))
+
+
+## Measuring Tape Worm: a yellow tape laid along where its end has been, with tick marks, and a
+## metal hook for a head.
+func _draw_tape(col: Color, w: float, t: float, grow: float) -> void:
+	var h := height
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(grow, grow))
+	var pts := PackedVector2Array([Vector2(0, -h * 0.5)])
+	var walked := 0.0
+	for i in range(1, _trail.size()):
+		walked += _trail[i - 1].distance_to(_trail[i])
+		pts.append(_trail[i] - position + Vector2(0, -h * 0.5))
+		if walked > h * 4.0:
+			break
+	if pts.size() >= 2:
+		draw_polyline(pts, Color(0.55, 0.42, 0.05, col.a), h * 0.42)
+		draw_polyline(pts, col, h * 0.34)
+		var acc := 0.0
+		for i in range(1, pts.size()):
+			acc += pts[i - 1].distance_to(pts[i])
+			if int(acc / 10.0) != int((acc - pts[i - 1].distance_to(pts[i])) / 10.0):
+				var n := (pts[i] - pts[i - 1]).orthogonal().normalized()
+				draw_line(pts[i] - n * h * 0.17, pts[i] - n * h * 0.04, Color(0.2, 0.15, 0.05, col.a), 1.2)
+	var head := Vector2(0, -h * 0.5)
+	draw_rect(Rect2(head - Vector2(h * 0.26, h * 0.26), Vector2(h * 0.52, h * 0.52)), Color(0.75, 0.78, 0.82, col.a))
+	draw_rect(Rect2(head - Vector2(h * 0.26, h * 0.26), Vector2(h * 0.52, h * 0.52)), Color(0.3, 0.32, 0.36, col.a), false, 2.0)
+	for k in 2:
+		Ink.disc(self, head + Vector2((k - 0.5) * h * 0.22, -h * 0.04), h * 0.06, Color(1, 1, 1, col.a))
+		Ink.disc(self, head + Vector2((k - 0.5) * h * 0.22, -h * 0.03), h * 0.03, Color(0.1, 0.1, 0.15, col.a))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Machine Part: the part being drawn, in dashed construction lines that fill in solid as it's
+## finished, with a progress ring round it.
+func _draw_part(col: Color, w: float, t: float, grow: float) -> void:
+	var h := height
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(grow, grow))
+	var c := Vector2(0, -h * 0.6)
+	var shape := PackedVector2Array()
+	match word:
+		"legs":
+			shape = PackedVector2Array([c + Vector2(-h * 0.3, -h * 0.3), c + Vector2(-h * 0.1, 0), c + Vector2(-h * 0.3, h * 0.3), c + Vector2(h * 0.3, h * 0.3), c + Vector2(h * 0.1, 0), c + Vector2(h * 0.3, -h * 0.3)])
+		"arms":
+			shape = PackedVector2Array([c + Vector2(-h * 0.35, 0), c + Vector2(-h * 0.1, -h * 0.25), c + Vector2(h * 0.1, h * 0.2), c + Vector2(h * 0.35, 0)])
+		_:
+			shape = PackedVector2Array([c + Vector2(-h * 0.3, h * 0.15), c + Vector2(-h * 0.3, -h * 0.15), c + Vector2(h * 0.35, -h * 0.1), c + Vector2(h * 0.35, h * 0.1), c + Vector2(-h * 0.3, h * 0.15)])
+	var done := int(part_progress * (shape.size() - 1) * 4.0)
+	var seg := 0
+	for i in shape.size() - 1:
+		for q in 4:
+			var a := shape[i].lerp(shape[i + 1], q / 4.0)
+			var b := shape[i].lerp(shape[i + 1], (q + 1) / 4.0)
+			if seg < done:
+				draw_line(a, b, col, w * 1.3)
+			elif q % 2 == 0:
+				draw_line(a, b, Color(col, 0.5 * col.a), w * 0.7)
+			seg += 1
+	draw_arc(c, h * 0.48, -PI * 0.5, -PI * 0.5 + TAU * part_progress, 32, Color(Ink.HIT, 0.85 * col.a), 3.0)
+	Ink.text(self, c + Vector2(0, -h * 0.5), word.to_upper(), int(h * 0.18), col)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## The Machine: a riveted box with two gauge eyes; the parts it has built are drawn on.
+func _draw_machine(col: Color, w: float, t: float, grow: float) -> void:
+	var h := height
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(grow, grow))
+	var y := -h * 0.62 + sin(t * 2.0) * h * 0.02 - lunge * h * 0.04
+	var box := Rect2(Vector2(-h * 0.3, y - h * 0.24), Vector2(h * 0.6, h * 0.48))
+	if "legs" in built:
+		var step := sin(_walk_phase)
+		for k in 2:
+			var hip := Vector2((k - 0.5) * h * 0.36, box.end.y)
+			var knee := hip + Vector2((k - 0.5) * h * 0.2, h * 0.14 + step * h * 0.03)
+			_bp(PackedVector2Array([hip, knee, Vector2(hip.x + step * (1.0 if k == 0 else -1.0) * h * 0.08, 0)]), col, w)
+	elif not built.has("legs"):
+		draw_rect(Rect2(Vector2(-h * 0.26, box.end.y), Vector2(h * 0.52, -box.end.y)), Color(col, 0.15 * col.a)) # A plinth.
+	if "arms" in built:
+		for k in [-1.0, 1.0]:
+			var sh := Vector2(k * h * 0.3, y - h * 0.08)
+			var el := sh + Vector2(k * h * 0.18, h * 0.12 + sin(t * 3.0 + k) * h * 0.04)
+			_bp(PackedVector2Array([sh, el, el + Vector2(k * h * 0.1, -h * 0.12)]), col, w)
+			draw_arc(el + Vector2(k * h * 0.1, -h * 0.12), h * 0.05, 0, TAU, 10, col, 2.0)
+	if "cannon" in built:
+		var base := Vector2(0, box.position.y)
+		draw_rect(Rect2(base + Vector2(-h * 0.08, -h * 0.1), Vector2(h * 0.16, h * 0.1)), Color(col, 0.6 * col.a))
+		_bp(PackedVector2Array([base + Vector2(-h * 0.05, -h * 0.08), base + Vector2(h * 0.3, -h * 0.26), base + Vector2(h * 0.34, -h * 0.18), base + Vector2(h * 0.05, -h * 0.02)]), col, w)
+	draw_rect(box, Color(0.12, 0.33, 0.62, 0.9 * col.a))
+	_bp(PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y), box.position]), col, w * 1.2)
+	for k in 4:
+		var rv := Vector2(box.position.x + h * 0.04 + (k % 2) * (box.size.x - h * 0.08), box.position.y + h * 0.04 + (k / 2) * (box.size.y - h * 0.08))
+		Ink.disc(self, rv, h * 0.015, col)
+	for k in 2:
+		var e := Vector2((k - 0.5) * h * 0.28, y - h * 0.04)
+		draw_arc(e, h * 0.08, 0, TAU, 16, col, 2.0)
+		var needle := Vector2.from_angle(-PI * 0.5 + sin(t * 2.5 + k) * 0.9 + 0.4 * phase) * h * 0.065
+		draw_line(e, e + needle, Color(Ink.HIT, col.a), 2.0)
+	_bp(PackedVector2Array([Vector2(-h * 0.12, y + h * 0.14), Vector2(h * 0.12, y + h * 0.14)]), col, 2.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

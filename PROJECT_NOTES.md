@@ -664,6 +664,20 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   any is alive `damage_taken_mult` × `question_shield` 0.15 (a dashed chalk ring shows it);
   both phases write 3 more; summons Pop Quizzes; its grade box goes ? → D → F. Weapons: **Board
   Duster** (bomb, graphite, leaves a dust puddle) and **Abacus** (throw, 4 bounces).
+- **Book 11: The Blueprint (Dec 24):** world `blueprint` from Line 101 (vision's Book 6), theme
+  `blueprint` (light ink on blue), drawer `papers/blueprint.gd` (fine white grid with a bold line
+  every 5th, dimension lines with arrows and sizes, a cog, an L bracket, a title block). Blueprint
+  Scribbles are drawn with `Enemy._bp` (a ruler line plus a faint construction-line ghost).
+  **Gearling** (body "gear", reuses `bounce`), **Drafting Triangle** (`gear: "triangle"`:
+  `blocks()` stops any shot coming from the left or right, |x| > 0.6; above/below get through),
+  **Measuring Tape Worm** (`dash_interval` 3: `_tape_move` shoots out at 4× speed for 0.45 s, then
+  reels back at 1.5× for 0.6 s; only the metal end is hittable; the tape is drawn along
+  `_trail`). Boss **The Machine** (Line 110): `builds` ["legs", "arms", "cannon"], `build_time` 9:
+  `_build` spawns a **Machine Part** (`Battlefield.spawn_part`, the part kind in `word`, its
+  `part_progress` drawn as dashed lines filling in and a red ring); if the part is still there
+  when time's up it snaps on (legs ×2.2 speed, arms +2 shots, cannon ×1.4 damage and 25% faster
+  attacks); if it's broken first, the Machine starts that part again with 1.5× the time. Weapons:
+  **Set Square** (throw, returns like the Protractor) and **Laser Level** (beam, spark).
 - **Floating joystick (Dec 20, Ricardo's request):** movement is no longer "drag to a spot".
   Touch and hold anywhere on the open page and a `Joystick` (`scripts/world/joystick.gd`, a child
   of the Battlefield) appears under the finger; slide and the Doodle walks that way at
@@ -794,7 +808,7 @@ levels) change often, so check the official pages linked there. Short version:
 3. Project > Export > Android > Export Project with "Export With Debug" → `build/TheLastDoodle.apk`.
    Version 0.1.0 (build 1) was installed on a phone this way. 0.2.0 (build 2, Dec 18, up to Book 6)
    was built headless in a cloud session: `godot --headless --export-debug Android build/TheLastDoodle.apk`
-   (SDK in the session scratchpad, JDK 21, Godot's debug keystore). Bump `version/code` each build. 0.3.0 (build 3) adds Book 7; 0.4.0 (build 4) the joystick; 0.5.0 (build 5) Book 8; 0.6.0 (build 6) the harder start; 0.6.1 (build 7) turns on cloud save and the online Hall of Fame (the Android preset needs `permissions/internet=true` for them); 0.6.2 (build 8) the stalled-page safety; 0.7.0 (build 9) the loot pacing and Book 9; 0.8.0 (build 10) a softer Line 30 boss and Book 10.
+   (SDK in the session scratchpad, JDK 21, Godot's debug keystore). Bump `version/code` each build. 0.3.0 (build 3) adds Book 7; 0.4.0 (build 4) the joystick; 0.5.0 (build 5) Book 8; 0.6.0 (build 6) the harder start; 0.6.1 (build 7) turns on cloud save and the online Hall of Fame (the Android preset needs `permissions/internet=true` for them); 0.6.2 (build 8) the stalled-page safety; 0.7.0 (build 9) the loot pacing and Book 9; 0.8.0 (build 10) a softer Line 30 boss and Book 10; 0.9.0 (build 11) Book 11.
 
 **Android (Google Play release):**
 1. Play Console developer account ($25 once, ID check). A new *personal* account must run a closed
