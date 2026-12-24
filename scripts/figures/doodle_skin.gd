@@ -17,6 +17,12 @@ extends RefCounted
 ## bone, 1 = ACROSS[part] bone lengths. Both arms share one drawing, as do both legs. "keep" says
 ## whether the plain stick line is still drawn under that part. Widths are in head radii; "ink"
 ## strokes use the Doodle's own ink, so they follow the night page.
+##
+## The Bookshop's outfit and ink (Store.equipped, see Outfits) are worn on top: `current()` is the
+## look the Doodle really has. An outfit's strokes join the Studio drawing's own ("parts" mode;
+## a "Draw anything" drawing replaces the whole figure, so it wears no outfit), or sit on the
+## classic Doodle, whose head and eyes are then drawn as strokes too ("classic_head": true) so
+## the hat goes over them. The equipped ink is the body colour unless the drawing sets its own.
 
 const SPAN := 3.0 ## The drawing area reaches this many head radii out from the head's centre.
 const PARTS := ["head", "torso", "arm", "leg"]
@@ -45,16 +51,82 @@ static func has_drawing(s: Dictionary) -> bool:
 
 ## The Doodle's body ink: the chosen colour, or the page's ink.
 static func body_color(default_col: Color) -> Color:
-	var hex := String(Sketchbook.skin.get("body", ""))
-	return default_col if hex == "" or not active() else Color(hex)
+	var hex := String(current().get("body", ""))
+	return default_col if hex == "" else Color(hex)
 
 
-## Puts the saved drawing on a figure (or puts the classic Doodle back).
+## Puts the Doodle's look (Studio drawing, outfit and ink) on a figure, or the classic Doodle.
+## Cheap enough to call every frame: the merged look is only rebuilt when something changes.
 static func apply(f: StickFigure, default_col: Color) -> void:
-	if active():
-		wear(f, Sketchbook.skin, default_col)
-	else:
-		wear(f, {}, default_col)
+	wear(f, current(), default_col)
+
+
+static var _look: Dictionary = {}
+static var _look_key: Array = []
+static var _look_src: Dictionary = {}
+static var _look_dirty := true
+static var _hooked := false
+
+
+## The look the Doodle has now: the Studio drawing (if on) with the Bookshop outfit and ink.
+static func current() -> Dictionary:
+	var studio := active()
+	var outfit_id := String(Store.equipped.get("outfit", ""))
+	var ink_hex := String(Store.ink(String(Store.equipped.get("ink", "black"))).get("color", ""))
+	if outfit_id != "" and Outfits.skin(outfit_id).is_empty():
+		outfit_id = ""
+	if outfit_id == "" and ink_hex == "":
+		return Sketchbook.skin if studio else {}
+	if not _hooked:
+		_hooked = true
+		Store.equipped_changed.connect(func() -> void: _look_dirty = true)
+		Sketchbook.skin_changed.connect(func() -> void: _look_dirty = true)
+	var key := [outfit_id, ink_hex, studio, Ink.PLAYER]
+	if _look_dirty or key != _look_key or not is_same(_look_src, Sketchbook.skin):
+		_look = _dress(Sketchbook.skin if studio else {}, outfit_id, ink_hex)
+		_look_key = key
+		_look_src = Sketchbook.skin
+		_look_dirty = false
+	return _look
+
+
+## Drawing `s` ({} = the classic Doodle) wearing outfit `outfit_id` with body ink `ink_hex`.
+static func _dress(s: Dictionary, outfit_id: String, ink_hex: String) -> Dictionary:
+	var out := s.duplicate()
+	if s.is_empty():
+		out = {"on": true, "body": "", "mode": "parts", "keep": {"torso": true, "arm": true, "leg": true}}
+	if String(out.get("body", "")) == "":
+		out["body"] = ink_hex
+	if outfit_id == "" or String(out.get("mode", "parts")) == "free":
+		return out
+	# Outfit lines drawn in "ink" stay pencil-coloured even on a coloured Doodle.
+	var pencil := "ink" if String(out["body"]) == "" else "#" + Ink.PLAYER.to_html(false)
+	var outfit := Outfits.skin(outfit_id)
+	for part: String in PARTS:
+		var extra: Array = outfit.get(part, [])
+		if extra.is_empty():
+			continue
+		var merged: Array = (out.get(part, []) as Array).duplicate()
+		for st: Dictionary in extra:
+			merged.append(st if String(st["c"]) != "ink" else {"c": pencil, "w": st["w"], "p": st["p"]})
+		out[part] = merged
+		if part == "head" and (s.get("head", []) as Array).is_empty():
+			out["classic_head"] = true
+	return out
+
+
+## The classic head (a loop and two eyes) as strokes, so an outfit can be drawn over it.
+static func _classic_head(f: StickFigure) -> Array:
+	var r := 1.0 / SPAN
+	var w := f.line_width / maxf(0.1 * f.height, 0.001)
+	var loop: Array = []
+	for i in 16:
+		var a := -PI * 0.6 + TAU * 1.06 * i / 15.0
+		var rr := r * (1.0 + 0.04 * sin(i * 2.3))
+		loop.append_array([cos(a) * rr, sin(a) * rr])
+	return [{"c": "ink", "w": w, "p": loop},
+		{"c": "ink", "w": w * 0.9, "p": [0.2 * r, -0.15 * r]},
+		{"c": "ink", "w": w * 0.9, "p": [0.6 * r, -0.15 * r]}]
 
 
 ## Puts drawing `s` (same format as the save) on figure `f`.
@@ -62,11 +134,25 @@ static func wear(f: StickFigure, s: Dictionary, default_col: Color) -> void:
 	var free := String(s.get("mode", "parts")) == "free"
 	f.free_drawing = s.get("free", []) if free else []
 	var head: Array = s.get("head", []) if not free else []
+	if bool(s.get("classic_head", false)) and not head.is_empty():
+		head = _with_classic_head(f, s, head)
 	f.custom_head = head
 	f.head_style = "custom" if not head.is_empty() else "face"
 	f.custom_parts = s if not free else {}
 	var hex := String(s.get("body", ""))
 	f.ink_color = default_col if hex == "" else Color(hex)
+
+
+## `head` with the classic head under it, kept on the figure until the look or its size changes.
+static func _with_classic_head(f: StickFigure, s: Dictionary, head: Array) -> Array:
+	var key := [f.line_width, f.height]
+	if f.has_meta("skin_src") and is_same(f.get_meta("skin_src"), s) and f.get_meta("skin_key") == key:
+		return f.get_meta("skin_head")
+	var full := _classic_head(f) + head
+	f.set_meta("skin_src", s)
+	f.set_meta("skin_key", key)
+	f.set_meta("skin_head", full)
+	return full
 
 
 ## Draws the strokes around `center`. `ink` is the figure's ink (already tinted by hits);
