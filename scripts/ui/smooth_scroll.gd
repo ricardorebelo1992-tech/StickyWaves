@@ -15,6 +15,10 @@ var scroll: ScrollContainer
 var _target := -1.0 ## Where a wheel glide is heading (-1 = not gliding).
 var _fling := 0.0 ## Flick speed, pixels per second.
 var _touching := false
+var _dragging := false ## The finger moved far enough: the page follows it, whatever it started on.
+var _press_pos := Vector2.ZERO
+var _press_value := 0.0
+var _swallow_until := -1 ## Frame until which the finger's release is kept from the buttons.
 var _last_value := 0.0
 var _velocity := 0.0
 var _fade: Control
@@ -58,21 +62,64 @@ func _on_scroll_input(event: InputEvent) -> void:
 			scroll.accept_event()
 
 
+const DRAG_START := 14.0 ## Pixels a finger moves before it counts as a scroll, not a tap.
+const CANCEL_AT := Vector2(-99999, -99999) ## Where the fake release that cancels a tap is sent.
+
+
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
-	# Watch fingers (and a held mouse) on the page, to keep a flick going after it lets go.
+	# Our own fake release (sent to cancel a button's tap once a drag starts): let it through.
+	if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.position == CANCEL_AT:
+		return
+	# Watch fingers (and a held mouse) on the page. Dragging scrolls the page even when the
+	# finger started on a button or a card, and a flick keeps going after it lets go.
 	if event is InputEventScreenTouch or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
 		if event.pressed and get_global_rect().has_point(event.position):
 			_touching = true
+			_dragging = false
+			_press_pos = event.position
+			_press_value = _bar().value
 			_fling = 0.0
 			_target = -1.0
 			_velocity = 0.0
 			_last_value = _bar().value
-		elif not event.pressed and _touching:
-			_touching = false
-			if absf(_velocity) > 120.0:
-				_fling = clampf(_velocity, -4000.0, 4000.0)
+		elif not event.pressed:
+			if _dragging:
+				# The finger was scrolling: its release mustn't press whatever is under it now.
+				_swallow_until = Engine.get_process_frames() + 2
+			if _touching:
+				_touching = false
+				if _dragging and absf(_velocity) > 120.0:
+					_fling = clampf(_velocity, -4000.0, 4000.0)
+			_dragging = false
+			if Engine.get_process_frames() <= _swallow_until:
+				get_viewport().set_input_as_handled()
+	elif _touching and (event is InputEventScreenDrag or (event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT)):
+		var dy: float = event.position.y - _press_pos.y
+		if not _dragging and absf(dy) > DRAG_START:
+			_dragging = true
+			_press_pos = event.position
+			_press_value = _bar().value
+			dy = 0.0
+			_cancel_tap()
+		if _dragging:
+			_bar().value = clampf(_press_value - dy, 0.0, _max_value())
+			get_viewport().set_input_as_handled()
+
+
+## A drag started on a button: send it a release far away, so it lets go without pressing.
+func _cancel_tap() -> void:
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	up.position = CANCEL_AT
+	up.global_position = CANCEL_AT
+	Input.parse_input_event(up)
+
+
+func dragging() -> bool:
+	return _dragging
 
 
 func _process(delta: float) -> void:
