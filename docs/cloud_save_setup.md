@@ -34,6 +34,18 @@ can do, because the project belongs to your Google account. Firebase's free (Spa
          allow create, update: if request.auth != null && request.auth.uid == userId
            && request.resource.data.code is string && request.resource.data.code.size() < 900000;
        }
+       // Hall of Fame: every signed-in player can read the board; each writes only their own row.
+       match /scores/{userId} {
+         allow read: if request.auth != null;
+         allow delete: if request.auth != null && request.auth.uid == userId;
+         allow create, update: if request.auth != null && request.auth.uid == userId
+           && request.resource.data.keys().hasOnly(['name', 'best_line', 'edition', 'kills'])
+           && request.resource.data.name is string && request.resource.data.name.size() <= 40
+           && request.resource.data.best_line is int
+           && request.resource.data.best_line >= 1 && request.resource.data.best_line <= 100000
+           && request.resource.data.edition is int && request.resource.data.edition >= 1
+           && request.resource.data.kills is int && request.resource.data.kills >= 0;
+       }
      }
    }
    ```
