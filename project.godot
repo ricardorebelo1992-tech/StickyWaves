@@ -21,6 +21,8 @@ GameState="*res://scripts/autoload/game_state.gd"
 SaveGame="*res://scripts/autoload/save_game.gd"
 CloudSave="*res://scripts/autoload/cloud_save.gd"
 Audio="*res://scripts/autoload/audio.gd"
+Store="*res://scripts/autoload/store.gd"
+Ads="*res://scripts/autoload/ads.gd"
 
 [display]
 

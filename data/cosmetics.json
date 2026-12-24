@@ -1,0 +1,285 @@
+{
+ "_doc": "Cosmetics: looks only, never power. 'earn' ones come free the first time a boss is beaten; 'shop' ones are bought in the Bookshop; 'supporter' ones come with the Supporter Pack. Prices in euros are placeholders until the store is live.",
+ "outfits": [
+  {
+   "id": "party_hat",
+   "name": "Party Hat",
+   "source": "earn",
+   "boss": "eraser"
+  },
+  {
+   "id": "graph_glasses",
+   "name": "Graph Glasses",
+   "source": "earn",
+   "boss": "compass"
+  },
+  {
+   "id": "napkin_bib",
+   "name": "Napkin Bib",
+   "source": "earn",
+   "boss": "spill"
+  },
+  {
+   "id": "sticky_note_hat",
+   "name": "Sticky Note Hat",
+   "source": "earn",
+   "boss": "pad"
+  },
+  {
+   "id": "pixel_shades",
+   "name": "Pixel Shades",
+   "source": "earn",
+   "boss": "frozen_window"
+  },
+  {
+   "id": "headphones",
+   "name": "Headphones",
+   "source": "earn",
+   "boss": "group_chat"
+  },
+  {
+   "id": "arcade_crown",
+   "name": "High Score Crown",
+   "source": "earn",
+   "boss": "high_score"
+  },
+  {
+   "id": "neon_halo",
+   "name": "Neon Halo",
+   "source": "earn",
+   "boss": "broken_sign"
+  },
+  {
+   "id": "astronaut_helmet",
+   "name": "Astronaut Helmet",
+   "source": "earn",
+   "boss": "black_hole"
+  },
+  {
+   "id": "grad_cap",
+   "name": "Graduation Cap",
+   "source": "earn",
+   "boss": "final_exam"
+  },
+  {
+   "id": "hard_hat",
+   "name": "Hard Hat",
+   "source": "earn",
+   "boss": "the_machine"
+  },
+  {
+   "id": "pirate_hat",
+   "name": "Pirate Hat",
+   "source": "earn",
+   "boss": "ink_kraken"
+  },
+  {
+   "id": "wizard_hat",
+   "name": "Wizard Hat",
+   "source": "shop",
+   "product": "outfit_wizard_hat"
+  },
+  {
+   "id": "chef_hat",
+   "name": "Chef Hat",
+   "source": "shop",
+   "product": "outfit_chef_hat"
+  },
+  {
+   "id": "viking_helmet",
+   "name": "Viking Helmet",
+   "source": "shop",
+   "product": "outfit_viking_helmet"
+  },
+  {
+   "id": "top_hat",
+   "name": "Top Hat",
+   "source": "shop",
+   "product": "outfit_top_hat"
+  },
+  {
+   "id": "cat_ears",
+   "name": "Cat Ears",
+   "source": "shop",
+   "product": "outfit_cat_ears"
+  },
+  {
+   "id": "flower_crown",
+   "name": "Flower Crown",
+   "source": "shop",
+   "product": "outfit_flower_crown"
+  },
+  {
+   "id": "golden_crown",
+   "name": "Golden Crown",
+   "source": "supporter"
+  }
+ ],
+ "inks": [
+  {
+   "id": "black",
+   "name": "Pencil",
+   "color": "",
+   "source": "free"
+  },
+  {
+   "id": "red",
+   "name": "Red Pen",
+   "color": "#e0413a",
+   "source": "shop",
+   "product": "ink_colours"
+  },
+  {
+   "id": "blue",
+   "name": "Blue Biro",
+   "color": "#3a7bd5",
+   "source": "shop",
+   "product": "ink_colours"
+  },
+  {
+   "id": "green",
+   "name": "Green Felt-tip",
+   "color": "#3fae5a",
+   "source": "shop",
+   "product": "ink_colours"
+  },
+  {
+   "id": "purple",
+   "name": "Purple Gel Pen",
+   "color": "#8a4fd0",
+   "source": "shop",
+   "product": "ink_colours"
+  },
+  {
+   "id": "pink",
+   "name": "Pink Highlighter",
+   "color": "#ec6fae",
+   "source": "shop",
+   "product": "ink_colours"
+  },
+  {
+   "id": "gold",
+   "name": "Gold Ink",
+   "color": "#d4a82a",
+   "source": "supporter"
+  }
+ ],
+ "products": [
+  {
+   "id": "supporter_pack",
+   "name": "Supporter Pack",
+   "price_eur": 4.99,
+   "kind": "pack",
+   "grants": [
+    "studio_pro",
+    "golden_crown",
+    "gold"
+   ],
+   "desc": "Doodle Studio Pro, the Golden Crown and Gold Ink, and a big thank-you. Looks only."
+  },
+  {
+   "id": "studio_pro",
+   "name": "Doodle Studio Pro",
+   "price_eur": 2.99,
+   "kind": "unlock",
+   "grants": [
+    "studio_pro"
+   ],
+   "desc": "Every pen colour, the bold pen, body colours and Draw Anything mode."
+  },
+  {
+   "id": "ink_colours",
+   "name": "Ink Colours",
+   "price_eur": 1.99,
+   "kind": "pack",
+   "grants": [
+    "red",
+    "blue",
+    "green",
+    "purple",
+    "pink"
+   ],
+   "desc": "Five ink colours for your Doodle."
+  },
+  {
+   "id": "outfit_wizard_hat",
+   "name": "Wizard Hat",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "wizard_hat"
+   ],
+   "desc": "An outfit for your Doodle."
+  },
+  {
+   "id": "outfit_chef_hat",
+   "name": "Chef Hat",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "chef_hat"
+   ],
+   "desc": "An outfit for your Doodle."
+  },
+  {
+   "id": "outfit_viking_helmet",
+   "name": "Viking Helmet",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "viking_helmet"
+   ],
+   "desc": "An outfit for your Doodle."
+  },
+  {
+   "id": "outfit_top_hat",
+   "name": "Top Hat",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "top_hat"
+   ],
+   "desc": "An outfit for your Doodle."
+  },
+  {
+   "id": "outfit_cat_ears",
+   "name": "Cat Ears",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "cat_ears"
+   ],
+   "desc": "An outfit for your Doodle."
+  },
+  {
+   "id": "outfit_flower_crown",
+   "name": "Flower Crown",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "flower_crown"
+   ],
+   "desc": "An outfit for your Doodle."
+  },
+  {
+   "id": "tip",
+   "name": "Buy the author a coffee",
+   "price_eur": 1.99,
+   "kind": "tip",
+   "grants": [],
+   "desc": "Nothing in return but a thank-you."
+  }
+ ],
+ "ads": {
+  "daily_cap": 5,
+  "rewards": {
+   "offline_double": {
+    "name": "Double your time-away shavings"
+   },
+   "daily_chest": {
+    "name": "Daily chest",
+    "per_day": 1
+   }
+  }
+ }
+}
