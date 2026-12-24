@@ -4,7 +4,9 @@ extends SceneTree
 ## agent made (merges, upgrades, ring changes, stickers, Sketchbook buys, New Editions) and every
 ## announcement the game made (Margin Notes, paths, bosses, erasures...), plus a snapshot a minute.
 ##
-## Run: godot --headless --fixed-fps 60 -s res://tests/agent_sim.gd -- <agent> <minutes> <seed> <out.json>
+## Run: godot --headless --fixed-fps 60 -s res://tests/agent_sim.gd -- <agent> <minutes> <seed> <out.json> [start=<line>]
+## With start=<line> the run begins at that Line with the state of a player who got there (see
+## _late_start), to measure the late Books that fresh-save runs never reach.
 ## Agents:
 ##   ana    AFK: never touches anything, never moves.
 ##   bruno  Casual: opens the menus every 2 minutes (merge, best ring, one upgrade of the weakest),
@@ -33,6 +35,9 @@ var _page_best := 0
 var _page_erasures := 0
 var _world := ""
 var _move_dir := Vector2.ZERO
+var _dmg_at_erase := {} ## damage_taken_by at the last erasure, to tell what did this life in.
+var _erase_frame := 0
+var start_line := 0 ## 0 = fresh save; otherwise the Line the run starts on (see _late_start).
 
 const PROFILES := {
 	"ana": {"name": "Ana (AFK)", "shop_every": 0, "sketch_every": 0, "flip_after": 0, "dodge": false, "focus": "weakest", "kite": false, "sketch_order": []},
@@ -61,6 +66,9 @@ func _process(_delta: float) -> bool:
 		if args.size() > 1: minutes = int(args[1])
 		seed(int(args[2]) if args.size() > 2 else 1)
 		out_path = args[3] if args.size() > 3 else "user://agent_%s.json" % agent
+		for a: String in args.slice(4):
+			if a.begins_with("start="):
+				start_line = int(a.substr(6))
 		_gs = root.get_node("GameState")
 		_sb = root.get_node("Sketchbook")
 		_fresh_save()
@@ -72,8 +80,11 @@ func _process(_delta: float) -> bool:
 			_known_ids[w["id"]] = true
 			_add("start", "Starts with %s" % _gs.weapon_name(w), {"weapon": _gs.weapon_name(w), "type": w["type"], "rarity": w["rarity"]})
 		_ring_sig = _ring()
-		print("agent=%s (%s) minutes=%d" % [agent, _p()["name"], minutes])
+		print("agent=%s (%s) minutes=%d start=%d" % [agent, _p()["name"], minutes, start_line])
 		return false
+	if _frame == 2 and start_line > 1:
+		# Frame 2, not 1: main.gd redraws the world for Line 1 in a deferred call on its first frame.
+		_late_start(start_line)
 	_watch_world()
 	_watch_new_weapons()
 	var p := _p()
@@ -125,6 +136,8 @@ func _on_announced(text: String) -> void:
 	if text == "Erased!":
 		kind = "erased"
 		_page_erasures += 1
+		_add(kind, text, _erase_details())
+		return
 	elif text.begins_with("Margin Note"):
 		kind = "note"
 	elif text.ends_with("is coming!"):
@@ -140,6 +153,29 @@ func _on_announced(text: String) -> void:
 	elif text.begins_with("Merged into") or text.contains("dropped a") or text.begins_with("Dropped:") or text.begins_with("First time beaten"):
 		return # Logged with more detail elsewhere.
 	_add(kind, text)
+
+
+## What erased the Doodle: the damage it took this life by source (top 3, rounded), how long the
+## life lasted, and how much HP any boss on the page had left.
+func _erase_details() -> Dictionary:
+	var life := {}
+	for k: String in _bf.damage_taken_by:
+		var d := float(_bf.damage_taken_by[k]) - float(_dmg_at_erase.get(k, 0.0))
+		if d > 0.5:
+			life[k] = d
+	_dmg_at_erase = _bf.damage_taken_by.duplicate()
+	var keys := life.keys()
+	keys.sort_custom(func(a: String, b: String) -> bool: return life[a] > life[b])
+	var top := {}
+	for k: String in keys.slice(0, 3):
+		top[k] = int(round(life[k]))
+	var boss_hp := -1.0
+	for e in _bf.enemies:
+		if root.get_node("Balance").enemy(e.type_id).get("boss", false):
+			boss_hp = snappedf(e.hp / e.max_hp, 0.01)
+	var out := {"life_s": (_frame - _erase_frame) / 60, "took": top, "max_hp": int(_gs.max_hp), "boss_hp": boss_hp}
+	_erase_frame = _frame
+	return out
 
 
 func _watch_world() -> void:
@@ -224,6 +260,29 @@ func _shop() -> void:
 
 
 func _sketch() -> void:
+	_buy_sketches()
+	# From a late start, a New Edition with nothing left to buy in the Sketchbook only throws the
+	# page away for Ink that buys nothing (agents don't level Friends), so a sensible player keeps
+	# pushing instead. Fresh-save runs never meet this (the Sketchbook isn't full by then).
+	if start_line > 1 and _sketchbook_full():
+		return
+	if int(_p()["flip_after"]) > 0 and _page_erasures >= int(_p()["flip_after"]) and _gs.new_page_ink() >= 8:
+		var ink: int = _gs.new_page_ink()
+		_add("new_edition", "New Edition at Line %d (best this page %d): +%d Ink" % [_gs.line, _gs.page_best, ink], {"ink": ink})
+		_page_erasures = 0
+		_page_best = 0
+		_gs.new_page()
+
+
+func _sketchbook_full() -> bool:
+	for e: Dictionary in _sb.entries():
+		if _sb.cost(String(e["id"])) >= 0:
+			return false
+	return true
+
+
+## Spends Ink the agent's way: the cheapest of its sketch_order first, then the cheapest of the rest.
+func _buy_sketches() -> void:
 	var order: Array = _p()["sketch_order"]
 	var bought := true
 	while bought:
@@ -241,12 +300,98 @@ func _sketch() -> void:
 			if c <= _sb.ink and _sb.buy(best_id):
 				bought = true
 				_add("sketch", "Sketchbook: %s rank %d for %d Ink" % [best_id, _sb.rank(best_id), c], {"upgrade": best_id, "cost": c})
-	if int(_p()["flip_after"]) > 0 and _page_erasures >= int(_p()["flip_after"]) and _gs.new_page_ink() >= 8:
-		var ink: int = _gs.new_page_ink()
-		_add("new_edition", "New Edition at Line %d (best this page %d): +%d Ink" % [_gs.line, _gs.page_best, ink], {"ink": ink})
-		_page_erasures = 0
-		_page_best = 0
-		_gs.new_page()
+
+
+# --- Late start ---------------------------------------------------------------
+# Assumptions, all taken from the round-11 fresh-save runs (agents/r11 and r11b, 3 hours each,
+# bruno/carla/diogo/eva), the only data on players who reached Book 5 and beyond:
+#  * Ink: the whole Sketchbook costs 2034 Ink. Agents had spent 1050-1190 of it when they first
+#    reached Line 50, and every agent that got past Line 55 had it full (2034) by Line 55-63.
+#    So the budget is 1190 at Line 50 plus 85 per Line after it (full from about Line 61), spent
+#    with the agent's own sketch_order logic.
+#  * Editions: at Line 50 bruno was on his 3rd-4th Edition, carla her 4th-5th, diogo his 4th-6th
+#    (he flips earliest); one more every ~20 Lines after that (bruno 5th at 79, carla 8th at 63).
+#  * Ring: at Line 50 the ring was Legendary with 0-1 Mythic (a few Epics); at Lines 60-79 it was
+#    Legendary with 1-3 Mythics (bruno at 79: 2). Extrapolated: one Mythic more every 10 Lines,
+#    1 at Line 51 .. 7 at 111, the rest Legendary, plus 3 Legendary spares (agents owned 9-12).
+#    Each weapon is the best (weapon_power) of 3 random types that can drop at that Line, as
+#    "Equip best" keeps the strongest of what dropped. Traits roll as usual.
+#  * Stickers: agents stuck about 0.4 a Line on the Edition that got to 50: that many random
+#    stickers go on the sheet and the agent's next shop sticks them.
+#  * Margin Notes: picked the way a headless run picks them, for every Line that would have
+#    offered them on the way up this Edition (Page 1 and 5 of each Book).
+#  * Every boss before the start Line was beaten once (showcase drops already given, "bosses"
+#    stat), every Doodle Friend is unlocked at level 1 (agents never level them), Cat comes along.
+#  * Shavings start at 0 (carla and diogo spend them all as they come; bruno's hoard buys
+#    nothing: Legendary is the top upgrade, Mythic only comes from merges).
+const LATE_EDITIONS := {"bruno": 4, "carla": 5, "diogo": 6, "ana": 3, "eva": 3}
+
+
+func _late_start(at_line: int) -> void:
+	var bal: Node = root.get_node("Balance")
+	_sb.pages = int(LATE_EDITIONS.get(agent, 4)) + maxi(0, at_line - 51) / 20
+	_sb.best_line_ever = at_line
+	_sb.ink = 1190 + 85 * maxi(0, at_line - 50)
+	_buy_sketches()
+	for id: String in bal.data.get("friends", {}):
+		_sb.friends[id] = 1
+	_sb.friend = "cat"
+	_sb.friends_changed.emit()
+	var bosses := 0
+	for w: Dictionary in bal.data["worlds"]:
+		var boss_line := int(w["from_line"]) + 9
+		if boss_line < at_line:
+			bosses += 1
+			_sb.stats["showcase_" + String(w["boss"])] = 1
+	_sb.stats["bosses"] = bosses
+	_sb.stats["pages"] = _sb.pages - 1
+	# The page itself.
+	_gs.line = at_line
+	_gs.page_best = at_line
+	_gs.best_line = at_line
+	_gs.paths_upto = at_line - 1
+	for l in range(2, at_line):
+		if _gs.notes_due(l):
+			_gs.offer_notes(l)
+	_gs.notes_upto = at_line - 1 # Line at_line itself offers its notes when it starts, as usual.
+	for w: Dictionary in _gs.weapons.duplicate():
+		_gs.unequip(w)
+	_gs.weapons.clear()
+	_gs.recalculate()
+	var mythics := clampi((at_line - 41) / 10, 1, 7)
+	var count: int = _gs.equipped.size() + 3
+	for i in count:
+		var rarity := "mythic" if i < mythics else "legendary"
+		var best: Dictionary = {}
+		for k in 3:
+			var w: Dictionary = _gs.make_weapon(_gs.weapon_types().pick_random(), rarity)
+			if best.is_empty() or _gs.weapon_power(w) > _gs.weapon_power(best):
+				best = w
+		_gs.add_weapon(best)
+	_gs.equip_best()
+	for i in int(round(0.4 * at_line)):
+		_gs.add_sticker(_gs.roll_sticker())
+	_gs.shavings = 0
+	_gs.set_hp(_gs.max_hp)
+	for w: Dictionary in _gs.weapons:
+		_known_ids[w["id"]] = true
+	_page_best = at_line
+	_gs.line_changed.emit(at_line)
+	_gs.shavings_changed.emit(0)
+	_gs.loadout_changed.emit()
+	_ring_sig = _ring()
+	_add("late_start", "Starts at Line %d: Edition %d, %d Ink spent, %d Margin Notes, ring %s" % [at_line, _sb.pages,
+		_spent_ink(), _gs.notes.size(), _ring()], {"ink_left": _sb.ink, "ranks": _sb.ranks.duplicate()})
+	print("  late start line %d ed %d ink left %d notes %d ring %s" % [at_line, _sb.pages, _sb.ink, _gs.notes.size(), _ring()])
+
+
+func _spent_ink() -> int:
+	var total := 0
+	for e: Dictionary in _sb.entries():
+		var id := String(e["id"])
+		for r in _sb.rank(id):
+			total += int(round(float(e["cost"]) * pow(float(e["growth"]), r)))
+	return total
 
 
 ## Walks away from nearby Scribbles (a kiter keeps a wider berth) and back toward the middle.
@@ -275,7 +420,7 @@ func _finish() -> void:
 	var summary := {"agent": agent, "name": _p()["name"], "minutes": minutes, "best_line": _gs.best_line,
 		"line": _gs.line, "editions": _sb.pages, "ink": _sb.ink, "ranks": _sb.ranks, "drops": drops.size(),
 		"erased": _log.filter(func(e: Dictionary) -> bool: return e["kind"] == "erased").size(),
-		"ring": _ring(), "owned": _gs.weapons.size(), "damage_by": _bf.damage_taken_by}
+		"ring": _ring(), "owned": _gs.weapons.size(), "damage_by": _bf.damage_taken_by, "start_line": start_line}
 	var f := FileAccess.open(out_path, FileAccess.WRITE)
 	f.store_string(JSON.stringify({"summary": summary, "log": _log, "snapshots": _snapshots}, "  "))
 	f.close()

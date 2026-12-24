@@ -145,13 +145,13 @@ func setup(id: String, line: int) -> void:
 	var def := Balance.enemy(id)
 	var lines := Balance.section("lines")
 	type_id = id
-	max_hp = float(def["hp"]) * pow(float(lines["hp_growth"]), line - 1)
+	max_hp = float(def["hp"]) * Balance.line_growth("hp", line)
 	if def.get("boss", false):
 		var loot := Balance.section("loot")
 		var tier := maxi(1, line / int(loot["boss_every"]))
 		max_hp *= 1.0 + float(loot["boss_tier_hp_bonus"]) * (tier - 1)
 	hp = max_hp
-	damage = float(def["damage"]) * pow(float(lines["damage_growth"]), line - 1)
+	damage = float(def["damage"]) * Balance.line_growth("damage", line)
 	speed = float(def["speed"]) * randf_range(0.9, 1.1)
 	attack_interval = float(def["attack_interval"])
 	shavings = int(def["shavings"])

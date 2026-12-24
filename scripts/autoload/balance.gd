@@ -14,6 +14,17 @@ func section(name: String) -> Dictionary:
 	return data[name]
 
 
+## How much stronger a Scribble is on `line` than on Line 1, for "hp" or "damage": the normal
+## growth up to lines.late_from, then the gentler <kind>_growth_late after it, so the late Books
+## stay beatable once the ring is all Mythic and the Sketchbook is full.
+func line_growth(kind: String, line: int) -> float:
+	var l := section("lines")
+	var cut := int(l.get("late_from", 1000000))
+	var early := mini(line, cut) - 1
+	var late := maxi(0, line - cut)
+	return pow(float(l[kind + "_growth"]), early) * pow(float(l.get(kind + "_growth_late", l[kind + "_growth"])), late)
+
+
 func weapon(type_id: String) -> Dictionary:
 	return data["weapons"][type_id]
 
