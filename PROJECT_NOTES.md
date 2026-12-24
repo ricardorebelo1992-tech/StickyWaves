@@ -1217,4 +1217,7 @@ design them in `The_Last_Doodle_GDD.md` before building.
   assumes 6 slots (the Seventh Slot now shows there too).
 - The pick card is a looping picture only (`NoteIcon.rings`): ring of six, a gold ring grows out, three
   slots pop on and fill, the view zooms out and two Scribbles come into view. The small note icon uses it too.
-- Tested in `tests/rings_test.gd`; balance: forced-pick sims (active, 30 min, 3 seeds) vs none, see below.
+- Tested in `tests/rings_test.gd`. Balance (balance_sim, active, 3 seeds, ~25 min): with the note forced
+  from Line 1 (two outer rings by Line 11, far stronger than the real Line 41+ offer) best Line 29/30/29
+  vs 21/28/30 without it; both stall at the Line 30 boss. A nice edge, not a must-have; spare weapons
+  are what limit it.
