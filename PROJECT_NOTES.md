@@ -706,6 +706,10 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   while the 10 Lines between bosses take only 4–19 min. Best Line in 3 h: 50–58 (Book 12 would be
   ~10 h of active play). So, like the Spill: Pad `armor_regen` 4.5 → 6; Frozen Window HP 170 → 140,
   `summon_interval` 8 → 10, phase-2 `armor_regen` 4 → 6. Round 8 (3 h) checks it.
+  **Round 8:** Line 40 took 0–43 min for three agents (was 48–67; Eva, the weakest strategy, 71);
+  Line 50 was passed by 3 of 4 (22–62 min; was 2 of 4); best Line in 3 h 50–60. Kept. Regular
+  **Archers** (5 base damage, ×1.06 per Line) are now the biggest damage source, even for the
+  agents that dodge: next candidate. Round 9 repeats round 8 with new seeds to rule out luck.
 - **Stuck nudge (Dec 24):** `GameState.apply_setback` counts erasures on the same Line; at 3 in a
   row it announces "Stuck here? A New Edition (Sketchbook) pays +N Ink now..." (only if
   `new_page_ink()` > 0), then counts again. Round 7's Ana stayed on Lines 20–27 for 2.5 h without
