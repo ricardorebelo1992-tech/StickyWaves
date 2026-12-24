@@ -15,8 +15,15 @@ func _ready() -> void:
 	Settings.changed.connect(queue_redraw)
 
 
+var _boil := -1
+
+
 func _process(_delta: float) -> void:
-	queue_redraw() # keep the ink boiling
+	# Keep the ink boiling: redraw when the boil steps (Ink.BOIL_FPS), not every frame.
+	var b := OnScreen.boil_step()
+	if b != _boil:
+		_boil = b
+		queue_redraw()
 
 
 func _gui_input(event: InputEvent) -> void:

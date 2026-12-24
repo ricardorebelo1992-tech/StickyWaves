@@ -12,6 +12,7 @@ const BAD := Color("#c0392b") ## The Scribbles: red means trouble.
 var friend_id := ""
 var _fig: DoodleFriend
 var _time := 0.0
+var _step := 1.0 ## Time since the last step: the demo moves at OnScreen.ANIM_FPS.
 var _doodle := Vector2(40, GROUND)
 var _hurt := 0.0 ## 1 = the Doodle flashes red.
 var _doodle_h := 56.0
@@ -27,9 +28,19 @@ func _init(id: String) -> void:
 	add_child(_fig)
 
 
+func _ready() -> void:
+	_fig.set_process(false) # stepped by the demo, see _process
+
+
+## Plays only while on screen, at OnScreen.ANIM_FPS (the friend steps along with it).
 func _process(delta: float) -> void:
-	_time += delta
+	_step += delta
+	if _step + 0.001 < 1.0 / OnScreen.ANIM_FPS or not OnScreen.seen(self):
+		return
+	_time += _step
 	_pose(fmod(_time, LOOP) / LOOP)
+	_fig._process(minf(_step, 0.1))
+	_step = 0.0
 	queue_redraw()
 
 

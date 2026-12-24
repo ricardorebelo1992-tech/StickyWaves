@@ -9,6 +9,7 @@ const OUTFITS_PATH := "res://scripts/figures/outfits.gd"
 var figure: StickFigure
 var animated := true
 var _time := 0.0
+var _step := 1.0 ## Time since the figure last moved: it steps at OnScreen.ANIM_FPS.
 
 
 func _init(box: Vector2, h: float, line_w: float, live := true) -> void:
@@ -59,11 +60,17 @@ static func _repencil(look: Dictionary, from: String, to: String) -> Dictionary:
 	return out
 
 
+## Idles only while on screen, at OnScreen.ANIM_FPS; cheers every five seconds.
 func _process(delta: float) -> void:
-	_time += delta
-	if fmod(_time, 5.0) < delta:
+	_step += delta
+	if _step + 0.001 < 1.0 / OnScreen.ANIM_FPS or not OnScreen.seen(self):
+		return
+	var dt := minf(_step, 0.1)
+	_step = 0.0
+	_time += dt
+	if fmod(_time, 5.0) < dt:
 		figure.cheer = 1.0
-	figure.animate(delta)
+	figure.animate(dt)
 
 
 ## True once the outfit drawings are in the game.

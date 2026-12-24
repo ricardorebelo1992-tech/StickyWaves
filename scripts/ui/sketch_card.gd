@@ -14,6 +14,7 @@ const NOTE_FX := {"damage": "damage", "attack_speed": "attack_speed", "ring_size
 var upgrade_id := ""
 var _seed := 0
 var _t := 0.0
+var _step := 1.0 ## Time since the last redraw: the icon steps at OnScreen.ANIM_FPS.
 
 
 func _init(id: String) -> void:
@@ -28,9 +29,15 @@ func _init(id: String) -> void:
 	pressed.connect(func() -> void: Sketchbook.buy(upgrade_id))
 
 
+## Animates only while on screen, at OnScreen.ANIM_FPS.
 func _process(delta: float) -> void:
-	if is_visible_in_tree():
-		_t += delta
+	if not OnScreen.seen(self):
+		_step = 1.0
+		return
+	_t += delta
+	_step += delta
+	if _step + 0.001 >= 1.0 / OnScreen.ANIM_FPS:
+		_step = 0.0
 		queue_redraw()
 
 

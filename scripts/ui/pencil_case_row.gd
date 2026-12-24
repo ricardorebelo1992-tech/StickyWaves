@@ -27,6 +27,7 @@ var _partners := 0
 var _anim := ""
 var _t := 0.0
 var _seed := 0
+var _boil := -1 ## The boil step the row was last drawn at.
 
 
 func _init(w: Dictionary) -> void:
@@ -91,7 +92,10 @@ func _process(delta: float) -> void:
 		if _t > FX_TIME:
 			_anim = ""
 		_fx.queue_redraw()
-	if is_visible_in_tree() and Engine.get_frames_drawn() % 8 == 0:
+	# The lines only boil: redraw when the boil steps, and only while the row is on screen.
+	var b := OnScreen.boil_step()
+	if b != _boil and OnScreen.seen(self):
+		_boil = b
 		queue_redraw()
 
 
