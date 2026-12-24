@@ -1153,6 +1153,8 @@ func _compass_strike() -> void:
 	Audio.play("blast")
 	if battlefield.ring.position.distance_to(aim_at) <= slam_radius:
 		battlefield.hurt_player(damage, type_id)
+	else:
+		Sketchbook.bump("dodges")
 
 
 ## The Duelist's slash lands only if the Doodle is still in reach.
@@ -1163,6 +1165,7 @@ func _strike(in_reach: bool) -> void:
 		battlefield.enemy_attacks(self)
 	else:
 		Audio.play("sword")
+		Sketchbook.bump("dodges")
 
 
 func _draw() -> void:
