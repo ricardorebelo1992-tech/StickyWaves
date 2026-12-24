@@ -61,6 +61,12 @@ func _unit_tests() -> void:
 	_check(is_equal_approx(_gs.damage_mult, 1.1), "damage bonus applies right away")
 	_sb.buy("max_hp")
 	_check(is_equal_approx(_gs.max_hp, 120.0), "Thicker Ink raises max HP to 120")
+	_check(_sb.short_value("damage", 1) == "+10%" and _sb.short_value("armor", 2) == "-8%"
+		and _sb.short_value("damage", 0) == "0%" and _sb.short_value("start_shavings", 1) == "50",
+		"Sketchbook cards show just the number: +10%, -8%, 0%, 50")
+	var card: Button = load("res://scripts/ui/sketch_card.gd").new("damage")
+	_check(card.numbers() == ["+10%", "+20%"] and card.tooltip_text.contains("weapon damage"), "a card shows now -> next, words in the tooltip")
+	card.free()
 	_sb.buy("seventh_slot")
 	_check(_gs.equipped.size() == 7 and _sb.cost("seventh_slot") == -1, "Seventh Slot adds a ring slot once")
 	_sb.buy("armor")

@@ -330,6 +330,29 @@ static func coffee(ci: CanvasItem, c: Vector2, s: float, seed_v: int, t: float) 
 		Ink.line(ci, steam, Color(ink, 0.35), 2.0)
 
 
+## The blue of an Ink drop: deep on a light page, brighter on a dark one so it still shows.
+static func ink_blue() -> Color:
+	return Color("6f8df5") if Ink.PLAYER.get_luminance() > 0.5 else Color("2b3a8c")
+
+
+## A drop of Ink (the Sketchbook currency), about `s` px tall, tip up.
+static func ink_drop(ci: CanvasItem, c: Vector2, s: float, seed_v: int, col := Color.TRANSPARENT) -> void:
+	if col.a <= 0.0:
+		col = ink_blue()
+	var pts := PackedVector2Array()
+	for i in 21:
+		var t := TAU * i / 20.0
+		# A circle pulled up into a point at the top.
+		var p := Vector2(sin(t), -cos(t))
+		var pull := pow(maxf(0.0, -p.y), 2.5)
+		pts.append(c + Vector2(p.x * (1.0 - 0.75 * pull) * 0.34, 0.14 + p.y * (0.36 + 0.26 * pull)) * s)
+	var fan := PackedVector2Array([c + Vector2(0, s * 0.16)])
+	fan.append_array(pts)
+	Ink.fill(ci, fan, col)
+	Ink.line(ci, Ink.wobble_path(pts, seed_v, 0.5), Ink.DARK_INK, maxf(1.6, s * 0.06))
+	Ink.disc(ci, c + Vector2(-s * 0.12, s * 0.12), s * 0.07, Color(1, 1, 1, 0.6))
+
+
 ## A big "+1,234" with a shaving beside it.
 static func amount(ci: CanvasItem, c: Vector2, value: int, size: int, seed_v: int, col := Ink.DARK_INK) -> void:
 	var text := "+" + group(value)
