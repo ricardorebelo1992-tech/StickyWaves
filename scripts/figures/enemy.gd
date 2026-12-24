@@ -52,6 +52,11 @@ var step_interval := 0.0 ## Block Invader: moves in hops, one every this many se
 var _step_timer := 0.0
 var _steps := 0
 var bounce := false ## Bouncer: flies straight and bounces off the edges of the screen.
+var comet := false ## Comet: streaks across the page, swings round off the edge and comes back.
+var orbit := false ## Satellite: circles round the Doodle at its range instead of standing still.
+var pull := 0.0 ## The Black Hole: how fast it drags the Doodle (and shots) toward it.
+var pull_radius := 0.0
+var _orbit_dir := 1.0
 var flicker_on := 0.0 ## Flicker: seconds lit (hittable), then `flicker_off` seconds dark (can't be hit).
 var flicker_off := 0.0
 var _flicker_t := 0.0
@@ -138,6 +143,11 @@ func setup(id: String, line: int) -> void:
 	step_interval = float(def.get("step_interval", 0.0))
 	_step_timer = step_interval
 	bounce = bool(def.get("bounce", false))
+	comet = bool(def.get("comet", false))
+	orbit = bool(def.get("orbit", false))
+	_orbit_dir = 1.0 if randf() < 0.5 else -1.0
+	pull = float(def.get("pull", 0.0))
+	pull_radius = float(def.get("pull_radius", 0.0))
 	flicker_on = float(def.get("flicker_on", 0.0))
 	flicker_off = float(def.get("flicker_off", 0.0))
 	_flicker_t = randf() * (flicker_on + flicker_off)
@@ -184,7 +194,7 @@ func body_segment() -> PackedVector2Array:
 	match body:
 		"car", "horse", "rider":
 			return PackedVector2Array([position + Vector2(-height * 0.45, -height * 0.42), position + Vector2(height * 0.45, -height * 0.42)])
-		"blob", "paper", "spinner", "bug", "badge", "bouncer", "pixel_slime", "invader":
+		"blob", "paper", "spinner", "bug", "badge", "bouncer", "pixel_slime", "invader", "star", "comet", "satellite", "blackhole":
 			var c := body_center()
 			return PackedVector2Array([c + Vector2(-1, 0), c + Vector2(1, 0)])
 		"snake":
@@ -248,6 +258,16 @@ func body_width() -> float:
 			return height * 0.3
 		"sign":
 			return height * 0.24
+		"constellation":
+			return height * 0.24
+		"star":
+			return height * 0.42
+		"comet":
+			return height * 0.36
+		"satellite":
+			return height * 0.36
+		"blackhole":
+			return height * 0.36
 	return height * 0.17
 
 
@@ -285,6 +305,8 @@ func body_center() -> Vector2:
 			return position + Vector2(0, -height * 0.55)
 		"sign":
 			return position + Vector2(0, -height * 0.65)
+		"satellite", "blackhole":
+			return position + Vector2(0, -height * 0.6)
 	return position + Vector2(0, -height * 0.5)
 
 
@@ -391,6 +413,7 @@ func enter_phase(def: Dictionary) -> void:
 	blink_interval *= float(set_.get("blink_interval_mult", 1.0))
 	armor_regen *= float(set_.get("armor_regen_mult", 1.0))
 	shot_count = int(set_.get("shot_count", shot_count))
+	pull *= float(set_.get("pull_mult", 1.0))
 	# Plain values switch something on that it didn't do before (a boss starting to blink).
 	for key in ["blink_interval", "summon_interval", "armor_regen"]:
 		if set_.has(key):
@@ -515,10 +538,10 @@ func _process(delta: float) -> void:
 		if phased != was:
 			modulate.a = 0.12 if phased else 1.0
 			queue_redraw()
-	if body == "snake":
+	if body == "snake" or comet:
 		if _trail.is_empty() or _trail[0].distance_to(position) > 4.0:
 			_trail.push_front(position)
-			if _trail.size() > 80:
+			if _trail.size() > (30 if comet else 80):
 				_trail.pop_back()
 	_tick_statuses(delta)
 	if dying:
@@ -550,6 +573,10 @@ func _process(delta: float) -> void:
 
 	if bounce:
 		_bounce_move(delta)
+		animate(delta)
+		return
+	if comet:
+		_comet_move(delta)
 		animate(delta)
 		return
 	# Melee Scribbles walk right up to the Doodle and hit its body; the weapons on the ring
@@ -600,6 +627,11 @@ func _process(delta: float) -> void:
 		move_speed = move_toward(move_speed, 0.0, 300.0 * delta)
 		if absf(to_player.x) > 2.0:
 			facing = signf(to_player.x)
+		if orbit and dist > 1.0:
+			# Satellites keep circling round the Doodle, still at their range.
+			var tangent := (to_player / dist).orthogonal() * _orbit_dir
+			position += tangent * speed * _speed_mult() * delta + battlefield.separation(self) * delta
+			move_speed = speed
 	if stopped or (attack_range > 0.0 and dist <= attack_range and reveal >= 1.0):
 		_attack_timer -= delta
 		if _attack_timer <= 0.0 and _windup_left < 0.0:
@@ -658,6 +690,26 @@ func _bounce_move(delta: float) -> void:
 		battlefield.enemy_attacks(self)
 		# It bounces off the Doodle too.
 		_bounce_vel = (body_center() - battlefield.ring.position).normalized() * speed
+
+
+## Comet: flies in a straight line through where the Doodle was. Once it's well past the edge
+## of the page it swings round and makes another pass. Hurts the Doodle if it hits it.
+func _comet_move(delta: float) -> void:
+	var r := battlefield.play_rect.grow(140.0)
+	if _bounce_vel == Vector2.ZERO or not r.has_point(position):
+		var aim := (battlefield.ring.position - body_center()).normalized()
+		_bounce_vel = aim.rotated(randf_range(-0.15, 0.15)) * speed
+		if not r.has_point(position):
+			position = position.clamp(r.position, r.end) # Back on the turning line, not drifting off.
+			_trail.clear()
+	var v := _bounce_vel * _speed_mult() * battlefield.slow_at(position) * (0.3 if reveal < 1.0 else 1.0)
+	position += v * delta
+	move_speed = v.length()
+	facing = signf(v.x) if absf(v.x) > 1.0 else facing
+	_attack_timer -= delta
+	if _attack_timer <= 0.0 and body_center().distance_to(battlefield.ring.position) <= battlefield.player_body_radius() + body_width():
+		_attack_timer = attack_interval
+		battlefield.enemy_attacks(self)
 
 
 ## Folded Note: vanishes in a puff and is redrawn further along toward the Doodle.
@@ -935,6 +987,16 @@ func _draw_body() -> void:
 			_draw_letter(col, w, s, t, grow)
 		"sign":
 			_draw_sign(col, w, s, t, grow)
+		"constellation":
+			_draw_constellation(col, w, t)
+		"star":
+			_draw_star(col, t)
+		"comet":
+			_draw_comet(col, t, grow)
+		"satellite":
+			_draw_satellite(col, w, s, t)
+		"blackhole":
+			_draw_blackhole(col, t, grow)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if dying:
 		_draw_cross_out(s)
@@ -1526,3 +1588,122 @@ func _draw_gear() -> void:
 		var top := Vector2(0, -height * 1.15)
 		Ink.disc(self, top, 14.0, Color(Ink.HIT, 0.9))
 		Ink.text(self, top + Vector2(0, 8), "!", 24, Color.WHITE)
+
+
+## A little four-pointed twinkle with a soft halo: the stars of the Star Chart Scribbles.
+func _twinkle(c: Vector2, r: float, col: Color, t: float) -> void:
+	var k := 0.85 + 0.15 * sin(t * 5.0 + c.x * 0.1)
+	Ink.glow_dot(self, c, r * 2.2, col, 0.4 * col.a)
+	var pts := PackedVector2Array()
+	for i in 8:
+		var a := i * PI / 4.0
+		pts.append(Vector2.from_angle(a) * (r * k if i % 2 == 0 else r * 0.32))
+	for i in pts.size():
+		pts[i] += c
+	draw_colored_polygon(pts, Color(col.lightened(0.4), col.a))
+
+
+## Constellation: a stick figure drawn dot-to-dot, stars at the joints and dashed lines between.
+func _draw_constellation(col: Color, w: float, t: float) -> void:
+	var h := height
+	var step := sin(_walk_phase)
+	var bob := sin(t * 2.0 + figure_seed) * h * 0.03
+	var head := Vector2(0, -h * 0.86 + bob)
+	var neck := Vector2(0, -h * 0.66 + bob)
+	var hip := Vector2(0, -h * 0.36 + bob)
+	var hands := [Vector2(-h * 0.3, -h * 0.5 + bob + step * h * 0.05), Vector2(h * 0.3, -h * 0.52 + bob - step * h * 0.05)]
+	var feet := [Vector2(-h * 0.2 + step * h * 0.08, -h * 0.04), Vector2(h * 0.2 - step * h * 0.08, -h * 0.04)]
+	var links := [[head, neck], [neck, hip], [neck, hands[0]], [neck, hands[1]], [hip, feet[0]], [hip, feet[1]]]
+	var dim := Color(col, 0.55 * col.a)
+	for l in links:
+		var a: Vector2 = l[0]
+		var b: Vector2 = l[1]
+		var n := int(a.distance_to(b) / 7.0)
+		for i in n:
+			if i % 2 == 0:
+				draw_line(a.lerp(b, float(i) / n), a.lerp(b, float(i + 1) / n), dim, maxf(1.2, w * 0.5))
+	for p in [head, neck, hip, hands[0], hands[1], feet[0], feet[1]]:
+		_twinkle(p, h * (0.14 if p == head else 0.095), col, t)
+	for k in 2:
+		Ink.disc(self, head + Vector2((k - 0.5) * h * 0.08, -h * 0.01), h * 0.022, Color(0.08, 0.1, 0.25, col.a))
+
+
+## Loose Star: one big twinkling star with two little eyes.
+func _draw_star(col: Color, t: float) -> void:
+	var h := height
+	var c := Vector2(0, -h * 0.5 + sin(t * 6.0 + figure_seed) * h * 0.06)
+	draw_set_transform(c, t * 1.5, Vector2.ONE)
+	_twinkle(Vector2.ZERO, h * 0.42, col, t)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	for k in 2:
+		Ink.disc(self, c + Vector2((k - 0.5) * h * 0.16, -h * 0.02), h * 0.045, Color(0.08, 0.1, 0.25, col.a))
+
+
+## Comet: a glowing head with a long burning tail along the path it took.
+func _draw_comet(col: Color, t: float, grow: float) -> void:
+	var h := height
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(grow, grow))
+	var head := Vector2(0, -h * 0.5)
+	var n := _trail.size()
+	for i in range(n - 1, 0, -1):
+		var k := 1.0 - float(i) / n
+		var p := _trail[i] - position + head
+		Ink.disc(self, p, h * 0.3 * k + 1.0, Color(col.lerp(Color("ffe08a"), 1.0 - k), 0.35 * k * col.a))
+	Ink.glow_dot(self, head, h * 0.6, col, 0.55 * col.a)
+	Ink.disc(self, head, h * 0.3, Color(col.lightened(0.3), col.a))
+	Ink.disc(self, head + Vector2(-h * 0.08, -h * 0.08), h * 0.12, Color(1, 1, 0.85, col.a))
+	for k in 2:
+		Ink.disc(self, head + Vector2((k - 0.5) * h * 0.2, h * 0.02), h * 0.05, Color(0.15, 0.06, 0.02, col.a))
+
+
+## Satellite: a little box with two solar panels and a dish, slowly turning.
+func _draw_satellite(col: Color, w: float, s: int, t: float) -> void:
+	var h := height
+	var c := Vector2(0, -h * 0.6 + sin(t * 2.5 + figure_seed) * h * 0.05)
+	draw_set_transform(c, sin(t * 0.8 + figure_seed) * 0.35, Vector2.ONE)
+	var panel := Color("3a5fb0", 0.85 * col.a)
+	for side in [-1.0, 1.0]:
+		var r := Rect2(Vector2(side * h * 0.2 if side > 0 else -h * 0.62, -h * 0.13), Vector2(h * 0.42, h * 0.26))
+		draw_rect(r, panel)
+		for k in 3:
+			var x := r.position.x + r.size.x * (k + 1) / 4.0
+			draw_line(Vector2(x, r.position.y), Vector2(x, r.end.y), Color(col, 0.6 * col.a), 1.2)
+		draw_rect(r, Color(col, col.a), false, maxf(1.2, w * 0.6))
+	var box := Rect2(Vector2(-h * 0.17, -h * 0.17), Vector2(h * 0.34, h * 0.34))
+	draw_rect(box, Color(0.85, 0.88, 0.95, 0.95 * col.a))
+	draw_rect(box, Color(col.darkened(0.2), col.a), false, w)
+	Ink.line(self, PackedVector2Array([Vector2(0, -h * 0.17), Vector2(0, -h * 0.32)]), Color(col, col.a), 1.6)
+	draw_arc(Vector2(0, -h * 0.36), h * 0.1, PI * 0.1, PI * 0.9, 8, Color(col, col.a), 2.0)
+	for k in 2:
+		Ink.disc(self, Vector2((k - 0.5) * h * 0.14, 0), h * 0.035, Color(0.08, 0.1, 0.25, col.a))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## The Black Hole: a black disc ringed by a spinning purple swirl that streams inward, with two
+## hungry eyes. It looks bigger the harder it pulls.
+func _draw_blackhole(col: Color, t: float, grow: float) -> void:
+	var h := height
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(grow, grow))
+	var c := Vector2(0, -h * 0.6)
+	var size := h * (0.32 + 0.04 * phase)
+	Ink.glow_dot(self, c, size * 2.6, col, 0.35 * col.a)
+	# The swirl: arms that spiral in toward the middle.
+	for arm in 4:
+		var pts := PackedVector2Array()
+		for i in 18:
+			var k := float(i) / 17.0
+			var a := arm * TAU / 4.0 - t * 1.6 + k * 2.6
+			pts.append(c + Vector2.from_angle(a) * size * (2.0 - 1.1 * k) * Vector2(1.0, 0.55))
+		Ink.line(self, pts, Color(col.lightened(0.2), 0.65 * col.a), maxf(1.5, line_width * 0.5))
+	# The bright ring right at the edge.
+	var ring := PackedVector2Array()
+	for i in 33:
+		ring.append(c + Vector2.from_angle(TAU * i / 32.0) * size * 1.15 * Vector2(1.0, 0.55))
+	Ink.glow(self, ring, Color("ffb46b"), 10.0, 0.5 * col.a)
+	Ink.line(self, ring, Color("ffd9a0", col.a), 2.5)
+	Ink.disc(self, c, size, Color(0.02, 0.01, 0.06, col.a))
+	for k in 2:
+		var e := c + Vector2((k - 0.5) * size * 0.8, -size * 0.1)
+		Ink.disc(self, e, size * 0.14, Color(1, 1, 1, col.a))
+		Ink.disc(self, e + Vector2(0, size * 0.03), size * 0.06, Color(col, col.a))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

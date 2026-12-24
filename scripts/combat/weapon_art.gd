@@ -242,6 +242,32 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 				PackedVector2Array([Vector2(13, 0), Vector2(18, 0)]),
 			]
 			widths = [2.2, 1.8, 1.6]
+		"comet":
+			# A comet launcher: a stubby tube with a star sight, a comet peeking out the end.
+			shapes = [
+				PackedVector2Array([Vector2(-16, -6), Vector2(10, -6), Vector2(10, 6), Vector2(-16, 6), Vector2(-16, -6)]),
+				Ink.circle_points(Vector2(16, 0), 5.0, 3, 0.4, 10),
+				PackedVector2Array([Vector2(-6, 6), Vector2(-10, 13)]),
+				PackedVector2Array([Vector2(-2, -6), Vector2(-2, -11), Vector2(2, -11)]),
+			]
+			widths = [2.2, 1.8, 2.2, 1.6]
+		"blackhole":
+			# A Black Hole Bomb: a dark ball with a ring round it, like a tiny planet, and a fuse.
+			shapes = [
+				Ink.circle_points(Vector2(-2, 2), 10.0, 5, 0.5, 14),
+				PackedVector2Array([Vector2(-17, 6), Vector2(-6, -1), Vector2(6, -3), Vector2(14, -4)]),
+				PackedVector2Array([Vector2(6, -7), Vector2(10, -11), Vector2(13, -9)]),
+			]
+			widths = [2.4, 1.8, 1.8]
+		"dish":
+			# The Orbital Laser: a little satellite dish on a stand.
+			var dish := PackedVector2Array()
+			for j in 9:
+				var a := lerpf(-PI * 0.45, PI * 0.45, j / 8.0)
+				dish.append(Vector2(-cos(a) * 9.0 + 4.0, sin(a) * 13.0))
+			shapes = [dish, PackedVector2Array([Vector2(-5, 0), Vector2(14, 0)]),
+				PackedVector2Array([Vector2(-3, 2), Vector2(-12, 12), Vector2(-4, 12)])]
+			widths = [2.4, 1.6, 2.0]
 		"rocket":
 			# A bottle rocket: a little rocket on a long stick.
 			shapes = [
@@ -401,6 +427,15 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 			Ink.fill(ci, PackedVector2Array([Vector2(-12, 8), Vector2(-14, -2), Vector2(-8, -9), Vector2(4, -9), Vector2(10, -2), Vector2(8, 8)]), Color("9aa5b1", 0.7))
 		"sprayer":
 			Ink.fill(ci, PackedVector2Array([Vector2(-14, -6), Vector2(8, -6), Vector2(8, 6), Vector2(-14, 6)]), Color("8fd3ff", 0.75))
+		"comet":
+			Ink.fill(ci, PackedVector2Array([Vector2(-16, -6), Vector2(10, -6), Vector2(10, 6), Vector2(-16, 6)]), Color("3a4a7a", 0.75))
+			Ink.disc(ci, Vector2(16, 0), 5.0, Color("ffb046", 0.95))
+		"blackhole":
+			Ink.disc(ci, Vector2(-2, 2), 10.0, Color("120a2a", 0.95))
+			Ink.disc(ci, Vector2(-5, -1), 2.2, Color("b9a6ff", 0.9))
+		"dish":
+			Ink.fill(ci, PackedVector2Array([Vector2(-5, -12), Vector2(0, -6), Vector2(2, 0), Vector2(0, 6), Vector2(-5, 12), Vector2(-3, 0)]), Color("dfe6f5", 0.9))
+			Ink.disc(ci, Vector2(14, 0), 2.5 + 1.5 * charge, Color("7fd0ff"))
 		"rocket":
 			Ink.fill(ci, PackedVector2Array([Vector2(2, -5), Vector2(16, -5), Vector2(22, 0), Vector2(16, 5), Vector2(2, 5)]), Color("e05a4f", 0.8))
 		"cannon":

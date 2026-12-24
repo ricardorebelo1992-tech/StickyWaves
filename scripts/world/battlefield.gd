@@ -51,6 +51,11 @@ var base_position := Vector2.ZERO
 ## the way you slide it. Let go and it stops and keeps fighting.
 const MOVE_SPEED := 230.0
 var joystick := Joystick.new()
+## The Star Chart: the Doodle's shots curve this many radians a second (low gravity).
+var drift := 0.0
+## The Black Hole on the page, if there is one: it drags the Doodle and the Doodle's shots in.
+var hole: Enemy = null
+var _horizon_timer := 0.0
 
 
 func _ready() -> void:
@@ -176,7 +181,32 @@ func _move_doodle(delta: float) -> void:
 		player.move_speed = move_toward(player.move_speed, 0.0, delta * 900.0)
 		if player.move_speed <= 0.0:
 			player.gait = StickFigure.Gait.IDLE
+	_pull_doodle(delta)
 	ring.position = player.position + Vector2(0, -player.height * 0.5)
+
+
+## The Black Hole drags the Doodle toward its middle (harder the closer it is). Right at the
+## middle it eats away at the Doodle, so the way to fight it is to keep walking away.
+func _pull_doodle(delta: float) -> void:
+	hole = null
+	for e in enemies:
+		if e.pull > 0.0 and not e.dying:
+			hole = e
+			break
+	if hole == null or _state == State.ERASED or hole.reveal < 1.0:
+		return
+	var me := player.position + Vector2(0, -player.height * 0.5)
+	var to := hole.body_center() - me
+	var dist := to.length()
+	if dist > hole.pull_radius or dist < 1.0:
+		return
+	var r := play_rect.grow_individual(-50, -110, -50, -30)
+	var strength := hole.pull * (0.5 + 0.5 * (1.0 - dist / hole.pull_radius))
+	player.position = (player.position + to / dist * minf(strength * delta, dist)).clamp(r.position, r.end)
+	_horizon_timer -= delta
+	if dist < hole.height * 0.45 and _horizon_timer <= 0.0:
+		_horizon_timer = 0.5
+		hurt_player(hole.damage * 0.3, hole.type_id)
 
 
 func _process(delta: float) -> void:
@@ -215,6 +245,7 @@ func _pause(seconds: float) -> void:
 
 func _start_line() -> void:
 	_stall_count = -1
+	drift = float(GameState.world().get("drift", 0.0))
 	var cfg := Balance.section("lines")
 	var loot := Balance.section("loot")
 	var waves := Balance.section("waves")

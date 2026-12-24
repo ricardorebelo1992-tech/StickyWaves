@@ -43,6 +43,13 @@ func _process(delta: float) -> void:
 		if near != null:
 			var want := (near.body_center() - position).angle()
 			velocity = velocity.rotated(clampf(angle_difference(velocity.angle(), want), -homing * delta, homing * delta))
+	if battlefield.drift != 0.0 and not _returning:
+		velocity = velocity.rotated(battlefield.drift * delta) # The Star Chart's low gravity.
+	if is_instance_valid(battlefield.hole) and not _returning:
+		# The Black Hole bends shots in toward its middle.
+		var to := battlefield.hole.body_center() - position
+		if to.length() < 420.0:
+			velocity = velocity.rotated(clampf(angle_difference(velocity.angle(), to.angle()), -1.6 * delta, 1.6 * delta))
 	if _returning:
 		var home := battlefield.ring.position - position
 		if home.length() < 24.0:
@@ -53,7 +60,7 @@ func _process(delta: float) -> void:
 	position += step
 	_travelled += step.length()
 	var hit: Enemy = null
-	var radius := 10.0 if kind == "staff" or kind == "cannonball" else 6.0
+	var radius := 10.0 if kind in ["staff", "cannonball", "comet"] else 6.0
 	for e in battlefield.enemies:
 		if not _hit.has(e) and e.is_targetable() and e.touches(position, radius):
 			hit = e
@@ -154,6 +161,14 @@ func _draw() -> void:
 		Ink.line(self, PackedVector2Array([Vector2(-6, -4), Vector2(-10, -8)]), Ink.PLAYER, 1.6)
 		Ink.line(self, PackedVector2Array([Vector2(-6, 4), Vector2(-10, 8)]), Ink.PLAYER, 1.6)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	elif kind == "comet":
+		# A little comet: a hot glowing head with a fading tail of sparks.
+		var back := -velocity.normalized()
+		for i in 6:
+			Ink.disc(self, back * (6.0 + i * 6.0) + back.orthogonal() * sin(_spin + i) * 2.0, 6.0 - i * 0.8, Color(Color("ffb046").lerp(glow_color, i / 6.0), 0.7 - i * 0.1))
+		Ink.glow_dot(self, Vector2.ZERO, 12.0, Color("ff8a3a"), glow_strength + 0.3)
+		Ink.disc(self, Vector2.ZERO, 6.5, Color("ffe08a"))
+		Ink.disc(self, Vector2(-1.5, -1.5), 2.5, Color(1, 1, 1, 0.9))
 	elif kind == "cannonball":
 		# A heavy black ball that rolls on through the crowd.
 		var back := -velocity.normalized()

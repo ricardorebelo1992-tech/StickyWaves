@@ -254,8 +254,8 @@ func _dragon_breath(s: Slot, i: int, delta: float) -> void:
 func _launch(s: Slot, type_id: String, origin: Vector2, aim: Vector2, dmg: float, reach: float, target: Enemy) -> Projectile:
 	var def := Balance.weapon(type_id)
 	var perk := GameState.perk(s.weapon)
-	var ball := String(def.get("shot", "missile")) == "cannonball"
-	var shot := battlefield.spawn_projectile("cannonball" if ball else "missile", origin, aim * float(def.get("projectile_speed", 400.0)),
+	var kind := String(def.get("shot", "missile"))
+	var shot := battlefield.spawn_projectile(kind if kind in ["cannonball", "comet"] else "missile", origin, aim * float(def.get("projectile_speed", 400.0)),
 		dmg, reach, float(def.get("aoe_radius", 0.0)) * float(perk.get("aoe_mult", 1.0)),
 		Balance.rarity_color(s.weapon["rarity"]), float(Balance.rarity(s.weapon["rarity"])["glow"]))
 	shot.element = GameState.weapon_element(s.weapon)
@@ -449,6 +449,7 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 			s.aim_offset = dir.angle_to((target.body_center() - origin).normalized())
 			var b := battlefield.spawn_bomb(type_id, origin, target.body_center(), dmg, r, element, bonus,
 				color, float(Balance.rarity(s.weapon["rarity"])["glow"]), float(def.get("fuse", 0.6)))
+			b.pull = float(def.get("pull", 0.0))
 			if def.has("puddle_radius"):
 				b.puddle_radius = float(def["puddle_radius"])
 				b.puddle_life = float(def.get("puddle_life", 4.0))

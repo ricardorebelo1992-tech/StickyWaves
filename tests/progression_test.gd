@@ -120,6 +120,10 @@ func _unit_tests() -> void:
 
 
 ## Runs once the main scene (and its Battlefield) exists.
+func _spawn_queue_clear(bf) -> void:
+	bf._spawn_queue.clear()
+
+
 func _world_tests() -> void:
 	print("World Scribbles:")
 	var bf := root.get_node("Main/Battlefield")
@@ -970,6 +974,81 @@ func _world_tests() -> void:
 	_check(ne_sign.word == "DIN" and ne_letters.size() == 2 and ne_letters.map(func(x): return x.letter) == ["R", "E"], "The Broken Sign drops its last two letters, which fight as Fallen Letters")
 	ne_sign.take_hit(ne_sign.max_hp * 0.34, Vector2.UP, 0.0, "", {"crit": -1.0})
 	_check(ne_sign.word == "D" and ne_sign.shot_count == 5, "then it falls apart: two more letters, five sparks at once")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	for n in bf.get_node("Projectiles").get_children():
+		n.free()
+	# The Star Chart (Book 9).
+	_check(String(_gs.world(81).get("id", "")) == "starchart" and String(_gs.world(80).get("id", "")) == "neon", "Book 9 is the Star Chart")
+	_check(bf.boss_for_line(90) == "black_hole", "the Star Chart's boss is The Black Hole (Line 90)")
+	var sc_theme: Dictionary = dk_theme.of_line(85)
+	_check(String(sc_theme.get("paper", {}).get("drawer", "")) == "starchart" and dk_theme.DRAWERS.has("starchart"), "the Star Chart has its own navy paper")
+	_gs.line = 85
+	var sc_seen := {}
+	for i in 400:
+		sc_seen[bf._pick_enemy_type()] = true
+	_check(sc_seen.has("constellation") and sc_seen.has("comet") and sc_seen.has("satellite") and not sc_seen.has("star_bit") and not sc_seen.has("flicker"), "Star Chart Scribbles show up on the Star Chart")
+	var sc_c: Node2D = enemy_script.new()
+	bf._place_enemy(sc_c, "constellation", bf.ring.position + Vector2(0, -300))
+	sc_c.reveal = 1.0
+	sc_c.take_hit(sc_c.max_hp * 2.0, Vector2.UP, 0.0, "", {"crit": -1.0})
+	_check(bf.enemies.filter(func(x): return x.type_id == "star_bit").size() == 3, "a broken Constellation falls apart into 3 Loose Stars")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	var sc_k: Node2D = enemy_script.new()
+	bf._place_enemy(sc_k, "comet", bf.ring.position + Vector2(-500, 0))
+	sc_k.reveal = 1.0
+	for i in 10:
+		sc_k._process(0.05)
+	var sc_dir: Vector2 = sc_k._bounce_vel.normalized()
+	_check(sc_dir.dot(Vector2.RIGHT) > 0.9 and sc_k._trail.size() > 5, "a Comet streaks straight at the Doodle, leaving a tail")
+	sc_k.position = bf.play_rect.end + Vector2(300, 0)
+	sc_k._process(0.05)
+	_check(bf.play_rect.grow(141.0).has_point(sc_k.position) and sc_k._bounce_vel.normalized().dot((bf.ring.position - sc_k.body_center()).normalized()) > 0.9, "once past the edge it swings round for another pass")
+	sc_k.die(false)
+	var sc_s: Node2D = enemy_script.new()
+	bf._place_enemy(sc_s, "satellite", bf.ring.position + Vector2(0, -200))
+	sc_s.reveal = 1.0
+	var sc_a0: float = (sc_s.body_center() - bf.ring.position).angle()
+	for i in 20:
+		sc_s._process(0.05)
+	var sc_a1: float = (sc_s.body_center() - bf.ring.position).angle()
+	_check(absf(angle_difference(sc_a0, sc_a1)) > 0.1 and sc_s.body_center().distance_to(bf.ring.position) < 300.0, "a Satellite circles round the Doodle at its range")
+	sc_s.die(false)
+	var sc_h: Node2D = enemy_script.new()
+	bf._place_enemy(sc_h, "black_hole", bf.ring.position + Vector2(0, -400))
+	sc_h.reveal = 1.0
+	var sc_p0: Vector2 = bf.player.position
+	bf._move_doodle(0.5)
+	_check(bf.hole == sc_h and bf.player.position.y < sc_p0.y - 5.0, "The Black Hole drags the Doodle toward it")
+	var sc_shot = bf.spawn_projectile("bow", bf.ring.position + Vector2(-150, -300), Vector2(0, -500), 1.0, 900.0, 0.0, Color.WHITE, 0.5)
+	for i in 6:
+		sc_shot._process(0.05)
+	_check(sc_shot.velocity.x > 20.0, "and bends the Doodle's shots in toward its middle")
+	sc_shot.free()
+	var sc_pull0: float = sc_h.pull
+	sc_h.take_hit(sc_h.max_hp * 0.36, Vector2.UP, 0.0, "", {"crit": -1.0})
+	_check(sc_h.pull > sc_pull0 and sc_h.shot_count == 3, "when it grows, it pulls harder")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	bf._move_doodle(0.016)
+	bf.player.position = sc_p0
+	_check(bf.hole == null, "no pull once it's gone")
+	bf._start_line()
+	_check(is_equal_approx(bf.drift, 0.2), "shots drift a little on the Star Chart (low gravity)")
+	_spawn_queue_clear(bf)
+	_check(root.get_node("Balance").weapon("black_hole_bomb").get("pull", 0) > 0 and "comet_launcher" in _gs.weapon_types() and String(root.get_node("Balance").weapon("orbital_laser")["family"]) == "beam", "space weapons: Comet Launcher, Black Hole Bomb, Orbital Laser")
+	var sc_bomb = bf.spawn_bomb("black_hole_bomb", bf.ring.position, bf.ring.position + Vector2(0, -250), 1.0, 85.0, "", {}, Color.WHITE, 0.5, 1.0)
+	sc_bomb.pull = 150.0
+	var sc_v: Node2D = enemy_script.new()
+	bf._place_enemy(sc_v, "basic", bf.ring.position + Vector2(120, -250))
+	sc_v.reveal = 1.0
+	var sc_vd0: float = sc_v.body_center().distance_to(sc_bomb.to)
+	sc_bomb._t = sc_bomb.flight + 0.01
+	for i in 5:
+		sc_bomb._process(0.05)
+	_check(sc_v.body_center().distance_to(sc_bomb.to) < sc_vd0 - 10.0, "a Black Hole Bomb drags Scribbles in before it pops")
+	sc_bomb.free()
 	for x in bf.enemies.duplicate():
 		x.die(false)
 	for n in bf.get_node("Projectiles").get_children():

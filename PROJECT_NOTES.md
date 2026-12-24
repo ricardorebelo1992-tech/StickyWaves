@@ -635,6 +635,22 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   `"drop_letters": 2`, so `Battlefield.drop_letters` pulls the last letters off `word` and spawns
   them as **Fallen Letters** (`neon_letter`, tough walkers); shoots `"shot": "spark"`, summons
   Moths, hangs more crooked each phase.
+- **Book 9: The Star Chart (Dec 24):** world `starchart` from Line 81 (vision table's Book 13,
+  built 9th), `"drift": 0.2` = the Doodle's projectiles turn 0.2 rad/s (low gravity; set in
+  `_start_line` as `Battlefield.drift`). Drawer `papers/starchart.gd` (navy, curved coordinate
+  grid, stars, 3 dot-to-dot constellations, a sun with dashed orbits, a ringed planet).
+  Scribbles: **Constellation** (body "constellation": a stick figure of twinkles on dashed
+  lines; `splits_into` 3 **Loose Stars** `star_bit`), **Comet** (`comet`: `_comet_move` flies
+  straight at where the Doodle is, re-aims once 140 px past the page edge, tail from `_trail`,
+  contact damage), **Satellite** (`orbit`: at its `keep_range` it circles the Doodle and shoots
+  sparks). Boss **The Black Hole** (Line 90): `pull`/`pull_radius`; `Battlefield._pull_doodle`
+  drags the Doodle in (up to 55 px/s, more close up) and hurts it (30% damage every 0.5 s)
+  within 0.45× its size; `Battlefield.hole` also bends projectiles in (1.6 rad/s within 420 px).
+  Phases `pull_mult` 1.4 / 1.3, 3 and 5 sparks, summons Comets. Space weapons (`"space": true`,
+  own announcement via the `set_space` stat): **Comet Launcher** (launcher, `"shot": "comet"`
+  projectile kind, fire), **Black Hole Bomb** (bomb with `pull` 150: while the fuse burns it drags
+  non-boss Scribbles within 2.2× its radius in), **Orbital Laser** (beam, range 950, fires any
+  direction; the vision had it Mythic-only, here it's a normal drop from Line 82).
 - **Floating joystick (Dec 20, Ricardo's request):** movement is no longer "drag to a spot".
   Touch and hold anywhere on the open page and a `Joystick` (`scripts/world/joystick.gd`, a child
   of the Battlefield) appears under the finger; slide and the Doodle walks that way at
@@ -734,6 +750,18 @@ every non-boss page: after `STALL_CHARGE` (40 s) with no Scribble gone the strag
 `keep_range`/flicker and charge in; after `STALL_CLEAR` (75 s) the page clears itself (with a
 warning). The agent sim logs who was on the page ("stall" entries) to catch the cause.
 
+### Rounds 2 to 4 (Dec 23–24)
+Applied the three proposals (round 2, 1 hour each): fewer drops mid-game (Eva 48 → 20), Line 30
+became the wall (Diogo 8 deaths there), Eva and Diogo stuck at 30: too harsh. Two stalls, both a
+lone **Soggy Scribble** out-healing weak weapons: that was the stall cause. Round 3 (15 min) tried
+bad-luck protection: `loot.miniboss_pity` 4 (pages without a Smudge before one is forced, to Line
+10) and `miniboss_pity_late` 8; first weapon at 1:22–2:35 (was 3:27–10:49), longest wait without a
+new weapon ≤ 4:20. Final (round 4): `miniboss_chance_late` 0.11 from `miniboss_late_line` 11,
+`hp_growth` 1.095, Line 30 showcase Epic, pity on, and `Enemy.REGEN_DELAY` (a Soggy only heals
+after 2 s without a hit). The full report with every round's numbers and parameters is the
+artifact "The Last Doodle: teste com 5 jogadores"; its generator and the raw logs are in the
+session scratchpad (`agents/`), not in the repo.
+
 Known limits: `main.gd` calls `randomize()`, so the simulator's seed doesn't make runs repeatable;
 compare several runs. The active bot shops simply, so real players should do a bit better.
 Balance beyond Line 15 (Ink pacing, Sketchbook costs, when a New Page pays off) is not tuned yet.
@@ -749,7 +777,7 @@ levels) change often, so check the official pages linked there. Short version:
 3. Project > Export > Android > Export Project with "Export With Debug" → `build/TheLastDoodle.apk`.
    Version 0.1.0 (build 1) was installed on a phone this way. 0.2.0 (build 2, Dec 18, up to Book 6)
    was built headless in a cloud session: `godot --headless --export-debug Android build/TheLastDoodle.apk`
-   (SDK in the session scratchpad, JDK 21, Godot's debug keystore). Bump `version/code` each build. 0.3.0 (build 3) adds Book 7; 0.4.0 (build 4) the joystick; 0.5.0 (build 5) Book 8; 0.6.0 (build 6) the harder start; 0.6.1 (build 7) turns on cloud save and the online Hall of Fame (the Android preset needs `permissions/internet=true` for them); 0.6.2 (build 8) the stalled-page safety.
+   (SDK in the session scratchpad, JDK 21, Godot's debug keystore). Bump `version/code` each build. 0.3.0 (build 3) adds Book 7; 0.4.0 (build 4) the joystick; 0.5.0 (build 5) Book 8; 0.6.0 (build 6) the harder start; 0.6.1 (build 7) turns on cloud save and the online Hall of Fame (the Android preset needs `permissions/internet=true` for them); 0.6.2 (build 8) the stalled-page safety; 0.7.0 (build 9) the loot pacing and Book 9.
 
 **Android (Google Play release):**
 1. Play Console developer account ($25 once, ID check). A new *personal* account must run a closed

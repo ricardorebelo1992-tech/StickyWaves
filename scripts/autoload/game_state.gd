@@ -460,6 +460,15 @@ func announce_new_weapons() -> void:
 			if Balance.weapon_family(t) == fam:
 				names.append(String(Balance.weapon(t)["name"]))
 		announce("New weapons can drop now: %s!" % ", ".join(names))
+	# Space weapons belong to families seen long before, so they get their own announcement.
+	var space: Array[String] = []
+	for t: String in Balance.section("shop")["weapon_types"]:
+		var def := Balance.weapon(t)
+		if def.get("space", false) and int(def.get("first_line", 1)) <= line:
+			space.append(String(def["name"]))
+	if not space.is_empty() and Sketchbook.stat_value("set_space") == 0:
+		Sketchbook.bump("set_space")
+		announce("Space weapons can drop now: %s!" % ", ".join(space))
 
 
 ## A random weapon type with a rarity picked from `weights` (one per rarity tier).

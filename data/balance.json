@@ -38,6 +38,11 @@
     "moth": {"world": "neon", "first_line": 72, "weight": 3, "hp": 16, "speed": 90, "damage": 3, "attack_interval": 0.9, "shavings": 3, "size": 40, "line_width": 2.4, "color": "#d9c7ff", "gait": "sprint", "knockback_taken": 1.2, "head": "scribble", "body": "moth", "flier": true, "zigzag": 0.7, "zigzag_rate": 6.0, "eats_beams": true, "name": "Neon Moth", "desc": "Loves bright light. It flies into your beams and eats them: the beam stops at the moth and heals it.", "tip": "Swords, bows and bombs work fine. Keep your beams for after it's gone.", "guide_order": 43, "guide_line": 72},
     "neon_letter": {"world": "neon", "spawnable": false, "first_line": 71, "weight": 0, "hp": 45, "speed": 55, "damage": 7, "attack_interval": 1.2, "shavings": 5, "size": 72, "line_width": 3.4, "color": "#ffd23f", "gait": "stomp", "knockback_taken": 0.2, "head": "scribble", "body": "letter", "name": "Fallen Letter", "desc": "A letter that dropped off The Broken Sign and came after you on little legs.", "tip": "Each one is tough: take them out before the sign drops more.", "guide_order": 44, "guide_line": 80},
     "broken_sign": {"special": true, "boss": true, "phases": [{"at": 0.66, "text": "drops its first letters!", "set": {"drop_letters": 2, "shot_count": 3}}, {"at": 0.33, "text": "is falling apart!", "set": {"drop_letters": 2, "shot_count": 5, "attack_interval_mult": 0.7, "speed_mult": 1.3}}], "first_line": 9999, "weight": 0, "shavings": 90, "knockback_taken": 0.05, "gait": "stomp", "line_width": 7.0, "attack_interval": 2.2, "hp": 230, "speed": 20, "damage": 9, "size": 160, "color": "#ff5ad1", "head": "scribble", "body": "sign", "sign_text": "DINER", "flier": true, "summon": "moth", "summon_interval": 11.0, "name": "The Broken Sign", "desc": "Boss of Neon City. A huge buzzing sign for a diner nobody remembers. When it gets hurt its letters fall off, and each one fights you on its own.", "tip": "Clear the Fallen Letters fast, or you'll be fighting the whole word.", "guide_order": 45, "guide_line": 80, "attack_range": 9999, "keep_range": 230, "shot_speed": 300, "shot": "spark", "showcase": "legendary"},
+    "constellation": {"world": "starchart", "first_line": 81, "weight": 4, "hp": 34, "speed": 48, "damage": 6, "attack_interval": 1.2, "shavings": 4, "size": 76, "line_width": 2.4, "color": "#ffe08a", "gait": "stomp", "knockback_taken": 0.6, "head": "scribble", "body": "constellation", "flier": true, "splits_into": "star_bit", "split_count": 3, "split_text": "* * *", "name": "Constellation", "desc": "A little figure drawn dot-to-dot in stars. Break its lines and it falls apart into three Loose Stars.", "tip": "Bombs and auras catch the Loose Stars all together.", "guide_order": 46, "guide_line": 81},
+    "star_bit": {"world": "starchart", "spawnable": false, "first_line": 81, "weight": 0, "hp": 7, "speed": 100, "damage": 2, "attack_interval": 0.8, "shavings": 1, "size": 32, "line_width": 2.0, "color": "#ffe08a", "gait": "sprint", "knockback_taken": 1.2, "head": "scribble", "body": "star", "flier": true, "zigzag": 0.6, "zigzag_rate": 5.0, "name": "Loose Star", "desc": "One star from a broken Constellation, zipping about on its own.", "tip": "Anything finishes it.", "guide_order": 47, "guide_line": 81},
+    "comet": {"world": "starchart", "first_line": 81, "weight": 3, "hp": 16, "speed": 250, "damage": 7, "attack_interval": 0.8, "shavings": 3, "size": 46, "line_width": 2.6, "color": "#ff9a4a", "gait": "sprint", "knockback_taken": 0.0, "head": "scribble", "body": "comet", "flier": true, "comet": true, "name": "Comet", "desc": "Streaks straight across the page with a burning tail, swings round past the edge and comes back for another pass. It hurts if it hits you.", "tip": "Step aside as it comes in: it can't turn in the middle of a pass.", "guide_order": 48, "guide_line": 81},
+    "satellite": {"world": "starchart", "first_line": 82, "weight": 3, "hp": 24, "speed": 70, "damage": 4, "attack_interval": 1.6, "shavings": 3, "size": 52, "line_width": 2.6, "color": "#9fd8ff", "gait": "shamble", "knockback_taken": 0.8, "head": "scribble", "body": "satellite", "flier": true, "orbit": true, "keep_range": 240, "attack_range": 320, "shot_speed": 300, "shot": "spark", "name": "Satellite", "desc": "Circles round you at a distance and beams little sparks inward.", "tip": "It keeps its distance: bows, beams and bolts reach it.", "guide_order": 49, "guide_line": 82},
+    "black_hole": {"special": true, "boss": true, "phases": [{"at": 0.66, "text": "grows bigger!", "set": {"pull_mult": 1.4, "shot_count": 3, "summon_interval_mult": 0.7}}, {"at": 0.33, "text": "swallows the light!", "set": {"pull_mult": 1.3, "shot_count": 5, "attack_interval_mult": 0.7}}], "first_line": 9999, "weight": 0, "shavings": 100, "knockback_taken": 0.0, "gait": "stomp", "line_width": 6.0, "attack_interval": 2.4, "hp": 250, "speed": 16, "damage": 10, "size": 170, "color": "#8a6bff", "head": "scribble", "body": "blackhole", "flier": true, "pull": 55, "pull_radius": 900, "summon": "comet", "summon_interval": 10.0, "attack_range": 9999, "keep_range": 250, "shot_speed": 260, "shot": "spark", "name": "The Black Hole", "desc": "Boss of the Star Chart. A hole in the page that pulls everything toward it: you, and even your shots. Get too close to its middle and it starts eating you.", "tip": "Keep walking away from it while your weapons work. Its pull bends your shots into it, so they still land.", "guide_order": 50, "guide_line": 90, "showcase": "legendary"},
     "frozen_window": {"special": true, "boss": true, "phases": [{"at": 0.66, "text": "is Not Responding!", "set": {"max_armor_add": 2, "armor_regen": 4.0, "summon_interval_mult": 0.7}}, {"at": 0.33, "text": "crashes! Windows everywhere!", "set": {"shot_count": 5, "attack_interval_mult": 0.75, "blink_interval": 4.0, "speed_mult": 1.3}}], "first_line": 9999, "weight": 0, "shavings": 60, "knockback_taken": 0.05, "gait": "stomp", "line_width": 7.0, "attack_interval": 2.3, "hp": 170, "speed": 24, "damage": 8, "size": 150, "color": "#2f55b8", "head": "scribble", "body": "window", "flier": true, "summon": "bug", "summon_interval": 8.0, "blink_distance": 180, "name": "The Frozen Window", "desc": "Boss of the desktop. A huge window that froze solid. It throws errors, spills Bugs, stops responding and finally crashes.", "tip": "Kill the Bugs, then hit it fast while it's Not Responding: its frozen panes grow back.", "guide_order": 29, "guide_line": 50, "attack_range": 9999, "keep_range": 200, "shot_speed": 320, "shot": "error", "showcase": "legendary"},
     "group_chat": {"special": true, "boss": true, "phases": [{"at": 0.66, "text": "is typing... a lot!", "set": {"shot_count": 3, "armor_regen_mult": 0.7, "summon_interval_mult": 0.7}}, {"at": 0.33, "text": "TURNED ON ALL CAPS!", "set": {"shot_count": 5, "attack_interval_mult": 0.7, "speed_mult": 1.3, "max_armor_add": 1}}], "first_line": 9999, "weight": 0, "shavings": 70, "knockback_taken": 0.05, "gait": "stomp", "line_width": 7.0, "attack_interval": 2.2, "hp": 190, "speed": 22, "damage": 8, "size": 150, "color": "#3fae6a", "head": "scribble", "body": "chat", "flier": true, "armor_hits": 3, "armor_regen": 5.0, "armor_text": "popped", "summon": "notification", "summon_interval": 9.0, "name": "The Group Chat", "desc": "Boss of the phone. A tower of chat bubbles that never stops replying. Every bubble on the stack soaks up one hit, and new replies keep piling on.", "tip": "Pop the bubbles faster than it can reply: once the stack is gone, the chat itself takes damage.", "guide_order": 34, "guide_line": 60, "attack_range": 9999, "keep_range": 210, "shot_speed": 300, "shot": "bubble", "showcase": "legendary"},
     "notification": {"world": "phone", "first_line": 51, "weight": 4, "hp": 14, "speed": 95, "damage": 4, "attack_interval": 1.0, "shavings": 2, "size": 58, "line_width": 2.8, "color": "#e0703a", "gait": "shamble", "knockback_taken": 1.0, "head": "scribble", "body": "notification", "flier": true, "from_top": true, "splits_into": "badge", "split_count": 3, "split_text": "+3", "name": "Notification", "desc": "Drops in from the top of the screen and dives at you. Pop it and it bursts into three little red badges.", "tip": "Auras and staff blasts clear the badges it leaves behind.", "guide_order": 30, "guide_line": 51},
@@ -1543,6 +1548,78 @@
         "perk": "Permanent delete: under 30%",
         "execute_bonus": 0.1
       }
+    },
+    "comet_launcher": {
+      "name": "Comet Launcher",
+      "family": "launcher",
+      "art": "comet",
+      "shot": "comet",
+      "element": "fire",
+      "ink": "#d9622b",
+      "first_line": 81,
+      "space": true,
+      "damage": 16,
+      "cooldown": 1.9,
+      "range": 520,
+      "projectile_speed": 460,
+      "homing": 1.5,
+      "aoe_radius": 55,
+      "fire_degrees": 120,
+      "desc": "Fires little comets that curve onto a Scribble and burst into flames.",
+      "epic": {
+        "perk": "Bigger boom: +25% blast",
+        "aoe_mult": 1.25
+      },
+      "legendary": {
+        "perk": "Huge boom: +50% blast",
+        "aoe_mult": 1.5
+      }
+    },
+    "black_hole_bomb": {
+      "name": "Black Hole Bomb",
+      "family": "bomb",
+      "art": "blackhole",
+      "ink": "#5b45c9",
+      "first_line": 81,
+      "space": true,
+      "damage": 16,
+      "cooldown": 3.0,
+      "range": 400,
+      "blast_radius": 85,
+      "fuse": 1.1,
+      "pull": 150,
+      "desc": "Lands, pulls every Scribble nearby into a tight ball, then pops.",
+      "epic": {
+        "perk": "Bigger boom: +25% blast",
+        "aoe_mult": 1.25
+      },
+      "legendary": {
+        "perk": "Huge boom: +50% blast",
+        "aoe_mult": 1.5
+      }
+    },
+    "orbital_laser": {
+      "name": "Orbital Laser",
+      "family": "beam",
+      "art": "dish",
+      "element": "spark",
+      "ink": "#3a7bd5",
+      "first_line": 82,
+      "space": true,
+      "damage": 10,
+      "cooldown": 1.7,
+      "range": 950,
+      "width": 12,
+      "fire_degrees": 360,
+      "desc": "A pocket satellite dish. Its beam crosses the whole page, any way you face.",
+      "epic": {
+        "perk": "Wide beam: +30% width",
+        "width_mult": 1.3
+      },
+      "legendary": {
+        "perk": "Broad beam: +60% width",
+        "width_mult": 1.6
+      }
     }
   },
   "rarities": [
@@ -1668,7 +1745,7 @@
       "eraser_shield",
       "stapler_turret",
       "mouse_trap",
-      "glue_puddle", "chalk_bomb", "water_balloon", "ink_grenade", "staple_gun", "squirt_pen", "nail_gun", "rivet_rifle", "bottle_rocket", "pirate_cannon", "firework_launcher", "hot_sauce", "dragon_kettle", "frost_spray", "static_balloon", "cable_whip", "thunder_jar", "cursor_clicker", "drag_select", "delete_key"
+      "glue_puddle", "chalk_bomb", "water_balloon", "ink_grenade", "staple_gun", "squirt_pen", "nail_gun", "rivet_rifle", "bottle_rocket", "pirate_cannon", "firework_launcher", "hot_sauce", "dragon_kettle", "frost_spray", "static_balloon", "cable_whip", "thunder_jar", "cursor_clicker", "drag_select", "delete_key", "comet_launcher", "black_hole_bomb", "orbital_laser"
     ]
   },
   "offline": {
@@ -2336,6 +2413,17 @@
         "neon_signs"
       ]
     },
+    "starchart": {
+      "ink": {"paper": "#141b3a", "player": "#f6f3ff", "pencil": "#dfe6ffa0", "rule": "#9fb4ff14", "margin": "#ffd86b80", "hole": "#0b1026"},
+      "name": "Star chart",
+      "spine": "#ffd86b",
+      "paper": {
+        "drawer": "starchart",
+        "base": "#141b3a",
+        "base_night": "#0e1430"
+      },
+      "decor": []
+    },
     "chalkboard": {
         "ink": {"paper": "#2b4536", "player": "#f4f1e6", "pencil": "#e8e4d8a0", "rule": "#ffffff1a", "margin": "#ff8a7a80", "hole": "#1f3328"},
       "name": "Chalkboard",
@@ -2419,6 +2507,15 @@
       "theme": "neon",
       "story": "Book 8: game over... and the Doodle wakes up in a city at night. Every line glows here, the signs buzz, and some of them have started to move.",
       "boss": "broken_sign"
+    },
+    {
+      "id": "starchart",
+      "name": "The Star Chart",
+      "from_line": 81,
+      "theme": "starchart",
+      "drift": 0.2,
+      "story": "Book 9: the city lights go out and the Doodle looks up. The page is a star chart now: the stars join up into little figures, comets streak past, and right in the middle something is eating the light.",
+      "boss": "black_hole"
     }
   ],
   "elements": {

@@ -20,6 +20,7 @@ var puddle_radius := 0.0 ## Ink Grenade: leaves a poison puddle this big.
 var puddle_life := 0.0
 var puddle_damage := 0.0
 var big := 1.0 ## Drawing scale (The Big One is huge).
+var pull := 0.0 ## Black Hole Bomb: while its fuse burns it drags Scribbles in this fast.
 var _t := 0.0
 var _seed := 0
 
@@ -42,6 +43,13 @@ func _process(delta: float) -> void:
 		if _t >= flight + fuse:
 			_explode()
 			return
+		if pull > 0.0:
+			for e in battlefield.enemies:
+				if e.is_special or e.dying:
+					continue
+				var d := position - e.body_center()
+				if d.length() < radius * 2.2 and d.length() > 6.0:
+					e.position += d.normalized() * minf(pull * delta, d.length())
 	queue_redraw()
 
 
@@ -76,6 +84,14 @@ func _draw() -> void:
 		for i in n:
 			if i % 2 == 0:
 				Ink.arc(self, Vector2.ZERO, radius, TAU * i / n, TAU * (i + 1) / n, 3, Color(ring, 0.35 + 0.4 * k), 2.0, false)
+	if landed and pull > 0.0:
+		# The pull: purple streaks spiralling in from round the edge of the blast.
+		for arm in 5:
+			var pts := PackedVector2Array()
+			for i in 10:
+				var q := float(i) / 9.0
+				pts.append(Vector2.from_angle(arm * TAU / 5.0 + _t * 4.0 + q * 2.2) * radius * 2.0 * (1.0 - 0.85 * q))
+			Ink.line(self, pts, Color("8a6bff", 0.5), 2.0)
 	var spin := 0.0 if landed else _t * 9.0
 	draw_set_transform(Vector2(0, -_lift() - 8.0 * big), spin, Vector2.ONE * big)
 	WeaponArt.draw(self, weapon_type, color, glow, 1.0, 0.0, Ink.boil_seed(_seed))

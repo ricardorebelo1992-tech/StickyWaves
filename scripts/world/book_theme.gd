@@ -19,6 +19,7 @@ const DRAWERS := {
 	"phone": preload("res://scripts/world/papers/phone.gd"),
 	"arcade": preload("res://scripts/world/papers/arcade.gd"),
 	"neon": preload("res://scripts/world/papers/neon.gd"),
+	"starchart": preload("res://scripts/world/papers/starchart.gd"),
 }
 const DECOR := preload("res://scripts/world/papers/decor.gd")
 
