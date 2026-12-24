@@ -12,7 +12,7 @@ var border := Color.BLACK
 
 static func make() -> DogEarBox:
 	var sb := DogEarBox.new()
-	sb.bg = Color(Ink.PAPER, 0.96)
+	sb.bg = Ink.PAPER # opaque: the paper is drawn over the edge colour (see _draw)
 	sb.border = Ink.PLAYER
 	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
 		sb.set_content_margin(side, 28)
@@ -27,14 +27,9 @@ func _draw(to_canvas_item: RID, rect: Rect2) -> void:
 	for v in pts:
 		shadow.append(v + Vector2(3, 4))
 	RenderingServer.canvas_item_add_polygon(to_canvas_item, shadow, PackedColorArray([Color(0, 0, 0, 0.15)]))
-	RenderingServer.canvas_item_add_polygon(to_canvas_item, pts, PackedColorArray([bg]))
-	# The pencil edge sits just inside the paper, like StyleBoxFlat's 3 px border.
-	var i := 1.5
-	var d := i * 1.4142
-	# The diagonal itself is left to PageCloser (one smooth antialiased line on top of its flap):
-	# a second, pixel-stepped copy underneath made it look jagged.
-	var line := PackedVector2Array([Vector2(e.x - i, p.y + FOLD + d - i), e - Vector2(i, i), Vector2(p.x + i, e.y - i),
-		p + Vector2(i, i), Vector2(e.x - FOLD - d + i, p.y + i)])
-	RenderingServer.canvas_item_add_polyline(to_canvas_item, line, PackedColorArray([border]), 3.0, false)
-	# On a screen without the closer, still close the outline (smoothly).
-	RenderingServer.canvas_item_add_line(to_canvas_item, line[4], line[0], border, 3.0, true)
+	# The 3 px edge as filled shapes (outline, then the paper inset by 3 px with mitred corners),
+	# so every corner, the cut included, meets cleanly with no line caps sticking out.
+	RenderingServer.canvas_item_add_polygon(to_canvas_item, pts, PackedColorArray([border]))
+	var inner := Geometry2D.offset_polygon(pts, -3.0, Geometry2D.JOIN_MITER)
+	if not inner.is_empty():
+		RenderingServer.canvas_item_add_polygon(to_canvas_item, inner[0], PackedColorArray([bg]))
