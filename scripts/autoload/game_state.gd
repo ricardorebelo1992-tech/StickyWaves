@@ -342,8 +342,12 @@ func offer_notes(at_line: int) -> void:
 		notes_offered.emit(choices)
 
 
-## The note picked for you if you don't choose: the kind you've picked most, else the first.
+## The note picked for you if you don't choose: the kind you've picked most, else the first;
+## never one that costs max HP while another choice doesn't (stacked, those left 90 HP).
 func auto_note(choices: Array) -> String:
+	var safe := choices.filter(func(id: String) -> bool: return float(note_def(id).get("effects", {}).get("max_hp", 0.0)) >= 0.0)
+	if not safe.is_empty():
+		choices = safe
 	var best: String = choices[0]
 	var best_n := 0
 	for id: String in choices:

@@ -164,6 +164,12 @@ func _initialize() -> void:
 	var hp_before: float = _gs.max_hp
 	_gs.take_note("glass_pen")
 	_check(_gs.max_hp < hp_before and is_equal_approx(_gs.note_bonus("damage"), 0.5), "Glass Pen trades HP for damage, and notes stack")
+	var lines_cfg: Dictionary = bal.section("lines")
+	var at_cut: float = pow(float(lines_cfg["hp_growth"]), int(lines_cfg["late_from"]) - 1)
+	_check(is_equal_approx(bal.line_growth("hp", int(lines_cfg["late_from"])), at_cut)
+		and is_equal_approx(bal.line_growth("hp", int(lines_cfg["late_from"]) + 10), at_cut * pow(float(lines_cfg["hp_growth_late"]), 10))
+		and is_equal_approx(bal.line_growth("damage", 1), 1.0), "Scribbles grow the gentler late rate after lines.late_from")
+	_check(_gs.auto_note(["glass_pen", "overcharge", "sharpened"]) == "sharpened" and _gs.auto_note(["glass_pen", "overcharge"]) != "", "the auto-pick skips notes that cost HP when it can")
 	_gs.offer_notes(15)
 	_check(_gs.notes.size() == 3 and not _gs.notes_due(15) and not _gs.notes_due(5), "headless runs pick a note at once, and a page only offers once")
 	var notes_saved: Dictionary = _gs.to_dict()
