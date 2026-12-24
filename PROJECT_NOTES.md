@@ -1218,3 +1218,22 @@ design them in `The_Last_Doodle_GDD.md` before building.
   the walk cycle (`StickFigure._draw_free_legs`), lifted so a drawing sitting on the ground still
   stands on them; it hops less, so it no longer slides. Shows in the Studio previews too.
 - Test: `tests/studio_fill_test.gd` (bounded fills, no leaks, open shapes, rings, templates, legs).
+## Pencil Case, Sketchbook, Field Guide and pop-ups, shown not told (Dec 24)
+- `StatChips` (`scripts/ui/stat_chips.gd`): a change as icon + green up / red down arrow + number,
+  built from the data (`for_note`, `for_path`, `for_traits`). Margin Notes cards ("+12% attack
+  speed", "Skills charge 30% faster, but -10% max HP") and the path fork (Treasure: Scribbles ↓×0.6,
+  shavings ↑×3, sticker +1; Challenge: event, Elite crown, ×2.5; Rest: heart 100%, Scribbles ×0.5)
+  now show chips under the name; no sentence under the headings; "Picking for you in 7…" is a
+  running-down clock + "7", and a finger taps the middle card after 1.6 s.
+- Rare-find reveal: the duplicate weapon-kind line is gone (element and ★ perk name stay), traits
+  are chips (eraser = boss, pencil = dmg, bolt = speed, ring = range, star = crit); "tap to carry
+  on" is a tapping finger.
+- Field Guide: "9 / 13" with a tick stamp and "66 / 69" with a Scribble replace the sentences;
+  each achievement is an `AchievementRow`: a picture of what it counts with the goal on it
+  (Scribble ×500, book 3·10, eraser ×10, two notebooks, lens, glowing sword, rubbed-out Doodle),
+  name, Ink drop +N, a pencil bar with the count; tick stamp when done. Sentence in the tooltip.
+- Sketchbook: the armed New Edition button ("Sure?") shows what goes (shavings, a weapon: red
+  crosses) and what stays (Ink, upgrades: green tick) with a tapping finger.
+- Left as text: boss-intro / page / Elite / event announcements (they go through hud.gd /
+  announce_pic.gd, done by another pass); the Pencil Case lock label ("Book 3, Page 10") is short.
+- Test: `tests/pictures_test.gd`.

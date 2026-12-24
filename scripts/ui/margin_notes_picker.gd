@@ -41,7 +41,7 @@ func _auto(choices: Array) -> String:
 
 
 func _heading() -> PackedStringArray:
-	return PackedStringArray(["Margin Notes: pick one", "It lasts until your next New Edition"])
+	return PackedStringArray(["Margin Notes: pick one", ""])
 
 
 func _card_color(i: int, _id: String) -> Color:
@@ -52,6 +52,11 @@ func _card_text(id: String) -> PackedStringArray:
 	var def := GameState.note_def(id)
 	var stacked := GameState.notes.count(id)
 	return PackedStringArray([String(def.get("name", id)) + ("  ×%d" % (stacked + 1) if stacked > 0 else ""), String(def.get("desc", ""))])
+
+
+## What the card does, as pictures (icon, arrow, number) instead of its sentence.
+func _card_chips(id: String) -> Array:
+	return StatChips.for_note(id)
 
 
 ## Draws the card's picture on the left (the path fork has none). Returns true if it drew one.
@@ -140,7 +145,8 @@ func _draw() -> void:
 	var head_y := _card_rect(0).position.y - 70.0
 	var heading := _heading()
 	Ink.text(self, Vector2(size.x * 0.5, head_y), heading[0], 46, Color(Color.WHITE, fade))
-	Ink.text(self, Vector2(size.x * 0.5, head_y + 36.0), heading[1], 26, Color(Color(1, 1, 1, 0.8), fade))
+	if heading[1] != "":
+		Ink.text(self, Vector2(size.x * 0.5, head_y + 36.0), heading[1], 26, Color(Color(1, 1, 1, 0.8), fade))
 	for i in _choices.size():
 		var id := String(_choices[i])
 		var r := _card_rect(i)
@@ -160,8 +166,12 @@ func _draw() -> void:
 		var tx := 0.0
 		if drop > 0.5 and _card_icon(id, Vector2(local.position.x + 80.0, 0), a * drop):
 			tx = 60.0
-		Ink.text(self, Vector2(tx, -16), text[0], 40, Color(ink, a * drop))
-		Ink.text(self, Vector2(tx, 34), text[1], 28 if text[1].length() < 30 or tx == 0.0 else 22, Color(ink, 0.8 * a * drop))
+		Ink.text(self, Vector2(tx, -18), text[0], 40, Color(ink, a * drop))
+		var chips := _card_chips(id)
+		if chips.is_empty():
+			Ink.text(self, Vector2(tx, 34), text[1], 28 if text[1].length() < 30 or tx == 0.0 else 22, Color(ink, 0.8 * a * drop))
+		else:
+			StatChips.draw_row(self, chips, Vector2(tx, 36), 50.0, _t + i, a, clampf((_t - 0.15 - i * 0.08) / 0.45, 0.0, 1.0), ink, 31 + i * 13)
 		if chosen:
 			# Ringed in red pen, with a tick in the corner.
 			var o := local.grow(8.0)
@@ -177,4 +187,19 @@ func _draw() -> void:
 		var w := CARD.x
 		var x0 := (size.x - w) * 0.5
 		draw_line(Vector2(x0, y), Vector2(x0 + w * left, y), Color(1, 1, 1, 0.8), 4.0, true)
-		Ink.text(self, Vector2(size.x * 0.5, y + 40.0), "Picking for you in %d…" % ceili(_auto_seconds() - _t), 24, Color(1, 1, 1, 0.75))
+		# A little clock running down and the seconds left, where the line ends.
+		var clock := Vector2(x0 + w * left, y + 34.0)
+		_clock(clock, 15.0, 1.0 - left, Color(1, 1, 1, 0.8))
+		Ink.text(self, clock + Vector2(34, 9), str(ceili(_auto_seconds() - _t)), 32, Color(1, 1, 1, 0.8))
+		# After a moment with no tap, a finger taps the middle card: "pick one".
+		if _t > 1.6:
+			var mid := _card_rect(1)
+			HintPics.tap_finger(self, Vector2(mid.end.x - 60.0, mid.get_center().y + 20.0), 70.0, _t, 0.8)
+
+
+## A clock face whose hand has gone round `k` (0..1) of the way.
+func _clock(c: Vector2, r: float, k: float, col: Color) -> void:
+	Ink.circle(self, c, r, col, 2.5, 91, 0.5)
+	var ang := -PI * 0.5 + TAU * k
+	draw_line(c, c + Vector2.from_angle(ang) * r * 0.75, col, 2.5, true)
+	draw_line(c, c + Vector2(0, -r * 0.5), col, 2.0, true)
