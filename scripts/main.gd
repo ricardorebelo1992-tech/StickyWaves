@@ -75,7 +75,7 @@ func _layout() -> void:
 	var center := Vector2(view.x * 0.5, (top + bottom) * 0.5 + 30.0)
 	battlefield.base_position = center
 	battlefield.position = center
-	battlefield.play_rect = Rect2(Vector2(0, top) - center, Vector2(view.x, bottom - top))
+	battlefield.set_page_rect(Rect2(Vector2(0, top) - center, Vector2(view.x, bottom - top)))
 
 
 var _world := -1

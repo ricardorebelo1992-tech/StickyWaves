@@ -123,13 +123,36 @@ func recalculate() -> void:
 	ring_radius = float(Balance.section("ring")["radius"]) + Sketchbook.bonus("ring_size") + note_bonus("ring")
 	armor = minf(0.8, (Sketchbook.bonus("armor") + note_bonus("armor")) / 100.0)
 	shavings_mult = Sketchbook.mult("shavings_bonus") * (1.0 + note_bonus("shavings"))
-	var slots := int(Balance.section("ring")["slots"]) + int(Sketchbook.bonus("seventh_slot"))
-	var grew := equipped.size() < slots
+	var slots := 0
+	for n in ring_sizes():
+		slots += n
+	var grew := equipped.size() != slots
 	while equipped.size() < slots:
 		equipped.append({})
+	equipped.resize(slots) # Fewer rings (never in play, but a hand-edited save): back to the Margin.
 	hp_changed.emit(hp, max_hp)
 	if grew:
 		loadout_changed.emit()
+
+
+## How many weapon slots each ring has, the Doodle's own ring first (6, or 7 with the Sketchbook's
+## Seventh Slot), then one more ring of `ring.outer_slots` for each Second Circle Margin Note.
+func ring_sizes() -> Array[int]:
+	var cfg := Balance.section("ring")
+	var out: Array[int] = [int(cfg["slots"]) + int(Sketchbook.bonus("seventh_slot"))]
+	for k in extra_rings():
+		out.append(int(cfg.get("outer_slots", 3)))
+	return out
+
+
+## Outer weapon rings from Margin Notes (0 = just the Doodle's own ring).
+func extra_rings() -> int:
+	return clampi(roundi(note_bonus("rings")), 0, int(Balance.section("ring").get("max_extra_rings", 2)))
+
+
+## The radius of ring `k` (0 = the Doodle's own ring): each outer ring sits `ring.ring_gap` further out.
+func ring_radius_of(k: int) -> float:
+	return ring_radius + k * float(Balance.section("ring").get("ring_gap", 66.0))
 
 
 # --- Line, HP and shavings -------------------------------------------------
@@ -312,6 +335,8 @@ func roll_notes(count := 3) -> Array[String]:
 		var def := note_def(id)
 		if def.get("needs", "") == "friend" and Sketchbook.friend == "":
 			continue
+		if line < int(def.get("from_line", 0)) or (def.has("max") and notes.count(id) >= int(def["max"])):
+			continue # Late treats (Second Circle) only come deep into a run, and only so many times.
 		pool.append(id)
 		weights.append(float(def.get("weight", 1.0)))
 	var out: Array[String] = []

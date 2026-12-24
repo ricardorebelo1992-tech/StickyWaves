@@ -7,7 +7,14 @@
   "ring": {
     "slots": 6,
     "radius": 118,
-    "rotation_speed": 1.6
+    "rotation_speed": 1.6,
+    "_outer_doc": "Second Circle (Margin Note, effect 'rings'): each pick adds an outer ring of outer_slots weapon slots, ring_gap px further out, turning the other way at outer_spin times the speed; at most max_extra_rings. The fight zooms out so the outermost ring keeps zoom_margin px of page around it.",
+    "outer_slots": 3,
+    "ring_gap": 66,
+    "outer_spin": -0.7,
+    "max_extra_rings": 2,
+    "zoom_margin": 300,
+    "zoom_speed": 1.5
   },
   "lines": {
     "enemies_base": 7,
@@ -2465,7 +2472,7 @@
     ]
   },
   "margin_notes": {
-    "_doc": "Run perks. Offered on these pages of every Book (5, and 1 = right after a boss), once per page per Edition; pick 1 of 3, kept until the New Edition. Effects: damage, attack_speed, max_hp (fractions), armor (percent points), shavings, ring (px), crit (chance), skill_charge, sticker_drops, friend_speed (fractions), page_heal (fraction of max HP healed after each page). 'needs': 'friend' = only if a Doodle Friend came along.",
+    "_doc": "Run perks. Offered on these pages of every Book (5, and 1 = right after a boss), once per page per Edition; pick 1 of 3, kept until the New Edition. Effects: damage, attack_speed, max_hp (fractions), armor (percent points), shavings, ring (px), crit (chance), skill_charge, sticker_drops, friend_speed (fractions), page_heal (fraction of max HP healed after each page), rings (outer weapon rings, see ring). 'from_line': not offered before that Line; 'max': picked at most that many times. 'needs': 'friend' = only if a Doodle Friend came along.",
     "offer_pages": [
       5,
       1
@@ -2561,6 +2568,16 @@
         "weight": 7,
         "effects": {
           "page_heal": 0.15
+        }
+      },
+      "second_circle": {
+        "name": "Second Circle",
+        "desc": "A new ring of weapon slots",
+        "weight": 2,
+        "from_line": 41,
+        "max": 2,
+        "effects": {
+          "rings": 1
         }
       },
       "glass_pen": {

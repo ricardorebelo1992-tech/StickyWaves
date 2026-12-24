@@ -135,6 +135,8 @@ static func _effect(ci: CanvasItem, fx: String, c: Vector2, r: float, s: int) ->
 			Ink.stroke(ci, line, ink, w, s, 0.3)
 			Ink.stroke(ci, PackedVector2Array([c + Vector2(-r * 0.2, 0), c + Vector2(r * 0.2, 0)]), HEART, w * 1.3, s + 1, 0.1)
 			Ink.stroke(ci, PackedVector2Array([c + Vector2(0, -r * 0.2), c + Vector2(0, r * 0.2)]), HEART, w * 1.3, s + 2, 0.1)
+		"rings":
+			rings(ci, c, r, Time.get_ticks_msec() / 1000.0, s)
 		_:
 			Ink.circle(ci, c, r * 0.7, ink, w, s, 0.4)
 
@@ -150,3 +152,65 @@ static func _heart(ci: CanvasItem, c: Vector2, r: float, col: Color, s: int) -> 
 	var line := pts.duplicate()
 	line.append(pts[0])
 	Ink.stroke(ci, line, Ink.DARK_INK, maxf(1.5, r * 0.1), s, 0.3)
+
+
+## Second Circle, as a little film that loops: the Doodle in its ring of six weapons, then a
+## second ring grows out of it, three new slots pop on, weapons drop into them, and the whole
+## picture shrinks a bit as it goes (the fight zooming out). `t` in seconds.
+static func rings(ci: CanvasItem, c: Vector2, r: float, t: float, s := 5, alpha := 1.0) -> void:
+	const LOOP := 3.2
+	var k := fmod(t, LOOP) / LOOP
+	var grow := smoothstep(0.08, 0.42, k)
+	var fade := (1.0 - smoothstep(0.9, 1.0, k)) * alpha
+	var zoom := lerpf(1.25, 1.0, grow) # zoomed in on one ring, then out to see both
+	var ink := Color(Ink.DARK_INK, alpha)
+	var w := maxf(1.5, r * 0.07)
+	var inner := r * 0.44 * zoom
+	var outer := lerpf(inner, r * 0.9, grow)
+	var spin := t * 0.9
+	# The Doodle: a little stick figure in the middle.
+	var hr := r * 0.075 * zoom
+	var hip := c + Vector2(0, hr * 1.6)
+	Ink.circle(ci, c + Vector2(0, -hr * 1.6), hr, ink, w * 0.7, s, 0.2)
+	Ink.stroke(ci, PackedVector2Array([c + Vector2(0, -hr * 0.6), hip]), ink, w * 0.7, s + 1, 0.1)
+	Ink.stroke(ci, PackedVector2Array([hip + Vector2(-hr * 0.9, hr * 1.5), hip, hip + Vector2(hr * 0.9, hr * 1.5)]), ink, w * 0.7, s + 5, 0.1)
+	Ink.stroke(ci, PackedVector2Array([c + Vector2(-hr * 1.1, hr * 0.6), c, c + Vector2(hr * 1.1, hr * 0.6)]), ink, w * 0.7, s + 6, 0.1)
+	# Its own ring and six weapon pips riding it.
+	_ring(ci, c, inner, Color(Ink.PENCIL, 0.9 * alpha), w, s + 2)
+	var cols := [Color("9aa3ad"), Color("3fae5a"), Color("3a7bd5"), Color("9aa3ad"), Color("8a4fd0"), Color("3fae5a")]
+	for i in 6:
+		_pip(ci, c + Vector2.from_angle(spin + TAU * i / 6.0) * inner, r * 0.085 * zoom, Color(cols[i], alpha), w * 0.6)
+	if grow <= 0.0:
+		return
+	# The new ring, growing out, with arrows pushing it outward while it grows.
+	_ring(ci, c, outer, Color(GOLD.darkened(0.25), fade), w * 1.2, s + 3)
+	if grow < 1.0:
+		for i in 4:
+			var d := Vector2.from_angle(TAU * i / 4.0 + PI * 0.25)
+			var p := c + d * (outer + r * 0.06)
+			Ink.stroke(ci, PackedVector2Array([p + d.orthogonal() * r * 0.1 - d * r * 0.08, p, p - d.orthogonal() * r * 0.1 - d * r * 0.08]), Color(BLUE, (1.0 - grow) * alpha), w, s + 4 + i, 0.2)
+	# Three new slots pop on, then weapons drop in, one after another (gold = new).
+	for i in 3:
+		var at := c + Vector2.from_angle(-spin * 0.7 + TAU * (i + 0.5) / 3.0) * outer
+		var pop := smoothstep(0.42 + i * 0.07, 0.5 + i * 0.07, k)
+		if pop <= 0.0:
+			continue
+		var sr := r * 0.12 * (0.6 + 0.4 * pop) * zoom * 0.9
+		var filled := smoothstep(0.62 + i * 0.07, 0.68 + i * 0.07, k)
+		if filled <= 0.0:
+			Ink.disc(ci, at, sr, Color(Ink.PAPER, 0.95 * fade))
+			Ink.circle(ci, at, sr, Color(Ink.PENCIL, fade), w * 0.6, s + 10 + i, 0.4)
+		else:
+			var drop := at + Vector2(0, -r * 0.3 * (1.0 - filled))
+			Ink.glow_dot(ci, drop, sr * 1.4, Color(GOLD, 0.6 * fade), 0.6)
+			_pip(ci, drop, sr, Color(GOLD, fade), w * 0.6)
+
+
+## A smooth pencil circle (more points on a bigger one, so it never looks like a polygon).
+static func _ring(ci: CanvasItem, c: Vector2, r: float, col: Color, w: float, s: int) -> void:
+	Ink.line(ci, Ink.circle_points(c, r, s, minf(1.0, r * 0.02), maxi(14, int(r / 3.5))), col, w)
+
+
+static func _pip(ci: CanvasItem, p: Vector2, r: float, col: Color, w: float) -> void:
+	Ink.disc(ci, p, r, col)
+	Ink.circle(ci, p, r, Color(Ink.DARK_INK, col.a), maxf(1.0, w), 3, 0.2)
