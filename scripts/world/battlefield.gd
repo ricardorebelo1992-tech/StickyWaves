@@ -22,6 +22,7 @@ var player: Player
 var ring: WeaponRing
 var friend: DoodleFriend ## The Doodle Friend that came along, if any.
 var _stains: Node2D
+var _smudges: Node2D ## Pencil smudges where weapons hit (short-lived, under the actors).
 var _actors: Node2D
 var _shots: Node2D
 var _fx: Node2D
@@ -62,6 +63,7 @@ var _dust: Array[Enemy] = [] ## Chalk Dust clouds on the page (refreshed every f
 func _ready() -> void:
 	player_radius = float(Balance.section("player")["body_radius"])
 	_stains = _layer("Stains")
+	_smudges = _layer("Smudges")
 	var event_ground := _layer("EventGround")
 	_actors = _layer("Actors")
 	_actors.y_sort_enabled = true
@@ -751,6 +753,7 @@ func _on_enemy_died(e: Enemy, rewarded: bool) -> void:
 		Sketchbook.count_kill(e.type_id)
 		GameState.earn_shavings(e.shavings * GameState.path_value("kill_mult", 1.0) * (1.0 if e.is_special else float(Balance.section("waves").get("shavings_mult", 1.0))))
 		spawn_splat(e.position + Vector2(0, -e.height * 0.3), e.ink_color, e.height * 0.25)
+		spawn_erase(e)
 		Audio.play("splat")
 		_drop_loot(e)
 		if e.poison > 0:
@@ -992,7 +995,8 @@ func hurt_player(amount: float, source := "") -> void:
 	GameState.damage_player(amount)
 	Audio.play("hurt")
 	player.flinch()
-	shake(4.0)
+	# The bigger the bite out of the Doodle's HP, the harder the page jolts.
+	shake(clampf(2.0 + amount / maxf(GameState.max_hp, 1.0) * 80.0, 2.0, 12.0))
 	if GameState.hp <= 0.0:
 		_erase_doodle()
 
@@ -1182,7 +1186,14 @@ func spawn_splat(pos: Vector2, color: Color, size: float) -> void:
 		oldest.queue_free()
 
 
-func spawn_damage_text(pos: Vector2, amount: float, color := Color(0, 0, 0, 0), crit := false) -> void:
+## Damage numbers on screen at once; past this, hits join the nearest number or go unshown.
+const MAX_NUMBERS := 18
+## Hits on the same Scribble this soon after its last number add up into that number.
+const MERGE_WINDOW := 0.4
+var _numbers: Array[InkEffect] = []
+
+## `from` (the Scribble hit) lets quick hits on it merge into one growing number.
+func spawn_damage_text(pos: Vector2, amount: float, color := Color(0, 0, 0, 0), crit := false, from: Enemy = null) -> void:
 	if crit:
 		_crit_feedback()
 	if not Settings.damage_numbers:
@@ -1195,12 +1206,73 @@ func spawn_damage_text(pos: Vector2, amount: float, color := Color(0, 0, 0, 0), 
 		burst.size = 40.0
 		burst.z_index = 5
 		return
-	var fx := _effect(InkEffect.Kind.TEXT, pos + Vector2(randf_range(-8, 8), 0), 0.7)
+	var col := Color("c0392b") if crit else (Ink.PLAYER if color.a == 0.0 else color)
+	for i in range(_numbers.size() - 1, -1, -1):
+		if not is_instance_valid(_numbers[i]) or _numbers[i].is_queued_for_deletion():
+			_numbers.remove_at(i)
+	var join := _number_to_join(pos, col, from)
+	if join != null:
+		join.add_hit(amount)
+		return
+	if _numbers.size() >= MAX_NUMBERS:
+		return
+	var fx := _effect(InkEffect.Kind.NUMBER, pos + Vector2(randf_range(-10, 10), randf_range(-4, 4)), 0.75)
+	fx.value = amount
 	fx.label = str(int(ceil(amount)))
-	fx.color = Ink.PLAYER if color.a == 0.0 else color
-	if crit:
-		fx.size = 32.0
-		fx.color = Color("c0392b")
+	fx.color = col
+	fx.size = 30.0 if crit else 22.0
+	fx.source_id = from.get_instance_id() if from != null else 0
+	fx.z_index = 4
+	_numbers.append(fx)
+
+
+## The number a new hit should add to: this Scribble's own recent one, or (when the page is
+## already full of numbers) the nearest one of the same color.
+func _number_to_join(pos: Vector2, col: Color, from: Enemy) -> InkEffect:
+	var id := from.get_instance_id() if from != null else 0
+	var best: InkEffect = null
+	var best_d := 90.0
+	for n in _numbers:
+		if n.color != col:
+			continue
+		if id != 0 and n.source_id == id and n.age() < MERGE_WINDOW:
+			return n
+		var d := n.position.distance_to(pos)
+		if _numbers.size() >= MAX_NUMBERS and d < best_d:
+			best = n
+			best_d = d
+	return best
+
+
+const MAX_SMUDGES := 24
+
+## A pencil smudge rubbed onto the paper where a weapon hit, smeared the way it hit. Fades fast.
+func spawn_smudge(pos: Vector2, dir: Vector2) -> void:
+	if _smudges.get_child_count() >= MAX_SMUDGES:
+		_smudges.get_child(0).free()
+	var fx := InkEffect.new()
+	fx.kind = InkEffect.Kind.SMUDGE
+	fx.position = pos
+	fx.direction = dir
+	fx.size = randf_range(7.0, 11.0)
+	fx.duration = 1.4
+	fx.modulate.a = 0.0
+	_smudges.add_child(fx)
+
+
+const MAX_ERASES := 10
+
+## A Scribble beaten: scribbled out in pencil while eraser crumbs flick off it.
+func spawn_erase(e: Enemy) -> void:
+	var n := 0
+	for fx in _fx.get_children():
+		if fx is InkEffect and fx.kind == InkEffect.Kind.ERASE:
+			n += 1
+	if n >= MAX_ERASES:
+		return
+	var fx := _effect(InkEffect.Kind.ERASE, e.body_center(), 0.5)
+	fx.size = clampf(e.height, 30.0, 140.0)
+	fx.z_index = 3
 
 
 func _crits_showing() -> int:

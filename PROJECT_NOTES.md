@@ -295,6 +295,16 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
     screen (extra crits get a bigger red number). A crit also snaps (`block` sound) and gives the
     page a small shake. (It used to freeze the game for ~45 ms, "hit-stop"; removed Dec 16
     because with many crits it made fights stutter. Never freeze the game for juice.)
+  - *Juicier hits (Dec 24):* a crit's first ~3 frames are a solid ink star (an "impact frame",
+    doing hit-stop's job without freezing anything), then the gold burst with a comic word on top
+    (POW!/CRIT!/BAM!/WHAM!). Normal hits are small wobbly hand-written numbers (`Kind.NUMBER`,
+    outlined in paper color, drawn once, then only moved/rotated/faded). Hits on the same Scribble
+    within 0.4 s add up into one growing number; at most 18 numbers on screen
+    (`Battlefield.MAX_NUMBERS`), past that a hit joins the nearest number or goes unshown. A beaten
+    Scribble gets a quick pencil scribble-out and pink eraser crumbs (`Kind.ERASE`, at most 10).
+    Every weapon hit rubs a graphite smudge onto the paper that fades in 1.4 s (`Kind.SMUDGE`, own
+    "Smudges" layer, at most 24; dots only, so they batch). A hit on the Doodle shakes the page in
+    proportion to the HP lost (2–12 px; still off with Screen shake off). `tests/juice_test.gd`.
   - *HP bar* (`hud._draw_hp_bar`): a lost slice is scribbled over in pencil (0.15 s), then a
     tiny eraser rubs it out from the right (0.4 s); hits close together join one slice. Big hits
     (>15%) jolt the bar and flick eraser crumbs. Healing is drawn back in by the pen. Under 25%

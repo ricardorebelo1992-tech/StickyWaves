@@ -465,7 +465,8 @@ func take_hit(amount: float, from_dir: Vector2, knock := 120.0, element := "", b
 		battlefield.spawn_combo_text(body_center() + Vector2(0, -height * 0.7), "EXECUTE!", Color(String(GameState.gem_def("onyx").get("color", "333333"))))
 	hit_flash = 1.0
 	_knockback += from_dir.normalized() * knock * knockback_taken
-	battlefield.spawn_damage_text(body_center() + Vector2(0, -height * 0.5), amount, Color(0, 0, 0, 0), crit)
+	battlefield.spawn_damage_text(body_center() + Vector2(0, -height * 0.5), amount, Color(0, 0, 0, 0), crit, self)
+	battlefield.spawn_smudge(position + Vector2(randf_range(-10, 10), randf_range(-6, 2)), from_dir)
 	if hp > 0.0:
 		_check_phase()
 	if hp <= 0.0:
@@ -606,7 +607,7 @@ func _tick_statuses(delta: float) -> void:
 		_dot = 0.0
 		hp -= dmg
 		var col := Color(String(Balance.element("fire" if burn_time > 0.0 else "ink")["color"])).darkened(0.2)
-		battlefield.spawn_damage_text(body_center() + Vector2(0, -height * 0.4), dmg, col)
+		battlefield.spawn_damage_text(body_center() + Vector2(0, -height * 0.4), dmg, col, false, self)
 		if hp <= 0.0:
 			die(true)
 
