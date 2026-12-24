@@ -297,6 +297,8 @@ func note_bonus(key: String) -> float:
 ## True if reaching `at_line` should offer Margin Notes: Page 5 of a Book or the first page after
 ## a boss, once per page per Edition (being erased and coming back doesn't offer them again).
 func notes_due(at_line: int) -> bool:
+	if Daily.active:
+		return false # The Daily Page's loadout is fixed.
 	if at_line <= 1 or at_line <= notes_upto:
 		return false
 	for p in Balance.section("margin_notes").get("offer_pages", [5, 1]):
@@ -372,6 +374,8 @@ func take_note(id: String) -> void:
 
 ## The boss of this Book was just beaten: hand out the stars earned (each only once, ever).
 func boss_beaten_stars() -> Array[String]:
+	if Daily.active:
+		return []
 	var book := book_of(line)
 	var cfg := Balance.section("book_stars")
 	var got: Array[String] = []
@@ -399,6 +403,8 @@ func path_value(key: String, fallback: float) -> float:
 
 ## Whether the page `at_line` (about to start) opens with the path fork.
 func paths_due(at_line: int) -> bool:
+	if Daily.active:
+		return false
 	var cfg := Balance.section("page_paths")
 	return at_line >= int(cfg.get("first_line", 7)) and at_line > paths_upto \
 		and page_of(at_line) == int(cfg.get("fork_page", 7))
@@ -1053,7 +1059,7 @@ func boss_story(boss_id: String) -> void:
 
 ## Shows a Book's comic strip once ever, remembered by `id`; false if it was seen already.
 func show_strip_once(id: String, strip: Dictionary) -> bool:
-	if id in Sketchbook.hints_seen:
+	if id in Sketchbook.hints_seen or Daily.active or Daily.swapping:
 		return false
 	Sketchbook.hints_seen.append(id)
 	story_strip_requested.emit(strip)
@@ -1062,7 +1068,7 @@ func show_strip_once(id: String, strip: Dictionary) -> bool:
 
 ## Shows a sticky note (tip or story) once ever, remembered by `id`.
 func show_note_once(id: String, text: String) -> void:
-	if id in Sketchbook.hints_seen:
+	if id in Sketchbook.hints_seen or Daily.active or Daily.swapping:
 		return
 	Sketchbook.hints_seen.append(id)
 	hint_requested.emit(id, text)
@@ -1070,6 +1076,8 @@ func show_note_once(id: String, text: String) -> void:
 
 ## The notebook world a Line belongs to: lined paper, then graph paper, a napkin, sticky notes.
 func world_index(at_line: int) -> int:
+	if Daily.active:
+		return Daily.world_index() # The Daily Page stays on its Book's paper.
 	var worlds: Array = Balance.data.get("worlds", [])
 	var idx := 0
 	for i in worlds.size():

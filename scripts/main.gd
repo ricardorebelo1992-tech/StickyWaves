@@ -98,7 +98,7 @@ func _on_line_changed(at_line: int) -> void:
 	var idx := GameState.world_index(at_line)
 	if idx == _world:
 		# Past the last world built so far, its paper carries on, but it's still a new Book.
-		if new_book and battlefield.combat_active():
+		if new_book and battlefield.combat_active() and not Daily.active:
 			GameState.announce("Book %d: %s, continued" % [book, String(GameState.world(at_line).get("name", ""))])
 		return
 	var forward := _world >= 0 and idx > _world
@@ -106,7 +106,7 @@ func _on_line_changed(at_line: int) -> void:
 	var w := GameState.world(at_line)
 	if w.is_empty():
 		return
-	if forward and battlefield.combat_active():
+	if forward and battlefield.combat_active() and not Daily.swapping:
 		ui.turn_page(func() -> void:
 			_set_theme(String(w.get("theme", "notebook")))
 			battlefield.clear_stains()

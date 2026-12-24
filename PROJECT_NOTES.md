@@ -1257,3 +1257,32 @@ design them in `The_Last_Doodle_GDD.md` before building.
 - Tests: `tests/gear_test.gd`; `save_test` round-trips gear and checks broken gear data.
 - Capture scripts must free the CloudSave node first: on a desktop run it signs in and can replace the
   page with (or back up over) a cloud copy mid-capture.
+## Daily Page (Dec 24)
+- `Daily` autoload (`scripts/autoload/daily.gd`, saved to `user://daily.json`, off in headless runs). One
+  page a day, the same for everyone: `Daily.page_for(day)` seeds from the UTC day (`hash("daily_page_<day>")`)
+  and picks a Volume 1 Book (never The Last Page) and a twist: `fast` (Scribbles ×1.8 speed), `one_weapon`
+  (a single Epic bow; a lone sword could not keep up with the Arcade swarms), `giant` (bosses ×1.6 size, ×1.3 HP, every 5 pages) or `ink_rain` (every page
+  rains). Fixed loadout otherwise: Uncommon sword, bow and staff. No Sketchbook upgrades, no Friend, no
+  Margin Notes or forks, no loot, Ink, outfits or stars inside the run. The Book's own Scribbles come from
+  page 1 (`pool_line`, ×3 weight) and are softened to first-Book strength (`WORLD_SOFTEN` 0.55); difficulty
+  ramps like Book 1 from page 1. The global RNG is seeded with the day too.
+- Score = 10 × Scribbles erased + seconds survived. Retries are free; `record()` keeps the day's best
+  (last 30 days) and pays the prize once a day: +3 Ink (no gems, nothing sold).
+- How a run works: `Daily.start()` deep-copies the save snapshot aside and loads the daily page into
+  GameState/Sketchbook; the normal Battlefield plays it with small hooks (`is_boss_line`, `_pick_enemy_type`,
+  `_place_enemy` → `Daily.tweak`, the forced event, no Smudge/loot). While `Daily.active`,
+  `SaveGame.snapshot()` returns the notebook put aside (cloud/device never see the daily page) and
+  `GameState.world_index()` stays on the day's Book. Erased (or the white flag) → `Daily.end_run()` scores
+  it (the prize goes straight into the put-aside notebook), the result card shows, then `Daily.restore()`
+  under a page turn. Goals, strips, hints and Book news are skipped during a run and while swapping;
+  `SaveGame.replace_with` drops a run. No New Edition from inside a run.
+- UI: `DailyButton` (a tear-off calendar sheet in today's Book paper colour with the twist icon, under the
+  Daily Doodles note at (2, 212); an Ink drop bobs until today's prize is won, then a gold star; shows once
+  `best_line_ever` ≥ 11). `DailyCard` intro: calendar band with the date, `DailyScene` (a ComicScene: the
+  twist played live on the Book's paper with the real Scribble/boss and the player's Doodle), the loadout in
+  rarity circles, today's best, the prize, a big Play button. Result: stopwatch + time, Scribble + kills,
+  the score counting up on a gold star (crown on a new best), the Ink drop falling in, again / done.
+  `DailyBar` during a run: twist tag, ticking stopwatch, kills; a white flag in the margin gives up.
+- Idle-bot check (never moves): a run lasts ~1–5 min depending on Book and twist.
+- `tests/daily_test.gd`: deterministic page per day, best kept, prize once a day, save/load, twist hooks,
+  a real run (fixed loadout, no upgrades, the real notebook saved meanwhile, everything back after).

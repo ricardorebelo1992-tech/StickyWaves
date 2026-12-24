@@ -83,6 +83,10 @@ func delete_save() -> void:
 
 ## The whole notebook as one dictionary: what's written to the device, to a save code and to the cloud.
 func snapshot() -> Dictionary:
+	if Daily.active:
+		# A Daily Page run is on: save the notebook it put aside, never the daily page.
+		var real := Daily.real_snapshot()
+		return {"version": VERSION, "saved_at": Time.get_unix_time_from_system(), "sketchbook": real["sketchbook"], "page": real["page"]}
 	return {
 		"version": VERSION,
 		"saved_at": Time.get_unix_time_from_system(),
@@ -156,6 +160,7 @@ func import_code(code: String) -> String:
 
 ## Swaps in a whole other notebook (from a save code or the cloud) and saves it here.
 func replace_with(data: Dictionary) -> void:
+	Daily.drop()
 	_apply(data)
 	save_game()
 	loaded.emit()
