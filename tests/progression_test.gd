@@ -802,7 +802,7 @@ func _world_tests() -> void:
 	_check(dk_win.phase == 1 and dk_win.armor_hits == 2 and dk_win.armor_regen > 0.0, "The Frozen Window stops responding: frozen panes")
 	dk_win.armor_hits = 0
 	dk_win.take_hit(dk_win.max_hp * 0.34, Vector2.UP, 0.0, "", {"crit": -1.0})
-	_check(dk_win.phase == 2 and dk_win.shot_count == 5 and dk_win.blink_interval > 0.0, "then it crashes: five errors at once, and it jumps around")
+	_check(dk_win.phase == 2 and dk_win.shot_count == 4 and dk_win.blink_interval > 0.0, "then it crashes: four errors at once, and it jumps around")
 	for x in bf.enemies.duplicate():
 		x.die(false)
 	for n in bf.get_node("Projectiles").get_children():

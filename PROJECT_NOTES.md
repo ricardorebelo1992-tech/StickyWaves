@@ -715,6 +715,9 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   Window HP 140 → 120. Line 40 median ~40 min (was ~52), archer damage down ~40%; kept. Line 50
   still the wall (3 of 7 failed in 3 h). Round 11 tries Frozen Window damage 8 → 7, final-phase
   shots 5 → 4.
+  **Round 11** (8 agents): Line 50 passed by 6 of 8, most in under 40 min (was 4 of 7); one
+  agent reached Line 79 in 3 h. Kept. Difficulty tuning paused here: Lines 1–50 now have no
+  boss that holds an active player more than about an hour.
 - **Stuck nudge (Dec 24):** `GameState.apply_setback` counts erasures on the same Line; at 3 in a
   row it announces "Stuck here? A New Edition (Sketchbook) pays +N Ink now..." (only if
   `new_page_ink()` > 0), then counts again. Round 7's Ana stayed on Lines 20–27 for 2.5 h without
