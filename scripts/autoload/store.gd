@@ -14,24 +14,31 @@ extends Node
 ##   outfit(id) / ink(id) / product(id)   the data entries ({} if unknown)
 ##   test_mode()        true until a real store backend (Google Play Billing) is plugged in:
 ##                      purchases then go through for free, clearly labelled as a test.
-## Saved to user://store.json (not in headless runs).
+##   restore_purchases()   asks the real store again for what was bought (no-op in test mode)
+##   earned(ids)        signal: cosmetics just given for free by playing
+## "black" ink (the Pencil) is always owned. Unknown ids are refused by equip.
+## Saved to user://store.json (not in headless runs). A corrupt file loads as a fresh till.
 
 signal owned_changed
 signal equipped_changed
 signal purchased(product_id: String)
+signal earned(ids: Array)
 
 const PATH := "user://store.json"
+const DEFAULT_INK := "black"
 
 var data: Dictionary = {}
 var owned: Array = [] ## Product ids, unlock ids and cosmetic ids.
-var equipped := {"outfit": "", "ink": "black"}
+var equipped := {"outfit": "", "ink": DEFAULT_INK}
 var enabled := DisplayServer.get_name() != "headless"
 
 
 func _ready() -> void:
 	var f := FileAccess.open("res://data/cosmetics.json", FileAccess.READ)
 	if f:
-		data = JSON.parse_string(f.get_as_text())
+		var d: Variant = JSON.parse_string(f.get_as_text())
+		if d is Dictionary:
+			data = d
 	if enabled:
 		_load()
 
@@ -41,7 +48,7 @@ func test_mode() -> bool:
 
 
 func owns(id: String) -> bool:
-	return id in owned or (id == "black")
+	return id == DEFAULT_INK or id in owned
 
 
 func studio_pro() -> bool:
@@ -61,8 +68,11 @@ func ink(id: String) -> Dictionary:
 
 
 func _find(list: String, id: String) -> Dictionary:
-	for e: Dictionary in data.get(list, []):
-		if String(e["id"]) == id:
+	var entries: Variant = data.get(list, [])
+	if not entries is Array:
+		return {}
+	for e: Variant in entries:
+		if e is Dictionary and String(e.get("id", "")) == id:
 			return e
 	return {}
 
@@ -75,8 +85,18 @@ func buy(product_id: String) -> void:
 	_complete(product_id)
 
 
+## Asks the store backend again for everything this account bought (a new phone, a
+## reinstall). Test mode has no backend, so there is nothing to ask.
+func restore_purchases() -> void:
+	if test_mode():
+		return
+	# The real backend will call _complete for each purchase it reports.
+
+
 func _complete(product_id: String) -> void:
 	var p := product(product_id)
+	if p.is_empty():
+		return
 	if not product_id in owned and String(p.get("kind", "")) != "tip":
 		owned.append(product_id)
 	for g: String in p.get("grants", []):
@@ -88,7 +108,7 @@ func _complete(product_id: String) -> void:
 
 
 func grant(id: String) -> void:
-	if id in owned:
+	if id == "" or id in owned:
 		return
 	owned.append(id)
 	save()
@@ -101,15 +121,23 @@ func earn_for_boss(boss: String) -> Array[String]:
 		if String(o.get("boss", "")) == boss and not String(o["id"]) in owned:
 			grant(String(o["id"]))
 			got.append(String(o["id"]))
+	if not got.is_empty():
+		earned.emit(got)
 	return got
 
 
 func equip(slot: String, id: String) -> void:
 	if not slot in equipped:
 		return
-	if id != "" and not owns(id):
+	if slot == "ink" and id == "":
+		id = DEFAULT_INK
+	if id != "":
+		var entry := outfit(id) if slot == "outfit" else ink(id)
+		if entry.is_empty() or not owns(id):
+			return
+	if equipped[slot] == id:
 		return
-	equipped[slot] = id if id != "" or slot == "outfit" else "black"
+	equipped[slot] = id
 	save()
 	equipped_changed.emit()
 
@@ -127,8 +155,24 @@ func _load() -> void:
 		return
 	var f := FileAccess.open(PATH, FileAccess.READ)
 	var d: Variant = JSON.parse_string(f.get_as_text()) if f else null
-	if d is Dictionary:
-		owned = Array(d.get("owned", []))
-		var e: Dictionary = d.get("equipped", {})
-		equipped["outfit"] = String(e.get("outfit", ""))
-		equipped["ink"] = String(e.get("ink", "black"))
+	if not d is Dictionary:
+		return
+	var o: Variant = d.get("owned", [])
+	if o is Array:
+		for id: Variant in o:
+			if id is String and id != "" and not id in owned:
+				owned.append(id)
+	var e: Variant = d.get("equipped", {})
+	if e is Dictionary:
+		var oid: Variant = e.get("outfit", "")
+		var iid: Variant = e.get("ink", DEFAULT_INK)
+		if oid is String and (oid == "" or (not outfit(oid).is_empty() and owns(oid))):
+			equipped["outfit"] = oid
+		if iid is String and not ink(iid).is_empty() and owns(iid):
+			equipped["ink"] = iid
+
+
+## Back to a fresh till (nothing owned, nothing worn). Tests only: does not touch the file.
+func reset_for_tests() -> void:
+	owned.clear()
+	equipped = {"outfit": "", "ink": DEFAULT_INK}
