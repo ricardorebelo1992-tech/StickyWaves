@@ -29,9 +29,33 @@ func _ready() -> void:
 
 
 ## Dresses the figure: the Studio drawing (if any), then `ink_id`'s colour, then outfit `outfit_id`.
-func wear(outfit_id: String, ink_id: String) -> void:
-	DoodleSkin.wear(figure, DoodleSkin.look(outfit_id, ink_id), Ink.PLAYER)
+## `pencil` is the plain pencil colour (dark ink on the Bookshop's cream picture cards).
+func wear(outfit_id: String, ink_id: String, pencil := Ink.PLAYER) -> void:
+	var look := DoodleSkin.look(outfit_id, ink_id)
+	if pencil != Ink.PLAYER:
+		look = _repencil(look, "#" + Ink.PLAYER.to_html(false), "#" + pencil.to_html(false))
+	DoodleSkin.wear(figure, look, pencil)
 	figure.queue_redraw()
+
+
+## `look` with every stroke drawn in colour `from` redrawn in `to` (outfit lines on a coloured
+## Doodle are pencil-coloured, and the pencil is dark on a cream card even on a night page).
+static func _repencil(look: Dictionary, from: String, to: String) -> Dictionary:
+	var out := look.duplicate()
+	for part: String in DoodleSkin.PARTS:
+		var strokes: Array = look.get(part, [])
+		if strokes.is_empty():
+			continue
+		var fixed: Array = []
+		for st: Dictionary in strokes:
+			if String(st.get("c", "")).to_lower() == from.to_lower():
+				var copy := st.duplicate()
+				copy["c"] = to
+				fixed.append(copy)
+			else:
+				fixed.append(st)
+		out[part] = fixed
+	return out
 
 
 func _process(delta: float) -> void:

@@ -47,6 +47,10 @@ func _labels(node: Node) -> String:
 		out += (c as Label).text + "\n"
 	for c in node.find_children("*", "Button", true, false):
 		out += (c as Button).text + "\n"
+	# The shop is drawn in pictures; each card's tooltip says in words what it shows.
+	for c in node.find_children("*", "Control", true, false):
+		if (c as Control).tooltip_text != "":
+			out += (c as Control).tooltip_text + "\n"
 	return out
 
 
@@ -57,7 +61,7 @@ func _process(_delta: float) -> bool:
 	if _frame == 3:
 		var text := _labels(_shop)
 		_check(_shop.body.get_child_count() > 10, "builds with nothing owned")
-		for want in ["Your Doodle", "Doodle Studio", "Supporter Pack", "Shop", "Free rewards", "Tip the author", "€0.99", "Beat The Compass"]:
+		for want in ["Outfits", "Inks", "Studio", "Doodle Studio", "Supporter Pack", "Shop", "Free", "Tip the author", "€0.99", "Beat The Compass"]:
 			_check(want in text, "shows \"%s\"" % want)
 		_check(not "Coming soon" in text and not "Premium: free" in text, "the old placeholder is gone")
 		if _store.test_mode():
