@@ -9,7 +9,8 @@ extends Node
 ##   buy(product_id)       starts a purchase; `purchased(product_id)` fires when it goes through
 ##   grant(id)             gives a cosmetic or unlock for free (earned by playing)
 ##   earn_for_boss(boss)   grants the outfits whose "boss" is `boss`; returns the ids newly granted
-##   equipped           {"head": "" or id, "body": "" or id, "legs": "" or id, "ink": "black" or id}
+##   equipped           {"head": "" or id, "body": "" or id, "legs": "" or id, "ink": "black" or id,
+##                       "ring": "dashes" or id, "trail": "" (none) or id}
 ##   equip(slot, id)    wears an owned cosmetic in `slot` ("" = nothing there); emits `equipped_changed`.
 ##                      Slot "outfit" puts clothing `id` in its own slot (an "outfit" of "" takes
 ##                      every piece off), so the old single-outfit callers keep working.
@@ -17,7 +18,9 @@ extends Node
 ##   wear_set(set_id)   puts on every owned piece of a set
 ##   worn()             the clothes worn now, head first (only the slots that have something)
 ##   slot_of(id)        "head", "body" or "legs" for a piece of clothing ("" if it isn't one)
-##   outfit(id) / ink(id) / product(id) / outfit_set(id)   the data entries ({} if unknown)
+##   outfit(id) / ink(id) / ring(id) / trail(id) / product(id) / outfit_set(id)
+##                      the data entries ({} if unknown)
+##   ring_style() / trail_style()   the ring style and weapon trail worn now ("" = no trail)
 ##   set_owned(set_id)  every piece of the set is owned
 ##   showcase(day)      the daily showcase: 10 entries {"kind": "set" or "piece", "id": ...},
 ##                      deterministic for `day` (days since 1970, local date; -1 = today)
@@ -26,7 +29,8 @@ extends Node
 ##                      purchases then go through for free, clearly labelled as a test.
 ##   restore_purchases()   asks the real store again for what was bought (no-op in test mode)
 ##   earned(ids)        signal: cosmetics just given for free by playing
-## "black" ink (the Pencil) is always owned. Unknown ids are refused by equip.
+## "black" ink (the Pencil) and the plain "dashes" ring are always owned; a ring or trail with an
+## "achievement" is owned once Sketchbook has that achievement. Unknown ids are refused by equip.
 ## Saved to user://store.json (not in headless runs). A corrupt file loads as a fresh till.
 
 signal owned_changed
@@ -36,6 +40,7 @@ signal earned(ids: Array)
 
 const PATH := "user://store.json"
 const DEFAULT_INK := "black"
+const DEFAULT_RING := "dashes"
 const SLOTS := ["head", "body", "legs"]
 const SHOWCASE_SETS := 3
 const SHOWCASE_PIECES := 7
@@ -61,8 +66,17 @@ func test_mode() -> bool:
 
 
 func owns(id: String) -> bool:
-	return id == DEFAULT_INK or id in owned
+	return id == DEFAULT_INK or id == DEFAULT_RING or id in owned or _earned_by_achievement(id)
 
+
+## Rings and trails earned by playing: owned once their achievement is.
+func _earned_by_achievement(id: String) -> bool:
+	for list: String in ["rings", "trails"]:
+		var e := _find(list, id)
+		if not e.is_empty():
+			var ach := String(e.get("achievement", ""))
+			return ach != "" and ach in Sketchbook.achieved
+	return false
 
 func studio_pro() -> bool:
 	return owns("studio_pro")
@@ -78,6 +92,22 @@ func outfit(id: String) -> Dictionary:
 
 func ink(id: String) -> Dictionary:
 	return _find("inks", id)
+
+
+func ring(id: String) -> Dictionary:
+	return _find("rings", id)
+
+
+func trail(id: String) -> Dictionary:
+	return _find("trails", id)
+
+
+func ring_style() -> String:
+	return String(equipped.get("ring", DEFAULT_RING))
+
+
+func trail_style() -> String:
+	return String(equipped.get("trail", ""))
 
 
 func outfit_set(id: String) -> Dictionary:
@@ -181,14 +211,23 @@ func equip(slot: String, id: String) -> void:
 		return
 	if slot == "ink" and id == "":
 		id = DEFAULT_INK
+	if slot == "ring" and id == "":
+		id = DEFAULT_RING
 	if id != "":
 		if not owns(id):
 			return
-		if slot == "ink" and ink(id).is_empty():
-			return
-		if slot != "ink" and slot_of(id) != slot:
+		if not _fits(slot, id):
 			return
 	_set_slots({slot: id})
+
+
+## True if cosmetic `id` can go in `slot` (an ink in "ink", a ring style in "ring"...).
+func _fits(slot: String, id: String) -> bool:
+	match slot:
+		"ink": return not ink(id).is_empty()
+		"ring": return not ring(id).is_empty()
+		"trail": return not trail(id).is_empty()
+	return slot_of(id) == slot
 
 
 func toggle_wear(id: String) -> void:
@@ -315,6 +354,10 @@ func apply_save(d: Dictionary) -> void:
 		var iid: Variant = e.get("ink", DEFAULT_INK)
 		if iid is String and not ink(String(iid)).is_empty() and owns(String(iid)):
 			equipped["ink"] = iid
+		for slot: String in ["ring", "trail"]:
+			var cid: Variant = e.get(slot, null)
+			if cid is String and (cid == "" and slot == "trail" or owns(String(cid)) and _fits(slot, String(cid))):
+				equipped[slot] = cid
 
 
 ## Back to a fresh till (nothing owned, nothing worn). Tests only: does not touch the file.
@@ -324,4 +367,4 @@ func reset_for_tests() -> void:
 
 
 static func _fresh_equipped() -> Dictionary:
-	return {"head": "", "body": "", "legs": "", "ink": DEFAULT_INK}
+	return {"head": "", "body": "", "legs": "", "ink": DEFAULT_INK, "ring": DEFAULT_RING, "trail": ""}

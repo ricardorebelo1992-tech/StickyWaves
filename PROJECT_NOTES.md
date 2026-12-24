@@ -1085,3 +1085,15 @@ design them in `The_Last_Doodle_GDD.md` before building.
 - APK 0.12.0 / code 14; browser game updated (1798119680-ce3a).
 - Open: late-books playtest (Books 6–12) still running; new Scribbles/friends not yet run through
   the balance sims; phone performance of the Field Guide (66 animated cards) unmeasured.
+
+## Ring styles and weapon trails (Dec 24)
+- Two more looks-only Bookshop slots, `Store.equipped["ring"]` ("dashes" default, always owned) and
+  `["trail"]` ("" = none). Data in `data/cosmetics.json` "rings"/"trails"; drawing in
+  `scripts/combat/ring_style.gd` (`RingStyle`), used by `WeaponRing._draw` and the Bookshop cards.
+- Rings: Pencil Dashes (free), Ruler (earned: Margin to Margin, line_20), Gold Stars, Paper-Clip
+  Chain, Rainbow Highlighter, Chalk (€0.99 each). Trails: Pencil Graphite (earned: Scribble
+  Sweeper, kills_500), Rainbow, Sparkles, Ink Drips, Comet (€0.99 each). Not in the daily showcase.
+- An "earn" ring/trail is owned while its achievement is in `Sketchbook.achieved` (no grant step).
+- Trails keep no history: the weapons ride a circle, so each trail is the arc just behind its weapon
+  from the ring angle, a fixed 10 points per weapon. The skill meters' paper strip is faint under a
+  fancy ring so the style shows through.

@@ -693,18 +693,8 @@ func _draw_low_battery(at: Vector2) -> void:
 
 
 func _draw() -> void:
-	var boil := Ink.boil_seed(7)
-	# Dashed pencil orbit.
-	var dashes := 28
-	for k in dashes:
-		if k % 2 == 1:
-			continue
-		var a0 := TAU * k / dashes
-		var a1 := TAU * (k + 1) / dashes
-		var pts := PackedVector2Array()
-		for j in 4:
-			pts.append(Vector2.from_angle(lerpf(a0, a1, j / 3.0)) * (radius + Ink.rand_signed(boil, k * 4 + j)))
-		Ink.line(self, pts, Ink.HIT if drain < 1.0 else Ink.PENCIL, 1.5)
+	# The orbit, in the ring style the player picked in the Bookshop (pencil dashes by default).
+	RingStyle.draw_ring(self, Store.ring_style(), radius, Ink.PENCIL, angle, drain < 1.0)
 	if drain < 1.0:
 		_draw_low_battery(Vector2(0, -radius - 26.0))
 
@@ -712,6 +702,34 @@ func _draw() -> void:
 		if s.auto_left > 0.0 and not s.weapon.is_empty() and GameState.weapon_family(s.weapon) == "bolt":
 			_draw_cloud(Vector2(0, -210), s.auto_left)
 			break
+	# The skills charging up: a coloured arc along the ring under each weapon, glowing when
+	# it's ready. Over the plain dashes it sits on a strip of paper; a fancier ring shows through.
+	var backing := Color(Ink.PAPER, 0.9 if Store.ring_style() == Store.DEFAULT_RING else 0.3)
+	for i in slots.size():
+		var s := slots[i]
+		if s.weapon.is_empty():
+			continue
+		var color := Color(String(Balance.rarity(s.weapon["rarity"])["color"]))
+		var fill := clampf(s.skill, 0.0, 1.0)
+		var mid := slot_direction(i).angle()
+		var half := 0.32
+		Ink.arc(self, Vector2.ZERO, radius, mid - half, mid + half, 10, backing, 6.0)
+		Ink.arc(self, Vector2.ZERO, radius, mid - half, mid + half, 10, Color(Ink.PENCIL, 0.35), 4.0)
+		if fill > 0.0:
+			Ink.arc(self, Vector2.ZERO, radius, mid - half, mid - half + 2.0 * half * fill, 10, color.darkened(0.1), 4.0)
+		if fill >= 0.99 or s.skill_flash > 0.0:
+			for k in 3:
+				Ink.glow_dot(self, Vector2.from_angle(mid - half + half * k) * radius, 8.0, color, 0.6 + s.skill_flash)
+	# Weapon trails (looks only) go under the weapons: the arc each one just came along.
+	var trail := Store.trail_style()
+	if trail != "":
+		var speed := float(Balance.section("ring")["rotation_speed"]) * GameState.attack_speed
+		var back := -1.0 if speed >= 0.0 else 1.0
+		var length := clampf(absf(speed) / 1.6, 0.6, 1.4)
+		for i in slots.size():
+			if not slots[i].weapon.is_empty():
+				RingStyle.draw_trail(self, trail, radius, angle + TAU * i / maxi(1, slots.size()), back, length, Ink.PENCIL,
+					Time.get_ticks_msec() / 1000.0, slots[i].seed_value)
 	for i in slots.size():
 		var s := slots[i]
 		var dir := slot_direction(i)
@@ -732,17 +750,6 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		if Balance.weapon_family(type_id) == "gun":
 			_draw_ammo(s, pos + dir * 30.0)
-		# The skill charging up: a coloured arc along the ring under the weapon, glowing when it's ready.
-		var fill := clampf(s.skill, 0.0, 1.0)
-		var mid := dir.angle()
-		var half := 0.32
-		Ink.arc(self, Vector2.ZERO, radius, mid - half, mid + half, 10, Color(Ink.PAPER, 0.9), 6.0)
-		Ink.arc(self, Vector2.ZERO, radius, mid - half, mid + half, 10, Color(Ink.PENCIL, 0.35), 4.0)
-		if fill > 0.0:
-			Ink.arc(self, Vector2.ZERO, radius, mid - half, mid - half + 2.0 * half * fill, 10, color.darkened(0.1), 4.0)
-		if fill >= 0.99 or s.skill_flash > 0.0:
-			for k in 3:
-				Ink.glow_dot(self, Vector2.from_angle(mid - half + half * k) * radius, 8.0, color, 0.6 + s.skill_flash)
 		# Stickers on it: little coloured dots.
 		var st: Array = s.weapon.get("stickers", [])
 		for k in st.size():

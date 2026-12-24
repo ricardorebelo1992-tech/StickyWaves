@@ -66,7 +66,8 @@ func _process(_delta: float) -> bool:
 	if _frame == 3:
 		var text := _labels(_shop)
 		_check(_shop.body.get_child_count() > 10, "builds with nothing owned")
-		for want in ["Wardrobe", "Today", "Head", "Body", "Legs", "Studio", "Doodle Studio", "Supporter Pack", "Shop", "Free", "Tip the author", "€1.99", "Beat The Compass", "New things in"]:
+		for want in ["Wardrobe", "Today", "Head", "Body", "Legs", "Studio", "Doodle Studio", "Supporter Pack", "Shop", "Free", "Tip the author", "€1.99", "Beat The Compass", "New things in",
+				"Ring", "Trail", "Gold Stars: €0.99", "Comet: €0.99", "Pencil Dashes: Owned", "Ruler: Reach Book 2, Page 10"]:
 			_check(want in text, "shows \"%s\"" % want)
 		_check(not "Coming soon" in text and not "Premium: free" in text, "the old placeholder is gone")
 		if _store.test_mode():
@@ -91,13 +92,19 @@ func _process(_delta: float) -> bool:
 		_check(_store.worn() == ["police_cap", "police_uniform", "police_shoes"], "a bought set goes straight on, all 3 pieces")
 		_store.toggle_wear("police_uniform")
 		_check(_store.worn() == ["police_cap", "police_shoes"], "tapping a worn piece takes it off")
+		# Buy a ring style and a trail: they go straight on.
+		_store.buy("ring_clips")
+		_store.buy("trail_sparkles")
+		_check(_store.ring_style() == "clips" and _store.trail_style() == "sparkles", "a bought ring style and trail go straight on")
+		_check(_store.worn() == ["police_cap", "police_shoes"], "and the clothes stay on")
 	if _frame == 6:
 		_check("Owned" in _labels(_shop), "the shop now says Owned")
 		# Own everything.
 		for p: Dictionary in _store.data["products"]:
 			_store.buy(String(p["id"]))
-		for o: Dictionary in _store.data["outfits"]:
-			_store.grant(String(o["id"]))
+		for list: String in ["outfits", "rings", "trails"]:
+			for o: Dictionary in _store.data[list]:
+				_store.grant(String(o["id"]))
 		_store.equip("ink", "gold")
 		_store.equip("outfit", "golden_crown")
 		_store.equip("outfit", "santa_coat")
@@ -105,6 +112,7 @@ func _process(_delta: float) -> bool:
 	if _frame == 9:
 		var text := _labels(_shop)
 		_check("Pro" in text, "Doodle Studio shows the Pro badge")
+		_check("Sparkles: Owned" in text and "Ruler: Owned" in text, "owned rings and trails say Owned")
 		_check(not "Beat " in text, "nothing left locked once everything is owned")
 		_check(not "€0.99" in text and not "€1.99" in text.replace("Tip the author: buy them a coffee, €1.99", ""), "every outfit and set says Owned")
 		_check("Golden Crown" in text and "Gold Ink" in text, "supporter cosmetics are wearable")
