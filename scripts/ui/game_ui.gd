@@ -77,7 +77,7 @@ func _ready() -> void:
 	notes_panel = NotesPanel.new()
 	add_child(notes_panel)
 	notes_strip.tapped.connect(notes_panel.open)
-	GameState.hint_requested.connect(func(_id: String, text: String) -> void: _hint.show_hint(text))
+	GameState.hint_requested.connect(func(id: String, text: String) -> void: _hint.show_hint(text, id))
 	# The first tip, once the launch card has faded.
 	get_tree().create_timer(4.5).timeout.connect(GameState.request_hint.bind("move"))
 	Settings.changed.connect(func() -> void: theme = _build_theme())

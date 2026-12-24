@@ -1294,6 +1294,23 @@ func _world_tests() -> void:
 	_check(sy_pages.size() == 1 and String(sy_pages[0]["title"]) == "The End of Volume 1" and (sy_pages[0]["panels"] as Array).size() == 4, "beating the Ink Kraken shows the end of Volume 1, once ever")
 	_gs.hint_requested.disconnect(sy_note_cb)
 	_gs.story_page_requested.disconnect(sy_page_cb)
+	# Tutorial tips are little cartoons with a label of at most 3 words; story notes stay text.
+	var hint_pics: GDScript = load("res://scripts/ui/hint_pics.gd")
+	var hp_ok: bool = hint_pics.has("books_and_pages")
+	for hp_id: String in _gs.HINTS:
+		var hp_words: PackedStringArray = String(hint_pics.label(hp_id)).split(" ", false)
+		hp_ok = hp_ok and hint_pics.has(hp_id) and Array(hp_words).filter(func(wd: String) -> bool: return wd.length() > 1 or wd.is_valid_int()).size() <= 3
+	_check(hp_ok, "every tutorial tip has a picture and a label of 3 words at most")
+	var hp_note: Control = load("res://scripts/ui/hint_note.gd").new()
+	root.add_child(hp_note)
+	hp_note.show_hint("A long sentence nobody reads.", "windup")
+	var hp_pic: String = hp_note.showing_pic()
+	hp_note._time = 0.0
+	hp_note._shown = 0.0
+	hp_note._process(0.0)
+	hp_note.show_hint("Once upon a time...", "story_notebook")
+	_check(hp_pic == "windup" and hp_note.visible and hp_note.showing_pic() == "", "the hint note shows a tip as its cartoon and a story note as text")
+	hp_note.queue_free()
 	var sy_all := true
 	for sy_w: Dictionary in Balance_data_worlds(root):
 		if not bool(sy_w.get("endless", false)):
