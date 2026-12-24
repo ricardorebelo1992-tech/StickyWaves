@@ -30,11 +30,7 @@ func _ready() -> void:
 
 ## Dresses the figure: the Studio drawing (if any), then `ink_id`'s colour, then outfit `outfit_id`.
 func wear(outfit_id: String, ink_id: String) -> void:
-	DoodleSkin.apply(figure, Ink.PLAYER)
-	var hex := String(Store.ink(ink_id).get("color", ""))
-	if hex != "":
-		figure.ink_color = Color(hex)
-	dress(figure, outfit_id)
+	DoodleSkin.wear(figure, DoodleSkin.look(outfit_id, ink_id), Ink.PLAYER)
 	figure.queue_redraw()
 
 

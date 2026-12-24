@@ -90,6 +90,18 @@ static func current() -> Dictionary:
 	return _look
 
 
+## The Doodle's look as if it wore outfit `outfit_id` and ink `ink_id` (for previews and
+## thumbnails): the Studio drawing (if on) dressed like `current()` would dress it.
+static func look(outfit_id: String, ink_id: String) -> Dictionary:
+	var ink_hex := String(Store.ink(ink_id).get("color", ""))
+	if outfit_id != "" and Outfits.skin(outfit_id).is_empty():
+		outfit_id = ""
+	var base: Dictionary = Sketchbook.skin if active() else {}
+	if outfit_id == "" and ink_hex == "":
+		return base
+	return _dress(base, outfit_id, ink_hex)
+
+
 ## Drawing `s` ({} = the classic Doodle) wearing outfit `outfit_id` with body ink `ink_hex`.
 static func _dress(s: Dictionary, outfit_id: String, ink_hex: String) -> Dictionary:
 	var out := s.duplicate()

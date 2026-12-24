@@ -34,8 +34,11 @@ func _init(paid := 0) -> void:
 	add_child(center)
 	_card = PanelContainer.new()
 	var box := GameUI.paper_box()
-	box.bg_color = Color(Ink.PAPER, 1.0)
+	# A cream sticky card with dark pencil text on every page, night pages too (it can appear
+	# before the page's theme is set, so it doesn't follow the page's colours).
+	box.bg_color = Color("f7f1e3")
 	_card.add_theme_stylebox_override("panel", box)
+	_card.add_theme_color_override("font_color", Ink.DARK_INK)
 	_card.custom_minimum_size = Vector2(WIDTH, 0)
 	_card.rotation = -0.02
 	center.add_child(_card)
@@ -46,12 +49,14 @@ func _init(paid := 0) -> void:
 	heading.text = "Welcome back!"
 	heading.add_theme_font_size_override("font_size", 44)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_color_override("font_color", Ink.DARK_INK)
 	col.add_child(heading)
 	_text = Label.new()
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.custom_minimum_size = Vector2(WIDTH - 56, 0)
 	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_text.add_theme_font_size_override("font_size", 28)
+	_text.add_theme_color_override("font_color", Ink.DARK_INK)
 	col.add_child(_text)
 	_ad = Button.new()
 	_ad.text = "Watch an ad: double it"
@@ -72,6 +77,7 @@ func _init(paid := 0) -> void:
 	small.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	small.add_theme_font_size_override("font_size", 20)
 	small.modulate.a = 0.55
+	small.add_theme_color_override("font_color", Ink.DARK_INK)
 	col.add_child(small)
 	_tape = Control.new()
 	_tape.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

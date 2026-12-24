@@ -718,6 +718,9 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   **Round 11** (8 agents): Line 50 passed by 6 of 8, most in under 40 min (was 4 of 7); one
   agent reached Line 79 in 3 h. Kept. Difficulty tuning paused here: Lines 1–50 now have no
   boss that holds an active player more than about an hour.
+- **Rule (Ricardo, Dec 24): show, don't tell.** Nobody reads text. Whatever the game wants to
+  say (story, rewards, tutorials, shop) is animated or shown in pictures; text is a few words at
+  most (sound effects, labels, short bubbles).
 - **Stuck nudge (Dec 24):** `GameState.apply_setback` counts erasures on the same Line; at 3 in a
   row it announces "Stuck here? A New Edition (Sketchbook) pays +N Ink now..." (only if
   `new_page_ink()` > 0), then counts again. Round 7's Ana stayed on Lines 20–27 for 2.5 h without
