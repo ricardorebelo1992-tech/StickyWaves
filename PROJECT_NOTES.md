@@ -706,6 +706,10 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   while the 10 Lines between bosses take only 4–19 min. Best Line in 3 h: 50–58 (Book 12 would be
   ~10 h of active play). So, like the Spill: Pad `armor_regen` 4.5 → 6; Frozen Window HP 170 → 140,
   `summon_interval` 8 → 10, phase-2 `armor_regen` 4 → 6. Round 8 (3 h) checks it.
+- **Stuck nudge (Dec 24):** `GameState.apply_setback` counts erasures on the same Line; at 3 in a
+  row it announces "Stuck here? A New Edition (Sketchbook) pays +N Ink now..." (only if
+  `new_page_ink()` > 0), then counts again. Round 7's Ana stayed on Lines 20–27 for 2.5 h without
+  ever trying one.
 - **Direction (Ricardo, Dec 24):** each Book is a world with its own story; keep that idea. The
   long-term plan (endgame, Volume 2, monetization) is brainstormed in the Claude Doc "The Last
   Doodle: e depois do Livro 12?" (decisions for Ricardo at its end).

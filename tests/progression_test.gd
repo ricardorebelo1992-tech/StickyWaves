@@ -1257,6 +1257,17 @@ func _world_tests() -> void:
 			lp_e._process(0.1)
 		lp_e.die(false)
 	_check(lp_ok, "every Scribble can live on The Last Page without errors")
+	# Stuck: three erasures on the same Line suggest a New Edition.
+	var st_heard := []
+	var st_cb := func(text: String) -> void: st_heard.append(text)
+	_gs.announced.connect(st_cb)
+	_gs.page_best = 45
+	for i in 3:
+		_gs.line = 40
+		_gs.apply_setback()
+	_gs.announced.disconnect(st_cb)
+	_check(st_heard.any(func(t: String) -> bool: return t.begins_with("Stuck here?")), "erased three times on the same Line, the game suggests a New Edition")
+	_gs.hp = _gs.max_hp
 	for x in bf.enemies.duplicate():
 		x.die(false)
 	for n in bf.get_node("Projectiles").get_children():

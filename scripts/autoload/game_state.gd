@@ -181,9 +181,22 @@ func complete_line() -> void:
 	line_changed.emit(line)
 
 
-## The Doodle got erased: knock the page back a few Lines and redraw at full HP.
+var _stuck_line := -1 ## The Line the Doodle was last erased on, and how many times in a row.
+var _stuck_count := 0
+
+
+## The Doodle got erased: knock the page back a few Lines and redraw at full HP. Erased three times
+## on the same Line, it suggests a New Edition (if it would pay Ink): playtests showed players who
+## never try one stay stuck for hours.
 func apply_setback() -> void:
 	erased_in_book = true
+	_stuck_count = _stuck_count + 1 if line == _stuck_line else 1
+	_stuck_line = line
+	if _stuck_count >= 3:
+		_stuck_count = 0
+		var ink := new_page_ink()
+		if ink > 0:
+			announce("Stuck here? A New Edition (Sketchbook) pays +%d Ink now, and Ink makes you stronger for good." % ink)
 	line = maxi(1, line - int(Balance.section("lines")["death_setback"]))
 	hp = 0.0 # The battlefield refills it while the Doodle is redrawn.
 	line_changed.emit(line)
