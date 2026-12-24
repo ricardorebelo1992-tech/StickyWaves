@@ -1085,3 +1085,17 @@ design them in `The_Last_Doodle_GDD.md` before building.
 - APK 0.12.0 / code 14; browser game updated (1798119680-ce3a).
 - Open: late-books playtest (Books 6–12) still running; new Scribbles/friends not yet run through
   the balance sims; phone performance of the Field Guide (66 animated cards) unmeasured.
+
+## The Margin's stickers, gems and spares, pictured (Dec 24)
+- Stickers are a real sticker sheet (`StickerSheet`): tap one (it peels up and wiggles), then tap
+  a ring slot or spare card (they pulse) to stick it on; with a weapon picked up, a tap sticks it
+  straight on. A finger shows "tap, carry it up" until the first sticker (hint id `margin_sticker`).
+- Gems: a drawn drawstring pouch (`GemPouch`) with each gem and "×3"; tap to set it (or hold it,
+  then tap a weapon, like stickers). 3 of a gem show a little "3 → 1" picture: tap to merge.
+- The picked-up weapon shows `WeaponKit`: a charging battery with the skill's name, round sticker
+  slots (tap to peel) and diamond gem sockets (tap to take out).
+- Merging weapons is a picture: the weapon and its 2 partners slide into one, a rarity up (pips);
+  locked = the same behind a padlock. Spares are `SpareCard`s (WeaponCard wrapped): doodle, rarity
+  pips, damage, sticker/gem dots, a green arrow when they can merge. Words live in tooltips.
+- Shared pictures in `MarginPics` (sticker, gem by tier, pouch, rarity pips, "3 → 1"); `PicButton`
+  is a flat button that is only a drawing.
