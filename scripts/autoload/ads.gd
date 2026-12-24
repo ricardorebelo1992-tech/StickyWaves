@@ -9,6 +9,10 @@ extends Node
 ##                                  player earned the reward, on_done(false) if not
 ##   test_mode() -> bool            true until a real ad network (AdMob) is plugged in: the
 ##                                  "ad" is then a short placeholder card
+##   is_showing() -> bool           an ad (or the test card) is on screen right now
+## In test mode the placeholder is AdCard (scripts/ui/ad_card.gd): a notebook page with a
+## 5-second pencil countdown, then "Collect reward". In headless runs (tests, sims) there is
+## no card: the reward is given straight away.
 ## Counts are saved to user://ads.json (not in headless runs) and reset each day.
 
 signal watched(reward_id: String)
@@ -18,6 +22,12 @@ const PATH := "user://ads.json"
 var day := ""
 var counts := {} ## reward_id -> times today; "_all" -> total today
 var enabled := DisplayServer.get_name() != "headless"
+## The test card. main.gd puts one on its overlay layer and it registers itself here; if
+## none is registered (a screen shown on its own) Ads makes one of its own on demand.
+var card: AdCard
+
+var _pending_id := "" ## The reward the ad on screen is for; "" when none is showing.
+var _pending_done := Callable()
 
 
 func _ready() -> void:
@@ -26,7 +36,11 @@ func _ready() -> void:
 
 
 func test_mode() -> bool:
-	return true
+	return _backend() == null
+
+
+func is_showing() -> bool:
+	return _pending_id != ""
 
 
 func _today() -> String:
@@ -55,12 +69,77 @@ func can_show(reward_id: String) -> bool:
 
 
 func show_rewarded(reward_id: String, on_done: Callable) -> void:
-	if not can_show(reward_id):
+	if is_showing() or not can_show(reward_id):
 		on_done.call(false)
 		return
-	# Test mode: no ad network yet, so the reward is given straight away.
-	_count(reward_id)
-	on_done.call(true)
+	if not enabled:
+		# Headless (tests, sims): no card, the reward is given straight away.
+		_count(reward_id)
+		on_done.call(true)
+		return
+	_pending_id = reward_id
+	_pending_done = on_done
+	var real := _backend()
+	if real != null:
+		_backend_show(real, reward_id)
+	else:
+		_test_card().open(reward_id, _finish)
+
+
+## Called once the ad (or the test card) is over: `earned` is true only if the player
+## watched it to the end and collected.
+func _finish(earned: bool) -> void:
+	if not is_showing():
+		return
+	var id := _pending_id
+	var done := _pending_done
+	_pending_id = ""
+	_pending_done = Callable()
+	if earned:
+		_count(id)
+	if done.is_valid():
+		done.call(earned)
+
+
+func _test_card() -> AdCard:
+	if card == null or not is_instance_valid(card):
+		var layer := CanvasLayer.new()
+		layer.layer = 9
+		layer.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(layer)
+		card = AdCard.new()
+		card.name = "AdCard"
+		layer.add_child(card)
+	return card
+
+
+# --- Backend --------------------------------------------------------------------------
+# The real ad network goes here. When an AdMob plugin is added to the Android/iOS export it
+# shows up as an Engine singleton; `_backend()` finds it and `_backend_show()` asks it for a
+# rewarded ad. The plugin must end up calling `_finish(true)` when the player earned the
+# reward and `_finish(false)` when the ad was closed early or failed to load (connect its
+# signals to those, e.g. "rewarded_ad_user_earned_reward" / "rewarded_ad_dismissed_full_screen_content").
+# Until then (BACKEND_WIRED false, or no plugin on this device) `_backend()` returns null
+# and the test card is used.
+
+const BACKEND_WIRED := false ## Set true once _backend_show() really calls the plugin.
+const BACKEND_SINGLETONS: Array[String] = ["AdMob", "GodotAdMob", "PoingGodotAdMob"]
+
+
+func _backend() -> Object:
+	if not BACKEND_WIRED:
+		return null
+	for n in BACKEND_SINGLETONS:
+		if Engine.has_singleton(n):
+			return Engine.get_singleton(n)
+	return null
+
+
+func _backend_show(_real: Object, _reward_id: String) -> void:
+	# PLUGIN CALL GOES HERE, e.g. _real.show_rewarded_ad() once the ad unit is loaded, with
+	# its "earned" / "closed" signals wired to _finish(true) / _finish(false). Pause the
+	# fight (get_tree().paused) while it plays, as AdCard does.
+	_test_card().open(_reward_id, _finish)
 
 
 func _count(reward_id: String) -> void:

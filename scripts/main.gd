@@ -40,6 +40,11 @@ func _ready() -> void:
 	var path_picker := PathPicker.new()
 	path_picker.name = "PathPicker"
 	reveal_layer.add_child(path_picker)
+	# The test-mode stand-in for a rewarded ad (only ever opened by the player's choice).
+	var ad_card := AdCard.new()
+	ad_card.name = "AdCard"
+	reveal_layer.add_child(ad_card)
+	Ads.card = ad_card
 	# The animated launch card sits above everything and fades out on its own.
 	var top := CanvasLayer.new()
 	top.layer = 10
