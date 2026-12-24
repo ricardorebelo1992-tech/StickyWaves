@@ -752,6 +752,17 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   wear, tap again to take off) → "Today": a showcase of 3 sets + 7 pieces, deterministic per
   local date (`Store.showcase(day)`, fixed shuffled order, everything back within 5 days), with a
   small clock for the hours left. No FOMO pop-ups, no loot boxes; owned things always wearable.
+- **Studio stickers (Dec 24):** the Doodle Studio's drawer (bottom) holds every owned wardrobe
+  piece as a picture tile. Open it and the board shows the whole Doodle: drag a tile on (or tap it:
+  it goes where it's worn) and it sticks to the nearest part (head, body, one arm, one leg; the
+  whole drawing in Draw anything), up to 12, on top of the 3 worn slots — three hats stacked,
+  glasses on the belly, a sneaker on the head. Drag to move, pinch / corner handle / wheel
+  (shift = turn) to size and turn, drop on the bin or hold still to peel off. Saved in
+  `Sketchbook.skin.stickers` ({id, on, side, x, y, s, r} in that part's DoodleSkin frame; the
+  frames run on straight past a bone's ends) and expanded into strokes by `DoodleSkin._dress`, so
+  fight, title, Bookshop mirror and thumbnails all show them; unowned pieces are skipped. One-limb
+  strokes ride in `arm_0`/`leg_1`... keys (`StickFigure._bone_strokes`). Free for everyone (not
+  behind Studio Pro). First time: a finger drags the first tile onto the head.
 - **Difficulty round 7 (3 h, no changes):** Line 30 passed at 26–36 min; then **every boss from
   Line 40 was a ~1 h wall** (Pad: 48–67 min; Frozen Window: 14–68 min, two still stuck after 67+),
   while the 10 Lines between bosses take only 4–19 min. Best Line in 3 h: 50–58 (Book 12 would be
