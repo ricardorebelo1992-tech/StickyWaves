@@ -792,6 +792,11 @@ Round 4 fixed the wait for the first weapon (1:25–2:41 for all) and brought Le
 5), but Line 30 was still a 20–38 minute wall. The Big Spill had more base HP than any other early
 boss (150 vs 110–130) and called Crumbs every 7 s: now 125 HP and every 9 s (round 5 checks it).
 Also fixed: a boss page could keep the previous page's event.
+Round 5 (35 min): Carla passed 30 at minute 26 (was 44), but Diogo and Eva were still stuck after
+20 min, and the Spill itself was the biggest damage source for everyone, so its base damage went
+7 → 6. **Round 6 (45 min, the 0.9.0 values): all four who reached Line 30 passed it, at 16, 30,
+32 and 44 min** (6–29 min there, was 20–38). The next wall is Line 40 (The Sticky Pad, 2–7
+erasures each); left as is for now. Next: longer runs to measure Lines 40+.
 
 Known limits: `main.gd` calls `randomize()`, so the simulator's seed doesn't make runs repeatable;
 compare several runs. The active bot shops simply, so real players should do a bit better.
