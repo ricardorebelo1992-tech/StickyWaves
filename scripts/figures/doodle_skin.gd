@@ -509,6 +509,15 @@ static func draw_part(ci: CanvasItem, path: PackedVector2Array, part: String, st
 static func _paint(ci: CanvasItem, strokes: Array, placed: Array[PackedVector2Array], head_r: float, ink: Color,
 		flash: float, seed_value: int, reveal: float, wobble: float) -> void:
 	var shown := strokes.size() * clampf(reveal, 0.0, 1.0)
+	# Bucket fills first, flat and still, so the pencil lines sit on top of their edges.
+	for k in strokes.size():
+		var part_shown := clampf(shown - k, 0.0, 1.0)
+		var st: Dictionary = strokes[k]
+		if part_shown <= 0.0 or not bool(st.get("fill", false)):
+			continue
+		var col := ink if String(st.get("c", "ink")) == "ink" else Color(String(st["c"])).lerp(Ink.HIT, flash * 0.8)
+		col.a = ink.a * part_shown
+		_paint_fill(ci, placed[k], maxf(1.0, float(st.get("w", 0.1)) * head_r), col)
 	if Ink.PAPER.get_luminance() <= 0.4:
 		var pad := halo_pad(head_r)
 		for k in strokes.size():
@@ -516,6 +525,8 @@ static func _paint(ci: CanvasItem, strokes: Array, placed: Array[PackedVector2Ar
 			if part_shown <= 0.0:
 				break
 			var st: Dictionary = strokes[k]
+			if bool(st.get("fill", false)):
+				continue
 			var w := maxf(1.0, float(st.get("w", 0.3)) * head_r)
 			_halo_stroke(ci, placed[k], String(st.get("c", "ink")), w, pad, ink.a, seed_value + k * 3, wobble, part_shown)
 	for k in strokes.size():
@@ -523,6 +534,8 @@ static func _paint(ci: CanvasItem, strokes: Array, placed: Array[PackedVector2Ar
 		if part_shown <= 0.0:
 			break
 		var st: Dictionary = strokes[k]
+		if bool(st.get("fill", false)):
+			continue
 		var col := ink if String(st.get("c", "ink")) == "ink" else Color(String(st["c"])).lerp(Ink.HIT, flash * 0.8)
 		col.a = ink.a
 		var w := maxf(1.0, float(st.get("w", 0.3)) * head_r)
@@ -531,6 +544,18 @@ static func _paint(ci: CanvasItem, strokes: Array, placed: Array[PackedVector2Ar
 			Ink.disc(ci, pts[0], w * 0.5, col)
 		else:
 			Ink.stroke(ci, pts, col, w, seed_value + k * 3, wobble, part_shown)
+
+
+## A bucket fill at its points `pts` (pairs: each row's left and right end) as flat bands `w`
+## pixels tall. Rows next to each other are joined into one shape, so there are no seams.
+static func _paint_fill(ci: CanvasItem, pts: PackedVector2Array, w: float, col: Color) -> void:
+	for i in range(0, pts.size() - 1, 2):
+		var a := pts[i]
+		var b := pts[i + 1]
+		var n := (b - a).normalized().rotated(PI * 0.5) * w * 0.5
+		if n == Vector2.ZERO:
+			n = Vector2(0, w * 0.5)
+		ci.draw_colored_polygon(PackedVector2Array([a - n, b - n, b + n, a + n]), col)
 
 
 ## A point x across / y along the bone, in the figure's space.
@@ -631,4 +656,148 @@ static func _clean_stroke(st: Dictionary, budget: int) -> Dictionary:
 		pts.append(clampf(SaveFile.real(flat[i + 1]), -1.0, 1.0))
 	if pts.size() < 2:
 		return {}
+	if SaveFile.flag(st.get("fill"), false):
+		if pts.size() < 4:
+			return {}
+		return {"c": c, "w": clampf(SaveFile.real(st.get("w"), 0.1), 0.01, 1.5), "fill": true, "p": pts.slice(0, pts.size() - pts.size() % 4)}
 	return {"c": c, "w": clampf(SaveFile.real(st.get("w"), 0.3), 0.05, 1.5), "p": pts}
+
+
+# --- fill bucket ----------------------------------------------------------------
+
+const FILL_GRID := 96 ## The bucket sees the drawing as this many cells a side.
+
+
+## The bucket: a fill of the closed area around unit point `at` of part `part`'s drawing
+## `strokes`, in colour `color`, as one stroke {"c", "w", "fill": true, "p": [row ends...]}.
+## {} if `at` is on a line or the area isn't closed (the paint would run out of the box).
+## Earlier fills don't count as walls, so filling again recolours.
+static func flood_fill(strokes: Array, part: String, at: Vector2, color: String) -> Dictionary:
+	var n := FILL_GRID
+	var wall := _fill_walls(strokes, part)
+	var sx := clampi(int((at.x + 1.0) * 0.5 * n), 0, n - 1)
+	var sy := clampi(int((at.y + 1.0) * 0.5 * n), 0, n - 1)
+	if wall[sy * n + sx] == 1:
+		return {}
+	var inside := PackedByteArray()
+	inside.resize(n * n)
+	var todo: Array[int] = [sy * n + sx]
+	inside[sy * n + sx] = 1
+	while not todo.is_empty():
+		var i: int = todo.pop_back()
+		var x := i % n
+		var y := i / n
+		if x == 0 or y == 0 or x == n - 1 or y == n - 1:
+			return {} # Reached the edge of the box: not a closed shape.
+		for j: int in [i - 1, i + 1, i - n, i + n]:
+			if inside[j] == 0 and wall[j] == 0:
+				inside[j] = 1
+				todo.append(j)
+	# Grown one cell into the lines around it, so the paint tucks under the pencil.
+	var grown := inside.duplicate()
+	for i in n * n:
+		if inside[i] == 1:
+			for j: int in [i - 1, i + 1, i - n, i + n]:
+				if j >= 0 and j < n * n:
+					grown[j] = 1
+	var cell := 2.0 / n
+	var p: Array = []
+	for y in n:
+		var x := 0
+		while x < n:
+			if grown[y * n + x] == 0:
+				x += 1
+				continue
+			var x0 := x
+			while x < n and grown[y * n + x] == 1:
+				x += 1
+			var yy := snappedf(-1.0 + (y + 0.5) * cell, 0.0001)
+			p.append_array([snappedf(-1.0 + x0 * cell, 0.0001), yy, snappedf(-1.0 + x * cell, 0.0001), yy])
+	return {"c": color, "w": snappedf(cell * unit(part).y * 1.25, 0.0001), "fill": true, "p": p}
+
+
+## True if unit point `u` is painted by fill stroke `st`.
+static func fill_has(st: Dictionary, u: Vector2) -> bool:
+	var flat: Array = st.get("p", [])
+	var half := 1.0 / FILL_GRID
+	for i in range(0, flat.size() - 3, 4):
+		if absf(u.y - float(flat[i + 1])) <= half and u.x >= float(flat[i]) and u.x <= float(flat[i + 2]):
+			return true
+	return false
+
+
+## The cells the drawing's lines cover (1 = line), each line as wide as it is drawn.
+static func _fill_walls(strokes: Array, part: String) -> PackedByteArray:
+	var n := FILL_GRID
+	var wall := PackedByteArray()
+	wall.resize(n * n)
+	var u := unit(part) # Unit lengths in head radii, so widths come out right across and along.
+	var cell := 2.0 / n
+	for st: Variant in strokes:
+		if not st is Dictionary or bool((st as Dictionary).get("fill", false)):
+			continue
+		var flat: Array = (st as Dictionary).get("p", [])
+		var r := float((st as Dictionary).get("w", 0.3)) * 0.5
+		var pts: Array[Vector2] = []
+		for i in range(0, flat.size() - 1, 2):
+			pts.append(Vector2(float(flat[i]), float(flat[i + 1])))
+		if pts.size() == 1:
+			pts.append(pts[0])
+		for k in range(1, pts.size()):
+			var a := pts[k - 1]
+			var b := pts[k]
+			var pad := Vector2(r / u.x, r / u.y) + Vector2(cell, cell)
+			var lo := a.min(b) - pad
+			var hi := a.max(b) + pad
+			for y in range(maxi(0, int((lo.y + 1.0) / cell)), mini(n, int((hi.y + 1.0) / cell) + 1)):
+				for x in range(maxi(0, int((lo.x + 1.0) / cell)), mini(n, int((hi.x + 1.0) / cell) + 1)):
+					if wall[y * n + x] == 1:
+						continue
+					var c := Vector2(-1.0 + (x + 0.5) * cell, -1.0 + (y + 0.5) * cell)
+					var q := Geometry2D.get_closest_point_to_segment(c, a, b)
+					# Distance in head radii; half a cell more so thin lines leave no gaps.
+					if ((c - q) * u).length() <= r + cell * 0.5 * minf(u.x, u.y):
+						wall[y * n + x] = 1
+	return wall
+
+
+# --- walking legs for free drawings ---------------------------------------------
+
+const LEG_ROOM := 0.36 ## How long added legs are, in the free box's half-heights.
+
+
+## What a "Draw anything" drawing needs to walk: {"legs": true} if it has legs of its own (two
+## or more separate bits touch its lowest band), else the legs to add: {"legs": false, "bottom"
+## (its lowest unit y), "x0", "x1" (the width of its bottom band)}.
+static func free_legs(strokes: Array) -> Dictionary:
+	var pts: Array[Vector2] = []
+	var bottom := -INF
+	for st: Variant in strokes:
+		if not st is Dictionary or bool((st as Dictionary).get("fill", false)):
+			continue
+		var flat: Array = (st as Dictionary).get("p", [])
+		var prev := Vector2.INF
+		for i in range(0, flat.size() - 1, 2):
+			var q := Vector2(float(flat[i]), float(flat[i + 1]))
+			if prev != Vector2.INF:
+				# Points along each segment, so a long flat line counts as one solid bit.
+				var steps := int(prev.distance_to(q) / 0.03)
+				for s in steps:
+					pts.append(prev.lerp(q, float(s + 1) / (steps + 1)))
+			pts.append(q)
+			bottom = maxf(bottom, q.y)
+			prev = q
+	if pts.is_empty():
+		return {"legs": true}
+	var xs: Array[float] = []
+	for q in pts:
+		if q.y >= bottom - 0.12:
+			xs.append(q.x)
+	xs.sort()
+	var bits := 1
+	for i in range(1, xs.size()):
+		if xs[i] - xs[i - 1] > 0.1:
+			bits += 1
+	if bits >= 2 and bottom > 0.75:
+		return {"legs": true}
+	return {"legs": false, "bottom": bottom, "x0": xs[0], "x1": xs[xs.size() - 1]}

@@ -42,6 +42,9 @@ var dying := false
 var death := 0.0 ## 0..1 once dying: crossed out, slumps and fades.
 
 var _walk_phase := 0.0
+var _legs_src: Array = [] ## The free drawing `_legs` was worked out for.
+var _legs_n := -1
+var _legs: Dictionary = {"legs": true} ## DoodleSkin.free_legs(free_drawing): added walking legs, if any.
 var _time := 0.0
 var _tilt := 0.0
 
@@ -312,18 +315,56 @@ func _draw() -> void:
 ## when walking, breathes when idle, leans into attacks and hops when cheering. The hit squash,
 ## facing flip and death tilt come from the transform already set in _draw.
 func _draw_free(col: Color) -> void:
+	if not is_same(_legs_src, free_drawing) or _legs_n != free_drawing.size():
+		_legs_src = free_drawing
+		_legs_n = free_drawing.size()
+		_legs = DoodleSkin.free_legs(free_drawing)
+	var walker := not bool(_legs.get("legs", true))
 	var moving := clampf(move_speed / 30.0, 0.0, 1.0)
-	var hop := absf(sin(_walk_phase)) * 0.07 * height * moving + absf(sin(_time * 9.0)) * 0.12 * height * clampf(cheer * 2.0, 0.0, 1.0)
-	var sway := sin(_walk_phase) * 0.09 * moving + 0.3 * lunge - 0.25 * hit_flash
+	# A drawing with legs of its own hops along; one without walks on little added legs instead.
+	var hop := absf(sin(_walk_phase)) * (0.025 if walker else 0.07) * height * moving \
+		+ absf(sin(_time * 9.0)) * 0.12 * height * clampf(cheer * 2.0, 0.0, 1.0)
+	var sway := sin(_walk_phase) * (0.03 if walker else 0.09) * moving + 0.3 * lunge - 0.25 * hit_flash
 	var breathe := 1.0 + sin(_time * 2.4) * 0.02 * (1.0 - moving)
 	var sx := 1.0 + 0.14 * hit_flash
-	draw_set_transform(Vector2(0, -hop), _tilt * facing + sway * facing, Vector2(facing * sx, breathe / sx))
 	var fade := 1.0 - clampf(erased, 0.0, 1.0)
+	var lift := 0.0
+	if walker:
+		var half := height * 0.5
+		lift = maxf(0.0, float(_legs["bottom"]) - (1.0 - DoodleSkin.LEG_ROOM)) * half
+		_draw_free_legs(Color(col, col.a * fade), half, lift, hop)
+	draw_set_transform(Vector2(0, -hop - lift), _tilt * facing + sway * facing, Vector2(facing * sx, breathe / sx))
 	DoodleSkin.draw_free(self, Vector2.ZERO, height, free_drawing, Color(col, col.a * fade), hit_flash,
 		Ink.boil_seed(figure_seed), clampf(reveal * 1.2, 0.0, 1.0))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if dying:
 		_draw_cross_out(Ink.boil_seed(figure_seed))
+
+
+## Works the added walking legs out again (after a free drawing was edited in place).
+func redo_legs() -> void:
+	_legs_n = -1
+
+
+## Two walking legs under a free drawing that has none: from under its bottom (raised by
+## `lift` and `hop` pixels) to the ground, stepping with the walk cycle so it doesn't slide.
+func _draw_free_legs(col: Color, half: float, lift: float, hop: float) -> void:
+	var t := clampf(reveal * 1.2 - 0.2, 0.0, 1.0) # Drawn in last, after the body.
+	if t <= 0.0:
+		return
+	var hip_y := -half + float(_legs["bottom"]) * half - lift - hop
+	var mid := (float(_legs["x0"]) + float(_legs["x1"])) * 0.5 * half
+	var spread := clampf((float(_legs["x1"]) - float(_legs["x0"])) * 0.25, 0.08, 0.2) * half
+	var moving := clampf(move_speed / 30.0, 0.0, 1.0)
+	var stride := 0.16 * height * moving
+	var s := Ink.boil_seed(figure_seed) + 300
+	for k in 2:
+		var ph := _walk_phase + PI * k
+		var hip := Vector2((mid + spread * (1 if k == 0 else -1)) * facing, hip_y)
+		var foot := Vector2(hip.x + sin(ph) * stride * facing, -maxf(0.0, cos(ph)) * 0.06 * height * moving)
+		var knee := hip.lerp(foot, 0.5) + Vector2(facing * 0.05 * height * (0.4 + 0.6 * maxf(0.0, cos(ph)) * moving), 0)
+		Ink.stroke(self, PackedVector2Array([hip, knee, foot]), col, line_width, s + k * 7, 0.4, t)
+		Ink.stroke(self, PackedVector2Array([foot, foot + Vector2(facing * 0.06 * height, 0)]), col, line_width, s + k * 7 + 3, 0.3, t)
 
 
 ## Square, sticky-note and folded-paper heads for the world Scribbles.

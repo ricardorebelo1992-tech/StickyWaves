@@ -1198,3 +1198,23 @@ design them in `The_Last_Doodle_GDD.md` before building.
 - The Machine damage 10 → 9.
 - Tested with simulated finger drags (xvfb, push_input) on Margin, Bookshop, Pencil Case, Field Guide
   and Bookshelf: script in scratchpad touchtest/t.gd.
+
+## Doodle Studio extras (Dec 24)
+- **Fill bucket** (picture button, a tipped pail in the pen colour): a tap fills the closed area
+  under it with the current pen colour, so only colours the player already has (free: pencil ink
+  only). `DoodleSkin.flood_fill` rasterises the part's lines (their real width) on a 96-cell grid,
+  flood-fills from the tap, and gives up if the paint reaches the box edge (open shape) or the tap
+  is on a line. Saved as one stroke `{"c", "w", "fill": true, "p": [x0, y, x1, y, ...]}` (row ends;
+  `w` = row height), drawn flat and under the pencil lines (`DoodleSkin._paint_fill`), grown one
+  cell under the lines so no paper peeks through. Filling again recolours (covered fills are
+  replaced); Mirror fills the mirror side too; the eraser rubs out a fill from inside; undo works.
+  Works in both modes and on every part.
+- **Starter templates** (picture button, a fan of cards): a picker of thumbnails (cat, robot, ghost,
+  knight, blob, `DoodleTemplates`, pencil ink only) that load as a "Draw anything" drawing, ready to
+  draw on, fill and save. Since they are "Draw anything" drawings they are Pro like that mode (padlock
+  on the thumbnails, a tap offers Pro).
+- **Walking legs:** a free drawing without legs of its own (`DoodleSkin.free_legs`: fewer than two
+  separate bits in its lowest band, or it floats) gets two little pencil legs under it that step with
+  the walk cycle (`StickFigure._draw_free_legs`), lifted so a drawing sitting on the ground still
+  stands on them; it hops less, so it no longer slides. Shows in the Studio previews too.
+- Test: `tests/studio_fill_test.gd` (bounded fills, no leaks, open shapes, rings, templates, legs).

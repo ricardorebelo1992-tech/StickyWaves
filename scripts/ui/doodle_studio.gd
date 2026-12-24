@@ -34,6 +34,8 @@ var _color := "ink"
 var _width: float = DoodleSkin.WIDTHS[1]
 var _eraser := false
 var _mirror := false
+var _bucket := false ## The fill bucket: a tap fills the closed area under it with the pen colour.
+var _templates: Control ## The starter-drawing picker, while open.
 var _canvas: StudioCanvas
 var _big: StickFigure
 var _small: StickFigure
@@ -154,7 +156,9 @@ func _ready() -> void:
 		var b := _tool_button(names[k], func() -> void: pick_width(DoodleSkin.WIDTHS[k]))
 		b.set_meta("width", DoodleSkin.WIDTHS[k])
 		tools.add_child(b)
-	tools.add_child(_tool_button("Eraser", func() -> void: _eraser = not _eraser; _refresh_tools(), "eraser"))
+	tools.add_child(_tool_button("Eraser", func() -> void: _eraser = not _eraser; _bucket = false; _refresh_tools(), "eraser"))
+	tools.add_child(_icon_button("bucket", func() -> void: _bucket = not _bucket; _eraser = false; _refresh_tools(), "bucket"))
+	tools.add_child(_icon_button("templates", show_templates))
 	tools.add_child(_tool_button("Mirror", func() -> void: _mirror = not _mirror; _refresh_tools(), "mirror"))
 	tools.add_child(_tool_button("Undo", _on_undo))
 	tools.add_child(_tool_button("Clear", _on_clear))
@@ -267,6 +271,18 @@ func _tool_button(text: String, on_press: Callable, tag := "") -> Button:
 	return b
 
 
+## A tool button with a drawn picture instead of words (`kind`: see ToolIcon).
+func _icon_button(kind: String, on_press: Callable, tag := "") -> Button:
+	var b := _tool_button("", on_press, tag)
+	b.name = kind.capitalize() + "Button"
+	b.custom_minimum_size = Vector2(68, 52)
+	var icon := ToolIcon.new()
+	icon.kind = kind
+	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	b.add_child(icon)
+	return b
+
+
 func _wide_button(text: String, on_press: Callable) -> Button:
 	var b := _tool_button(text, on_press)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -328,6 +344,7 @@ func pick_width(w: float) -> bool:
 		return false
 	_width = w
 	_eraser = false
+	_bucket = false
 	_refresh_tools()
 	return true
 
@@ -457,9 +474,11 @@ func _refresh_tools() -> void:
 	for b in find_children("*", "Button", true, false):
 		var on := false
 		if b.has_meta("width"):
-			on = not _eraser and is_equal_approx(float(b.get_meta("width")), _width)
+			on = not _eraser and not _bucket and is_equal_approx(float(b.get_meta("width")), _width)
 		elif String(b.get_meta("tag", "")) == "eraser":
 			on = _eraser
+		elif String(b.get_meta("tag", "")) == "bucket":
+			on = _bucket
 		elif String(b.get_meta("tag", "")) == "mirror":
 			on = _mirror
 		elif String(b.get_meta("tag", "")) == "keep":
@@ -556,8 +575,8 @@ func erase_at(u: Vector2) -> void:
 	var r := 0.07
 	var kept: Array = []
 	for st: Dictionary in strokes():
-		var hit := false
-		var flat: Array = st["p"]
+		var hit := bool(st.get("fill", false)) and DoodleSkin.fill_has(st, u)
+		var flat: Array = st["p"] if not hit else []
 		for i in range(0, flat.size() - 1, 2):
 			if Vector2(flat[i], flat[i + 1]).distance_to(u) < r + float(st["w"]) / DoodleSkin.SPAN * 0.5:
 				hit = true
@@ -571,6 +590,140 @@ func erase_at(u: Vector2) -> void:
 
 func strokes() -> Array:
 	return _parts[current()]
+
+
+func bucket_on() -> bool:
+	return _bucket
+
+
+## The fill bucket at unit point `u`: fills the closed area there with the pen colour (with
+## Mirror on, its mirror image too). False if there's nothing closed to fill.
+func fill_at(u: Vector2) -> bool:
+	if mode_locked(_mode):
+		show_paywall()
+		return false
+	if _stroke_count() >= DoodleSkin.MAX_STROKES or _point_count() >= DoodleSkin.MAX_POINTS:
+		Audio.play("block")
+		return false
+	var fills: Array = []
+	var first := DoodleSkin.flood_fill(strokes(), current(), u, _color)
+	if not first.is_empty():
+		fills.append(first)
+		var m := Vector2(-u.x, u.y)
+		if _mirror and not DoodleSkin.fill_has(first, m):
+			var second := DoodleSkin.flood_fill(strokes(), current(), m, _color)
+			if not second.is_empty():
+				fills.append(second)
+	if fills.is_empty() or _point_count() + (first["p"] as Array).size() / 2 > DoodleSkin.MAX_POINTS:
+		Audio.play("block")
+		return false
+	push_undo()
+	# A fill that covers an older one replaces it (filling again recolours).
+	var kept: Array = []
+	for st: Dictionary in strokes():
+		if not bool(st.get("fill", false)) or not _covered(st, fills):
+			kept.append(st)
+	# Fills go under the lines.
+	var at := 0
+	while at < kept.size() and bool((kept[at] as Dictionary).get("fill", false)):
+		at += 1
+	for f: Dictionary in fills:
+		kept.insert(at, f)
+		at += 1
+	_parts[current()] = kept
+	Audio.play("pour")
+	_sync_previews()
+	return true
+
+
+## True if every row of fill `st` lies inside one of `fills`.
+static func _covered(st: Dictionary, fills: Array) -> bool:
+	var flat: Array = st["p"]
+	for i in range(0, flat.size() - 3, 4):
+		var mid := Vector2((float(flat[i]) + float(flat[i + 2])) * 0.5, float(flat[i + 1]))
+		var any := false
+		for f: Dictionary in fills:
+			if DoodleSkin.fill_has(f, mid):
+				any = true
+				break
+		if not any:
+			return false
+	return true
+
+
+# --- starter templates ---------------------------------------------------------
+
+func templates_open() -> bool:
+	return _templates != null and is_instance_valid(_templates)
+
+
+## Starts a "Draw anything" drawing from template `id` (see DoodleTemplates), ready to edit.
+func load_template(id: String) -> bool:
+	var tpl := DoodleTemplates.strokes(id)
+	if tpl.is_empty():
+		return false
+	if mode_locked("free"):
+		show_paywall()
+		return false
+	push_undo()
+	_parts["free"] = tpl
+	_mode = "free"
+	if _drawer_open:
+		open_drawer(false)
+	hide_templates()
+	Audio.play("page")
+	_changed_view()
+	return true
+
+
+## The picker: a picture of each starter drawing; tap one to start from it.
+func show_templates() -> void:
+	if templates_open():
+		return
+	Audio.play("page")
+	_templates = Control.new()
+	_templates.name = "Templates"
+	_templates.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_templates.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_templates)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.35)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed:
+			hide_templates())
+	_templates.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_templates.add_child(center)
+	var panel := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Ink.PAPER
+	sb.border_color = Ink.PLAYER
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(8)
+	sb.set_content_margin_all(22)
+	panel.add_theme_stylebox_override("panel", sb)
+	center.add_child(panel)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 14)
+	panel.add_child(grid)
+	for id: String in DoodleTemplates.IDS:
+		var t := TemplateThumb.new()
+		t.id = id
+		t.name = "Template_" + id
+		t.locked = mode_locked("free")
+		t.tapped.connect(func() -> void: load_template(id))
+		grid.add_child(t)
+
+
+func hide_templates() -> void:
+	if templates_open():
+		_templates.queue_free()
+	_templates = null
 
 
 func eraser_on() -> bool:
@@ -620,6 +773,7 @@ func _sync_previews() -> void:
 		if f == null:
 			continue
 		DoodleSkin.wear(f, look, Ink.PLAYER)
+		f.redo_legs()
 	if _canvas:
 		_canvas.wear(look)
 		_canvas.queue_redraw()
@@ -1051,7 +1205,10 @@ class StudioCanvas extends Control:
 			_down = event.pressed
 			if event.pressed:
 				var u := _to_unit(event.position)
-				if studio.eraser_on():
+				if studio.bucket_on():
+					_down = false
+					studio.fill_at(u)
+				elif studio.eraser_on():
 					studio.push_undo()
 					studio.erase_at(u)
 				else:
@@ -1490,3 +1647,94 @@ class Padlock extends Control:
 		# The keyhole.
 		Ink.disc(ci, r.get_center() + Vector2(0, -1.0 * s), 1.9 * s, ink)
 		ci.draw_line(r.get_center() + Vector2(0, -1.0 * s), r.get_center() + Vector2(0, 3.2 * s), ink, maxf(1.2, 1.6 * s))
+
+
+## A tool's picture, drawn in pencil on its button: "bucket" (the fill bucket, in the pen
+## colour) or "templates" (a little stack of starter drawings).
+class ToolIcon extends Control:
+	var kind := ""
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(_delta: float) -> void:
+		queue_redraw() # Follows the pen colour.
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var ink := Ink.PLAYER
+		var studio := _studio()
+		if kind == "bucket":
+			var hex := studio.pen_color() if studio else "ink"
+			var paint := ink if hex == "ink" else Color(hex)
+			# A tipped pail pouring a drop of paint.
+			var body := PackedVector2Array([c + Vector2(-13, -8), c + Vector2(9, -8), c + Vector2(6, 13), c + Vector2(-10, 13)])
+			var tilt := Transform2D(-0.35, c) * Transform2D(0.0, -c)
+			body = tilt * body
+			Ink.fill(self, PackedVector2Array([body[0], body[1], body[1].lerp(body[2], 0.35), body[0].lerp(body[3], 0.35)]), paint)
+			Ink.stroke(self, PackedVector2Array([body[0], body[1], body[2], body[3], body[0]]), ink, 2.5, 11, 0.4)
+			var handle := PackedVector2Array()
+			for i in 9:
+				var a := PI + PI * i / 8.0
+				handle.append(tilt * (c + Vector2(-2, -8) + Vector2(cos(a) * 11.0, sin(a) * 9.0)))
+			Ink.stroke(self, handle, ink, 2.0, 13, 0.3)
+			Ink.disc(self, c + Vector2(15, 4), 4.0, paint)
+			Ink.disc(self, c + Vector2(16, 13), 3.0, paint)
+		elif kind == "templates":
+			# Three cards fanned out, a little cat face on the top one.
+			for k in 3:
+				var off := Vector2(-8 + k * 6, -4 + k * 3)
+				var r := Rect2(c + off - Vector2(11, 14), Vector2(22, 26))
+				var pts := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+				Ink.fill(self, pts, DoodleStudio.card())
+				pts.append(r.position)
+				Ink.stroke(self, pts, ink, 2.0, 21 + k, 0.3)
+			var f := c + Vector2(4, 4)
+			Ink.stroke(self, PackedVector2Array([f + Vector2(-7, -2), f + Vector2(-6, -9), f + Vector2(-2, -5), f + Vector2(2, -5),
+				f + Vector2(6, -9), f + Vector2(7, -2), f + Vector2(4, 5), f + Vector2(-4, 5), f + Vector2(-7, -2)]), ink, 1.8, 29, 0.2)
+			Ink.disc(self, f + Vector2(-3, -1), 1.4, ink)
+			Ink.disc(self, f + Vector2(3, -1), 1.4, ink)
+
+	func _studio() -> DoodleStudio:
+		var n := get_parent()
+		while n and not n is DoodleStudio:
+			n = n.get_parent()
+		return n as DoodleStudio
+
+
+## One starter drawing in the template picker: its picture on a card (a padlock without Pro).
+class TemplateThumb extends Control:
+	signal tapped
+	var id := ""
+	var locked := false
+	var _down := false
+	var _from := Vector2.ZERO
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(150, 170)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				_down = true
+				_from = event.position
+			elif _down:
+				_down = false
+				if event.position.distance_to(_from) < 14.0:
+					tapped.emit()
+			accept_event()
+
+	func _draw() -> void:
+		var r := Rect2(Vector2(4, 4), size - Vector2(8, 8))
+		Ink.fill(self, PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]),
+			DoodleStudio.card())
+		var box := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position])
+		Ink.stroke(self, box, Ink.PLAYER, 2.5, id.hash() % 89, 0.6)
+		var h := r.size.y - 26.0
+		var feet := Vector2(r.get_center().x, r.end.y - 12.0)
+		Ink.stroke(self, PackedVector2Array([Vector2(r.position.x + 12, feet.y + 2), Vector2(r.end.x - 12, feet.y + 2)]),
+			Color(Ink.PLAYER, 0.3), 2.0, 5, 0.4)
+		DoodleSkin.draw_free(self, feet, h, DoodleTemplates.strokes(id), Color(Ink.PLAYER, 0.45 if locked else 1.0), 0.0, 17, 1.0, 0.3)
+		if locked:
+			Padlock.paint(self, r.end - Vector2(18, r.size.y - 20), 1.0, Ink.PLAYER)
