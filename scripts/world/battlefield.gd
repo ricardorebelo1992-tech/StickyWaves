@@ -166,7 +166,7 @@ func combat_active() -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		if get_viewport().gui_get_hovered_control() == null:
-			joystick.press(_to_local_pos(event.position))
+			joystick.press(_to_local_pos(event.position) * zoom)
 
 
 ## Once the stick is held, sliding and letting go count wherever the finger is, even over a
@@ -177,7 +177,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		joystick.release()
 	elif event is InputEventMouseMotion:
-		joystick.drag(_to_local_pos(event.position))
+		joystick.drag(_to_local_pos(event.position) * zoom)
 
 
 func _to_local_pos(screen_pos: Vector2) -> Vector2:
@@ -228,6 +228,7 @@ func _ease_zoom(delta: float) -> void:
 
 func _apply_zoom() -> void:
 	scale = Vector2.ONE * zoom
+	joystick.scale = Vector2.ONE / zoom # the stick stays finger-sized when the fight zooms out
 	play_rect = Rect2(page_rect.position / zoom, page_rect.size / zoom)
 	# Keep the Doodle on the page as it shrinks back in.
 	if player != null:
