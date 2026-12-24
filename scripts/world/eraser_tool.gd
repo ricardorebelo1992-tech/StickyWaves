@@ -9,6 +9,7 @@ var rubbing := false
 var digital := false ## In the digital world: a selection box dragged over the Doodle, then Delete.
 var touch := false ## On the phone: a finger swiping the Doodle away, sparkles instead of crumbs.
 var pixel := false ## In the Arcade: a blocky 8-bit eraser that leaves square crumbs.
+var chalk := false ## On the Chalkboard: a felt board duster that wipes the Doodle into a chalky smear.
 var _trail: Array = []
 const FINGER := preload("res://scripts/world/finger.gd")
 var _anchor := Vector2.INF ## Where the selection drag started (digital).
@@ -71,6 +72,9 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if pixel:
 		_draw_pixel_eraser()
+		return
+	if chalk:
+		_draw_duster()
 		return
 	if touch:
 		_draw_swipe()
@@ -189,3 +193,27 @@ func _draw_pixel_eraser() -> void:
 		for x in row.length():
 			if row[x] != ".":
 				draw_rect(Rect2(origin + Vector2(x, y) * px, Vector2(px + 0.5, px + 0.5)), cols[row[x]])
+
+
+## The Chalkboard's eraser: a wooden board duster with grey felt; what it wipes becomes a pale
+## chalk smear and drifting dust instead of rubber crumbs.
+func _draw_duster() -> void:
+	var a := _alpha
+	for c in _crumbs:
+		var p: Vector2 = c["pos"] - position
+		var fade: float = (1.0 - smoothstep(0.4, 1.0, c["age"] / CRUMB_LIFE)) * 0.35
+		Ink.disc(self, p, c["size"] * 2.6, Color(0.95, 0.95, 0.92, fade))
+	for pf in _puffs:
+		var k: float = clampf(pf["age"] / 0.8, 0.0, 1.0)
+		if k > 0.0:
+			Ink.disc(self, pf["pos"] - position + Vector2(0, -k * 16.0), pf["size"] * (0.9 + k), Color(0.92, 0.92, 0.88, 0.3 * (1.0 - k)))
+	var tilt := -0.3 + sin(_time * 20.0) * (0.05 if rubbing else 0.0)
+	draw_set_transform_matrix(Transform2D(tilt, Vector2.ONE * SCALE, 0.0, Vector2.ZERO) * Transform2D(0.0, Vector2(40, -20)))
+	draw_rect(Rect2(-50, -6, 100, 20), Color(0.55, 0.56, 0.58, 0.95 * a)) # The felt.
+	for k in 9:
+		draw_line(Vector2(-46 + k * 11, -4), Vector2(-46 + k * 11, 12), Color(0.45, 0.46, 0.48, a), 1.0)
+	draw_rect(Rect2(-50, -30, 100, 26), Color(0.66, 0.47, 0.3, 0.97 * a)) # The wooden back.
+	draw_rect(Rect2(-50, -30, 100, 26), Color(Ink.PLAYER, a), false, 2.0)
+	draw_line(Vector2(-40, -20), Vector2(40, -20), Color(0.5, 0.34, 0.2, a), 2.0)
+	draw_rect(Rect2(-50, 10, 100, 4), Color(1, 1, 1, 0.55 * a)) # Chalk on the felt.
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

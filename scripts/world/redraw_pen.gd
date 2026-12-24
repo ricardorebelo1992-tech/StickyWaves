@@ -7,6 +7,7 @@ var target := Vector2.ZERO
 var digital := false ## In the digital world: a mouse cursor with a pencil tool instead of a pen.
 var touch := false ## On the phone: a fingertip drawing with a swipe trail.
 var pixel := false ## In the Arcade: an 8-bit pencil made of squares.
+var chalk := false ## On the Chalkboard: a stick of chalk, dusting as it writes.
 var _trail: Array = []
 const FINGER := preload("res://scripts/world/finger.gd")
 var _alpha := 0.0
@@ -41,6 +42,9 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if pixel:
 		_draw_pixel_pencil()
+		return
+	if chalk:
+		_draw_chalk()
 		return
 	if touch:
 		FINGER.draw(self, position, _trail, _alpha, Color("6a8cff"))
@@ -106,3 +110,21 @@ func _draw_pixel_pencil() -> void:
 			draw_rect(Rect2(p, Vector2(px + 0.5, px + 0.5)), cols[row[k]])
 	if not _leaving:
 		draw_rect(Rect2(Vector2(-2, -2), Vector2(4, 4)), Color(Ink.PLAYER, a))
+
+
+## The Chalkboard's pen: a white stick of chalk held at a slant, worn to a point, with a little
+## dust falling off the tip while it writes.
+func _draw_chalk() -> void:
+	var a := _alpha
+	var lean := 0.62 + sin(_time * 22.0) * (0.0 if _leaving else 0.05)
+	draw_set_transform(Vector2.ZERO, lean, Vector2.ONE)
+	var stick := PackedVector2Array([Vector2(-3, -4), Vector2(3, -4), Vector2(8, -18), Vector2(8, -92), Vector2(-8, -92), Vector2(-8, -18)])
+	draw_colored_polygon(stick, Color(0.96, 0.95, 0.9, 0.95 * a))
+	Ink.line(self, stick + PackedVector2Array([stick[0]]), Color(0.7, 0.7, 0.68, a), 1.6)
+	for k in 4:
+		draw_line(Vector2(-8, -34 - k * 15), Vector2(8, -30 - k * 15), Color(0.8, 0.8, 0.76, 0.6 * a), 1.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if not _leaving:
+		for k in 4:
+			var y := fmod(_time * 60.0 + k * 9.0, 34.0)
+			Ink.disc(self, Vector2(sin(_time * 7.0 + k) * 6.0 + k * 2.0, y), 1.6, Color(1, 1, 1, 0.5 * a * (1.0 - y / 34.0)))

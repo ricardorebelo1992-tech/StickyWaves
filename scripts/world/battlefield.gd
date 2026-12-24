@@ -261,6 +261,7 @@ func _start_line() -> void:
 	for i in count:
 		_spawn_queue.append(_pick_enemy_type())
 	if boss_line:
+		_set_event("") # Boss pages never have an event (none left over from the last page either).
 		wave_pattern = "trickle"
 		var boss_id := boss_for_line(GameState.line)
 		_spawn_queue.insert(mini(2, _spawn_queue.size()), boss_id)
@@ -431,6 +432,7 @@ func _erase_doodle() -> void:
 	_eraser.digital = String(GameState.world().get("tools", "")) == "digital"
 	_eraser.touch = String(GameState.world().get("tools", "")) == "touch"
 	_eraser.pixel = String(GameState.world().get("tools", "")) == "pixel"
+	_eraser.chalk = String(GameState.world().get("tools", "")) == "chalk"
 	_eraser.position = player.erase_tip() + Vector2(-240, -260)
 	_eraser.target = player.erase_tip()
 	_eraser.rubbing = true
@@ -466,6 +468,7 @@ func _process_erase(delta: float) -> void:
 				_pen.digital = String(GameState.world().get("tools", "")) == "digital"
 				_pen.touch = String(GameState.world().get("tools", "")) == "touch"
 				_pen.pixel = String(GameState.world().get("tools", "")) == "pixel"
+				_pen.chalk = String(GameState.world().get("tools", "")) == "chalk"
 				_pen.position = player.reveal_tip() + Vector2(160, -220)
 				_fx.add_child(_pen)
 				Audio.play("pen", 0.0)
