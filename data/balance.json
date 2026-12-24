@@ -53,6 +53,11 @@
     "tape_worm": {"world": "blueprint", "first_line": 102, "weight": 3, "hp": 38, "speed": 55, "damage": 6, "attack_interval": 1.2, "shavings": 4, "size": 44, "line_width": 2.8, "color": "#f2c230", "gait": "sprint", "knockback_taken": 0.3, "head": "scribble", "body": "tape", "dash_interval": 3.0, "name": "Measuring Tape Worm", "desc": "A long measuring tape that shoots its end out at you, then reels it back in.", "tip": "Only the metal end can be hit. Back off when it's about to shoot out.", "guide_order": 58, "guide_line": 102},
     "machine_part": {"world": "blueprint", "spawnable": false, "first_line": 101, "weight": 0, "hp": 50, "speed": 0, "damage": 1, "attack_interval": 99, "shavings": 4, "size": 84, "line_width": 3.2, "color": "#9fd0ff", "gait": "stomp", "knockback_taken": 0.0, "head": "scribble", "body": "part", "flier": true, "name": "Machine Part", "desc": "A part The Machine is drawing for itself. Break it before it's finished and the Machine has to start again, slower.", "tip": "Stop the parts before they snap on.", "guide_order": 59, "guide_line": 110},
     "the_machine": {"special": true, "boss": true, "phases": [{"at": 0.5, "text": "overheats!", "set": {"attack_interval_mult": 0.75, "speed_mult": 1.2}}], "first_line": 9999, "weight": 0, "shavings": 120, "knockback_taken": 0.05, "gait": "stomp", "line_width": 6.0, "attack_interval": 2.4, "hp": 270, "speed": 14, "damage": 10, "size": 160, "color": "#e8f1ff", "head": "scribble", "body": "machine", "builds": ["legs", "arms", "cannon"], "build_time": 9.0, "attack_range": 9999, "keep_range": 250, "shot_speed": 300, "shot": "blot", "name": "The Machine", "desc": "Boss of the Blueprint. It starts as a bare box and draws itself new parts: legs, then arms, then a cannon. Each part makes it more dangerous.", "tip": "Break each part while it's still being drawn: the Machine has to start that part again, and slower.", "guide_order": 60, "guide_line": 110, "showcase": "legendary"},
+    "skeleton": {"world": "treasure", "first_line": 111, "weight": 3, "hp": 34, "speed": 60, "damage": 6, "attack_interval": 1.1, "shavings": 3, "size": 76, "line_width": 3.0, "color": "#efe3c4", "gait": "stomp", "knockback_taken": 0.6, "head": "scribble", "body": "skeleton", "rebuilds": 0.5, "name": "Skeleton Doodle", "desc": "A pirate drawn as a pile of bones. Knock it down and it pulls itself back together once, a bit weaker.", "tip": "Hit it again while it's rebuilding: the second time it stays down.", "guide_order": 61, "guide_line": 111},
+    "sea_serpent": {"world": "treasure", "first_line": 111, "weight": 3, "hp": 40, "speed": 75, "damage": 7, "attack_interval": 1.0, "shavings": 4, "size": 64, "line_width": 3.0, "color": "#3e8a7a", "gait": "sprint", "knockback_taken": 0.3, "head": "scribble", "body": "serpent", "dive": [2.4, 2.0], "name": "Sea Serpent", "desc": "Swims under the paper where nothing can hit it, then pops up right next to you.", "tip": "Watch the ripples: hit it hard in the two seconds it's up.", "guide_order": 62, "guide_line": 111},
+    "parrot": {"world": "treasure", "first_line": 112, "weight": 2, "hp": 24, "speed": 140, "damage": 3, "attack_interval": 1.0, "shavings": 3, "size": 74, "line_width": 2.8, "color": "#2e9e4f", "gait": "sprint", "knockback_taken": 0.8, "head": "scribble", "body": "parrot", "flier": true, "steal": 4.0, "name": "Parrot", "desc": "Swoops in, grabs some of your shavings and flies off with them. Catch it and you get them all back.", "tip": "Hit it before it reaches the edge of the page.", "guide_order": 63, "guide_line": 112},
+    "kraken_tentacle": {"world": "treasure", "spawnable": false, "first_line": 111, "weight": 0, "hp": 55, "speed": 0, "damage": 9, "attack_interval": 3.2, "shavings": 4, "size": 100, "line_width": 3.6, "color": "#3a2f5c", "gait": "stomp", "knockback_taken": 0.0, "head": "scribble", "body": "tentacle", "gear": "tentacle", "windup": 1.4, "slam_radius": 115, "keep_range": 9999, "attack_range": 9999, "name": "Kraken Tentacle", "desc": "Rises out of the ink at the edge of the map and slams down where you stand.", "tip": "Step out of the circle before it lands. Break every tentacle to make the Kraken come up.", "guide_order": 64, "guide_line": 120},
+    "ink_kraken": {"special": true, "boss": true, "phases": [{"at": 0.66, "text": "gets angry!", "set": {"tentacles": 5}}, {"at": 0.33, "text": "thrashes!", "set": {"tentacles": 6, "attack_interval_mult": 0.7}}], "first_line": 9999, "weight": 0, "shavings": 130, "knockback_taken": 0.0, "gait": "stomp", "line_width": 6.0, "attack_interval": 1.8, "hp": 280, "speed": 0, "damage": 9, "size": 170, "color": "#3a2f5c", "head": "scribble", "body": "kraken", "tentacles": 4, "surface_time": 9.0, "attack_range": 9999, "keep_range": 9999, "shot_speed": 300, "shot_count": 3, "shot": "blot", "name": "The Ink Kraken", "desc": "Boss of the Treasure Map. It hides in a pool of ink and sends its tentacles up at the edges of the map.", "tip": "Break all the tentacles: then its head comes up for a few seconds, and that's your chance.", "guide_order": 65, "guide_line": 120, "showcase": "legendary"},
     "frozen_window": {"special": true, "boss": true, "phases": [{"at": 0.66, "text": "is Not Responding!", "set": {"max_armor_add": 2, "armor_regen": 4.0, "summon_interval_mult": 0.7}}, {"at": 0.33, "text": "crashes! Windows everywhere!", "set": {"shot_count": 5, "attack_interval_mult": 0.75, "blink_interval": 4.0, "speed_mult": 1.3}}], "first_line": 9999, "weight": 0, "shavings": 60, "knockback_taken": 0.05, "gait": "stomp", "line_width": 7.0, "attack_interval": 2.3, "hp": 170, "speed": 24, "damage": 8, "size": 150, "color": "#2f55b8", "head": "scribble", "body": "window", "flier": true, "summon": "bug", "summon_interval": 8.0, "blink_distance": 180, "name": "The Frozen Window", "desc": "Boss of the desktop. A huge window that froze solid. It throws errors, spills Bugs, stops responding and finally crashes.", "tip": "Kill the Bugs, then hit it fast while it's Not Responding: its frozen panes grow back.", "guide_order": 29, "guide_line": 50, "attack_range": 9999, "keep_range": 200, "shot_speed": 320, "shot": "error", "showcase": "legendary"},
     "group_chat": {"special": true, "boss": true, "phases": [{"at": 0.66, "text": "is typing... a lot!", "set": {"shot_count": 3, "armor_regen_mult": 0.7, "summon_interval_mult": 0.7}}, {"at": 0.33, "text": "TURNED ON ALL CAPS!", "set": {"shot_count": 5, "attack_interval_mult": 0.7, "speed_mult": 1.3, "max_armor_add": 1}}], "first_line": 9999, "weight": 0, "shavings": 70, "knockback_taken": 0.05, "gait": "stomp", "line_width": 7.0, "attack_interval": 2.2, "hp": 190, "speed": 22, "damage": 8, "size": 150, "color": "#3fae6a", "head": "scribble", "body": "chat", "flier": true, "armor_hits": 3, "armor_regen": 5.0, "armor_text": "popped", "summon": "notification", "summon_interval": 9.0, "name": "The Group Chat", "desc": "Boss of the phone. A tower of chat bubbles that never stops replying. Every bubble on the stack soaks up one hit, and new replies keep piling on.", "tip": "Pop the bubbles faster than it can reply: once the stack is gone, the chat itself takes damage.", "guide_order": 34, "guide_line": 60, "attack_range": 9999, "keep_range": 210, "shot_speed": 300, "shot": "bubble", "showcase": "legendary"},
     "notification": {"world": "phone", "first_line": 51, "weight": 4, "hp": 14, "speed": 95, "damage": 4, "attack_interval": 1.0, "shavings": 2, "size": 58, "line_width": 2.8, "color": "#e0703a", "gait": "shamble", "knockback_taken": 1.0, "head": "scribble", "body": "notification", "flier": true, "from_top": true, "splits_into": "badge", "split_count": 3, "split_text": "+3", "name": "Notification", "desc": "Drops in from the top of the screen and dives at you. Pop it and it bursts into three little red badges.", "tip": "Auras and staff blasts clear the badges it leaves behind.", "guide_order": 30, "guide_line": 51},
@@ -1719,6 +1724,50 @@
         "perk": "Broad beam: +60% width",
         "width_mult": 1.6
       }
+    },
+    "anchor": {
+      "name": "Anchor",
+      "family": "blade",
+      "art": "anchor",
+      "first_line": 111,
+      "damage": 22,
+      "cooldown": 1.9,
+      "range": 110,
+      "cone_degrees": 150,
+      "knock": 320,
+      "desc": "A heavy, slow swing that knocks everything flying.",
+      "epic": {
+        "perk": "Long sweep: +15% reach, +15° swipe",
+        "reach_mult": 1.15,
+        "cone_bonus": 15
+      },
+      "legendary": {
+        "perk": "Wide sweep: +30% reach, +30° swipe",
+        "reach_mult": 1.3,
+        "cone_bonus": 30
+      }
+    },
+    "spyglass": {
+      "name": "Spyglass",
+      "family": "beam",
+      "art": "spyglass",
+      "element": "glitter",
+      "ink": "#c9a227",
+      "first_line": 112,
+      "damage": 26,
+      "cooldown": 2.6,
+      "range": 1100,
+      "width": 6,
+      "fire_degrees": 60,
+      "desc": "Spots Scribbles from right across the map and hits them with one sharp, glinting beam.",
+      "epic": {
+        "perk": "Wide beam: +30% width",
+        "width_mult": 1.3
+      },
+      "legendary": {
+        "perk": "Broad beam: +60% width",
+        "width_mult": 1.6
+      }
     }
   },
   "rarities": [
@@ -1844,7 +1893,7 @@
       "eraser_shield",
       "stapler_turret",
       "mouse_trap",
-      "glue_puddle", "chalk_bomb", "water_balloon", "ink_grenade", "staple_gun", "squirt_pen", "nail_gun", "rivet_rifle", "bottle_rocket", "pirate_cannon", "firework_launcher", "hot_sauce", "dragon_kettle", "frost_spray", "static_balloon", "cable_whip", "thunder_jar", "cursor_clicker", "drag_select", "delete_key", "comet_launcher", "black_hole_bomb", "orbital_laser", "board_duster", "abacus", "set_square", "laser_level"
+      "glue_puddle", "chalk_bomb", "water_balloon", "ink_grenade", "staple_gun", "squirt_pen", "nail_gun", "rivet_rifle", "bottle_rocket", "pirate_cannon", "firework_launcher", "hot_sauce", "dragon_kettle", "frost_spray", "static_balloon", "cable_whip", "thunder_jar", "cursor_clicker", "drag_select", "delete_key", "comet_launcher", "black_hole_bomb", "orbital_laser", "board_duster", "abacus", "set_square", "laser_level", "anchor", "spyglass"
     ]
   },
   "offline": {
@@ -2534,6 +2583,17 @@
       },
       "decor": []
     },
+    "treasure": {
+      "ink": {"paper": "#e8d3a2", "player": "#3b2a17", "pencil": "#5a3e22a0", "rule": "#7a552b1a", "margin": "#a0402a66", "hole": "#c9b07a"},
+      "name": "Treasure Map",
+      "spine": "#8a5a2b",
+      "paper": {
+        "drawer": "treasure",
+        "base": "#e8d3a2",
+        "base_night": "#c9b07a"
+      },
+      "decor": []
+    },
     "chalkboard": {
         "ink": {"paper": "#2b4536", "player": "#f4f1e6", "pencil": "#e8e4d8a0", "rule": "#ffffff1a", "margin": "#ff8a7a80", "hole": "#1f3328"},
       "name": "Chalkboard",
@@ -2643,6 +2703,14 @@
       "theme": "blueprint",
       "story": "Book 11: the chalkboard rolls up and opens out again as a big blue blueprint. Everything here is drawn with a ruler, the cogs have started turning by themselves, and someone has left plans for a machine.",
       "boss": "the_machine"
+    },
+    {
+      "id": "treasure",
+      "name": "The Treasure Map",
+      "from_line": 111,
+      "theme": "treasure",
+      "story": "Book 12: the blueprint is rolled up and an old map falls out of it. Burnt edges, a dotted trail, an X... and a pool of spilt ink in the sea that wasn't there before.",
+      "boss": "ink_kraken"
     }
   ],
   "elements": {

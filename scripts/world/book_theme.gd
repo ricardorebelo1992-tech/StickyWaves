@@ -21,6 +21,7 @@ const DRAWERS := {
 	"neon": preload("res://scripts/world/papers/neon.gd"),
 	"starchart": preload("res://scripts/world/papers/starchart.gd"),
 	"blueprint": preload("res://scripts/world/papers/blueprint.gd"),
+	"treasure": preload("res://scripts/world/papers/treasure.gd"),
 }
 const DECOR := preload("res://scripts/world/papers/decor.gd")
 

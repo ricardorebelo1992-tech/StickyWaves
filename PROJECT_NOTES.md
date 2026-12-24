@@ -678,6 +678,25 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   when time's up it snaps on (legs ×2.2 speed, arms +2 shots, cannon ×1.4 damage and 25% faster
   attacks); if it's broken first, the Machine starts that part again with 1.5× the time. Weapons:
   **Set Square** (throw, returns like the Protractor) and **Laser Level** (beam, spark).
+- **Book 12: The Treasure Map (Dec 24):** world `treasure` from Line 111 (vision's Book 7),
+  theme `treasure` (brown ink on parchment), drawer `papers/treasure.gd` (stains, burnt edges, an
+  island coast, a dotted trail to a red X, a compass rose, "here be scribbles"). **Skeleton
+  Doodle** (`rebuilds` 0.5: `_on_enemy_died` puts a new one in its place once, `rebuilt` true, half
+  HP, `reveal` -1 so the bones fly back together first), **Sea Serpent** (`dive` [2.4, 2.0]:
+  `_serpent` keeps it `phased` (unhittable, drawn as ripples) and swimming at 2× speed for 2.4 s,
+  then up beside the Doodle for 2 s), **Parrot** (`steal` 4: its melee hit calls `_steal`, taking 4
+  kills' worth of shavings (never more than you have); `_flee` then flies it off the page, where
+  the shavings are lost; kill it first and `_on_enemy_died` gives them back). Boss **The Ink
+  Kraken** (Line 120, `tentacles` 4 → 5 → 6 by phase, `surface_time` 9): `_kraken` keeps it
+  `phased` in its ink pool while `Battlefield.raise_tentacles` has **Kraken Tentacles** up round
+  the edges (stationary, `gear: "tentacle"` = the Compass's mark-then-slam); once
+  `tentacles_left()` is 0 its head comes up for 9 s, then it sinks and raises a new set. Any boss
+  now takes its non-spawnable helpers with it when it dies (parts, questions, tentacles).
+  Weapons: **Anchor** (blade, slow, 150° swing, `knock` 320: blades now read `knock`) and
+  **Spyglass** (beam, range 1100, glitter).
+- **Direction (Ricardo, Dec 24):** each Book is a world with its own story; keep that idea. The
+  long-term plan (endgame, Volume 2, monetization) is brainstormed in the Claude Doc "The Last
+  Doodle: e depois do Livro 12?" (decisions for Ricardo at its end).
 - **Floating joystick (Dec 20, Ricardo's request):** movement is no longer "drag to a spot".
   Touch and hold anywhere on the open page and a `Joystick` (`scripts/world/joystick.gd`, a child
   of the Battlefield) appears under the finger; slide and the Doodle walks that way at
@@ -813,7 +832,7 @@ levels) change often, so check the official pages linked there. Short version:
 3. Project > Export > Android > Export Project with "Export With Debug" → `build/TheLastDoodle.apk`.
    Version 0.1.0 (build 1) was installed on a phone this way. 0.2.0 (build 2, Dec 18, up to Book 6)
    was built headless in a cloud session: `godot --headless --export-debug Android build/TheLastDoodle.apk`
-   (SDK in the session scratchpad, JDK 21, Godot's debug keystore). Bump `version/code` each build. 0.3.0 (build 3) adds Book 7; 0.4.0 (build 4) the joystick; 0.5.0 (build 5) Book 8; 0.6.0 (build 6) the harder start; 0.6.1 (build 7) turns on cloud save and the online Hall of Fame (the Android preset needs `permissions/internet=true` for them); 0.6.2 (build 8) the stalled-page safety; 0.7.0 (build 9) the loot pacing and Book 9; 0.8.0 (build 10) a softer Line 30 boss and Book 10; 0.9.0 (build 11) Book 11.
+   (SDK in the session scratchpad, JDK 21, Godot's debug keystore). Bump `version/code` each build. 0.3.0 (build 3) adds Book 7; 0.4.0 (build 4) the joystick; 0.5.0 (build 5) Book 8; 0.6.0 (build 6) the harder start; 0.6.1 (build 7) turns on cloud save and the online Hall of Fame (the Android preset needs `permissions/internet=true` for them); 0.6.2 (build 8) the stalled-page safety; 0.7.0 (build 9) the loot pacing and Book 9; 0.8.0 (build 10) a softer Line 30 boss and Book 10; 0.9.0 (build 11) Book 11; 0.10.0 (build 12) Book 12.
 
 **Android (Google Play release):**
 1. Play Console developer account ($25 once, ID check). A new *personal* account must run a closed

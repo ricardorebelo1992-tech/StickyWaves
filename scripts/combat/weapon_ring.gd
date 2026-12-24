@@ -298,7 +298,7 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 				if execute > 0.0 and (e.hp - dmg * e.damage_taken_mult()) <= e.max_hp * execute and not e.is_special:
 					hit = e.hp + 1.0 # Paper Cutter: chops off anything nearly finished.
 					battlefield.spawn_combo_text(e.body_center() + Vector2(0, -e.height * 0.6), "CHOP!", Ink.HIT)
-				e.take_hit(hit, e.body_center() - origin, 170.0, element, bonus)
+				e.take_hit(hit, e.body_center() - origin, float(def.get("knock", 170.0)), element, bonus)
 			battlefield.spawn_slash(origin, dir, reach, half, color)
 			Audio.play("sword")
 			return true

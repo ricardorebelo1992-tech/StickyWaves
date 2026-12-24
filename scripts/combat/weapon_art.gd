@@ -242,6 +242,23 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 				PackedVector2Array([Vector2(13, 0), Vector2(18, 0)]),
 			]
 			widths = [2.2, 1.8, 1.6]
+		"anchor":
+			# An anchor: a ring at the top, the shank, a cross bar and two curved flukes.
+			shapes = [
+				PackedVector2Array([Vector2(0, -16), Vector2(0, 13)]),
+				PackedVector2Array([Vector2(-7, -9), Vector2(7, -9)]),
+				PackedVector2Array([Vector2(-13, 4), Vector2(-11, 10), Vector2(-5, 14), Vector2(0, 14), Vector2(5, 14), Vector2(11, 10), Vector2(13, 4)]),
+				Ink.circle_points(Vector2(0, -18), 3.0, 3, 0.2, 10),
+			]
+			widths = [3.0, 2.4, 2.6, 1.8]
+		"spyglass":
+			# A spyglass: three telescoping tubes getting thinner toward the eyepiece.
+			shapes = [
+				PackedVector2Array([Vector2(-17, -3), Vector2(-6, -3), Vector2(-6, 3), Vector2(-17, 3), Vector2(-17, -3)]),
+				PackedVector2Array([Vector2(-6, -4), Vector2(5, -4), Vector2(5, 4), Vector2(-6, 4), Vector2(-6, -4)]),
+				PackedVector2Array([Vector2(5, -6), Vector2(17, -6), Vector2(17, 6), Vector2(5, 6), Vector2(5, -6)]),
+			]
+			widths = [1.8, 2.0, 2.2]
 		"setsquare":
 			# A set square: a right triangle with a triangle cut out of the middle.
 			shapes = [
@@ -458,6 +475,12 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 			Ink.fill(ci, PackedVector2Array([Vector2(-12, 8), Vector2(-14, -2), Vector2(-8, -9), Vector2(4, -9), Vector2(10, -2), Vector2(8, 8)]), Color("9aa5b1", 0.7))
 		"sprayer":
 			Ink.fill(ci, PackedVector2Array([Vector2(-14, -6), Vector2(8, -6), Vector2(8, 6), Vector2(-14, 6)]), Color("8fd3ff", 0.75))
+		"spyglass":
+			Ink.fill(ci, PackedVector2Array([Vector2(5, -6), Vector2(17, -6), Vector2(17, 6), Vector2(5, 6)]), Color("b8862f", 0.9))
+			Ink.fill(ci, PackedVector2Array([Vector2(-6, -4), Vector2(5, -4), Vector2(5, 4), Vector2(-6, 4)]), Color("d9b25a", 0.9))
+			Ink.disc(ci, Vector2(17, 0), 2.0 + 2.0 * charge, Color("fff2b0"))
+		"anchor":
+			Ink.disc(ci, Vector2(0, -18), 2.0, Color("6b6f78"))
 		"setsquare":
 			Ink.fill(ci, PackedVector2Array([Vector2(-13, 11), Vector2(15, 11), Vector2(-13, -15)]), Color("8fc4ff", 0.45))
 		"level":

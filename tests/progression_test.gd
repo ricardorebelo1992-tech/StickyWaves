@@ -749,7 +749,7 @@ func _world_tests() -> void:
 	var sg: Node2D = enemy_script.new()
 	bf._place_enemy(sg, "soggy", bf.ring.position + Vector2(0, -600))
 	sg.reveal = 1.0
-	sg.take_hit(sg.max_hp * 0.5, Vector2.UP, 0.0)
+	sg.take_hit(sg.max_hp * 0.5, Vector2.UP, 0.0, "", {"crit": -1.0})
 	var sg_hp: float = sg.hp
 	sg._process(1.0)
 	_check(sg.hp == sg_hp, "a Soggy Scribble doesn't heal while it keeps getting hit")
@@ -1167,6 +1167,59 @@ func _world_tests() -> void:
 	for x in bf.enemies.duplicate():
 		x.die(false)
 	_check("set_square" in _gs.weapon_types() and "laser_level" in _gs.weapon_types(), "new weapons: Set Square and Laser Level")
+	# The Treasure Map (Book 12).
+	_check(String(_gs.world(111).get("id", "")) == "treasure" and String(_gs.world(110).get("id", "")) == "blueprint", "Book 12 is the Treasure Map")
+	_check(bf.boss_for_line(120) == "ink_kraken" and dk_theme.DRAWERS.has("treasure"), "its boss is The Ink Kraken (Line 120), on parchment")
+	_gs.line = 115
+	var tm_seen := {}
+	for i in 400:
+		tm_seen[bf._pick_enemy_type()] = true
+	_check(tm_seen.has("skeleton") and tm_seen.has("sea_serpent") and tm_seen.has("parrot") and not tm_seen.has("kraken_tentacle") and not tm_seen.has("gearling"), "Treasure Map Scribbles show up on the Treasure Map")
+	var tm_sk: Node2D = enemy_script.new()
+	bf._place_enemy(tm_sk, "skeleton", bf.ring.position + Vector2(0, -300))
+	var tm_n0: int = bf.enemies.size()
+	tm_sk.take_hit(tm_sk.max_hp * 3.0, Vector2.UP, 0.0)
+	var tm_again: Array = bf.enemies.filter(func(x): return x.type_id == "skeleton" and not x.dying)
+	_check(tm_again.size() == 1 and tm_again[0].rebuilt and tm_again[0].max_hp < tm_sk.max_hp, "a Skeleton Doodle rebuilds once, weaker")
+	tm_again[0].reveal = 1.0
+	tm_again[0].take_hit(tm_again[0].max_hp * 3.0, Vector2.UP, 0.0)
+	_check(bf.enemies.filter(func(x): return x.type_id == "skeleton" and not x.dying).is_empty(), "the second time it stays down")
+	var tm_ss: Node2D = enemy_script.new()
+	bf._place_enemy(tm_ss, "sea_serpent", bf.ring.position + Vector2(0, -400))
+	tm_ss.reveal = 1.0
+	tm_ss._dive_t = 0.0
+	tm_ss._process(0.05)
+	var tm_hp: float = tm_ss.hp
+	tm_ss.take_hit(10.0, Vector2.UP, 0.0)
+	_check(tm_ss.phased and not tm_ss.is_targetable() and tm_ss.hp == tm_hp, "a Sea Serpent under the paper can't be hit")
+	for i in 50:
+		tm_ss._process(0.05)
+	_check(not tm_ss.phased and tm_ss.body_center().distance_to(bf.ring.position) < 160.0, "it comes up right next to the Doodle")
+	tm_ss.die(false)
+	var tm_p: Node2D = enemy_script.new()
+	bf._place_enemy(tm_p, "parrot", bf.ring.position + Vector2(0, -60))
+	_gs.shavings = 100000
+	tm_p._steal()
+	var tm_took: int = tm_p.stolen
+	_check(tm_took > 0 and _gs.shavings == 100000 - tm_took, "a Parrot steals some shavings")
+	tm_p.take_hit(tm_p.max_hp * 3.0, Vector2.UP, 0.0)
+	_check(_gs.shavings >= 100000, "catch it and you get them all back")
+	var tm_k: Node2D = enemy_script.new()
+	bf._place_enemy(tm_k, "ink_kraken", bf.ring.position + Vector2(0, -350))
+	tm_k.reveal = 1.0
+	tm_k._process(0.016)
+	_check(tm_k.phased and bf.tentacles_left() == 4 and not tm_k.is_targetable(), "The Ink Kraken hides and raises 4 tentacles")
+	for x in bf.enemies.duplicate():
+		if x.type_id == "kraken_tentacle":
+			x.take_hit(x.max_hp * 3.0, Vector2.UP, 0.0)
+	tm_k._process(0.016)
+	_check(not tm_k.phased and tm_k.is_targetable(), "break them all and its head comes up")
+	for i in 20:
+		tm_k._process(0.5)
+	_check(tm_k.phased and bf.tentacles_left() == 4, "after a while it sinks and raises them again")
+	tm_k.die(true)
+	_check(bf.tentacles_left() == 0, "beating it clears its tentacles")
+	_check("anchor" in _gs.weapon_types() and "spyglass" in _gs.weapon_types(), "new weapons: Anchor and Spyglass")
 	for n in bf.get_node("Projectiles").get_children():
 		n.free()
 	_gs.line = 20

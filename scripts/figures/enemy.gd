@@ -74,6 +74,16 @@ var _build_slow := 1.0
 var _build_left := 0.0
 var _part: Enemy = null
 var part_progress := 0.0 ## Machine Part: how far through being drawn it is (0..1).
+var rebuilds := 0.0 ## Skeleton Doodle: comes back once with this share of its HP.
+var rebuilt := false
+var dive: Array = [] ## Sea Serpent: [seconds under the paper, seconds up].
+var _dive_t := 0.0
+var steal := 0.0 ## Parrot: grabs this many kills' worth of shavings, then flies off.
+var stolen := 0
+var tentacles := 0 ## The Ink Kraken: tentacles it raises each time it goes under.
+var surface_time := 0.0
+var _surface_left := 0.0
+var _kraken_started := false
 var flicker_on := 0.0 ## Flicker: seconds lit (hittable), then `flicker_off` seconds dark (can't be hit).
 var flicker_off := 0.0
 var _flicker_t := 0.0
@@ -179,6 +189,15 @@ func setup(id: String, line: int) -> void:
 	built.clear()
 	_build_slow = 1.0
 	_part = null
+	rebuilds = float(def.get("rebuilds", 0.0))
+	rebuilt = false
+	dive = def.get("dive", [])
+	_dive_t = randf() * 3.0
+	steal = float(def.get("steal", 0.0))
+	stolen = 0
+	tentacles = int(def.get("tentacles", 0))
+	surface_time = float(def.get("surface_time", 0.0))
+	_kraken_started = false
 	pull_radius = float(def.get("pull_radius", 0.0))
 	flicker_on = float(def.get("flicker_on", 0.0))
 	flicker_off = float(def.get("flicker_off", 0.0))
@@ -226,7 +245,7 @@ func body_segment() -> PackedVector2Array:
 	match body:
 		"car", "horse", "rider":
 			return PackedVector2Array([position + Vector2(-height * 0.45, -height * 0.42), position + Vector2(height * 0.45, -height * 0.42)])
-		"blob", "paper", "spinner", "bug", "badge", "bouncer", "pixel_slime", "invader", "star", "comet", "satellite", "blackhole", "dust", "question", "gear", "part":
+		"blob", "paper", "spinner", "bug", "badge", "bouncer", "pixel_slime", "invader", "star", "comet", "satellite", "blackhole", "dust", "question", "gear", "part", "serpent", "parrot", "tentacle":
 			var c := body_center()
 			return PackedVector2Array([c + Vector2(-1, 0), c + Vector2(1, 0)])
 		"snake", "tape":
@@ -235,7 +254,7 @@ func body_segment() -> PackedVector2Array:
 		"sign":
 			var c := body_center()
 			return PackedVector2Array([c + Vector2(-height * 0.4, 0), c + Vector2(height * 0.4, 0)])
-		"notification", "chat", "score", "exam", "machine":
+		"notification", "chat", "score", "exam", "machine", "kraken":
 			var c := body_center()
 			return PackedVector2Array([c + Vector2(-height * 0.28, 0), c + Vector2(height * 0.28, 0)])
 		"typing":
@@ -316,6 +335,16 @@ func body_width() -> float:
 			return height * 0.45
 		"part":
 			return height * 0.36
+		"skeleton":
+			return height * 0.2
+		"serpent":
+			return height * 0.36
+		"parrot":
+			return height * 0.3
+		"tentacle":
+			return height * 0.26
+		"kraken":
+			return height * 0.34
 		"machine":
 			return height * 0.3
 	return height * 0.17
@@ -363,6 +392,14 @@ func body_center() -> Vector2:
 			return position + Vector2(0, -height * 0.5)
 		"part":
 			return position + Vector2(0, -height * 0.6)
+		"serpent":
+			return position + Vector2(0, -height * 0.32)
+		"parrot":
+			return position + Vector2(0, -height * 0.62)
+		"tentacle":
+			return position + Vector2(0, -height * 0.5)
+		"kraken":
+			return position + Vector2(0, -height * 0.36)
 		"machine":
 			return position + Vector2(0, -height * 0.62)
 	return position + Vector2(0, -height * 0.5)
@@ -484,6 +521,8 @@ func enter_phase(def: Dictionary) -> void:
 		_blink_timer = float(set_["blink_interval"]) * 0.5
 	if set_.has("questions"):
 		battlefield.write_questions(self, int(set_["questions"]))
+	if set_.has("tentacles"):
+		tentacles = int(set_["tentacles"])
 	if set_.has("drop_letters"):
 		battlefield.drop_letters(self, int(set_["drop_letters"]))
 	if set_.has("max_armor_add"):
@@ -651,6 +690,18 @@ func _process(delta: float) -> void:
 		animate(delta)
 		return
 
+	if tentacles > 0 and reveal >= 1.0:
+		_kraken(delta)
+		if phased:
+			animate(delta)
+			return
+	if not dive.is_empty() and _serpent(delta):
+		animate(delta)
+		return
+	if stolen > 0:
+		_flee(delta)
+		animate(delta)
+		return
 	if bounce:
 		_bounce_move(delta)
 		animate(delta)
@@ -731,6 +782,8 @@ func _process(delta: float) -> void:
 			else:
 				lunge = 1.0
 				battlefield.enemy_attacks(self)
+				if steal > 0.0:
+					_steal()
 				if double_hit > 0.0:
 					_second_hit = double_hit
 	if _windup_left >= 0.0:
@@ -739,7 +792,7 @@ func _process(delta: float) -> void:
 			lunge = 1.0
 			if gear == "sword":
 				_strike(dist <= reach + 25.0)
-			elif gear == "compass":
+			elif gear == "compass" or gear == "tentacle":
 				_compass_strike()
 			else:
 				battlefield.enemy_attacks(self)
@@ -862,6 +915,83 @@ func _build(delta: float) -> void:
 		GameState.announce("The Machine attaches its %s!" % kind)
 		battlefield.enemies_left_changed.emit(battlefield.enemies.size())
 		queue_redraw()
+
+
+## The Ink Kraken: hides in its ink pool (can't be hit) while its tentacles are up. Once every
+## tentacle is broken its head comes up for `surface_time` seconds, then it sinks and raises a new
+## set (more of them after each phase).
+func _kraken(delta: float) -> void:
+	if not _kraken_started:
+		_kraken_started = true
+		phased = true
+		battlefield.raise_tentacles(self, tentacles)
+		return
+	if phased:
+		if battlefield.tentacles_left() == 0:
+			phased = false
+			_surface_left = surface_time
+			_attack_timer = 0.6
+			battlefield.shake(8.0)
+			battlefield.spawn_splat(body_center(), Color(ink_color, 0.5), height * 0.4)
+			GameState.announce("The Ink Kraken comes up! Hit it now!")
+			queue_redraw()
+	else:
+		_surface_left -= delta
+		if _surface_left <= 0.0:
+			phased = true
+			_windup_left = -1.0
+			GameState.announce("The Ink Kraken sinks back into the ink...")
+			battlefield.raise_tentacles(self, tentacles)
+			queue_redraw()
+
+
+## Sea Serpent: swims under the paper (can't be hit) toward the Doodle, then comes up beside it for
+## a couple of seconds and fights normally. Returns true while it's under.
+func _serpent(delta: float) -> bool:
+	_dive_t += delta
+	var under := float(dive[0])
+	var was := phased
+	phased = fmod(_dive_t, under + float(dive[1])) < under
+	if phased != was:
+		battlefield.spawn_splat(position + Vector2(0, -height * 0.2), Color(ink_color, 0.35), height * 0.3)
+		_windup_left = -1.0
+		queue_redraw()
+	if not phased:
+		return false
+	var to_player := battlefield.ring.position - body_center()
+	var dist := to_player.length()
+	var stop := battlefield.player_body_radius() + hit_radius + 10.0
+	if dist > stop:
+		position += to_player / dist * minf(speed * 2.0 * _speed_mult() * delta, dist - stop)
+		facing = signf(to_player.x) if absf(to_player.x) > 1.0 else facing
+	move_speed = speed * 2.0
+	return true
+
+
+## Parrot: grabs a few kills' worth of shavings (never more than you have).
+func _steal() -> void:
+	var worth := int(shavings * steal * GameState.shavings_mult * float(Balance.section("economy").get("shavings_scale", 1.0)))
+	var amount := mini(GameState.shavings, maxi(1, worth))
+	if amount <= 0 or not GameState.spend(amount):
+		return
+	stolen = amount
+	battlefield.spawn_combo_text(body_center() + Vector2(0, -height * 0.6), "-%d!" % amount, Ink.HIT)
+	Audio.play("page")
+
+
+## Parrot with shavings: flies straight off the nearest edge. If it gets away, they're gone.
+func _flee(delta: float) -> void:
+	var away := body_center() - battlefield.ring.position
+	if away.length() < 1.0:
+		away = Vector2.RIGHT
+	position += away.normalized() * speed * 1.2 * _speed_mult() * delta + _knockback * delta
+	_knockback = _knockback.move_toward(Vector2.ZERO, 700.0 * delta)
+	move_speed = speed
+	facing = signf(away.x) if absf(away.x) > 1.0 else facing
+	if not battlefield.play_rect.grow(60.0).has_point(position):
+		GameState.announce("The Parrot got away with %d shavings!" % stolen)
+		stolen = 0
+		die(false)
 
 
 ## Folded Note: vanishes in a puff and is redrawn further along toward the Doodle.
@@ -1161,6 +1291,16 @@ func _draw_body() -> void:
 			_draw_exam(col, w, t, grow)
 		"gear":
 			_draw_cog(col, w, t)
+		"skeleton":
+			_draw_skeleton(col, w, t)
+		"serpent":
+			_draw_serpent(col, w, t, grow)
+		"parrot":
+			_draw_parrot(col, w, t, grow)
+		"tentacle":
+			_draw_tentacle(col, w, t, grow)
+		"kraken":
+			_draw_kraken(col, w, t, grow)
 		"triangle":
 			_draw_triangle(col, w, t)
 		"tape":
@@ -2144,4 +2284,181 @@ func _draw_machine(col: Color, w: float, t: float, grow: float) -> void:
 		var needle := Vector2.from_angle(-PI * 0.5 + sin(t * 2.5 + k) * 0.9 + 0.4 * phase) * h * 0.065
 		draw_line(e, e + needle, Color(Ink.HIT, col.a), 2.0)
 	_bp(PackedVector2Array([Vector2(-h * 0.12, y + h * 0.14), Vector2(h * 0.12, y + h * 0.14)]), col, 2.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## A bone: a line with a knob at each end.
+func _bone(a: Vector2, b: Vector2, col: Color, w: float) -> void:
+	draw_line(a, b, Color(0.35, 0.28, 0.18, col.a), w + 2.0)
+	draw_line(a, b, col, w)
+	for p in [a, b]:
+		Ink.disc(self, p, w * 0.9, col)
+
+
+## Skeleton Doodle: a pirate made of bones (skull, red bandana, ribs). When it rebuilds, the
+## bones fly back into place from a heap on the floor.
+func _draw_skeleton(col: Color, w: float, t: float) -> void:
+	var h := height
+	var k := clampf(reveal, 0.0, 1.0) if rebuilt else 1.0
+	var heap := func(p: Vector2, i: int) -> Vector2: return p.lerp(Vector2((i % 5 - 2) * h * 0.09, -h * 0.03), 1.0 - k)
+	var step := sin(_walk_phase)
+	var hip := Vector2(0, -h * 0.42 - absf(step) * h * 0.02)
+	var neck := Vector2(lunge * facing * h * 0.06, -h * 0.74)
+	for j in 2:
+		var side := 1.0 if j == 0 else -1.0
+		var knee := hip + Vector2(side * h * 0.08 + step * side * h * 0.08, h * 0.2)
+		var foot := Vector2(side * h * 0.12 + step * side * h * 0.14, 0)
+		_bone(heap.call(hip, j), heap.call(knee, j + 2), col, w)
+		_bone(heap.call(knee, j + 2), heap.call(foot, j + 4), col, w)
+	_bone(heap.call(hip, 6), heap.call(neck, 7), col, w * 0.9)
+	for r in 3:
+		var y := neck.y + h * (0.07 + r * 0.07)
+		var c: Vector2 = heap.call(Vector2(neck.x * 0.6, y), 8 + r)
+		draw_arc(c, h * (0.12 - r * 0.015), PI * 0.15, PI * 0.85, 10, col, w * 0.8)
+	var arm_swing := sin(t * 4.0 + figure_seed) * 0.4 + lunge * 1.2
+	for j in 2:
+		var side := 1.0 if j == 0 else -1.0
+		var sh := neck + Vector2(side * h * 0.1, h * 0.06)
+		var hand := sh + Vector2.from_angle(PI * 0.5 - side * (0.5 + (arm_swing if side == facing else 0.0))) * h * 0.26
+		_bone(heap.call(sh, 11 + j), heap.call(hand, 13 + j), col, w * 0.8)
+	var skull: Vector2 = heap.call(neck + Vector2(0, -h * 0.12), 15)
+	Ink.disc(self, skull, h * 0.12, col)
+	draw_arc(skull, h * 0.12, 0, TAU, 18, Color(0.35, 0.28, 0.18, col.a), 1.5)
+	for j in 2:
+		Ink.disc(self, skull + Vector2((j - 0.5) * h * 0.09, -h * 0.005), h * 0.032, Color(0.15, 0.1, 0.08, col.a))
+	draw_line(skull + Vector2(-h * 0.04, h * 0.07), skull + Vector2(h * 0.04, h * 0.07), Color(0.15, 0.1, 0.08, col.a), 1.5)
+	if k >= 1.0:
+		var band := PackedVector2Array([skull + Vector2(-h * 0.13, -h * 0.04), skull + Vector2(-h * 0.1, -h * 0.13), skull + Vector2(h * 0.1, -h * 0.13), skull + Vector2(h * 0.13, -h * 0.04)])
+		draw_colored_polygon(band, Color(0.78, 0.2, 0.17, col.a))
+		draw_line(skull + Vector2(-facing * h * 0.12, -h * 0.06), skull + Vector2(-facing * h * 0.22, h * 0.02), Color(0.78, 0.2, 0.17, col.a), 3.0)
+
+
+## Sea Serpent: under the paper it's only a moving ripple; up, three green humps and a finned head.
+func _draw_serpent(col: Color, w: float, t: float, grow: float) -> void:
+	var h := height
+	if phased:
+		for r in 3:
+			var rr := h * (0.18 + 0.14 * r) + fmod(t * 30.0, h * 0.14)
+			draw_arc(Vector2(0, -h * 0.05), rr, PI * 1.1, PI * 1.9, 16, Color(0.24, 0.42, 0.5, 0.5 * col.a * (1.0 - r * 0.28)), 2.0)
+		Ink.disc(self, Vector2(0, -h * 0.03), h * 0.2, Color(0.2, 0.3, 0.35, 0.18 * col.a))
+		return
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing * grow, grow))
+	draw_colored_polygon(PackedVector2Array([Vector2(-h * 0.5, 0), Vector2(h * 0.55, 0), Vector2(h * 0.5, h * 0.05), Vector2(-h * 0.45, h * 0.05)]), Color(0.24, 0.42, 0.5, 0.25 * col.a))
+	var wave := sin(t * 5.0 + figure_seed) * h * 0.03
+	for k in 2:
+		var cx := -h * 0.38 + k * h * 0.3
+		var r := h * (0.11 + k * 0.03)
+		draw_arc(Vector2(cx, 0), r + wave * (k * 2 - 1), PI, TAU, 14, Color(0.15, 0.32, 0.28, col.a), w + 7.0)
+		draw_arc(Vector2(cx, 0), r + wave * (k * 2 - 1), PI, TAU, 14, col, w + 4.0)
+	var neck := PackedVector2Array([Vector2(h * 0.12, 0), Vector2(h * 0.2, -h * 0.3), Vector2(h * 0.3, -h * 0.48 - lunge * h * 0.06)])
+	draw_polyline(neck, Color(0.15, 0.32, 0.28, col.a), w + 8.0)
+	draw_polyline(neck, col, w + 5.0)
+	var head := Vector2(h * 0.36, -h * 0.5 - lunge * h * 0.06)
+	draw_colored_polygon(PackedVector2Array([head + Vector2(-h * 0.1, -h * 0.06), head + Vector2(h * 0.14, -h * 0.02), head + Vector2(h * 0.12, h * 0.06), head + Vector2(-h * 0.08, h * 0.07)]), col)
+	draw_colored_polygon(PackedVector2Array([head + Vector2(-h * 0.12, -h * 0.04), head + Vector2(-h * 0.2, -h * 0.16), head + Vector2(-h * 0.04, -h * 0.07)]), Color(0.85, 0.55, 0.2, col.a))
+	Ink.disc(self, head + Vector2(h * 0.03, -h * 0.02), h * 0.035, Color(1, 1, 1, col.a))
+	Ink.disc(self, head + Vector2(h * 0.04, -h * 0.02), h * 0.018, Color(0.1, 0.1, 0.1, col.a))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Parrot: a green bird with a red wing beating, a hooked beak, a long tail; carrying a little bag
+## of shavings when it has stolen some.
+func _draw_parrot(col: Color, w: float, t: float, grow: float) -> void:
+	var h := height
+	var bob := sin(t * 6.0 + figure_seed) * h * 0.04
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing * grow, grow))
+	var c := Vector2(0, -h * 0.62 + bob)
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-h * 0.12, h * 0.05), c + Vector2(-h * 0.42, h * 0.2), c + Vector2(-h * 0.38, h * 0.26), c + Vector2(-h * 0.1, h * 0.12)]), Color(0.2, 0.4, 0.8, col.a))
+	var body_pts := Ink.circle_points(c, h * 0.2, figure_seed, 0.5, 16)
+	draw_colored_polygon(body_pts, col)
+	draw_polyline(body_pts, Color(0.1, 0.3, 0.15, col.a), 1.5)
+	var flap := sin(t * 16.0) * 0.9
+	var wing := PackedVector2Array([c + Vector2(-h * 0.02, -h * 0.04), c + Vector2(-h * 0.3, -h * 0.04 - flap * h * 0.25), c + Vector2(-h * 0.16, h * 0.08)])
+	draw_colored_polygon(wing, Color(0.85, 0.2, 0.18, col.a))
+	var head := c + Vector2(h * 0.14, -h * 0.17)
+	Ink.disc(self, head, h * 0.12, col)
+	Ink.disc(self, head + Vector2(h * 0.02, -h * 0.01), h * 0.07, Color(0.95, 0.85, 0.2, col.a))
+	Ink.disc(self, head + Vector2(h * 0.04, -h * 0.02), h * 0.03, Color(1, 1, 1, col.a))
+	Ink.disc(self, head + Vector2(h * 0.045, -h * 0.02), h * 0.016, Color(0.1, 0.1, 0.1, col.a))
+	draw_colored_polygon(PackedVector2Array([head + Vector2(h * 0.09, -h * 0.03), head + Vector2(h * 0.2, h * 0.01), head + Vector2(h * 0.12, h * 0.08), head + Vector2(h * 0.08, h * 0.04)]), Color(0.95, 0.75, 0.25, col.a))
+	if stolen > 0:
+		var bag := c + Vector2(h * 0.02, h * 0.3)
+		draw_line(c + Vector2(0, h * 0.18), bag + Vector2(0, -h * 0.07), Color(0.3, 0.2, 0.1, col.a), 1.5)
+		Ink.disc(self, bag, h * 0.09, Color(0.72, 0.55, 0.3, col.a))
+		Ink.text(self, bag + Vector2(0, h * 0.04), "$", int(h * 0.12), Color(0.3, 0.2, 0.1, col.a))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Kraken Tentacle: a purple tentacle curling up out of an ink pool, with suckers; while it winds
+## up, the circle where it will slam is marked on the map.
+func _draw_tentacle(col: Color, w: float, t: float, grow: float) -> void:
+	var h := height
+	var charge := 0.0
+	if _windup_left >= 0.0:
+		charge = clampf(1.0 - _windup_left / maxf(windup, 0.01), 0.0, 1.0)
+		var at := aim_at - position
+		Ink.disc(self, at, slam_radius, Color(Ink.HIT, 0.08 + 0.12 * charge))
+		draw_arc(at, slam_radius, -PI * 0.5, -PI * 0.5 + TAU * charge, 40, Color(Ink.HIT, 0.8), 3.0)
+	Ink.disc(self, Vector2(0, -h * 0.02), h * 0.24, Color(0.08, 0.06, 0.15, 0.85 * col.a))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(grow, grow))
+	var sway := sin(t * 2.2 + figure_seed) * 0.5 - charge * 1.2 * facing
+	var pts := PackedVector2Array()
+	for i in 9:
+		var f := i / 8.0
+		pts.append(Vector2(sin(f * 2.6 + sway) * h * 0.18 * f, -f * h * (0.95 - 0.25 * charge)))
+	for i in pts.size() - 1:
+		var wd := lerpf(h * 0.2, h * 0.04, float(i) / (pts.size() - 1))
+		draw_line(pts[i], pts[i + 1], Color(0.12, 0.08, 0.2, col.a), wd + 3.0)
+		draw_line(pts[i], pts[i + 1], col, wd)
+		Ink.disc(self, pts[i], wd * 0.5, col)
+	for i in range(1, 7):
+		Ink.disc(self, pts[i] + Vector2(h * 0.035, 0), lerpf(h * 0.035, h * 0.015, i / 7.0), Color(0.85, 0.65, 0.85, col.a))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## The Ink Kraken: under the ink, a dark pool with two glowing eyes and bubbles; up, a huge purple
+## head with a hooked beak and short arms thrashing round it.
+func _draw_kraken(col: Color, w: float, t: float, grow: float) -> void:
+	var h := height
+	var pool := PackedVector2Array()
+	for i in 25:
+		var a := TAU * i / 24.0
+		pool.append(Vector2(cos(a) * h * 0.55, sin(a) * h * 0.16) * (1.0 + 0.05 * sin(a * 5.0 + t * 2.0)))
+	draw_colored_polygon(pool, Color(0.08, 0.06, 0.15, 0.9 * col.a))
+	draw_polyline(pool, Color(0.2, 0.15, 0.3, col.a), 2.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(grow, grow))
+	if phased:
+		for j in 2:
+			var e := Vector2((j - 0.5) * h * 0.22, -h * 0.02)
+			Ink.disc(self, e, h * 0.035, Color(0.95, 0.85, 0.3, col.a * (0.6 + 0.4 * sin(t * 3.0))))
+		for b in 3:
+			var by := -fmod(t * 25.0 + b * 17.0, h * 0.3)
+			draw_arc(Vector2((b - 1) * h * 0.18, by), h * 0.025, 0, TAU, 8, Color(0.4, 0.35, 0.6, col.a), 1.5)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
+	for j in 6:
+		var side := -1.0 if j < 3 else 1.0
+		var base := Vector2(side * h * (0.12 + (j % 3) * 0.1), -h * 0.06)
+		var pts := PackedVector2Array([base])
+		for i in range(1, 6):
+			var f := i / 5.0
+			pts.append(base + Vector2(side * f * h * 0.3, -sin(f * PI) * h * 0.2 + sin(t * 4.0 + j + f * 3.0) * h * 0.05))
+		draw_polyline(pts, Color(0.12, 0.08, 0.2, col.a), w + 7.0)
+		draw_polyline(pts, col, w + 4.0)
+	var top_y := -h * 0.4 - lunge * h * 0.05
+	var head := PackedVector2Array()
+	for i in 21:
+		var a := PI + PI * i / 20.0
+		head.append(Vector2(cos(a) * h * 0.3, -h * 0.1 + sin(a) * h * 0.55 * (0.6 + 0.4 * absf(cos(a * 0.5)))))
+	head.append(Vector2(h * 0.3, -h * 0.05))
+	head.append(Vector2(-h * 0.3, -h * 0.05))
+	draw_colored_polygon(head, col)
+	draw_polyline(head, Color(0.12, 0.08, 0.2, col.a), 2.5)
+	for j in 2:
+		var e := Vector2((j - 0.5) * h * 0.24, top_y + h * 0.12)
+		Ink.disc(self, e, h * 0.06, Color(0.95, 0.85, 0.3, col.a))
+		Ink.disc(self, e + Vector2(0, h * 0.01), h * 0.03, Color(0.1, 0.05, 0.1, col.a))
+	draw_colored_polygon(PackedVector2Array([Vector2(-h * 0.05, -h * 0.12), Vector2(h * 0.05, -h * 0.12), Vector2(0, -h * 0.04)]), Color(0.9, 0.75, 0.3, col.a))
+	for k in 4:
+		Ink.disc(self, Vector2((k - 1.5) * h * 0.12, top_y - h * 0.02 + absf(k - 1.5) * h * 0.04), h * 0.025, Color(0.6, 0.45, 0.75, col.a))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

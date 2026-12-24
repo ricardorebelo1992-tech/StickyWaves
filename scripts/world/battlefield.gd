@@ -739,6 +739,23 @@ func _on_enemy_died(e: Enemy, rewarded: bool) -> void:
 		if e.poison > 0:
 			spread_poison(e)
 		var def := Balance.enemy(e.type_id)
+		if e.stolen > 0:
+			GameState.add_shavings(e.stolen)
+			spawn_combo_text(e.body_center() + Vector2(0, -e.height * 0.6), "+%d back!" % e.stolen, Ink.HIT)
+		if e.rebuilds > 0.0 and not e.rebuilt and _state != State.ERASED:
+			# Skeleton Doodle: the bones pull back together once, weaker.
+			var again := Enemy.new()
+			_place_enemy(again, e.type_id, e.position)
+			again.rebuilt = true
+			again.max_hp *= e.rebuilds
+			again.hp = again.max_hp
+			again.reveal = -1.0
+			spawn_combo_text(e.body_center() + Vector2(0, -e.height * 0.5), "REBUILDS!", e.ink_color)
+		if def.get("boss", false):
+			# A boss takes its helpers with it (parts, questions, tentacles).
+			for x in enemies.duplicate():
+				if not bool(Balance.enemy(x.type_id).get("spawnable", true)):
+					x.die(false)
 		if def.has("splits_into") and _state != State.ERASED:
 			# Long Division: two smaller halves pop out on either side.
 			var n := int(def.get("split_count", 2))
@@ -850,6 +867,28 @@ func questions_left(from: Enemy) -> int:
 	var n := 0
 	for e in enemies:
 		if e.type_id == "exam_question" and not e.dying:
+			n += 1
+	return n
+
+
+## The Ink Kraken raises `count` tentacles spread round the edges of the page.
+func raise_tentacles(from: Enemy, count: int) -> void:
+	var r := play_rect.grow(-70.0)
+	var c := r.get_center()
+	for i in count:
+		var dir := Vector2.from_angle(TAU * i / count + randf_range(-0.25, 0.25) + PI * 0.25)
+		var t := Enemy.new()
+		_place_enemy(t, "kraken_tentacle", _edge_toward(c, dir).clamp(r.position, r.end))
+		t.reveal = 0.2
+		t._attack_timer = randf_range(0.8, 2.4)
+	shake(6.0)
+	enemies_left_changed.emit(enemies.size() + _spawn_queue.size())
+
+
+func tentacles_left() -> int:
+	var n := 0
+	for e in enemies:
+		if e.type_id == "kraken_tentacle" and not e.dying:
 			n += 1
 	return n
 
