@@ -25,6 +25,7 @@ var gear := "" ## "sword" (Duelist: telegraphed strike) or "shield" (blocks shot
 var windup := 0.0 ## Seconds a Duelist holds its sword up before striking.
 var _windup_left := -1.0 ## >= 0 while winding up.
 var stuck := 0.0 ## Seconds left frozen under a Sticky Bird's note.
+var held := false ## Wrapped by the Paper Clip Snake: `stuck` without the sticky note.
 var portrait := false ## Drawn in the Field Guide: walks in place, never fights.
 var aim_at := Vector2.ZERO ## Where a Bow Scribble locked its aim when it started drawing.
 var grid_walk := false ## Ruler Scribble: only moves straight across or straight down the grid.
@@ -1037,7 +1038,7 @@ func _draw() -> void:
 		_draw_body()
 	if not dying and reveal >= 1.0 and not portrait:
 		_draw_statuses()
-	if stuck > 0.0 and frozen <= 0.0 and not dying:
+	if stuck > 0.0 and frozen <= 0.0 and not dying and not held:
 		# The sticky note slapped across its middle.
 		draw_set_transform(Vector2(0, -height * 0.55), 0.2, Vector2.ONE)
 		var r := Rect2(Vector2(-height * 0.22, -height * 0.18), Vector2(height * 0.44, height * 0.36))

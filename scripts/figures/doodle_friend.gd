@@ -6,7 +6,11 @@ extends Node2D
 ##   inkpot: sits beside the Doodle and splashes it with fresh ink to heal it
 ##   bookworm: wriggles beside the Doodle and gobbles an incoming ink blot or arrow
 ##   bird:   flies to a Scribble and slaps a sticky note on it, freezing it
-## With `portrait` set it only idles in place (for the Margin's cards).
+##   snake:  slithers to the toughest Scribble nearby and coils round it, holding it still
+##   hedgehog: rolls into a Scribble and hoovers up the shavings that fly off it
+##   crane:  after a big hit, flies the Doodle a short hop to safety (once a page)
+## With `portrait` set it only idles in place (for the Margin's cards); FriendDemo poses it
+## through its action by setting `_state`, `_velocity`, `_bounce` and friends directly.
 
 var friend_id := "cat"
 var battlefield: Battlefield
@@ -23,10 +27,21 @@ var _orbit := 0.0
 var _facing := 1.0
 var _bounce := 0.0 ## 1 right after acting, fades out.
 var _seed := 0
+var _curls: Array = [] ## Hedgehog: shavings flying in, {"from": Vector2, "t": 0..1}.
+var _wrap_size := Vector2(40, 60) ## Snake: the held Scribble's width and height.
+var _carry_from := Vector2.ZERO ## Crane: where the hop starts and lands, and how far along.
+var _carry_to := Vector2.ZERO
+var _carry_t := 0.0
+## The Line the Crane last carried the Doodle on: once a page, even if friends are swapped.
+static var hop_line := -1
 
 
 func _ready() -> void:
 	_seed = randi() % 10000
+
+
+func _exit_tree() -> void:
+	_release()
 
 
 func _def() -> Dictionary:
@@ -37,6 +52,8 @@ func _process(delta: float) -> void:
 	_time += delta
 	_bounce = move_toward(_bounce, 0.0, delta * 2.5)
 	queue_redraw()
+	# Over the Scribble it holds or bumps, or the Doodle it carries.
+	z_index = 1 if _state in ["wrap", "carry", "roll"] or not _curls.is_empty() else 0
 	if portrait or battlefield == null:
 		return
 	var def := _def()
@@ -128,6 +145,12 @@ func _process(delta: float) -> void:
 						Audio.play("page")
 						_state = "return"
 						_timer = float(def["cooldown"])
+		"snake":
+			_snake(def, p, fighting, delta)
+		"hedgehog":
+			_hedgehog(def, p, fighting, delta)
+		"crane":
+			_crane(def, p, delta)
 		"inkpot":
 			_go_toward(p + Vector2(62 * battlefield.player.facing, 10), 260.0, delta)
 			if _timer <= 0.0:
@@ -137,6 +160,136 @@ func _process(delta: float) -> void:
 					GameState.heal(amount)
 					_bounce = 1.0
 					battlefield.spawn_heal(p + Vector2(0, -battlefield.player.height), amount)
+
+
+## Paper Clip Snake: slithers to the toughest free Scribble in reach and coils round it; the
+## Scribble is `stuck` (can't move or attack) until the hold runs out, then the snake lets go.
+func _snake(def: Dictionary, p: Vector2, fighting: bool, delta: float) -> void:
+	match _state:
+		"idle", "return":
+			_go_toward(p + Vector2(-60 * battlefield.player.facing, 14), 240.0, delta)
+			if fighting and _timer <= 0.0:
+				_target = _toughest(p, float(def["range"]))
+				if _target != null:
+					_state = "slither"
+		"slither":
+			if not is_instance_valid(_target) or _target.dying or not fighting:
+				_state = "return"
+				return
+			_go_toward(_target.position, 460.0, delta)
+			if position.distance_to(_target.position) < 16.0:
+				_target.stuck = maxf(_target.stuck, float(def["hold"]) * Sketchbook.friend_power(friend_id))
+				_target.held = true
+				_wrap_size = Vector2(maxf(26.0, _target.hit_radius * 2.2), _target.height)
+				_bounce = 1.0
+				Audio.play("block")
+				_state = "wrap"
+		"wrap":
+			if not is_instance_valid(_target) or _target.dying or _target.stuck <= 0.0 or not fighting:
+				_release()
+				_state = "return"
+				_timer = float(def["cooldown"])
+				return
+			position = _target.position
+			_velocity = Vector2.ZERO
+
+
+## Lets go of the Scribble the snake is holding, if any.
+func _release() -> void:
+	if friend_id == "snake" and is_instance_valid(_target) and _target.held:
+		_target.held = false
+		_target.stuck = 0.0
+
+
+## Shavings Hedgehog: curls into a ball, rolls into the nearest Scribble (a light bump) and a few
+## shavings fly off it into the hedgehog: a share of that Scribble's shavings, paid right away.
+func _hedgehog(def: Dictionary, p: Vector2, fighting: bool, delta: float) -> void:
+	for c: Dictionary in _curls:
+		c["t"] = float(c["t"]) + delta * 1.8
+	_curls = _curls.filter(func(c: Dictionary) -> bool: return float(c["t"]) < 1.0)
+	match _state:
+		"idle", "return":
+			_go_toward(p + Vector2(66 * battlefield.player.facing, 12), 260.0, delta)
+			if fighting and _timer <= 0.0:
+				_target = _nearest(p, float(def["range"]))
+				if _target != null:
+					_state = "roll"
+		"roll":
+			if not is_instance_valid(_target) or _target.dying or not fighting:
+				_state = "return"
+				return
+			var aim := _target.position + Vector2(0, -8)
+			_go_toward(aim, 560.0, delta)
+			if position.distance_to(aim) < 22.0:
+				var e := _target
+				var got := GameState.earn_shavings(e.shavings * float(def["shavings_pct"]) * Sketchbook.friend_power(friend_id))
+				e.take_hit(float(def["damage"]) * _power(), aim - p, 120.0)
+				for k in 3:
+					_curls.append({"from": e.body_center() + Vector2.from_angle(-PI * 0.5 + (k - 1) * 0.9) * 34.0, "t": -0.15 * k})
+				if got > 0:
+					battlefield.spawn_combo_text(position + Vector2(0, -40), "+%d" % got, Pics.PAINT.darkened(0.25))
+				_bounce = 1.0
+				Audio.play("splat")
+				_state = "return"
+				_timer = float(def["cooldown"])
+
+
+## Origami Crane: hovers over the Doodle's shoulder. `on_hurt` sends it swooping in after a big
+## hit; it lifts the Doodle a short hop to the emptiest spot nearby (no hits land meanwhile).
+func _crane(def: Dictionary, p: Vector2, delta: float) -> void:
+	var pl := battlefield.player
+	match _state:
+		"idle":
+			_go_toward(p + Vector2(-46 * pl.facing, -pl.height - 34 + sin(_time * 2.2) * 6.0), 300.0, delta)
+		"swoop":
+			_go_toward(p + Vector2(0, -pl.height - 14), 1100.0, delta)
+			if position.distance_to(p + Vector2(0, -pl.height - 14)) < 14.0:
+				_state = "carry"
+				_carry_t = 0.0
+				Audio.play("page")
+		"carry":
+			_carry_t = minf(1.0, _carry_t + delta / float(def["carry_time"]))
+			var k := ease(_carry_t, -1.8)
+			pl.position = _carry_from.lerp(_carry_to, k) + Vector2(0, -sin(_carry_t * PI) * 60.0)
+			battlefield.ring.position = pl.position + Vector2(0, -pl.height * 0.5)
+			pl.facing = signf(_carry_to.x - _carry_from.x) if absf(_carry_to.x - _carry_from.x) > 1.0 else pl.facing
+			_facing = pl.facing
+			_velocity = (_carry_to - _carry_from) / float(def["carry_time"])
+			position = pl.position + Vector2(0, -pl.height - 14)
+			if _carry_t >= 1.0:
+				_bounce = 1.0
+				_state = "idle"
+
+
+## The Doodle was hurt (and is still standing). The Crane answers a big hit, once a page.
+func on_hurt(amount: float) -> void:
+	if friend_id != "crane" or _state != "idle" or hop_line == GameState.line:
+		return
+	var def := _def()
+	if amount * (1.0 - GameState.armor) < GameState.max_hp * float(def["big_hit_pct"]):
+		return
+	hop_line = GameState.line
+	_carry_from = battlefield.player.position
+	_carry_to = safe_spot(_carry_from, float(def["hop"]))
+	_state = "swoop"
+	battlefield.lifted = float(def["carry_time"]) + 0.3 + float(def["safe_time"]) * Sketchbook.friend_power(friend_id)
+
+
+## Of eight spots `hop` px around `from` (kept on the page), the one with the fewest Scribbles near it.
+func safe_spot(from: Vector2, hop: float) -> Vector2:
+	var r := battlefield.walk_rect()
+	var best := from
+	var best_score := INF
+	for k in 8:
+		var spot := (from + Vector2.from_angle(TAU * k / 8.0) * hop).clamp(r.position, r.end)
+		var score := -spot.distance_to(from) * 0.2 # Prefer a real hop over hugging a wall.
+		for e in battlefield.enemies:
+			if not e.dying:
+				score += maxf(0.0, 220.0 - spot.distance_to(e.position))
+		if score < best_score:
+			best_score = score
+			best = spot
+	return best
 
 
 func _power() -> float:
@@ -160,6 +313,17 @@ func _nearest(from: Vector2, reach: float) -> Enemy:
 		var d := from.distance_to(e.position)
 		if d < best_d:
 			best_d = d
+			best = e
+	return best
+
+
+## The free Scribble (not frozen, not a boss or Smudge) with the most HP in reach.
+func _toughest(from: Vector2, reach: float) -> Enemy:
+	var best: Enemy = null
+	for e in battlefield.enemies:
+		if not e.is_targetable() or e.stuck > 0.0 or e.is_special or from.distance_to(e.position) > reach:
+			continue
+		if best == null or e.hp > best.hp:
 			best = e
 	return best
 
@@ -251,4 +415,154 @@ func _draw() -> void:
 			Ink.disc(self, Vector2(4, -3), 1.5, ink)
 			Ink.stroke(self, PackedVector2Array([Vector2(-3, -2), Vector2(-12, -6 - flap * 8.0), Vector2(-6, 2)]), ink, 2.0, s + 1, 0.4)
 			Ink.stroke(self, PackedVector2Array([Vector2(-8, 4), Vector2(-14, 7), Vector2(-9, 8)]), ink, 1.6, s + 2, 0.3)
+		"snake":
+			if _state == "wrap":
+				_draw_snake_coils(ink, s)
+			else:
+				_draw_snake(ink, s, moving)
+		"hedgehog":
+			_draw_hedgehog(ink, s, moving)
+		"crane":
+			_draw_crane(ink, s, moving)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+const WIRE := Color("#a7b0bd") ## A paper clip's steel.
+const HOG := Color("#b98a5e")
+const CRANE := Color("#ff9fa8")
+const CRANE_FOLD := Color("#e0707c")
+
+
+## A wire stroke: dark pencil underneath, steel on top.
+func _wire(pts: PackedVector2Array, ink: Color, s: int, w := 3.0) -> void:
+	Ink.stroke(self, pts, ink, w + 2.0, s, 0.3)
+	Ink.stroke(self, pts, WIRE, w, s, 0.3)
+
+
+## A paper clip bent into a snake: the clip's loop is its tail, the free end lifts into a head.
+func _draw_snake(ink: Color, s: int, moving: bool) -> void:
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(_facing * 1.25, 1.25))
+	var amp := 3.5 if moving or portrait else 1.6
+	var body := PackedVector2Array()
+	for k in 8:
+		body.append(Vector2(-16.0 + k * 4.6, -4.0 + sin(_time * 7.0 - k * 0.9) * amp))
+	var t0 := body[0]
+	# The tail: the clip's inner loop doubling back under the body.
+	var tail := PackedVector2Array([t0 + Vector2(8, 4), t0 + Vector2(-4, 4), t0 + Vector2(-7, 0), t0 + Vector2(-4, -3), t0])
+	_wire(tail, ink, s + 1)
+	_wire(body, ink, s)
+	var lift := 3.0 * _bounce
+	var head := body[body.size() - 1] + Vector2(5, -4 - lift)
+	Ink.disc(self, head, 5.0, WIRE)
+	Ink.circle(self, head, 5.0, ink, 1.6, s + 2, 0.3)
+	Ink.disc(self, head + Vector2(1.5, -1.5), 1.3, ink)
+	if fmod(_time, 1.6) < 0.35:
+		# A quick flick of a forked tongue.
+		var tip := head + Vector2(10, 1)
+		Ink.stroke(self, PackedVector2Array([head + Vector2(4, 1), tip, tip + Vector2(3, -2)]), Ink.HIT, 1.3, s + 3, 0.1)
+		Ink.stroke(self, PackedVector2Array([tip, tip + Vector2(3, 2)]), Ink.HIT, 1.3, s + 4, 0.1)
+
+
+## Coiled round a held Scribble: three squeezing wire loops and the head peeking over the top.
+func _draw_snake_coils(ink: Color, s: int) -> void:
+	var w := _wrap_size.x * 0.55 * (1.0 - 0.06 * sin(_time * 9.0))
+	var h := _wrap_size.y
+	for k in 3:
+		var y := -h * (0.3 + 0.17 * k)
+		var pts := PackedVector2Array()
+		for i in 13:
+			var a := PI * i / 12.0 # The front half of each loop, over the Scribble.
+			pts.append(Vector2(cos(a) * w, y + sin(a) * 6.0 + i * 0.6))
+		_wire(pts, ink, s + k)
+	var head := Vector2(w * 0.8, -h * 0.82 + sin(_time * 4.0) * 2.0)
+	_wire(PackedVector2Array([Vector2(w, -h * 0.64), head]), ink, s + 5)
+	Ink.disc(self, head, 5.5, WIRE)
+	Ink.circle(self, head, 5.5, ink, 1.6, s + 6, 0.3)
+	Ink.disc(self, head + Vector2(2, -1.5), 1.4, ink)
+
+
+## A round little hedgehog whose spines are pencil shavings. Rolling, it's a spiky spinning ball;
+## while shavings fly in, its snout twitches and sucks them up.
+func _draw_hedgehog(ink: Color, s: int, moving: bool) -> void:
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(_facing * 1.5, 1.5))
+	if _state == "roll":
+		var c := Vector2(0, -11)
+		var spin := _time * 22.0
+		for k in 12:
+			var a := spin + TAU * k / 12.0
+			var d := Vector2.from_angle(a)
+			Ink.stroke(self, PackedVector2Array([c + d * 9.0, c + d * 15.0]), Pics.PAINT if k % 2 == 0 else ink, 2.2, s + k, 0.2)
+		Ink.disc(self, c, 10.0, HOG)
+		Ink.circle(self, c, 10.0, ink, 2.0, s + 20, 0.4)
+		for k in 3:
+			Ink.stroke(self, PackedVector2Array([Vector2(-16 - k * 5, -6 - k * 5), Vector2(-24 - k * 5, -6 - k * 5)]), Color(ink, 0.4), 1.4, s + 30 + k, 0.3)
+		return
+	var breathe := 1.0 + 0.04 * sin(_time * 3.0) + 0.15 * _bounce
+	var trot := absf(sin(_time * 12.0)) * 2.0 if moving else 0.0
+	draw_set_transform(Vector2(0, -trot), 0.0, Vector2(_facing * 1.5, 1.5 * breathe))
+	# Spines: shavings fanned round the back.
+	for k in 9:
+		var a := PI * (1.05 + 0.85 * k / 8.0)
+		var d := Vector2.from_angle(a)
+		var base := Vector2(-2, -6) + Vector2(d.x * 13.0, d.y * 10.0)
+		Ink.stroke(self, PackedVector2Array([base, base + d * (7.0 + 2.0 * sin(_time * 2.0 + k))]), Pics.PAINT if k % 2 == 0 else Pics.WOOD.darkened(0.2), 3.0, s + k, 0.3)
+		Ink.stroke(self, PackedVector2Array([base, base + d * 7.0]), ink, 1.0, s + 10 + k, 0.3)
+	var body := PackedVector2Array()
+	for i in 13:
+		var a := PI + PI * i / 12.0
+		body.append(Vector2(-2, -1) + Vector2(cos(a) * 14.0, sin(a) * 11.0))
+	body.append(Vector2(12, -1))
+	Ink.fill(self, body, HOG)
+	Ink.stroke(self, body, ink, 2.0, s + 22, 0.4)
+	# A pointy snout with a black nose, an eye, little feet.
+	var sniff := sin(_time * 30.0) * 1.2 if not _curls.is_empty() else 0.0
+	var nose := Vector2(19 + sniff, -3)
+	Ink.fill(self, PackedVector2Array([Vector2(9, -9), nose, Vector2(10, -1)]), HOG.lightened(0.25))
+	Ink.stroke(self, PackedVector2Array([Vector2(9, -9), nose, Vector2(10, -1)]), ink, 1.6, s + 23, 0.2)
+	Ink.disc(self, nose, 2.0, ink)
+	Ink.disc(self, Vector2(8, -7), 1.4, ink)
+	for x in [-9.0, 5.0]:
+		var step := sin(_time * 14.0 + x) * 2.0 if moving else 0.0
+		Ink.stroke(self, PackedVector2Array([Vector2(x, -1), Vector2(x + step, 2)]), ink, 2.0, s + 24 + int(x), 0.2)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	for c: Dictionary in _curls:
+		var t := float(c["t"])
+		if t < 0.0:
+			continue
+		var at: Vector2 = (c["from"] as Vector2).lerp(position + Vector2(26 * _facing, -8), ease(t, 2.2)) - position
+		Pics.shaving(self, at, 18.0 * (1.0 - t * 0.6), _time * 8.0 + t * 5.0, s + 40)
+		if t > 0.5:
+			# Suction lines in front of the snout.
+			Ink.stroke(self, PackedVector2Array([Vector2(34 * _facing, -10), Vector2(46 * _facing, -14)]), Color(ink, 0.35), 1.2, s + 41, 0.3)
+			Ink.stroke(self, PackedVector2Array([Vector2(34 * _facing, -4), Vector2(46 * _facing, -2)]), Color(ink, 0.35), 1.2, s + 42, 0.3)
+
+
+## A folded paper crane: diamond body, two flapping wings, a long neck and a pointed tail. When
+## carrying, its feet dangle down to grab the Doodle.
+func _draw_crane(ink: Color, s: int, moving: bool) -> void:
+	var busy := _state == "carry" or _state == "swoop"
+	var flap := sin(_time * (16.0 if busy else (9.0 if moving else 3.5)))
+	var bob := 0.0 if busy else sin(_time * 2.2) * 2.0
+	var size := 1.25 if portrait else 1.7
+	draw_set_transform(Vector2(0, bob), 0.0, Vector2(_facing * size, size))
+	if busy:
+		# Feet hooked under the Doodle's arms.
+		Ink.stroke(self, PackedVector2Array([Vector2(-3, 2), Vector2(-6, 9)]), ink, 1.6, s + 9, 0.2)
+		Ink.stroke(self, PackedVector2Array([Vector2(4, 2), Vector2(6, 9)]), ink, 1.6, s + 10, 0.2)
+	var far := PackedVector2Array([Vector2(-4, -2), Vector2(6, -2), Vector2(-6 + flap * 2.0, -6 - 15.0 * (0.55 + 0.45 * flap))])
+	Ink.fill(self, far, CRANE_FOLD)
+	Ink.stroke(self, PackedVector2Array([far[0], far[2], far[1]]), ink, 1.4, s, 0.3)
+	var body := PackedVector2Array([Vector2(-14, -4), Vector2(0, -7), Vector2(12, -2), Vector2(0, 3), Vector2(-14, -4)])
+	Ink.fill(self, body, CRANE)
+	Ink.stroke(self, body, ink, 1.8, s + 1, 0.3)
+	Ink.stroke(self, PackedVector2Array([Vector2(-14, -4), Vector2(12, -2)]), Color(ink, 0.45), 1.0, s + 2, 0.2)
+	# Neck and head with a beak; tail up behind.
+	var neck := PackedVector2Array([Vector2(10, -3), Vector2(16, -16), Vector2(22, -14), Vector2(17, -14)])
+	Ink.fill(self, PackedVector2Array([Vector2(8, -3), Vector2(16, -16), Vector2(12, -2)]), CRANE)
+	Ink.stroke(self, neck, ink, 1.6, s + 3, 0.2)
+	Ink.fill(self, PackedVector2Array([Vector2(-12, -4), Vector2(-21, -14), Vector2(-8, -3)]), CRANE)
+	Ink.stroke(self, PackedVector2Array([Vector2(-12, -4), Vector2(-21, -14), Vector2(-8, -3)]), ink, 1.6, s + 4, 0.2)
+	var near := PackedVector2Array([Vector2(-5, -3), Vector2(7, -3), Vector2(-2 - flap * 2.0, -5 - 18.0 * (0.55 + 0.45 * flap))])
+	Ink.fill(self, near, CRANE)
+	Ink.stroke(self, PackedVector2Array([near[0], near[2], near[1]]), ink, 1.6, s + 5, 0.3)
+	Ink.stroke(self, PackedVector2Array([Vector2(0, -3), near[2]]), Color(ink, 0.35), 1.0, s + 6, 0.2)

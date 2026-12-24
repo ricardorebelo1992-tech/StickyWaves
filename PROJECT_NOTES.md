@@ -97,6 +97,19 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   - *Sticky Bird* (unlocks after meeting 6 kinds of Scribble): slaps a sticky note on the
     nearest unfrozen Scribble (not bosses/Smudges), freezing it 2 s (longer with levels): no
     moving, no attacks, wind-ups cancelled (`Enemy.stuck`).
+  - *Paper Clip Snake* (unlocks on beating The Compass, `best_line` 21): every 3.5 s slithers to
+    the free Scribble with the most HP within 300 px (not bosses/Smudges) and coils round it,
+    holding it 3 s (longer with levels; `Enemy.stuck` + `Enemy.held`, which hides the sticky note).
+  - *Shavings Hedgehog* (unlocks after 500 Scribbles, stat `kills`): every 2.6 s rolls into the
+    nearest Scribble within 300 px (6 damage) and hoovers up 60% of its shavings value (more with
+    levels), paid at once through `earn_shavings`; the shavings are drawn flying into its snout.
+  - *Origami Crane* (unlocks on beating The Big Spill, `best_line` 31): once a page, a single hit
+    of 10%+ max HP (after armour) makes it swoop in and fly the Doodle 170 px to the emptiest of 8
+    spots around it; no hits land for the 0.45 s hop + 0.5 s (longer with levels)
+    (`Battlefield.lifted`, `DoodleFriend.hop_line`).
+  - *Friend cards* show a tiny looping picture of what each friend does (`FriendDemo`: a mini
+    Doodle, red Scribbles and the real friend art acting it out every 3 s) instead of a sentence.
+    Tests: `tests/friends_test.gd`.
   - *Next ideas:* a
     friend slot from the Sketchbook, friend skins in the shop.
 - **Lines 10–20 balance (session 3):** the 40-minute sim showed a New Page made you *weaker*

@@ -245,7 +245,7 @@ func _friends() -> void:
 		return
 	var def: Dictionary = Balance.data["friends"][id]
 	var level := int(Sketchbook.friends[id])
-	add_note("%s, level %d: %s (%d%% strength)" % [def["name"], level, def["desc"], roundi(Sketchbook.friend_power(id) * 100.0)])
+	add_note("%s, level %d (%d%% strength)" % [def["name"], level, roundi(Sketchbook.friend_power(id) * 100.0)]) # Its card shows what it does.
 	var cost := Sketchbook.friend_level_cost(id)
 	var text := "Max level" if cost < 0 else "Level up: %d Ink (you have %d)" % [cost, Sketchbook.ink]
 	body.add_child(make_button(text, func() -> void: Sketchbook.level_friend(id), cost >= 0 and cost <= Sketchbook.ink))

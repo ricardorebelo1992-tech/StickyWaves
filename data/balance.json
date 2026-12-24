@@ -2247,6 +2247,38 @@
       "cooldown": 3.0,
       "range": 320,
       "freeze": 2.0
+    },
+    "snake": {
+      "name": "Paper Clip Snake",
+      "desc": "Wraps round the toughest Scribble nearby and holds it still.",
+      "unlock_stat": "best_line",
+      "unlock_goal": 21,
+      "unlock_text": "Beat The Compass",
+      "cooldown": 3.5,
+      "range": 300,
+      "hold": 3.0
+    },
+    "hedgehog": {
+      "name": "Shavings Hedgehog",
+      "desc": "Rolls into Scribbles and hoovers up the shavings that fly off.",
+      "unlock_stat": "kills",
+      "unlock_goal": 500,
+      "unlock_text": "Beat 500 Scribbles",
+      "damage": 6,
+      "cooldown": 2.6,
+      "range": 300,
+      "shavings_pct": 0.6
+    },
+    "crane": {
+      "name": "Origami Crane",
+      "desc": "After a big hit, flies the Doodle a short hop to safety. Once a page.",
+      "unlock_stat": "best_line",
+      "unlock_goal": 31,
+      "unlock_text": "Beat The Big Spill",
+      "big_hit_pct": 0.1,
+      "hop": 170,
+      "carry_time": 0.45,
+      "safe_time": 0.5
     }
   },
   "friend_levels": {
