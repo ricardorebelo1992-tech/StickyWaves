@@ -53,7 +53,8 @@ func _init(title: String) -> void:
 ## A closed screen stops processing, so its cards and pictures cost nothing behind the fight.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_READY or what == NOTIFICATION_VISIBILITY_CHANGED:
-		process_mode = Node.PROCESS_MODE_INHERIT if visible else Node.PROCESS_MODE_DISABLED
+		# ALWAYS while open: the fight is paused behind it, and the page must still scroll and animate.
+		process_mode = Node.PROCESS_MODE_ALWAYS if visible else Node.PROCESS_MODE_DISABLED
 
 
 ## Marks the screen for rebuilding; it rebuilds right away only if it's showing.

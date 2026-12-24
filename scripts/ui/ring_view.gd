@@ -21,6 +21,7 @@ var _finger: _Finger
 
 ## Green up arrows on ring weapons that can merge right now (nothing picked up or held).
 var show_merge := false
+var _press_at := Vector2.INF ## Where the current press started (INF = none).
 
 
 func _init() -> void:
@@ -71,11 +72,19 @@ func slot_at(p: Vector2) -> int:
 	return -1
 
 
+## A tap is a press and a release close together (mouse only: on phones a touch also arrives
+## as a mouse click, and counting both picked a weapon up and put it straight back down).
+## A finger that moves away is scrolling the page, not tapping.
 func _gui_input(event: InputEvent) -> void:
-	var tap: bool = (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) \
-		or (event is InputEventScreenTouch and event.pressed)
-	if not tap:
+	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
 		return
+	if event.pressed:
+		_press_at = event.position
+		return
+	if _press_at == Vector2.INF or event.position.distance_to(_press_at) > SmoothScroll.DRAG_START:
+		_press_at = Vector2.INF
+		return
+	_press_at = Vector2.INF
 	var i := slot_at(event.position)
 	if i >= 0:
 		accept_event()

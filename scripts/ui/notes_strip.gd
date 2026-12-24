@@ -55,8 +55,8 @@ func _process(delta: float) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	var tap: bool = (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed) \
-		or (event is InputEventScreenTouch and not event.pressed)
+	# Mouse only: on phones a touch also arrives as a mouse click, so counting both fires twice.
+	var tap: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed
 	if tap and not unique().is_empty():
 		tapped.emit()
 		accept_event()

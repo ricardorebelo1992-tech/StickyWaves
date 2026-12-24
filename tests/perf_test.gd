@@ -43,7 +43,13 @@ func _process(_delta: float) -> bool:
 			_check(_screen.process_mode == Node.PROCESS_MODE_DISABLED and not (_cards[0] as Node).can_process(),
 				"a closed screen should stop processing")
 			_screen.visible = true
-			_check(_screen.process_mode == Node.PROCESS_MODE_INHERIT, "an open screen should process again")
+			# The fight is paused behind an open screen: the page must still take input (drag to
+			# scroll from a button) and animate, so it must run while paused.
+			paused = true
+			var page: Node = _screen.find_children("*", "SmoothScroll", true, false)[0]
+			_check(_screen.process_mode == Node.PROCESS_MODE_ALWAYS and page.can_process(),
+				"an open screen should process again, even with the fight paused")
+			paused = false
 			_separation_ok()
 		160:
 			print("PERF TEST ", "PASSED" if _ok else "FAILED")

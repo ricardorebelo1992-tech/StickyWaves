@@ -1183,3 +1183,17 @@ design them in `The_Last_Doodle_GDD.md` before building.
 - Open: casual players (agent Bruno) still stall ~20+ min at The Machine (Line 110); next step would be
   its damage 10 → 9. Between bosses the late Books may now be quick for active players (try HP growth
   1.015–1.02). Line 121+ (The Last Page) is untuned.
+
+## 0.13.1 fixes (Dec 24)
+- Drag-to-scroll from buttons/cards never worked on a real phone: open notebook screens inherited the
+  paused tree, so SmoothScroll._input never ran. Open screens now run PROCESS_MODE_ALWAYS (perf_test
+  guards it). The drag also cancels a card's press with a fake move away first (toggle cards like
+  SpareCard otherwise still counted the release).
+- On phones a touch also arrives as a mouse click: RingView, RareReveal, StoryPage, StoryStrip,
+  NotesPanel and NotesStrip counted both, so the Margin ring picked a weapon up and dropped it at once
+  (the ring tutorial "didn't work"), and comic panels skipped two at a time. All now take the mouse
+  event only; the ring taps on release and ignores drags.
+- The close dog-ear no longer draws the white "page underneath" triangle above the panel.
+- The Machine damage 10 → 9.
+- Tested with simulated finger drags (xvfb, push_input) on Margin, Bookshop, Pencil Case, Field Guide
+  and Bookshelf: script in scratchpad touchtest/t.gd.

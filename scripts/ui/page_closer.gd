@@ -40,10 +40,6 @@ func _draw() -> void:
 	var b := corner + Vector2(0, fold)
 	var tip := a + Vector2(0, fold) # the folded tip lands back on the page
 	var seed_v := Ink.boil_seed(31)
-	# The folded-away corner shows the page underneath.
-	var gone := PackedVector2Array([a - Vector2(0, 2), corner + Vector2(2, -2), b + Vector2(2, 0)])
-	draw_colored_polygon(gone, Ink.PAPER.darkened(0.04))
-	Ink.stroke(self, PackedVector2Array([a, b]), Color(Ink.PLAYER, 0.9), 3.0, seed_v + 5, 0.3)
 	# Shadow, then the flap (the paper's back, a shade darker), outlined in pencil.
 	draw_colored_polygon(PackedVector2Array([a + Vector2(-2, 4), b + Vector2(-2, 4), tip + Vector2(-5, 6)]), Color(0, 0, 0, 0.14))
 	draw_colored_polygon(PackedVector2Array([a, b, tip]), Ink.PAPER.darkened(0.1))

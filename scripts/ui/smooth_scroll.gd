@@ -70,7 +70,8 @@ func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
 	# Our own fake release (sent to cancel a button's tap once a drag starts): let it through.
-	if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.position == CANCEL_AT:
+	if (event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventMouseMotion) \
+			and event.position == CANCEL_AT:
 		return
 	# Watch fingers (and a held mouse) on the page. Dragging scrolls the page even when the
 	# finger started on a button or a card, and a flick keeps going after it lets go.
@@ -108,8 +109,14 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
-## A drag started on a button: send it a release far away, so it lets go without pressing.
+## A drag started on a button: move the "mouse" far away (so the button sees it leave: a
+## toggle card would otherwise still count the release as a press), then release it there.
 func _cancel_tap() -> void:
+	var away := InputEventMouseMotion.new()
+	away.button_mask = MOUSE_BUTTON_MASK_LEFT
+	away.position = CANCEL_AT
+	away.global_position = CANCEL_AT
+	Input.parse_input_event(away)
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.pressed = false
