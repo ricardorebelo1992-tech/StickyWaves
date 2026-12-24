@@ -1026,6 +1026,10 @@ const VOLUME_1_END := {
 ## A world's boss was just beaten: the first time ever, its Book's closing note (and after
 ## the Ink Kraken, the end of Volume 1). Called by the battlefield.
 func boss_story(boss_id: String) -> void:
+	# Bookshop outfits earned by beating this boss (once ever, so a boss back on The Last Page
+	# gives nothing new).
+	for oid: String in Store.earn_for_boss(boss_id):
+		announce("New outfit: %s! Wear it in the Bookshop." % String(Store.outfit(oid).get("name", oid)))
 	for w: Dictionary in Balance.data.get("worlds", []):
 		if String(w.get("boss", "")) != boss_id or bool(w.get("endless", false)):
 			continue
