@@ -2,7 +2,10 @@ class_name InkEffect
 extends Node2D
 ## Short-lived ink effects: splats, sword slashes, staff blasts and damage numbers.
 
-enum Kind { SPLAT, SLASH, BLAST, TEXT, ZAP, BEAM, PULSE, CRIT, FLAME, CLICK, SELECT }
+enum Kind { SPLAT, SLASH, BLAST, TEXT, ZAP, BEAM, PULSE, CRIT, FLAME, CLICK, SELECT, NUMBER, ERASE, SMUDGE }
+
+## Comic words over a crit's burst.
+const CRIT_WORDS := ["POW!", "CRIT!", "BAM!", "WHAM!"]
 
 var kind: Kind = Kind.SPLAT
 var duration := 0.5
@@ -11,8 +14,11 @@ var size := 10.0
 var direction := Vector2.RIGHT
 var spread := 0.5
 var label := ""
+var value := 0.0 ## NUMBER: the damage shown; more hits on the same Scribble add up here.
+var source_id := 0 ## NUMBER: instance id of the Scribble it belongs to (0 = none).
 var _life := 0.0
 var _seed := 0
+var _bump := 0.0 ## NUMBER: a little re-pop when another hit is added.
 
 
 func _ready() -> void:
@@ -37,9 +43,33 @@ func _process(delta: float) -> void:
 		position.y -= 45.0 * delta
 		modulate.a = 1.0 - t * t
 		return
+	if kind == Kind.NUMBER:
+		# Pops in, wobbles like a hand-written number shaken loose, floats up, fades.
+		position.y -= 38.0 * delta
+		_bump = move_toward(_bump, 0.0, delta * 5.0)
+		scale = Vector2.ONE * (lerpf(1.45, 1.0, clampf(_life / 0.1, 0.0, 1.0)) + 0.3 * _bump)
+		rotation = sin(_life * 20.0 + _seed) * 0.13 * (1.0 - t)
+		modulate.a = 1.0 - smoothstep(0.55, 1.0, t)
+		return
+	if kind == Kind.SMUDGE:
+		modulate.a = clampf(_life / 0.05, 0.0, 1.0) * (1.0 - t)
+		return
 	if kind == Kind.CRIT:
 		position.y -= 22.0 * delta
 	queue_redraw()
+
+
+## NUMBER: one more hit on the same Scribble. The number grows instead of a new one stacking up.
+func add_hit(amount: float) -> void:
+	value += amount
+	label = str(int(ceil(value)))
+	_life = minf(_life, 0.15)
+	_bump = 1.0
+	queue_redraw()
+
+
+func age() -> float:
+	return _life
 
 
 func _draw() -> void:
@@ -93,8 +123,20 @@ func _draw() -> void:
 				var a := TAU * i / (spikes * 2) + Ink.rand01(_seed, 2) * 0.5
 				var r := br * (1.0 if i % 2 == 0 else 0.55) * (0.9 + 0.2 * Ink.rand01(_seed, 10 + i))
 				burst.append(Vector2.from_angle(a) * r + Vector2(0, -size * 0.3))
+			if _life < 0.05:
+				# The impact frame (about 3 frames): a solid ink star before the gold, like a comic panel's
+				# hit. It does the job hit-stop used to, without ever freezing the game.
+				draw_colored_polygon(burst, Ink.PLAYER)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				return
 			draw_colored_polygon(burst, Color("ffd23f", 0.9 * fade))
 			Ink.line(self, burst + PackedVector2Array([burst[0]]), Color(Ink.PLAYER, 0.8 * fade), 2.0)
+			var word: String = CRIT_WORDS[_seed % CRIT_WORDS.size()]
+			var ws := int(size * 0.6)
+			var ww := Ink.FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, ws).x
+			var wat := Vector2(-ww * 0.5 + size * 0.25, -size * 1.0)
+			draw_string_outline(Ink.FONT, wat, word, HORIZONTAL_ALIGNMENT_LEFT, -1, ws, 5, Color(Ink.DARK_INK, fade))
+			draw_string(Ink.FONT, wat, word, HORIZONTAL_ALIGNMENT_LEFT, -1, ws, Color("fff3c4", fade))
 			var w := Ink.FONT.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, int(size)).x
 			var at := Vector2(-w * 0.5, size * 0.05)
 			draw_string_outline(Ink.FONT, at, label, HORIZONTAL_ALIGNMENT_LEFT, -1, int(size), 7, Color("fff3c4", fade))
@@ -105,6 +147,43 @@ func _draw() -> void:
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		Kind.TEXT:
 			Ink.text(self, Vector2.ZERO, label, int(size) if size > 12.0 else 26, color)
+		Kind.NUMBER:
+			# Drawn once (and again only when a hit is added); centered so it wobbles round its middle.
+			var fs := int(size)
+			var w := Ink.FONT.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var at := Vector2(-w * 0.5, size * 0.32)
+			# A paper-colored halo from 4 offset copies, not draw_string_outline: outlined glyphs live in
+			# another font texture, and switching textures per number breaks the draw-call batching.
+			for off in [Vector2(-1.5, -1.5), Vector2(1.5, -1.5), Vector2(-1.5, 1.5), Vector2(1.5, 1.5)]:
+				draw_string(Ink.FONT, at + off, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(Ink.PAPER, 0.85))
+			draw_string(Ink.FONT, at, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)
+		Kind.ERASE:
+			# Rubbed out: a quick pencil scribble scrubs over the Scribble (`size` = its height)
+			# while pink eraser crumbs flick off and fall.
+			var fade := 1.0 - smoothstep(0.4, 1.0, t)
+			var scrub := clampf(t / 0.3, 0.0, 1.0)
+			var zig := PackedVector2Array()
+			var n := 8
+			for j in int(n * scrub) + 1:
+				var y := size * (-0.42 + 0.84 * j / n)
+				var x := size * 0.26 * (1.0 if j % 2 == 0 else -1.0) + Ink.rand_signed(_seed, j) * size * 0.06
+				zig.append(Vector2(x, y))
+			Ink.line(self, zig, Color(Ink.PENCIL, 0.7 * fade), 2.0)
+			for j in 8:
+				var a := -PI * 0.5 + Ink.rand_signed(_seed, 30 + j) * 1.6
+				var v := Vector2.from_angle(a) * (90.0 + 110.0 * Ink.rand01(_seed, 40 + j))
+				var p := v * _life + Vector2(0, 420.0 * _life * _life) + Vector2(Ink.rand_signed(_seed, 50 + j) * size * 0.25, 0)
+				var c := Color("e79aa4") if j % 3 != 0 else Color(Ink.PENCIL, 1.0)
+				var tail := v.normalized() * 3.5
+				Ink.line(self, PackedVector2Array([p - tail, p + tail]), Color(c, fade), 3.6)
+		Kind.SMUDGE:
+			# A graphite smear rubbed along the hit, drawn once, then only faded (see _process).
+			# Dots only: mixing dots and lines in one item breaks the draw-call batching.
+			var along := direction.normalized() if direction != Vector2.ZERO else Vector2.RIGHT
+			var c := Color(Ink.PENCIL, 0.3)
+			for j in 7:
+				var p := along * (j * size * 0.3) + along.orthogonal() * Ink.rand_signed(_seed, j) * size * 0.25
+				Ink.dot(self, p, size * (0.6 - j * 0.06), c)
 		Kind.BEAM:
 			# A highlighter stripe out along `direction`, thinning as it fades.
 			var pts := PackedVector2Array([Vector2.ZERO, direction])
