@@ -28,10 +28,13 @@ func _draw(to_canvas_item: RID, rect: Rect2) -> void:
 		shadow.append(v + Vector2(3, 4))
 	RenderingServer.canvas_item_add_polygon(to_canvas_item, shadow, PackedColorArray([Color(0, 0, 0, 0.15)]))
 	RenderingServer.canvas_item_add_polygon(to_canvas_item, pts, PackedColorArray([bg]))
-	# The pencil edge sits just inside the paper, like StyleBoxFlat's 3 px border. (PageCloser
-	# draws the diagonal again on top of its flap, which covers half of this one.)
+	# The pencil edge sits just inside the paper, like StyleBoxFlat's 3 px border.
 	var i := 1.5
 	var d := i * 1.4142
-	var line := PackedVector2Array([p + Vector2(i, i), Vector2(e.x - FOLD - d + i, p.y + i), Vector2(e.x - i, p.y + FOLD + d - i),
-		e - Vector2(i, i), Vector2(p.x + i, e.y - i), p + Vector2(i, i)])
+	# The diagonal itself is left to PageCloser (one smooth antialiased line on top of its flap):
+	# a second, pixel-stepped copy underneath made it look jagged.
+	var line := PackedVector2Array([Vector2(e.x - i, p.y + FOLD + d - i), e - Vector2(i, i), Vector2(p.x + i, e.y - i),
+		p + Vector2(i, i), Vector2(e.x - FOLD - d + i, p.y + i)])
 	RenderingServer.canvas_item_add_polyline(to_canvas_item, line, PackedColorArray([border]), 3.0, false)
+	# On a screen without the closer, still close the outline (smoothly).
+	RenderingServer.canvas_item_add_line(to_canvas_item, line[4], line[0], border, 3.0, true)
