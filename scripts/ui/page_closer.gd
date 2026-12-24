@@ -44,8 +44,10 @@ func _draw() -> void:
 	draw_colored_polygon(PackedVector2Array([a + Vector2(-2, 4), b + Vector2(-2, 4), tip + Vector2(-5, 6)]), Color(0, 0, 0, 0.14))
 	draw_colored_polygon(PackedVector2Array([a, b, tip]), Ink.PAPER.darkened(0.1))
 	Ink.stroke(self, PackedVector2Array([a, tip, b]), Color(Ink.PLAYER, 0.9), 2.5, seed_v, 0.5)
+	# The fold line: the same 3 px as the panel's edge (the flap covers DogEarBox's own diagonal).
+	draw_line(a + Vector2(-1.5, 1.5), b + Vector2(-1.5, 1.5), Ink.PLAYER, 3.4, true)
 	# The pencil ✕ on the flap.
-	var c := (a + b + tip) / 3.0 + Vector2(-1, 1)
+	var c := (a + b + tip) / 3.0 + Vector2(-4, 4) # clear of the fold line
 	var r := 8.0
 	Ink.stroke(self, PackedVector2Array([c + Vector2(-r, -r), c + Vector2(r, r)]), Ink.PLAYER, 3.2, seed_v + 1, 0.6)
 	Ink.stroke(self, PackedVector2Array([c + Vector2(r, -r), c + Vector2(-r, r)]), Ink.PLAYER, 3.2, seed_v + 2, 0.6)

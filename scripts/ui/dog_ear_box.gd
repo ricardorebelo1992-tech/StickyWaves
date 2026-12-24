@@ -28,6 +28,10 @@ func _draw(to_canvas_item: RID, rect: Rect2) -> void:
 		shadow.append(v + Vector2(3, 4))
 	RenderingServer.canvas_item_add_polygon(to_canvas_item, shadow, PackedColorArray([Color(0, 0, 0, 0.15)]))
 	RenderingServer.canvas_item_add_polygon(to_canvas_item, pts, PackedColorArray([bg]))
-	var line := pts.duplicate()
-	line.append(pts[0])
-	RenderingServer.canvas_item_add_polyline(to_canvas_item, line, PackedColorArray([border]), 3.0, true)
+	# The pencil edge sits just inside the paper, like StyleBoxFlat's 3 px border. (PageCloser
+	# draws the diagonal again on top of its flap, which covers half of this one.)
+	var i := 1.5
+	var d := i * 1.4142
+	var line := PackedVector2Array([p + Vector2(i, i), Vector2(e.x - FOLD - d + i, p.y + i), Vector2(e.x - i, p.y + FOLD + d - i),
+		e - Vector2(i, i), Vector2(p.x + i, e.y - i), p + Vector2(i, i)])
+	RenderingServer.canvas_item_add_polyline(to_canvas_item, line, PackedColorArray([border]), 3.0, false)
