@@ -1099,3 +1099,15 @@ design them in `The_Last_Doodle_GDD.md` before building.
   pips, damage, sticker/gem dots, a green arrow when they can merge. Words live in tooltips.
 - Shared pictures in `MarginPics` (sticker, gem by tier, pouch, rarity pips, "3 → 1"); `PicButton`
   is a flat button that is only a drawing.
+## Daily Doodles (Dec 24)
+- `Goals` autoload (`scripts/autoload/goals.gd`, saved to `user://goals.json`): three small goals a
+  day, rolled from the local date (same day + same progress = same goals); kinds the player can't
+  do yet (boss before Line 11, dodges/notes before Line 6, outfit with no clothes owned) are skipped.
+  Kinds: erase Scribbles, clear Lines, push a weapon up a rarity (merge or upgrade), dodge a
+  Duelist's slash / a slam, pick Margin Notes, beat a boss, put on a piece of clothing.
+- No pressure: no streaks, no timers, nothing to buy; a finished goal left uncollected is paid
+  when the day rolls over. Each pays ~1.5 Lines of shavings + 1 Ink; collecting all three adds a sticker.
+- Progress comes from signals: new `Sketchbook.bumped(stat, amount)` (stats `kills`, `bosses`,
+  new `dodges` and `rarity_ups`), `GameState.line_changed` / `notes_changed`, `Store.equipped_changed`.
+- UI: `GoalsButton` (yellow sticky note under the gear, ticks + red count badge) opens `GoalsCard`
+  (picture, bar and number per goal; red tick stamp; yellow collect button, shavings shower).

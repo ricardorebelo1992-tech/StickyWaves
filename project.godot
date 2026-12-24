@@ -23,6 +23,7 @@ CloudSave="*res://scripts/autoload/cloud_save.gd"
 Audio="*res://scripts/autoload/audio.gd"
 Store="*res://scripts/autoload/store.gd"
 Ads="*res://scripts/autoload/ads.gd"
+Goals="*res://scripts/autoload/goals.gd"
 
 [display]
 

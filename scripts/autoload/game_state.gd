@@ -644,6 +644,7 @@ func upgrade(w: Dictionary) -> bool:
 	fill_traits(w)
 	loadout_changed.emit()
 	Audio.play("upgrade", 0.0)
+	Sketchbook.bump("rarity_ups")
 	celebrate(w)
 	return true
 
@@ -912,6 +913,7 @@ func merge(w: Dictionary) -> bool:
 	loadout_changed.emit()
 	Audio.play("upgrade", 0.0)
 	announce("Merged into a %s!" % weapon_name(w))
+	Sketchbook.bump("rarity_ups")
 	celebrate(w)
 	if w["rarity"] == "legendary" and Sketchbook.stat_value("legendary") == 0:
 		Sketchbook.bump("legendary")

@@ -77,6 +77,14 @@ func _ready() -> void:
 	notes_panel = NotesPanel.new()
 	add_child(notes_panel)
 	notes_strip.tapped.connect(notes_panel.open)
+	# Daily Doodles: a little sticky note under the gear; tap for today's three goals.
+	var goals_card := GoalsCard.new()
+	var goals_button := GoalsButton.new()
+	goals_button.position = Vector2(2, 80)
+	goals_button.size = Vector2(76, 76)
+	goals_button.tapped.connect(goals_card.open)
+	add_child(goals_button)
+	add_child(goals_card)
 	GameState.hint_requested.connect(func(id: String, text: String) -> void: _hint.show_hint(text, id))
 	# The first tip, once the launch card has faded.
 	get_tree().create_timer(4.5).timeout.connect(GameState.request_hint.bind("move"))

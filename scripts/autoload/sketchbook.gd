@@ -9,6 +9,7 @@ signal friends_changed
 signal skin_changed
 signal stars_changed
 signal gems_changed
+signal bumped(stat: String, amount: int) ## A lifetime stat went up (Daily Doodles listen).
 
 var ink := 0
 var pages := 1 ## Which page this is (1 = first run).
@@ -160,6 +161,7 @@ func count_kill(type_id: String) -> void:
 ## Adds to a lifetime stat and checks achievements.
 func bump(stat: String, amount := 1) -> void:
 	stats[stat] = int(stats.get(stat, 0)) + amount
+	bumped.emit(stat, amount)
 	check_achievements()
 
 
