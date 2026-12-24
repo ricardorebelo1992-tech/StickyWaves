@@ -47,6 +47,7 @@ var _wave_side := 0 ## The edge the last swarm or row came from (0 top, 1 right,
 var _spawn_angle := randf() * TAU ## Steps round by the golden angle, so each Scribble comes from a new side.
 var _shake := 0.0
 var _redrawn := false
+var _erased_from := 0 ## The line the Doodle was erased on (the redrawn picture counts back from it).
 var base_position := Vector2.ZERO
 
 ## Touch and hold anywhere on the page: a joystick appears under the finger and the Doodle walks
@@ -426,7 +427,7 @@ func _line_cleared() -> void:
 	_set_event("")
 	var regen := float(Balance.section("player")["regen_per_line_pct"]) + Sketchbook.bonus("regen") / 100.0 + GameState.note_bonus("page_heal")
 	GameState.heal(GameState.max_hp * regen)
-	GameState.announce("Page %d done!  +%d shavings" % [GameState.page_of(GameState.line), earned])
+	GameState.announce("Page %d done!  +%d shavings" % [GameState.page_of(GameState.line), earned], {"kind": "shavings", "amount": earned})
 	Audio.play("line_clear", 0.0)
 	Audio.play_music("calm")
 	GameState.complete_line()
@@ -454,7 +455,8 @@ func _erase_doodle() -> void:
 		shot.queue_free()
 	player.redraw_speed = 0.0
 	shake(10.0)
-	GameState.announce("Erased!")
+	_erased_from = GameState.line
+	GameState.announce("Erased!", {"kind": "erased"})
 	Audio.play("erase", 0.0)
 	Audio.play_music("calm")
 	_eraser = EraserTool.new()
@@ -510,7 +512,7 @@ func _process_erase(delta: float) -> void:
 					_pen.leave()
 					_pen = null
 				_erase_phase = ""
-				GameState.announce("Redrawn. Back to %s" % GameState.page_words(GameState.line))
+				GameState.announce("Redrawn. Back to %s" % GameState.page_words(GameState.line), {"kind": "redrawn", "from": _erased_from, "to": GameState.line})
 				_pause(1.6)
 
 
@@ -753,7 +755,7 @@ func _place_enemy(e: Enemy, type_id: String, pos: Vector2) -> void:
 		shake(12.0)
 	elif first_time and type_id != "basic":
 		Audio.play("discover")
-		GameState.announce("New Scribble: %s! (see the Field Guide)" % String(Balance.enemy(type_id).get("name", type_id)))
+		GameState.announce("New Scribble: %s! (see the Field Guide)" % String(Balance.enemy(type_id).get("name", type_id)), {"kind": "scribble", "id": type_id})
 
 
 func _on_enemy_died(e: Enemy, rewarded: bool) -> void:
@@ -808,17 +810,17 @@ func _drop_loot(e: Enemy) -> void:
 		var got := GameState.add_boss_loot(drops, GameState.boss_loot_weights())
 		var showcase := GameState.showcase_drop(e.type_id)
 		if not showcase.is_empty():
-			GameState.announce("First time beaten: a %s for you!" % GameState.weapon_name(showcase))
+			GameState.announce("First time beaten: a %s for you!" % GameState.weapon_name(showcase), {"kind": "drop", "weapons": [showcase]})
 		var ink := Sketchbook.boss_ink(GameState.line)
 		Sketchbook.add_ink(ink)
 		spawn_ink_drip(e.position + Vector2(0, -e.height * 0.5))
-		GameState.announce("%s beaten! +%d Ink" % [String(Balance.enemy(e.type_id).get("name", "Boss")), ink])
+		GameState.announce("%s beaten! +%d Ink" % [String(Balance.enemy(e.type_id).get("name", "Boss")), ink], {"kind": "ink", "amount": ink})
 		Sketchbook.bump("bosses")
 		GameState.boss_beaten_stars()
 		GameState.boss_story(e.type_id)
 		Audio.play("boss_beaten", 0.0)
 		Audio.play_music("calm")
-		GameState.announce("Dropped: " + ", ".join(PackedStringArray(got.map(func(w: Dictionary) -> String: return GameState.weapon_name(w)))))
+		GameState.announce("Dropped: " + ", ".join(PackedStringArray(got.map(func(w: Dictionary) -> String: return GameState.weapon_name(w)))), {"kind": "drop", "weapons": got})
 		shake(14.0)
 	var sticker_drops: Dictionary = Balance.section("stickers")["drops"]
 	var kind_key := "boss" if Balance.enemy(e.type_id).get("boss", false) else ("elite" if e.elite else ("smudge" if e.type_id == "smudge" else ""))
@@ -833,14 +835,14 @@ func _drop_loot(e: Enemy) -> void:
 		if randf() < float(Balance.section("waves").get("elite_drop_chance", 0.0)):
 			var w := GameState.roll_weapon(GameState.smudge_loot_weights())
 			GameState.add_weapon(w)
-			GameState.announce("The Elite dropped a %s!" % GameState.weapon_name(w))
+			GameState.announce("The Elite dropped a %s!" % GameState.weapon_name(w), {"kind": "drop", "weapons": [w]})
 			GameState.celebrate(w)
 			Audio.play("loot", 0.0)
 	match e.type_id:
 		"smudge":
 			var w := GameState.roll_weapon(GameState.smudge_loot_weights())
 			GameState.add_weapon(w)
-			GameState.announce("The Smudge dropped a %s!" % GameState.weapon_name(w))
+			GameState.announce("The Smudge dropped a %s!" % GameState.weapon_name(w), {"kind": "drop", "weapons": [w]})
 			GameState.celebrate(w)
 			Audio.play("loot", 0.0)
 			shake(6.0)
