@@ -72,6 +72,10 @@ func _ready() -> void:
 	# The first tip, once the launch card has faded.
 	get_tree().create_timer(4.5).timeout.connect(GameState.request_hint.bind("move"))
 	Settings.changed.connect(func() -> void: theme = _build_theme())
+	# Shavings earned while away: shown on a "Welcome back!" note (with the optional ad).
+	if SaveGame.offline_amount > 0:
+		show_welcome_back(SaveGame.offline_amount)
+	SaveGame.offline_paid.connect(show_welcome_back)
 	_page_flip = PageFlip.new()
 	add_child(_page_flip)
 	_page_flip.covered.connect(_on_page_covered)
@@ -146,6 +150,19 @@ func _build_gear() -> void:
 	gear.tapped.connect(_show_screen.bind("Settings"))
 	add_child(gear)
 	_gear = gear
+
+
+## The "Welcome back!" note for shavings earned while away (one at a time).
+func show_welcome_back(amount: int) -> void:
+	SaveGame.offline_amount = 0
+	var old := get_node_or_null("WelcomeBack")
+	if old:
+		old.free()
+	var note := WelcomeBack.new(amount)
+	note.name = "WelcomeBack"
+	add_child(note)
+	if _page_flip:
+		move_child(note, _page_flip.get_index()) # Under the page-turn sheet.
 
 
 ## The Doodle Studio covers the whole screen (tabs too) and pauses the fight while it's open.

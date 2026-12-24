@@ -11,9 +11,12 @@ const CODE_PREFIX := "LD1" ## Save codes: "LD1.<checksum>.<gzip+base64 JSON>".
 
 signal saved ## After every save to the device.
 signal loaded ## After a save code or a cloud save replaced the notebook.
+signal offline_paid(amount: int) ## Shavings were paid for time away (the welcome-back card).
 
 var enabled := DisplayServer.get_name() != "headless"
 var _timer := 0.0
+## The last time-away payout not yet shown on the welcome-back card (0 once it's shown).
+var offline_amount := 0
 
 
 func _ready() -> void:
@@ -68,7 +71,8 @@ func _pay_offline(seconds_away: float) -> void:
 	var lines := seconds / float(cfg["seconds_per_line"])
 	var earned := GameState.earn_shavings(GameState.line_reward(GameState.line) * lines * float(cfg["efficiency"]))
 	if earned > 0:
-		GameState.welcome_message = "While you were away: +%d shavings" % earned
+		offline_amount = earned
+		offline_paid.emit(earned)
 
 
 func delete_save() -> void:
