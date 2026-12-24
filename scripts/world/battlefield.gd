@@ -788,6 +788,7 @@ func _on_enemy_died(e: Enemy, rewarded: bool) -> void:
 		if def.has("splits_into") and _state != State.ERASED:
 			# Long Division: two smaller halves pop out on either side.
 			var n := int(def.get("split_count", 2))
+			if e.body == "ink_slime": Audio.play("slime_split")
 			if def.has("split_text"):
 				spawn_combo_text(e.body_center() + Vector2(0, -e.height * 0.5), String(def["split_text"]), e.ink_color)
 			for i in n:
@@ -1284,6 +1285,7 @@ func spawn_erase(e: Enemy) -> void:
 	var fx := _effect(InkEffect.Kind.ERASE, e.body_center(), 0.5)
 	fx.size = clampf(e.height, 30.0, 140.0)
 	fx.z_index = 3
+	Audio.play("scratch", 0.15)
 
 
 func _crits_showing() -> int:
@@ -1297,7 +1299,7 @@ func _crits_showing() -> int:
 ## A crit lands with a sharp snap and a small kick of the page. (It used to freeze the game for a
 ## moment, "hit-stop", but with lots of crits that made the whole fight stutter.)
 func _crit_feedback() -> void:
-	Audio.play("block", 0.15)
+	Audio.play("pow", 0.15)
 	shake(2.5)
 
 

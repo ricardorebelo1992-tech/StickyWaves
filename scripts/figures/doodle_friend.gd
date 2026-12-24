@@ -182,7 +182,7 @@ func _snake(def: Dictionary, p: Vector2, fighting: bool, delta: float) -> void:
 				_target.held = true
 				_wrap_size = Vector2(maxf(26.0, _target.hit_radius * 2.2), _target.height)
 				_bounce = 1.0
-				Audio.play("block")
+				Audio.play("coil")
 				_state = "wrap"
 		"wrap":
 			if not is_instance_valid(_target) or _target.dying or _target.stuck <= 0.0 or not fighting:
@@ -213,6 +213,7 @@ func _hedgehog(def: Dictionary, p: Vector2, fighting: bool, delta: float) -> voi
 			if fighting and _timer <= 0.0:
 				_target = _nearest(p, float(def["range"]))
 				if _target != null:
+					Audio.play("roll")
 					_state = "roll"
 		"roll":
 			if not is_instance_valid(_target) or _target.dying or not fighting:
@@ -229,7 +230,7 @@ func _hedgehog(def: Dictionary, p: Vector2, fighting: bool, delta: float) -> voi
 				if got > 0:
 					battlefield.spawn_combo_text(position + Vector2(0, -40), "+%d" % got, Pics.PAINT.darkened(0.25))
 				_bounce = 1.0
-				Audio.play("splat")
+				Audio.play("shavings")
 				_state = "return"
 				_timer = float(def["cooldown"])
 
@@ -272,6 +273,7 @@ func on_hurt(amount: float) -> void:
 	_carry_from = battlefield.player.position
 	_carry_to = safe_spot(_carry_from, float(def["hop"]))
 	_state = "swoop"
+	Audio.play("wing")
 	battlefield.lifted = float(def["carry_time"]) + 0.3 + float(def["safe_time"]) * Sketchbook.friend_power(friend_id)
 
 

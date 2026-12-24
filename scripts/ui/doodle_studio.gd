@@ -723,7 +723,7 @@ func place_sticker(id: String, at: Variant = null) -> int:
 	_sel = _stickers.size() - 1
 	if not STICKER_HINT in Sketchbook.hints_seen:
 		Sketchbook.hints_seen.append(STICKER_HINT)
-	Audio.play("tap")
+	Audio.play("sticker_slap")
 	_sync_previews()
 	return _sel
 
@@ -786,6 +786,7 @@ func turn_sticker(i: int, factor: float, angle: float) -> void:
 	var st: Dictionary = _stickers[i]
 	st["s"] = clampf(float(st["s"]) * factor, 0.25, 4.0)
 	st["r"] = wrapf(float(st["r"]) + angle, -PI, PI)
+	Audio.play("sticker_tick")
 	_sync_previews()
 
 
@@ -794,12 +795,13 @@ func remove_sticker(i: int) -> void:
 		return
 	_stickers.remove_at(i)
 	_sel = -1
-	Audio.play("splat")
+	Audio.play("crumple")
 	_sync_previews()
 
 
 ## A drawer piece is being dragged: the ghost follows the finger (`global` position).
 func drag_tile(id: String, global: Vector2) -> void:
+	if _drag_id != id: Audio.play("sticker_lift")
 	_drag_id = id
 	_drag_pos = global - global_position
 
@@ -981,6 +983,7 @@ class StudioCanvas extends Control:
 				studio.select_sticker(_grab)
 				if _grab >= 0:
 					_grab_off = event.position - (studio.sticker_pose(_grab)[0] as Vector2)
+					Audio.play("sticker_lift")
 					_press = event.position
 					_moved = false
 					_hold = 0.0

@@ -838,7 +838,9 @@ func _process(delta: float) -> void:
 			else:
 				battlefield.enemy_attacks(self)
 	position += _knockback * delta
+	var hop := int(_walk_phase / PI)
 	animate(delta)
+	if body == "ink_slime" and int(_walk_phase / PI) != hop: Audio.play("squelch")
 
 
 ## Bouncer: flies in a straight line, bounces off the edges of the screen (turning a little toward
@@ -937,7 +939,7 @@ func _charge_move(delta: float) -> bool:
 				aim_at = battlefield.ring.position
 				_charge_dir = to_player / dist
 				facing = signf(_charge_dir.x) if absf(_charge_dir.x) > 0.05 else facing
-				Audio.play("windup")
+				Audio.play("neigh")
 			return _charge_state != 0
 		1:
 			_charge_t -= delta
@@ -949,7 +951,7 @@ func _charge_move(delta: float) -> bool:
 			_charge_left = body_center().distance_to(aim_at) + 150.0
 			_hit_this_pass = false
 			lunge = 1.0
-			Audio.play("page")
+			Audio.play("gallop")
 	var v := speed * charge_mult * _speed_mult() * battlefield.slow_at(position)
 	position += _charge_dir * v * delta + _knockback * delta
 	_charge_left -= v * delta
@@ -992,7 +994,7 @@ func _plane_move(delta: float) -> void:
 				_charge_left = body_center().distance_to(aim_at) + 170.0
 				_hit_this_pass = false
 				lunge = 1.0
-				Audio.play("page")
+				Audio.play("plane_dive")
 		2:
 			v *= dive_mult
 			_charge_left -= v * delta

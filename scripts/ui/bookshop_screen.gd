@@ -174,7 +174,7 @@ func _crop_thumb(card: Control, ids: Variant, slot: String, box_h: float, zoom :
 ## A piece you own in the wardrobe: tap to wear it, tap again to take it off.
 func _piece_card(id: String, slot: String) -> Button:
 	var worn := String(Store.equipped.get(slot, "")) == id
-	var b := _card(124, func() -> void: Store.toggle_wear(id), true, worn, String(Store.outfit(id).get("name", id)))
+	var b := _card(124, func() -> void: Audio.play("take_off" if worn else "wear"); Store.toggle_wear(id), true, worn, String(Store.outfit(id).get("name", id)))
 	b.size_flags_horizontal = Control.SIZE_FILL
 	b.custom_minimum_size = Vector2(112, 124)
 	_crop_thumb(b, id, slot, 124)
@@ -274,7 +274,7 @@ func _set_card(set_id: String) -> Button:
 	var ids: Array[String] = []
 	for slot: String in Store.SLOTS:
 		ids.append(String(st.get(slot, "")))
-	var on_press: Callable = (func() -> void: Store.wear_set(set_id)) if owned else _buy.bind(pid)
+	var on_press: Callable = (func() -> void: Audio.play("wear"); Store.wear_set(set_id)) if owned else _buy.bind(pid)
 	var b := _card(290, on_press, true, false, "%s: %s" % [String(p.get("name", set_id)), "Owned" if owned else _price(p)])
 	_thumb(b, ids, 250, 170.0)
 	_overlay(b, func(ci: Control) -> void:
@@ -296,7 +296,7 @@ func _showcase_piece(id: String) -> Button:
 	var pid := String(o.get("product", ""))
 	var p := Store.product(pid)
 	var owned := Store.owns(id)
-	var on_press: Callable = (func() -> void: Store.toggle_wear(id)) if owned else _buy.bind(pid)
+	var on_press: Callable = (func() -> void: Audio.play("take_off" if Store.worn().has(id) else "wear"); Store.toggle_wear(id)) if owned else _buy.bind(pid)
 	var worn := Store.worn().has(id)
 	var b := _card(230, on_press, true, worn, "%s: %s" % [String(o.get("name", id)), "Owned" if owned else _price(p)])
 	_crop_thumb(b, id, Store.slot_of(id), 230, 1.5)
@@ -444,6 +444,7 @@ func _on_purchased(product_id: String) -> void:
 				Store.equip("outfit", g)
 				break
 	elif kind == "set":
+		Audio.play("set_bought")
 		for st: Dictionary in Store.data.get("sets", []):
 			if String(st.get("product", "")) == product_id:
 				Store.wear_set(String(st["id"]))

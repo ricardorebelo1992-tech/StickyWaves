@@ -123,6 +123,17 @@ func _prev_theme() -> Dictionary:
 	return COMIC_LINED
 
 
+## The strips' sound words heard on cue (see ComicScene._cue); the page turn and PLOP only when shown.
+func _cues() -> Array:
+	var cues := [["arrive", LAND, "fwump", 0.0], ["loom", 0.1, "rumble", 0.0], ["roar", 0.4, "rumble", 0.0],
+		["beaten", 0.15, "pow", 0.0], ["beaten", KO, "poof", 0.0]]
+	if _turn != Vector2.ZERO:
+		cues.append([art, _turn.x, "page_turn", 0.0])
+	if outfit_id != "":
+		cues.append(["dressed", PLOP, "plop", 0.0])
+	return cues
+
+
 func play(local_t: float) -> void:
 	super.play(local_t)
 	_update_turn()

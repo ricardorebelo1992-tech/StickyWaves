@@ -140,9 +140,14 @@ const CUES := [["inkwell_found", 1.25, "glub", 0.0], ["inkwell_found", 2.3, "glu
 	["lid", CLICK, "click", 0.0], ["soak", 0.5, "glub", 0.0]]
 
 
+## This panel's sound cues: [art, seconds, sound, loop seconds or 0].
+func _cues() -> Array:
+	return CUES
+
+
 ## Plays the sounds whose moment came between `from` and `to`.
 func _cue(from: float, to: float) -> void:
-	for c: Array in CUES:
+	for c: Array in _cues():
 		var at := float(c[1])
 		var loop := float(c[3])
 		if c[0] == art and to > from and (fposmod(to - at, loop) < to - from if loop > 0.0 and to >= at else from < at and to >= at):

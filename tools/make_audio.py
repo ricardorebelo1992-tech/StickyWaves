@@ -404,6 +404,196 @@ def make_sfx_extra():
     sfx("note_pick", out, 0.5)
 
 
+# --- Studio stickers, wardrobe, friends, new Scribbles, story strips, combat juice -----------
+
+def make_sfx_extra2():
+    """Sounds for what came after the first extra pass. Own random seed again, so nothing above
+    changes when these are tweaked."""
+    global rng
+    rng = np.random.default_rng(23)
+
+    def at(out, x, sec=0.0, gain=1.0):
+        s = int(sec * SR)
+        out[s:s + len(x)] += x[:len(out) - s] * gain
+
+    def burst(dd, lo, hi, curve=5):
+        return highpass(lowpass(noise(dd), hi), lo) * env(int(dd * SR), 0.001, dd, curve)
+
+    # Sticker picked up: a short peel, a filtered rip rising in brightness.
+    d = 0.13
+    n = int(d * SR)
+    pe = highpass(lowpass(noise(d), np.linspace(1200, 7000, n)), 900) * np.linspace(0.3, 1, n) ** 2
+    sfx("sticker_lift", pe * env(n, 0.08, 0.05, 1.2), 0.4)
+
+    # Sticker stuck on: a flat paper slap with a little body.
+    out = np.zeros(int(0.16 * SR))
+    at(out, burst(0.05, 300, 3500, 6))
+    at(out, tone(np.linspace(240, 120, int(0.08 * SR)), 0.08) * env(int(0.08 * SR), 0.001, 0.08, 5), 0.0, 0.7)
+    sfx("sticker_slap", out, 0.55)
+
+    # Pinch / turn: a tiny dry tick, like a ratchet tooth.
+    d = 0.03
+    tk = np.zeros(int(0.05 * SR))
+    at(tk, burst(d, 2500, 8000, 8) + tone(2200, d) * env(int(d * SR), 0.0005, d, 9) * 0.4, 0.008)
+    sfx("sticker_tick", tk, 0.3)
+
+    # Sticker binned: paper crumpled into a ball, then a soft drop.
+    d = 0.42
+    out = np.zeros(int(d * SR))
+    for k in range(26):
+        s = rng.uniform(0, 0.28)
+        at(out, burst(rng.uniform(0.006, 0.02), 1200, rng.uniform(3000, 7000), 4), s, rng.uniform(0.3, 1.0))
+    at(out, lowpass(noise(0.07), 700) * env(int(0.07 * SR), 0.001, 0.07, 4), 0.32, 0.9)
+    sfx("crumple", out, 0.45)
+
+    # Wardrobe wear: a fabric swish, a low soft whoosh sweeping up.
+    d = 0.3
+    n = int(d * SR)
+    sw = highpass(lowpass(noise(d), np.linspace(600, 2600, n)), 250)
+    sfx("wear", sw * np.sin(np.linspace(0, np.pi, n)) ** 1.5, 0.45)
+
+    # Wardrobe take-off: the swish the other way, sweeping down and a touch shorter.
+    d = 0.24
+    n = int(d * SR)
+    sw = highpass(lowpass(noise(d), np.linspace(2400, 500, n)), 250)
+    sfx("take_off", sw * np.sin(np.linspace(0, np.pi, n)) ** 1.5, 0.4)
+
+    # A whole set bought: a swish and a bright plucked "ta-da" climbing up.
+    out = np.zeros(int(0.9 * SR))
+    d = 0.25
+    at(out, highpass(lowpass(noise(d), np.linspace(700, 3000, int(d * SR))), 250) * np.sin(np.linspace(0, np.pi, int(d * SR))) ** 1.5, 0.0, 0.5)
+    for k, f in enumerate([523.25, 659.25, 783.99, 1046.5]):
+        at(out, pluck(f, 0.55, 0.8, 0.993), 0.1 + k * 0.07, 0.8)
+    sfx("set_bought", out, 0.5)
+
+    # Paper Clip Snake coils: a metal zip, quick wire clicks speeding up, with a ring on top.
+    d = 0.32
+    n = int(d * SR)
+    rate = np.linspace(25, 90, n)
+    clicks = (np.sin(2 * np.pi * np.cumsum(rate) / SR) > 0.85).astype(float)
+    ring = (tone(np.linspace(1800, 2600, n), d) + tone(np.linspace(3100, 4200, n), d) * 0.5)
+    zp = highpass(noise(d), 3000) * lowpass(clicks, 2000) * 1.4 + ring * lowpass(clicks, 300) * 0.25
+    sfx("coil", zp * env(n, 0.02, 0.3, 1.4), 0.38)
+
+    # Hedgehog rolls: a bristly roll, rustling noise pulsing as the spines turn.
+    d = 0.42
+    n = int(d * SR)
+    spin = 0.5 + 0.5 * np.sin(2 * np.pi * np.cumsum(np.linspace(14, 26, n)) / SR)
+    br = highpass(lowpass(noise(d), 4500), 1200) * spin ** 2 + lowpass(noise(d), 250) * 0.6
+    sfx("roll", br * np.sin(np.linspace(0, np.pi, n)) ** 0.8, 0.4)
+
+    # Hedgehog picks up shavings: a few woody ticks and a little gulp "pip".
+    out = np.zeros(int(0.3 * SR))
+    for k in range(6):
+        at(out, lowpass(noise(0.012), 3500) * env(int(0.012 * SR), 0.0005, 0.012, 4), k * 0.028, 0.6 + 0.07 * k)
+    dd = 0.08
+    at(out, tone(np.linspace(500, 1100, int(dd * SR)), dd) * env(int(dd * SR), 0.003, dd, 3), 0.18, 0.6)
+    sfx("shavings", out, 0.4)
+
+    # Origami Crane swoops: a paper wing whoosh, fluttering as the wings beat.
+    d = 0.5
+    n = int(d * SR)
+    wh = lowpass(highpass(noise(d), 500), 1200 + 3500 * np.sin(np.linspace(0, np.pi, n)))
+    flap = 0.45 + 0.55 * (np.sin(t_of(d) * 2 * np.pi * 11) > -0.2)
+    sfx("wing", lowpass(wh * flap, 6000) * np.sin(np.linspace(0, np.pi, n)) ** 1.2, 0.45)
+
+    # Ink Slime hop: a short wet squelch.
+    d = 0.12
+    n = int(d * SR)
+    t = t_of(d)
+    sq = tone(np.linspace(320, 110, n) * (1 + 0.2 * np.sin(t * 2 * np.pi * 45)), d) * env(n, 0.004, d, 2.5)
+    sq += lowpass(noise(d), 900) * env(n, 0.001, 0.05, 4) * 0.5
+    sfx("squelch", lowpass(sq, 1600), 0.5)
+
+    # Ink Slime splits: a stretchy squelch pulling apart, then two little plops.
+    out = np.zeros(int(0.45 * SR))
+    dd = 0.2
+    t = t_of(dd)
+    at(out, tone(np.linspace(140, 420, len(t)) * (1 + 0.12 * np.sin(t * 2 * np.pi * 30)), dd) * env(len(t), 0.02, dd, 1.5), 0.0, 0.8)
+    for k in range(2):
+        dd = 0.1
+        at(out, tone(np.linspace(260 - 40 * k, 520 - 60 * k, int(dd * SR)), dd) * env(int(dd * SR), 0.003, dd, 3), 0.2 + k * 0.1, 0.8)
+    sfx("slime_split", lowpass(out, 2000), 0.5)
+
+    # Paper Plane dives: a whistle falling in pitch over a rushing whoosh.
+    d = 0.6
+    n = int(d * SR)
+    wi = tone(np.linspace(1900, 650, n) * (1 + 0.01 * np.sin(t_of(d) * 2 * np.pi * 7)), d) * 0.5
+    wh = lowpass(highpass(noise(d), 600), np.linspace(1500, 4500, n))
+    sfx("plane_dive", (wi + wh * 0.7) * np.linspace(0.3, 1, n) * env(n, 0.3, 0.3, 1.2), 0.42)
+
+    # Scribble Rider rears up: a silly hummed whinny, wobbling up then sliding down.
+    d = 0.6
+    n = int(d * SR)
+    t = t_of(d)
+    curve = np.concatenate([np.linspace(420, 720, n // 3), np.linspace(720, 330, n - n // 3)])
+    wob = 1 + 0.06 * np.sin(t * 2 * np.pi * 17)
+    ne = tone(curve * wob, d, "tri") * (0.6 + 0.4 * np.sin(t * 2 * np.pi * 24))
+    ne += highpass(noise(d), 2000) * 0.08
+    sfx("neigh", lowpass(ne, 2200) * env(n, 0.03, 0.55, 1.5), 0.42)
+
+    # Gallop: pencil-tapped hoof thuds, "ba-da-dum" twice.
+    out = np.zeros(int(0.62 * SR))
+    for k, s in enumerate([0.0, 0.07, 0.16, 0.32, 0.39, 0.48]):
+        dd = 0.07
+        th = tone(np.linspace(170, 70, int(dd * SR)), dd) * env(int(dd * SR), 0.001, dd, 4)
+        at(out, th, s, 0.75 if k % 3 else 1.0)
+        at(out, burst(0.015, 800, 3000, 5), s, 0.3)
+    sfx("gallop", out, 0.55)
+
+    # Story strip FWUMP: the Doodle landing, a soft low thump and a puff of air.
+    d = 0.35
+    n = int(d * SR)
+    fw = tone(np.linspace(110, 40, n), d) * env(n, 0.003, d, 3)
+    fw += lowpass(noise(d), np.linspace(1800, 300, n)) * env(n, 0.002, 0.25, 2) * 0.7
+    sfx("fwump", fw, 0.7)
+
+    # Boss looms: a deep rumble swelling and fading.
+    d = 1.5
+    n = int(d * SR)
+    t = t_of(d)
+    ru = lowpass(noise(d), 140) * 3.0 + tone(42 + 3 * np.sin(t * 2 * np.pi * 0.7), d) * 0.5
+    ru *= 0.75 + 0.25 * np.sin(t * 2 * np.pi * 9)
+    sfx("rumble", ru * np.sin(np.linspace(0, np.pi, n)) ** 0.9, 0.7)
+
+    # POOF: a burst of smoke, a noise puff sweeping down.
+    d = 0.45
+    n = int(d * SR)
+    po = lowpass(noise(d), np.linspace(4000, 300, n)) * env(n, 0.004, d, 2.2)
+    po += tone(np.linspace(180, 60, n), d) * env(n, 0.002, 0.2, 3) * 0.5
+    sfx("poof", po, 0.6)
+
+    # PLOP: something soft landing on a head, a round bubbly pop.
+    d = 0.16
+    n = int(d * SR)
+    pl = tone(np.linspace(180, 620, n), d) * env(n, 0.002, d, 3) + lowpass(noise(d), 1000) * env(n, 0.001, 0.03, 5) * 0.5
+    sfx("plop", pl, 0.55)
+
+    # Page turn in a strip: a sheet lifting over and flopping down, with a crinkle on top.
+    d = 0.5
+    n = int(d * SR)
+    pg = highpass(lowpass(noise(d), 1000 + 3000 * np.sin(np.linspace(0, np.pi, n)) ** 2), 300)
+    pg *= np.sin(np.linspace(0, np.pi, n)) ** 1.3
+    for k in range(5):
+        at(pg, burst(0.01, 2500, 7000, 4), rng.uniform(0.05, 0.35), 0.5)
+    at(pg, lowpass(noise(0.06), 600) * env(int(0.06 * SR), 0.001, 0.06, 4), 0.42, 0.6)
+    sfx("page_turn", pg, 0.45)
+
+    # Crit POW: a short low thump with a snap on the front.
+    d = 0.14
+    n = int(d * SR)
+    pw = tone(np.linspace(130, 45, n), d) * env(n, 0.001, d, 3)
+    at(pw, burst(0.02, 600, 4000, 6), 0.0, 0.6)
+    sfx("pow", pw, 0.7)
+
+    # Scribble-out on erase: a pencil scratching back and forth, very short.
+    d = 0.16
+    n = int(d * SR)
+    back = 0.3 + 0.7 * np.abs(np.sin(t_of(d) * 2 * np.pi * 19))
+    sc = highpass(lowpass(noise(d), 5000), 1800) * back
+    sfx("scratch", sc * env(n, 0.005, 0.15, 1.6), 0.35)
+
+
 # --- music -------------------------------------------------------------------
 
 def music_loop(path, chords, bpm, bright, boss=False):
@@ -485,4 +675,5 @@ if __name__ == "__main__":
     make_sfx()
     make_music()
     make_sfx_extra()
+    make_sfx_extra2()
     print("audio written to", os.path.normpath(ROOT))

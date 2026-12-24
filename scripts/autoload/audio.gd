@@ -5,7 +5,9 @@ extends Node
 const SFX := ["sword", "bow", "staff", "blast", "hit", "splat", "hurt", "blot", "line_clear", "boss",
 	"boss_beaten", "erase", "pen", "page", "buy", "upgrade", "loot", "tap", "block", "windup", "bowdraw", "new_page", "discover", "quill",
 	"panel", "glub", "creak", "click", "plink", "zoom", "stamp", "chest_wobble", "chest_open", "sparkle", "pour",
-	"register", "collect", "note_pop", "panel_open", "note_pick"]
+	"register", "collect", "note_pop", "panel_open", "note_pick",
+	"sticker_lift", "sticker_slap", "sticker_tick", "crumple", "wear", "take_off", "set_bought", "coil", "roll", "shavings",
+	"wing", "squelch", "slime_split", "plane_dive", "neigh", "gallop", "fwump", "rumble", "poof", "plop", "page_turn", "pow", "scratch"]
 ## Per-sound volume (dB) and the shortest gap between two plays, so a crowd of
 ## hits doesn't stack into noise.
 const MIX := {
@@ -14,6 +16,12 @@ const MIX := {
 	"block": [-7.0, 0.06], "windup": [-6.0, 0.2], "bowdraw": [-8.0, 0.2], "new_page": [-5.0, 1.0], "discover": [-6.0, 0.5], "quill": [-8.0, 0.08],
 	"panel": [-7.0, 0.1], "glub": [-6.0, 0.15], "creak": [-6.0, 0.2], "zoom": [-6.0, 0.3], "chest_wobble": [-9.0, 0.3],
 	"sparkle": [-6.0, 0.3], "pour": [-5.0, 0.5], "note_pop": [-7.0, 0.08], "panel_open": [-6.0, 0.2],
+	"sticker_lift": [-7.0, 0.1], "sticker_slap": [-5.0, 0.08], "sticker_tick": [-12.0, 0.07], "crumple": [-5.0, 0.2],
+	"wear": [-7.0, 0.08], "take_off": [-7.0, 0.08], "set_bought": [-5.0, 0.5],
+	"coil": [-9.0, 0.3], "roll": [-10.0, 0.3], "shavings": [-10.0, 0.2], "wing": [-7.0, 0.5],
+	"squelch": [-15.0, 0.3], "slime_split": [-8.0, 0.2], "plane_dive": [-9.0, 0.4], "neigh": [-9.0, 0.6], "gallop": [-8.0, 0.4],
+	"fwump": [-4.0, 0.2], "rumble": [-3.0, 0.5], "poof": [-4.0, 0.2], "plop": [-5.0, 0.2], "page_turn": [-6.0, 0.2],
+	"pow": [-9.0, 0.12], "scratch": [-17.0, 0.15],
 }
 const MUSIC_DB := -6.0
 const POOL_SIZE := 16
