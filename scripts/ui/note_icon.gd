@@ -38,6 +38,11 @@ static func draw(ci: CanvasItem, id: String, c: Vector2, r: float, seed_v := 5) 
 		Ink.stroke(ci, PackedVector2Array([p + Vector2(-r * 0.18, 0), p + Vector2(r * 0.18, 0)]), Color.WHITE, maxf(2.0, r * 0.09), seed_v + 41, 0.2)
 
 
+## Draws just the picture for effect `fx` ("damage", "max_hp", "ring"...), no downside mark.
+static func effect(ci: CanvasItem, fx: String, c: Vector2, r: float, seed_v := 5) -> void:
+	_effect(ci, fx, c, r, seed_v)
+
+
 static func _effect(ci: CanvasItem, fx: String, c: Vector2, r: float, s: int) -> void:
 	var ink := Ink.DARK_INK
 	var w := maxf(2.0, r * 0.12)

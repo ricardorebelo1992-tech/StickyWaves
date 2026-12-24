@@ -61,9 +61,21 @@ func cost(id: String) -> int:
 
 
 func describe(id: String, ranks_to_show: int) -> String:
-	var e := entry(id)
-	var v := ranks_to_show * float(e["per_rank"])
-	return String(e["desc"]).replace("{v}", str(int(v)) if is_equal_approx(v, round(v)) else "%.1f" % v)
+	return String(entry(id)["desc"]).replace("{v}", _value(id, ranks_to_show))
+
+
+## Just the number of an upgrade's effect, with its sign and %: "+20%", "-8%", "50".
+func short_value(id: String, ranks_to_show: int) -> String:
+	var m := RegEx.create_from_string("[+-]?\\{v\\}%?").search(String(entry(id)["desc"]))
+	var token := m.get_string() if m else "{v}"
+	if ranks_to_show <= 0:
+		token = token.trim_prefix("+").trim_prefix("-") # Nothing yet: "0%", not "+0%".
+	return token.replace("{v}", _value(id, ranks_to_show))
+
+
+func _value(id: String, ranks_to_show: int) -> String:
+	var v := ranks_to_show * float(entry(id)["per_rank"])
+	return str(int(v)) if is_equal_approx(v, round(v)) else "%.1f" % v
 
 
 func buy(id: String) -> bool:
