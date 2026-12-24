@@ -331,6 +331,19 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
     up 150 px closer).
   - New heads in `stick_figure.gd`: square ruler, ÷ sign, coffee drip, sticky note, paper fold.
   - Tests: `progression_test.gd` checks the world filter, the split and the peeling.
+- **Slime, Rider charge, Paper Plane (Dec 24):** the Scribbles Ricardo asked for early on.
+  - *Ink Slime* (napkin, Line 23, weight 2, `body: ink_slime`): a glossy ink drop that oozes in
+    squashy hops; erased, it splits into 2 *Ink Drops* (`ink_slime_s`), which don't split again.
+  - *Scribble Rider* now charges (`charge: [3.0, 0.6]`, `charge_mult` 3.2, `charge_range` 340;
+    zigzag removed, walk 120 → 95): the horse rears up with a red "!" and a dotted lane, then
+    gallops straight through where the Doodle was (hurts once per charge). Beaten, the rider
+    falls off whole (`split_reveal: 1.0`) and walks on. `Enemy._charge_move`.
+  - *Paper Plane* (`world: ["notebook", "desktop"]`, Line 7, weight 2, `plane: [3.2, 0.8]`):
+    circles at 230 px, aims with a red "!", a dotted line and a target mark (spot locked), then
+    dives at ×3.6 speed; dragging off the line dodges it. `Enemy._plane_move`.
+  - `"world"` can now be a list of Book ids. Shared `Enemy._draw_alert` / `telegraphing()`.
+  - Tests in `progression_test.gd`: slime split count, world filters, rider rear → charge →
+    dismount, plane telegraph → dive → dodge.
   - Balance (75-min sims): pro reaches Lines 27–29 and active players 20–23, a bit harder than
     before. Soggy was the top damage dealer on the napkin, so it was cut (HP 34 → 28, regen 7% →
     4.5%), and Remainders now hit for 2 instead of 3. Not re-simmed after those nerfs.

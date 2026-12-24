@@ -93,6 +93,20 @@ var word := "" ## Sign Snake / The Broken Sign: the glowing letters it's made of
 var letter := "" ## Fallen Letter: which letter it is.
 var _trail: Array[Vector2] = [] ## Sign Snake: where its head has been, newest first.
 var _bounce_vel := Vector2.ZERO
+var charge: Array = [] ## Scribble Rider: [seconds between charges, seconds rearing up first], then a straight gallop.
+var charge_mult := 3.0 ## How much faster than its walk the charge is.
+var charge_range := 360.0 ## Only charges when the Doodle is this close.
+var _charge_state := 0 ## 0 walking in, 1 rearing up (telegraph), 2 charging.
+var _charge_t := 0.0
+var _charge_dir := Vector2.RIGHT
+var _charge_left := 0.0 ## Pixels of the current charge or dive still to go.
+var _hit_this_pass := false
+var plane: Array = [] ## Paper Plane: [seconds circling, seconds aiming with a red "!"], then a dive.
+var circle_radius := 230.0
+var dive_mult := 4.0
+var _plane_state := 0 ## 0 circling, 1 aiming (telegraph), 2 diving.
+var _plane_t := 0.0
+var _plane_dir := Vector2.RIGHT
 
 ## A 3x5 pixel font for The High Score's digits: each row is 3 bits, top row first.
 const PIXEL_DIGITS := [[7, 5, 5, 5, 7], [2, 6, 2, 2, 7], [7, 1, 7, 4, 7], [7, 1, 7, 1, 7], [5, 5, 7, 1, 1],
@@ -207,6 +221,16 @@ func setup(id: String, line: int) -> void:
 	word = String(def.get("snake_text", def.get("sign_text", "")))
 	_trail.clear()
 	_bounce_vel = Vector2.ZERO
+	charge = def.get("charge", [])
+	charge_mult = float(def.get("charge_mult", 3.0))
+	charge_range = float(def.get("charge_range", 360.0))
+	_charge_state = 0
+	_charge_t = float(charge[0]) * randf_range(0.3, 0.7) if not charge.is_empty() else 0.0
+	plane = def.get("plane", [])
+	circle_radius = float(def.get("circle_radius", 230.0))
+	dive_mult = float(def.get("dive_mult", 4.0))
+	_plane_state = 0
+	_plane_t = float(plane[0]) * randf_range(0.6, 1.0) if not plane.is_empty() else 0.0
 	body = String(def.get("body", ""))
 	flier = bool(def.get("flier", false))
 	zigzag = float(def.get("zigzag", 0.0))
@@ -245,7 +269,7 @@ func body_segment() -> PackedVector2Array:
 	match body:
 		"car", "horse", "rider":
 			return PackedVector2Array([position + Vector2(-height * 0.45, -height * 0.42), position + Vector2(height * 0.45, -height * 0.42)])
-		"blob", "paper", "spinner", "bug", "badge", "bouncer", "pixel_slime", "invader", "star", "comet", "satellite", "blackhole", "dust", "question", "gear", "part", "serpent", "parrot", "tentacle":
+		"blob", "ink_slime", "plane", "paper", "spinner", "bug", "badge", "bouncer", "pixel_slime", "invader", "star", "comet", "satellite", "blackhole", "dust", "question", "gear", "part", "serpent", "parrot", "tentacle":
 			var c := body_center()
 			return PackedVector2Array([c + Vector2(-1, 0), c + Vector2(1, 0)])
 		"snake", "tape":
@@ -273,8 +297,10 @@ func body_width() -> float:
 	match body:
 		"car", "horse", "rider":
 			return height * 0.22
-		"blob":
+		"blob", "ink_slime":
 			return height * 0.4
+		"plane":
+			return height * 0.3
 		"paper":
 			return height * 0.3
 		"window":
@@ -356,6 +382,10 @@ func body_center() -> Vector2:
 			return position + Vector2(0, -height * 0.42)
 		"blob":
 			return position + Vector2(0, -height * 0.42)
+		"ink_slime":
+			return position + Vector2(0, -height * 0.36)
+		"plane":
+			return position + Vector2(0, -height * 0.8)
 		"paper":
 			return position + Vector2(0, -height * 0.85)
 		"window":
@@ -684,6 +714,8 @@ func _process(delta: float) -> void:
 		# Frozen under a sticky note: no moving, no attacking, a wind-up is cancelled.
 		stuck -= delta
 		_windup_left = -1.0
+		_charge_state = 0
+		_plane_state = 0
 		move_speed = 0.0
 		_knockback = _knockback.move_toward(Vector2.ZERO, 700.0 * delta)
 		position += _knockback * delta
@@ -712,6 +744,13 @@ func _process(delta: float) -> void:
 		return
 	if dash_interval > 0.0:
 		_tape_move(delta)
+		animate(delta)
+		return
+	if not plane.is_empty():
+		_plane_move(delta)
+		animate(delta)
+		return
+	if not charge.is_empty() and _charge_move(delta):
 		animate(delta)
 		return
 	if not builds.is_empty() and reveal >= 1.0:
@@ -876,6 +915,106 @@ func _tape_move(delta: float) -> void:
 	if _attack_timer <= 0.0 and dist <= reach + 10.0:
 		_attack_timer = attack_interval
 		battlefield.enemy_attacks(self)
+
+
+## Scribble Rider: walks in like anyone else, but once the Doodle is within `charge_range` the
+## horse rears up (a red "!" and the lane it will take), then gallops in a straight line through
+## where the Doodle was. Hurts once per charge if it runs into the Doodle. Returns true while
+## rearing or charging (the normal walk is skipped).
+func _charge_move(delta: float) -> bool:
+	var to_player := battlefield.ring.position - body_center()
+	var dist := to_player.length()
+	_knockback = _knockback.move_toward(Vector2.ZERO, 700.0 * delta)
+	match _charge_state:
+		0:
+			_charge_t -= delta
+			var reach := battlefield.player_body_radius() + hit_radius + 60.0
+			if _charge_t <= 0.0 and reveal >= 1.0 and dist < charge_range and dist > reach:
+				_charge_state = 1
+				_charge_t = float(charge[1])
+				aim_at = battlefield.ring.position
+				_charge_dir = to_player / dist
+				facing = signf(_charge_dir.x) if absf(_charge_dir.x) > 0.05 else facing
+				Audio.play("windup")
+			return _charge_state != 0
+		1:
+			_charge_t -= delta
+			move_speed = 0.0
+			position += _knockback * delta
+			if _charge_t > 0.0:
+				return true
+			_charge_state = 2
+			_charge_left = body_center().distance_to(aim_at) + 150.0
+			_hit_this_pass = false
+			lunge = 1.0
+			Audio.play("page")
+	var v := speed * charge_mult * _speed_mult() * battlefield.slow_at(position)
+	position += _charge_dir * v * delta + _knockback * delta
+	_charge_left -= v * delta
+	move_speed = v
+	_contact_hit()
+	if _charge_left <= 0.0 or not battlefield.play_rect.grow(40.0).has_point(position):
+		_charge_state = 0
+		_charge_t = float(charge[0])
+	return true
+
+
+## Paper Plane: circles the Doodle at `circle_radius`, then slows and points its nose at the
+## Doodle with a red "!" and a dotted line (that spot is locked in), then dives straight through
+## it. Dragging the Doodle off the line dodges it. Hurts once per dive.
+func _plane_move(delta: float) -> void:
+	var center := battlefield.ring.position
+	var from_player := body_center() - center
+	var dist := maxf(1.0, from_player.length())
+	var mult := _speed_mult() * (0.3 if reveal < 1.0 else 1.0)
+	_knockback = _knockback.move_toward(Vector2.ZERO, 700.0 * delta)
+	var v := speed * mult
+	match _plane_state:
+		0:
+			var radial := from_player / dist
+			var want := radial.orthogonal() * _orbit_dir + radial * clampf((circle_radius - dist) / 90.0, -1.2, 1.2)
+			_plane_dir = _plane_dir.slerp(want.normalized(), minf(1.0, delta * 3.0)).normalized()
+			_plane_t -= delta
+			if _plane_t <= 0.0 and reveal >= 1.0 and dist < circle_radius + 140.0:
+				_plane_state = 1
+				_plane_t = float(plane[1])
+				aim_at = center
+				Audio.play("windup")
+		1:
+			_plane_dir = _plane_dir.slerp((aim_at - body_center()).normalized(), minf(1.0, delta * 8.0)).normalized()
+			v *= 0.25
+			_plane_t -= delta
+			if _plane_t <= 0.0:
+				_plane_state = 2
+				_plane_dir = (aim_at - body_center()).normalized()
+				_charge_left = body_center().distance_to(aim_at) + 170.0
+				_hit_this_pass = false
+				lunge = 1.0
+				Audio.play("page")
+		2:
+			v *= dive_mult
+			_charge_left -= v * delta
+			_contact_hit()
+			if _charge_left <= 0.0:
+				_plane_state = 0
+				_plane_t = float(plane[0]) * randf_range(0.8, 1.2)
+	position += _plane_dir * v * delta + _knockback * delta
+	move_speed = v
+	if absf(_plane_dir.x) > 0.05:
+		facing = signf(_plane_dir.x)
+
+
+## Riders and planes hurt the Doodle once per pass if they run into it.
+func _contact_hit() -> void:
+	if not _hit_this_pass and body_center().distance_to(battlefield.ring.position) <= battlefield.player_body_radius() + body_width() + 6.0:
+		_hit_this_pass = true
+		battlefield.enemy_attacks(self)
+		battlefield.shake(4.0)
+
+
+## True while it shows a red "!" warning before a big hit (the Rider rearing, the Plane aiming).
+func telegraphing() -> bool:
+	return _charge_state == 1 or _plane_state == 1
 
 
 ## The Machine: draws its next part (a Machine Part next to it). If the part is still there when
@@ -1054,6 +1193,8 @@ func _draw() -> void:
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if not dying and reveal >= 1.0:
 		_draw_gear()
+		if telegraphing() and not portrait:
+			_draw_telegraph()
 	if show_hitboxes:
 		# Debug: the capsule weapons actually test against, in local coordinates.
 		var seg := body_segment()
@@ -1195,6 +1336,22 @@ func _draw_body() -> void:
 					draw_line(Vector2(-h * 0.75, yy), Vector2(-h * (0.95 + 0.1 * k), yy), Color(col, 0.4 * col.a), 2.0)
 		"horse", "rider":
 			# A scribble horse: a long body, a neck up to the head, four trotting legs and a tail.
+			# Rearing up on its hind legs before a charge; leaning in, with dust, while charging.
+			var rear := 0.0
+			if _charge_state == 1:
+				rear = 0.45 + 0.06 * sin(t * 22.0)
+			elif _charge_state == 2:
+				rear = -0.1
+			if rear != 0.0:
+				var pivot := Vector2(-h * 0.32, 0)
+				draw_set_transform_matrix(Transform2D(0.0, Vector2(facing * sx * grow, grow / sx), 0.0, Vector2.ZERO) * Transform2D(-rear, pivot) * Transform2D(0.0, -pivot))
+			if _charge_state == 2:
+				for k in 3:
+					var puff := Vector2(-h * (0.55 + 0.2 * k), -h * 0.04 - k * 3.0)
+					Ink.circle(self, puff, h * (0.06 + 0.03 * k) * (1.0 + 0.3 * sin(t * 18.0 + k)), Color(col, 0.35 * col.a), 1.6, s + 30 + k, 1.2)
+				for k in 3:
+					var yy := -h * (0.35 + 0.12 * k)
+					draw_line(Vector2(-h * 0.55, yy), Vector2(-h * (0.8 + 0.12 * k), yy), Color(col, 0.45 * col.a), 2.0)
 			var gallop := _walk_phase
 			var back := -h * 0.52 + sin(gallop * 2.0) * h * 0.03
 			var hip := Vector2(-h * 0.32, back)
@@ -1213,8 +1370,8 @@ func _draw_body() -> void:
 				Ink.stroke(self, PackedVector2Array([root, knee, foot]), col, w, s + 3 + k, 0.4)
 			var tail := PackedVector2Array([hip, hip + Vector2(-h * 0.14, h * 0.05 + sin(t * 8.0) * h * 0.04), hip + Vector2(-h * 0.22, h * 0.18)])
 			Ink.stroke(self, tail, col, w, s + 8, 0.8)
-			if body == "rider":
-				# A Scribble on its back, holding the reins.
+			if body == "rider" and not dying:
+				# A Scribble on its back, holding the reins (it falls off when the horse is beaten).
 				var seat := Vector2(-h * 0.02, back - h * 0.04)
 				var neck := seat + Vector2(h * 0.04, -h * 0.34)
 				var rider_col := Color(String(Balance.enemy(type_id).get("rider_color", "#b83a3a")))
@@ -1237,6 +1394,10 @@ func _draw_body() -> void:
 			Ink.disc(self, c + Vector2(r * 0.32, -r * 0.24), maxf(1.2, r * 0.06), Color(Ink.PLAYER, col.a))
 			Ink.disc(self, c + Vector2(-r * 0.05, -r * 0.25), maxf(2.0, r * 0.12), Color(1, 1, 1, col.a))
 			Ink.disc(self, c + Vector2(-r * 0.03, -r * 0.24), maxf(1.2, r * 0.06), Color(Ink.PLAYER, col.a))
+		"ink_slime":
+			_draw_ink_slime(col, w, s, t, sx, grow)
+		"plane":
+			_draw_plane(col, w, s, t, grow)
 		"window":
 			_draw_window(col, w, s, t)
 		"bug":
@@ -1312,6 +1473,83 @@ func _draw_body() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if dying:
 		_draw_cross_out(s)
+
+
+## Ink Slime: a glossy drop of spilt ink that oozes along in squashy hops, drips running down
+## its sides and a little puddle under it. Two white eyes so it reads on any paper.
+func _draw_ink_slime(col: Color, w: float, s: int, t: float, sx: float, grow: float) -> void:
+	var h := height
+	var hop := absf(sin(_walk_phase))
+	var squash := 1.0 + (0.5 - hop) * 0.22 + lunge * 0.18
+	# The ink puddle it leaves under itself.
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing * sx * grow * squash, 0.3 * grow))
+	Ink.disc(self, Vector2(-h * 0.1, 0), h * 0.5, Color(col, 0.22 * col.a))
+	Ink.disc(self, Vector2(-h * 0.5, 4.0), h * 0.08, Color(col, 0.22 * col.a))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing * sx * grow * squash, grow / sx / squash))
+	var r := h * 0.4
+	var lift := hop * h * 0.08
+	var pts := PackedVector2Array()
+	for i in 19:
+		var a := PI + PI * i / 18.0 # Left side over the top to the right side.
+		var wob := 1.0 + 0.06 * sin(a * 3.0 + t * 5.0 + figure_seed)
+		var p := Vector2(cos(a) * r * 1.1, sin(a) * r * 1.1 * wob) + Vector2(0, -lift)
+		if i == 9:
+			p.y -= r * 0.35 # The drop's little peak, swaying.
+			p.x += sin(t * 4.0) * r * 0.12
+		pts.append(p)
+	pts.append(Vector2(r * 1.05, -lift * 0.3))
+	pts.append(Vector2(-r * 1.05, -lift * 0.3))
+	_fill_poly(pts, Color(col, 0.88 * col.a))
+	# A dark outline on day paper, a pale one at night so the ink still reads.
+	Ink.stroke(self, pts + PackedVector2Array([pts[0]]), col.lightened(0.55) if Ink.night else col.darkened(0.4), w, s, 0.8)
+	# A shine on top.
+	Ink.stroke(self, PackedVector2Array([Vector2(-r * 0.55, -r * 0.55 - lift), Vector2(-r * 0.3, -r * 0.8 - lift)]), Color(1, 1, 1, 0.55 * col.a), maxf(2.0, w * 0.9), s + 1, 0.2)
+	# Drips sliding down its sides.
+	for k in 2:
+		var side := -1.0 if k == 0 else 1.0
+		var f := fmod(t * 0.7 + k * 0.5 + figure_seed * 0.1, 1.0)
+		var d := Vector2(side * r * (0.85 + 0.15 * f), -r * 0.55 * (1.0 - f) - lift * (1.0 - f))
+		Ink.disc(self, d, maxf(1.8, r * 0.1 * (1.0 - f * 0.4)), Color(col, col.a))
+	# Eyes.
+	for k in 2:
+		var e := Vector2((0.05 + 0.36 * k) * r, -r * 0.42 - lift)
+		Ink.disc(self, e, maxf(2.4, r * 0.16), Color(1, 1, 1, col.a))
+		Ink.disc(self, e + Vector2(r * 0.04, r * 0.02), maxf(1.4, r * 0.08), Color(Ink.PLAYER, col.a))
+
+
+## Paper Plane: a folded plane seen from the side, nose first, wobbling as it glides. It shakes
+## while it aims and leaves speed lines on a dive.
+func _draw_plane(col: Color, w: float, s: int, t: float, grow: float) -> void:
+	var h := height
+	var c := body_center() - position + Vector2(0, sin(t * 3.0 + figure_seed) * h * 0.04)
+	var ang := atan2(_plane_dir.y, absf(_plane_dir.x)) * 0.8
+	if _plane_state == 1:
+		c += Vector2(randf_range(-1.5, 1.5), randf_range(-1.5, 1.5))
+	draw_set_transform(c, ang * facing, Vector2(facing * grow, grow) * 1.25)
+	var flap := sin(t * 7.0 + figure_seed) * h * 0.04
+	var nose := Vector2(h * 0.55, 0)
+	var tail_top := Vector2(-h * 0.5, -h * 0.3 + flap)
+	var tail_mid := Vector2(-h * 0.4, -h * 0.04)
+	var keel := Vector2(-h * 0.38, h * 0.2)
+	var wing := PackedVector2Array([nose, tail_top, tail_mid])
+	var body_pts := PackedVector2Array([nose, tail_mid, keel])
+	_fill_poly(body_pts, Color(0.86, 0.88, 0.92, 0.95 * col.a))
+	_fill_poly(wing, Color(1, 1, 0.97, 0.97 * col.a))
+	for k in 2:
+		# Notebook lines on the wing.
+		var y := -h * (0.1 + 0.08 * k) + flap * 0.5
+		draw_line(Vector2(-h * (0.36 - 0.05 * k), y), Vector2(h * (0.1 - 0.14 * k), y * 0.5), Color(0.55, 0.7, 0.9, 0.8 * col.a), 1.2)
+	Ink.stroke(self, PackedVector2Array([nose, tail_top, tail_mid, nose]), col, w, s, 0.5)
+	Ink.stroke(self, PackedVector2Array([tail_mid, keel, nose]), col, w, s + 1, 0.5)
+	# The Scribble face near the nose.
+	Ink.scribble_fill(self, Vector2(h * 0.18, h * 0.02), h * 0.045, col, 1.3, s + 2)
+	if _plane_state == 1:
+		Ink.stroke(self, PackedVector2Array([Vector2(h * 0.1, -h * 0.06), Vector2(h * 0.24, -h * 0.02)]), col, 2.0, s + 3, 0.2)
+	if _plane_state == 2:
+		for k in 3:
+			var y := -h * 0.08 + k * h * 0.09
+			draw_line(Vector2(-h * 0.5, y), Vector2(-h * (0.75 + 0.12 * k), y), Color(col, 0.5 * col.a), 2.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## Pop-up Window / The Frozen Window: a floating program window with a title bar, an X button
@@ -1896,10 +2134,34 @@ func _draw_gear() -> void:
 			Ink.stroke(self, PackedVector2Array([c + Vector2(0, -r * 0.7), c + Vector2(0, r * 0.7)]), ink_color.darkened(0.3), 2.4, s + 1, 0.4)
 			Ink.stroke(self, PackedVector2Array([c + Vector2(-r * 0.7, 0), c + Vector2(r * 0.7, 0)]), ink_color.darkened(0.3), 2.4, s + 2, 0.4)
 	if _windup_left >= 0.0:
-		# A warning "!" over its head while it winds up.
-		var top := Vector2(0, -height * 1.15)
-		Ink.disc(self, top, 14.0, Color(Ink.HIT, 0.9))
-		Ink.text(self, top + Vector2(0, 8), "!", 24, Color.WHITE)
+		_draw_alert()
+
+
+## A warning "!" over its head before a big hit.
+func _draw_alert(above := 1.15) -> void:
+	var top := Vector2(0, -height * above)
+	var pop := 1.0 + 0.12 * sin(Time.get_ticks_msec() / 60.0)
+	Ink.disc(self, top, 14.0 * pop, Color(Ink.HIT, 0.9))
+	Ink.text(self, top + Vector2(0, 8), "!", 24, Color.WHITE)
+
+
+## Rider and Plane wind-up: a dotted red lane from it through the locked spot, then the "!".
+func _draw_telegraph() -> void:
+	var from := body_center() - position
+	var to := aim_at - position
+	var dir := (to - from).normalized()
+	var length := from.distance_to(to) + 60.0
+	var left := (_charge_t if _charge_state == 1 else _plane_t)
+	var full := float((charge if _charge_state == 1 else plane)[1])
+	var k := clampf(1.0 - left / maxf(full, 0.01), 0.0, 1.0)
+	var dash := 24.0
+	while dash < length * minf(1.0, k * 1.6 + 0.2):
+		draw_line(from + dir * dash, from + dir * minf(dash + 12.0, length), Color(Ink.HIT, 0.3 + 0.5 * k), 3.0)
+		dash += 24.0
+	if _plane_state == 1:
+		# The target mark where it will dive.
+		Ink.circle(self, to, 18.0 + 8.0 * (1.0 - k), Color(Ink.HIT, 0.4 + 0.5 * k), 2.5, Ink.boil_seed(figure_seed + 7), 1.0)
+	_draw_alert(1.5 if _charge_state == 1 else 1.2) # Clear of the rearing horse's rider.
 
 
 ## A little four-pointed twinkle with a soft halo: the stars of the Star Chart Scribbles.

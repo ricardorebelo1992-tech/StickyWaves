@@ -219,6 +219,64 @@ func _world_tests() -> void:
 	_check(bf.enemies.size() == 1 and bf.enemies[0].type_id == "basic", "a wrecked Scribble Car lets its driver climb out")
 	for x in bf.enemies.duplicate():
 		x.die(false)
+	var slime: Node2D = mk.call("ink_slime", Vector2(250, -250))
+	slime.take_hit(99999.0, Vector2.LEFT)
+	var drops: Array = bf.enemies.filter(func(x: Node2D) -> bool: return x.type_id == "ink_slime_s")
+	_check(bf.enemies.size() == 2 and drops.size() == 2, "an Ink Slime splits into 2 Ink Drops")
+	for d in drops:
+		d.reveal = 1.0
+		d.take_hit(99999.0, Vector2.LEFT)
+	_check(bf.enemies.is_empty(), "and the Ink Drops don't split again")
+	var seen_plane := {}
+	for at_line in [8, 25, 45]:
+		_gs.line = at_line
+		for i in 600:
+			seen_plane[str(at_line) + ":" + bf._pick_enemy_type()] = true
+	_check(seen_plane.has("8:paper_plane") and seen_plane.has("45:paper_plane") and not seen_plane.has("25:paper_plane"), "Paper Planes fly in the notebook and on the desktop only")
+	_check(seen_plane.has("25:ink_slime") and not seen_plane.has("8:ink_slime") and not seen_plane.has("45:ink_slime"), "Ink Slimes ooze only on the napkin")
+	_gs.line = 14
+	_gs.hp = _gs.max_hp
+	var rider: Node2D = mk.call("rider", Vector2(240, 0))
+	rider._charge_t = 0.0
+	rider._process(1.0 / 60.0)
+	_check(rider._charge_state == 1 and rider.telegraphing(), "a Scribble Rider rears up (red !) before it charges")
+	var rider_hp0: float = _gs.hp
+	var rider_hit_at := -1
+	for i in 120:
+		rider._process(1.0 / 60.0)
+		if rider_hit_at < 0 and _gs.hp < rider_hp0:
+			rider_hit_at = i
+	_check(rider_hit_at > 30, "...then charges straight through the Doodle and hurts it, only after the warning")
+	rider.take_hit(99999.0, Vector2.LEFT)
+	_check(bf.enemies.size() == 1 and bf.enemies[0].type_id == "basic" and is_equal_approx(bf.enemies[0].reveal, 1.0), "beat the horse and the rider falls off and keeps walking")
+	for x in bf.enemies.duplicate():
+		x.die(false)
+	_gs.line = 8
+	_gs.hp = _gs.max_hp
+	var pl: Node2D = mk.call("paper_plane", Vector2(230, -100))
+	pl._plane_t = 0.0
+	pl._process(1.0 / 60.0)
+	_check(pl._plane_state == 1 and pl.telegraphing() and pl.aim_at == bf.ring.position, "a Paper Plane aims at the Doodle with a red ! first")
+	var pl_hp0: float = _gs.hp
+	for i in 52:
+		pl._process(1.0 / 60.0)
+	_check(pl._plane_state == 2 and is_equal_approx(_gs.hp, pl_hp0), "...then dives, no damage during the warning")
+	for i in 60:
+		pl._process(1.0 / 60.0)
+	_check(_gs.hp < pl_hp0, "the dive hurts a Doodle that stays put")
+	pl._plane_state = 0
+	pl._plane_t = 0.0
+	pl.position = bf.ring.position + Vector2(-230, 100)
+	pl._process(1.0 / 60.0)
+	bf.ring.position += Vector2(0, 200) # The Doodle steps off the dotted line.
+	var pl_hp1: float = _gs.hp
+	for i in 100:
+		pl._process(1.0 / 60.0)
+	_check(is_equal_approx(_gs.hp, pl_hp1), "dragging the Doodle off the line dodges the dive")
+	bf.ring.position -= Vector2(0, 200)
+	_gs.hp = _gs.max_hp
+	for x in bf.enemies.duplicate():
+		x.die(false)
 	var paper: Node2D = mk.call("paper", Vector2(0, 300))
 	var trap2 = bf.spawn_trap("mine", "mouse_trap", Vector2.ZERO, 30.0, "", {}, 30.0, 10.0, Color.WHITE, 0.5)
 	trap2.position = paper.position
