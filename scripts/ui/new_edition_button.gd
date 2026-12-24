@@ -36,7 +36,9 @@ func _draw() -> void:
 	var new_name := GameState.edition_name(Sketchbook.pages + 1).get_slice(" ", 0)
 	# 0.0-1.0: the old book closes. 1.0-1.5: it slides off left. 1.5-2.0: the new one slides in.
 	# 2.0-2.8: it opens on a clean page. 2.6-3.3: an Ink drop jumps to the number.
-	if t < 1.5:
+	if confirming:
+		_reset_picture(t)
+	elif t < 1.5:
 		var close := _ease(clampf(t / 1.0, 0.0, 1.0))
 		var away := _ease(clampf((t - 1.0) / 0.5, 0.0, 1.0))
 		_book(spine - away * 70.0, base.y, close, OLD_COVER, old_name, true, 1.0 - away)
@@ -48,7 +50,7 @@ func _draw() -> void:
 	# The reward on the right: "New Edition", and a big Ink drop + number.
 	var right := size.x - 24.0
 	var font := Ink.FONT
-	var title := "Sure? Tap again" if confirming else "New Edition"
+	var title := "Sure?" if confirming else "New Edition"
 	var tw := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
 	draw_string(font, Vector2(right - tw, 58), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Ink.HIT if confirming else ink)
 	var num := "+%s" % Pics.group(payout)
@@ -72,6 +74,33 @@ func _draw() -> void:
 		var from := Vector2(spine, base.y - 20)
 		var p := from.lerp(drop_at, k) + Vector2(0, -55.0 * sin(k * PI))
 		Pics.ink_drop(self, p, 30.0 + 10.0 * k, _seed + 1)
+
+
+## While armed: what a New Edition takes and what it keeps, as pictures. Shavings and weapons
+## get crossed out in red; Ink and the Sketchbook's upgrades get a green tick. A finger taps.
+func _reset_picture(t: float) -> void:
+	var h := size.y
+	var x0 := 40.0
+	var gone_y := h * 0.3
+	var kept_y := h * 0.72
+	var cross := clampf(t / 0.35, 0.0, 1.0)
+	var ticked := clampf((t - 0.3) / 0.35, 0.0, 1.0)
+	# Gone: shavings and a weapon, crossed out.
+	Pics.shaving(self, Vector2(x0 + 26, gone_y), 50.0, -PI * 0.5, _seed + 60)
+	draw_set_transform(Vector2(x0 + 104, gone_y + 4), -0.8, Vector2.ONE * 1.5)
+	WeaponArt.draw(self, "sword", Balance.rarity_color("rare"), 1.0, 1.0, 0.0, _seed + 65)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	for k in 2:
+		var c := Vector2(x0 + 26 + k * 80, gone_y)
+		Ink.stroke(self, PackedVector2Array([c + Vector2(-28, -26), c + Vector2(28, 26)]), Ink.HIT, 5.0, _seed + 61 + k, 0.5, cross)
+		Ink.stroke(self, PackedVector2Array([c + Vector2(28, -26), c + Vector2(-28, 26)]), Ink.HIT, 5.0, _seed + 63 + k, 0.5, cross)
+	# Kept: Ink and an upgrade (a pencil going up), ticked.
+	Pics.ink_drop(self, Vector2(x0 + 26, kept_y), 50.0, _seed + 70)
+	NoteIcon.effect(self, "damage", Vector2(x0 + 100, kept_y), 24.0, _seed + 71)
+	HintPics._up_arrow(self, Vector2(x0 + 136, kept_y - 4), 20.0, Pics.GREEN, 1.0)
+	Pics.tick(self, Vector2(x0 + 196, kept_y), 46.0, Pics.GREEN, _seed + 72, ticked)
+	# Tap again.
+	HintPics.tap_finger(self, Vector2(size.x - 250, h * 0.36), 64.0, _t, 0.8)
 
 
 static func _ease(x: float) -> float:

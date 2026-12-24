@@ -142,26 +142,25 @@ func _draw() -> void:
 	if under > 0.0:
 		var y := npos.y + 14.0
 		draw_line(Vector2(npos.x, y), Vector2(npos.x + nw * under, y + 3.0 * under), Color(col, a), 4.0, true)
-	# What makes it special, once the name is written.
+	# What makes it special, once the name is written: its element and perk in a few words,
+	# its traits as pictures (icon, arrow, number).
 	var info_a := clampf((_t - 1.4) / 0.4, 0.0, 1.0) * a
 	if info_a > 0.0:
 		var lines: Array[String] = []
 		var element := GameState.weapon_element(_w)
-		var kind := GameState.weapon_type_name(String(_w["type"]))
 		if element != "":
-			kind += " · " + String(Balance.element(element).get("name", element))
-		lines.append(kind)
+			lines.append(String(Balance.element(element).get("name", element)))
 		var perk := GameState.perk(_w)
 		if perk.has("perk"):
 			lines.append("★ " + String(perk["perk"]))
-		var traits := GameState.traits_text(_w)
-		if traits != "":
-			lines.append(traits)
+		var y := npos.y + 62.0
 		for i in lines.size():
-			var s := 26 if i == 0 else 24
-			var lw := font.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, s).x
-			draw_string(font, Vector2(center.x - lw * 0.5, npos.y + 62.0 + i * 36.0), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, s, Color(1, 1, 1, 0.85 * info_a))
+			var lw := font.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+			draw_string(font, Vector2(center.x - lw * 0.5, y), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(1, 1, 1, 0.85 * info_a))
+			y += 38.0
+		var chips := StatChips.for_traits(_w)
+		if not chips.is_empty():
+			StatChips.draw_row(self, chips, Vector2(center.x, y + 8.0), 46.0, _t, info_a, clampf((_t - 1.5) / 0.6, 0.0, 1.0), Color.WHITE, 61)
 	if _t > 1.2:
-		var hint := "tap to carry on"
-		var hw := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-		draw_string(font, Vector2(center.x - hw * 0.5, view.y - 230.0), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1, 1, 1, 0.5 * a))
+		# "Tap to carry on", as a finger tapping.
+		HintPics.tap_finger(self, Vector2(center.x, view.y - 300.0), 90.0, _t, 0.9 * a)
