@@ -199,6 +199,8 @@ func _process(delta: float) -> void:
 		State.FIGHTING:
 			if enemies.is_empty():
 				_line_cleared()
+			else:
+				_watch_stall(delta)
 		State.ERASED:
 			_process_erase(delta)
 
@@ -211,6 +213,7 @@ func _pause(seconds: float) -> void:
 
 
 func _start_line() -> void:
+	_stall_count = -1
 	var cfg := Balance.section("lines")
 	var loot := Balance.section("loot")
 	var waves := Balance.section("waves")
@@ -306,6 +309,29 @@ func _spawn_interval() -> float:
 	var cfg := Balance.section("lines")
 	return maxf(float(cfg["spawn_interval_min"]),
 		float(cfg["spawn_interval"]) - float(cfg["spawn_interval_per_line"]) * (GameState.line - 1))
+
+
+func _watch_stall(delta: float) -> void:
+	if enemies.size() != _stall_count:
+		_stall_count = enemies.size()
+		_stall_time = 0.0
+		return
+	for e in enemies:
+		if e.is_special:
+			return # Boss and Smudge fights can rightly take a while.
+	var before := _stall_time
+	_stall_time += delta
+	if before < STALL_CHARGE and _stall_time >= STALL_CHARGE:
+		for e in enemies:
+			e.keep_range = 0.0
+			e.phased = false
+			e.flicker_on = 0.0 # Stays lit from now on.
+		GameState.announce("The last Scribbles charge in!")
+	if before < STALL_CLEAR and _stall_time >= STALL_CLEAR:
+		for e in enemies.duplicate():
+			enemies.erase(e)
+			e.queue_free()
+		push_warning("Stalled page on Line %d cleared by the safety" % GameState.line)
 
 
 func _line_cleared() -> void:
@@ -776,6 +802,15 @@ func summon(from: Enemy, type_id: String) -> void:
 
 ## Damage the Doodle has taken this session, by Scribble type (for tuning).
 var damage_taken_by: Dictionary = {}
+
+## Stalled-page safety: seconds this page has gone without a single Scribble leaving it.
+## A page must never get stuck (it happened once in a long test with a few Scribbles that
+## nothing could reach), so stragglers charge in after STALL_CHARGE seconds and any that
+## still haven't gone are taken off the page after STALL_CLEAR. Not on boss pages.
+const STALL_CHARGE := 40.0
+const STALL_CLEAR := 75.0
+var _stall_time := 0.0
+var _stall_count := -1
 
 
 ## Something reached the Doodle: an attack or an ink blot.

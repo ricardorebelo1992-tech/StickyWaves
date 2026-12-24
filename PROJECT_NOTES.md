@@ -690,6 +690,32 @@ of the time (was 50%); bosses drop 1–2 weapons (was 3–4) weighted `[10, 45, 
 showcase weapon is kept: beating a boss is the big reward. Not tuned yet: Lines 11–30 still go
 quickly once the first boss loot arrives (one seed reached Line 30 in 12 minutes).
 
+### Five-agent playtest, 1 hour each (Dec 24, Ricardo's request)
+
+`tests/agent_sim.gd` plays a fresh save as one of five player "agents" and writes a JSON log of
+every weapon drop (time, Line, source, rarity), every decision (merge, upgrade, ring change,
+sticker, Sketchbook buy, New Edition), every announcement and a snapshot a minute:
+
+```bash
+godot --headless --fixed-fps 60 -s res://tests/agent_sim.gd -- <ana|bruno|carla|diogo|eva> 60 1 /path/out.json
+```
+
+Agents: Ana AFK; Bruno casual (menus every 2 min, doesn't move); Carla active (weakest-first,
+dodges); Diogo focused (best-first, flips early); Eva farmer (kites, flips late). The report
+(an artifact page, "The Last Doodle: teste com 5 jogadores") was built from the logs.
+Results after the harder start: first weapon 3:27–10:49; 38–67 weapons in the hour, almost all
+after Line 10 (about one a minute, half from Smudges); first Legendary 11–28 min, often the
+Line 30 boss's first-kill showcase; 40 of 42 deaths of the deciding agents were on boss Lines
+(10/30/40/50); flipping an Edition early held Carla and Diogo back; Bruno (casual) and Eva
+reached Line 50. Proposed next (not done yet, waiting for Ricardo): Smudges 25% → 10–12% per
+page after Line 10, Line 30 showcase Epic instead of Legendary, HP growth 1.085 → 1.10.
+
+Bug found: Carla's page on Line 8 (3rd Edition, bow + Ruler Blade, Windy) stalled for 19 minutes
+with nobody dying. Not reproduced in 40+ retries, so `Battlefield._watch_stall` now guards
+every non-boss page: after `STALL_CHARGE` (40 s) with no Scribble gone the stragglers lose
+`keep_range`/flicker and charge in; after `STALL_CLEAR` (75 s) the page clears itself (with a
+warning). The agent sim logs who was on the page ("stall" entries) to catch the cause.
+
 Known limits: `main.gd` calls `randomize()`, so the simulator's seed doesn't make runs repeatable;
 compare several runs. The active bot shops simply, so real players should do a bit better.
 Balance beyond Line 15 (Ink pacing, Sketchbook costs, when a New Page pays off) is not tuned yet.
@@ -705,7 +731,7 @@ levels) change often, so check the official pages linked there. Short version:
 3. Project > Export > Android > Export Project with "Export With Debug" → `build/TheLastDoodle.apk`.
    Version 0.1.0 (build 1) was installed on a phone this way. 0.2.0 (build 2, Dec 18, up to Book 6)
    was built headless in a cloud session: `godot --headless --export-debug Android build/TheLastDoodle.apk`
-   (SDK in the session scratchpad, JDK 21, Godot's debug keystore). Bump `version/code` each build. 0.3.0 (build 3) adds Book 7; 0.4.0 (build 4) the joystick; 0.5.0 (build 5) Book 8; 0.6.0 (build 6) the harder start.
+   (SDK in the session scratchpad, JDK 21, Godot's debug keystore). Bump `version/code` each build. 0.3.0 (build 3) adds Book 7; 0.4.0 (build 4) the joystick; 0.5.0 (build 5) Book 8; 0.6.0 (build 6) the harder start; 0.6.1 (build 7) the stalled-page safety.
 
 **Android (Google Play release):**
 1. Play Console developer account ($25 once, ID check). A new *personal* account must run a closed

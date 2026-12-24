@@ -708,6 +708,22 @@ func _world_tests() -> void:
 	_check(bf.player.position.distance_to(js_p2) < 0.01, "let go and the Doodle stops")
 	bf.recenter()
 
+	print("Stalled page safety:")
+	for x in bf.enemies.duplicate():
+		bf.enemies.erase(x)
+		x.free()
+	var st_e: Node2D = enemy_script.new()
+	bf._place_enemy(st_e, "archer", bf.ring.position + Vector2(0, -500))
+	st_e.reveal = 1.0
+	bf._stall_count = -1
+	bf._watch_stall(0.1)
+	bf._watch_stall(30.0)
+	_check(st_e.keep_range > 0.0, "a slow page is left alone for a while")
+	bf._watch_stall(11.0)
+	_check(st_e.keep_range == 0.0, "after 40 s with no Scribble gone, the stragglers charge in")
+	bf._watch_stall(36.0)
+	_check(bf.enemies.is_empty(), "after 75 s the page clears itself, so it can never get stuck")
+
 	print("World bosses:")
 	_check([10, 20, 30, 40, 50, 60, 70].map(func(l): return bf.boss_for_line(l)) == ["eraser", "compass", "spill", "pad", "frozen_window", "group_chat", "high_score"], "each world has its own boss (Lines 10 to 70)")
 	_check(bf.boss_for_line(80) == "broken_sign", "Neon City's boss is The Broken Sign (Line 80)")
