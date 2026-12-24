@@ -270,7 +270,10 @@ func _start_line() -> void:
 		wave_pattern = "trickle"
 		var boss_id := boss_for_line(GameState.line)
 		_spawn_queue.insert(mini(2, _spawn_queue.size()), boss_id)
-		GameState.announce("Last page of Book %d! %s is coming!" % [GameState.book_of(GameState.line), _boss_name(boss_id)])
+		if bool(GameState.world().get("endless", false)):
+			GameState.announce("The Last Page: %s is back!" % _boss_name(boss_id))
+		else:
+			GameState.announce("Last page of Book %d! %s is coming!" % [GameState.book_of(GameState.line), _boss_name(boss_id)])
 		Audio.play("boss", 0.0)
 		Audio.play_music("boss")
 	else:
@@ -287,7 +290,8 @@ func _start_line() -> void:
 				pages_since_smudge = 0
 			else:
 				pages_since_smudge += 1
-		var challenge := GameState.path_value("event", 0.0) > 0.0
+		# Challenge paths, and every page of The Last Page, always have an event.
+		var challenge := GameState.path_value("event", 0.0) > 0.0 or bool(GameState.world().get("endless", false))
 		_set_event(forced_event if forced_event != "" else PageEvents.roll(GameState.line, challenge))
 		forced_event = ""
 		var elite := GameState.line >= int(waves.get("elite_first_line", 8)) and randf() < float(waves.get("elite_chance", 0.0))
@@ -311,7 +315,16 @@ func _start_line() -> void:
 
 ## Each notebook world has its own boss: Eraser Spawn, The Compass, The Big Spill, Old Sticky.
 static func boss_for_line(line: int) -> String:
-	return String(GameState.world(line).get("boss", "eraser"))
+	var w := GameState.world(line)
+	if bool(w.get("endless", false)):
+		# The Last Page: an old boss comes back at the end of every ten pages, in a set order
+		# that never repeats two in a row.
+		var bosses: Array[String] = []
+		for x: Dictionary in Balance.data.get("worlds", []):
+			if not bool(x.get("endless", false)) and String(x.get("boss", "")) not in bosses:
+				bosses.append(String(x["boss"]))
+		return bosses[(GameState.book_of(line) * 5) % bosses.size()]
+	return String(w.get("boss", "eraser"))
 
 
 func _boss_name(id: String) -> String:
@@ -498,11 +511,12 @@ func _pick_enemy_type() -> String:
 	var total := 0.0
 	var defs: Dictionary = Balance.data["enemies"]
 	var world_id := String(GameState.world().get("id", ""))
+	var endless := bool(GameState.world().get("endless", false))
 	for id: String in defs:
 		var def: Dictionary = defs[id]
 		if def.get("special", false) or not def.get("spawnable", true):
 			continue
-		if def.has("world") and String(def["world"]) != world_id:
+		if def.has("world") and String(def["world"]) != world_id and not endless:
 			continue # World Scribbles only show up on their own kind of paper.
 		if int(def["first_line"]) <= GameState.line:
 			pool.append(id)

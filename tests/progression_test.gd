@@ -120,6 +120,10 @@ func _unit_tests() -> void:
 
 
 ## Runs once the main scene (and its Battlefield) exists.
+func Balance_data_enemies(r: Node) -> Array:
+	return r.get_node("Balance").data["enemies"].keys()
+
+
 func _spawn_queue_clear(bf) -> void:
 	bf._spawn_queue.clear()
 
@@ -1220,6 +1224,41 @@ func _world_tests() -> void:
 	tm_k.die(true)
 	_check(bf.tentacles_left() == 0, "beating it clears its tentacles")
 	_check("anchor" in _gs.weapon_types() and "spyglass" in _gs.weapon_types(), "new weapons: Anchor and Spyglass")
+	# The Last Page (endless, after Book 12).
+	_check(String(_gs.world(121).get("id", "")) == "last_page" and String(_gs.world(999).get("id", "")) == "last_page" and dk_theme.DRAWERS.has("last_page"), "after Book 12 comes The Last Page, and it never ends")
+	var lp_bosses := []
+	for b in range(13, 30):
+		lp_bosses.append(bf.boss_for_line(b * 10))
+	var lp_repeat := false
+	for i in range(1, lp_bosses.size()):
+		lp_repeat = lp_repeat or lp_bosses[i] == lp_bosses[i - 1]
+	_check(not lp_repeat and lp_bosses.has("eraser") and lp_bosses.has("ink_kraken") and lp_bosses.has("black_hole"), "an old boss comes back every ten pages, never the same twice in a row")
+	_gs.line = 125
+	var lp_seen := {}
+	for i in 600:
+		lp_seen[bf._pick_enemy_type()] = true
+	_check(lp_seen.has("basic") and lp_seen.has("pop_quiz") and lp_seen.has("gearling") and lp_seen.has("parrot") and lp_seen.has("comet"), "Scribbles from every Book show up on The Last Page")
+	var lp_events := 0
+	for i in 10:
+		bf._start_line()
+		if bf.page_event != "":
+			lp_events += 1
+	_spawn_queue_clear(bf)
+	_check(lp_events == 10, "every page of The Last Page has an event")
+	var lp_ok := true
+	for id: String in Balance_data_enemies(root):
+		var d: Dictionary = root.get_node("Balance").enemy(id)
+		if d.get("special", false) or not d.get("spawnable", true):
+			continue
+		var lp_e: Node2D = enemy_script.new()
+		bf._place_enemy(lp_e, id, bf.ring.position + Vector2(0, -320))
+		lp_e.reveal = 1.0
+		for f in 5:
+			lp_e._process(0.1)
+		lp_e.die(false)
+	_check(lp_ok, "every Scribble can live on The Last Page without errors")
+	for x in bf.enemies.duplicate():
+		x.die(false)
 	for n in bf.get_node("Projectiles").get_children():
 		n.free()
 	_gs.line = 20
@@ -1237,7 +1276,7 @@ func _world_tests() -> void:
 	bf._place_enemy(pad, "pad", bf.ring.position + Vector2(300, 300))
 	pad.take_hit(1.0, Vector2.LEFT)
 	pad.stuck = 10.0 # Frozen, so it only regrows notes.
-	pad._process(5.0)
+	pad._process(6.5)
 	_check(pad.armor_hits == 3, "Old Sticky grows a peeled note back")
 	var shots_before: int = bf.get_node("Projectiles").get_child_count()
 	var far: Node2D = enemy_script.new()

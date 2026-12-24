@@ -22,6 +22,7 @@ const DRAWERS := {
 	"starchart": preload("res://scripts/world/papers/starchart.gd"),
 	"blueprint": preload("res://scripts/world/papers/blueprint.gd"),
 	"treasure": preload("res://scripts/world/papers/treasure.gd"),
+	"last_page": preload("res://scripts/world/papers/last_page.gd"),
 }
 const DECOR := preload("res://scripts/world/papers/decor.gd")
 

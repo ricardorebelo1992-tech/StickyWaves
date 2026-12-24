@@ -694,6 +694,18 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   now takes its non-spawnable helpers with it when it dies (parts, questions, tentacles).
   Weapons: **Anchor** (blade, slow, 150° swing, `knock` 320: blades now read `knock`) and
   **Spyglass** (beam, range 1100, glitter).
+- **The Last Page (Dec 24), endless:** world `last_page` from Line 121 with `"endless": true`,
+  theme `last_page` (a white page; `papers/last_page.gd` draws faint doodles from every Book, more
+  the further your best Line). On an endless world `_pick_enemy_type` ignores the `world` filter
+  (every Book's Scribbles), every page rolls an event (like a challenge path), and
+  `boss_for_line` picks an old boss: the list of every world's boss, index `(book × 5) % n`, which
+  never gives the same one twice in a row. Book numbers carry on (Book 13, 14...). The Hall of
+  Fame's best Line is the natural ranking.
+- **Difficulty round 7 (3 h, no changes):** Line 30 passed at 26–36 min; then **every boss from
+  Line 40 was a ~1 h wall** (Pad: 48–67 min; Frozen Window: 14–68 min, two still stuck after 67+),
+  while the 10 Lines between bosses take only 4–19 min. Best Line in 3 h: 50–58 (Book 12 would be
+  ~10 h of active play). So, like the Spill: Pad `armor_regen` 4.5 → 6; Frozen Window HP 170 → 140,
+  `summon_interval` 8 → 10, phase-2 `armor_regen` 4 → 6. Round 8 (3 h) checks it.
 - **Direction (Ricardo, Dec 24):** each Book is a world with its own story; keep that idea. The
   long-term plan (endgame, Volume 2, monetization) is brainstormed in the Claude Doc "The Last
   Doodle: e depois do Livro 12?" (decisions for Ricardo at its end).
@@ -832,7 +844,7 @@ levels) change often, so check the official pages linked there. Short version:
 3. Project > Export > Android > Export Project with "Export With Debug" → `build/TheLastDoodle.apk`.
    Version 0.1.0 (build 1) was installed on a phone this way. 0.2.0 (build 2, Dec 18, up to Book 6)
    was built headless in a cloud session: `godot --headless --export-debug Android build/TheLastDoodle.apk`
-   (SDK in the session scratchpad, JDK 21, Godot's debug keystore). Bump `version/code` each build. 0.3.0 (build 3) adds Book 7; 0.4.0 (build 4) the joystick; 0.5.0 (build 5) Book 8; 0.6.0 (build 6) the harder start; 0.6.1 (build 7) turns on cloud save and the online Hall of Fame (the Android preset needs `permissions/internet=true` for them); 0.6.2 (build 8) the stalled-page safety; 0.7.0 (build 9) the loot pacing and Book 9; 0.8.0 (build 10) a softer Line 30 boss and Book 10; 0.9.0 (build 11) Book 11; 0.10.0 (build 12) Book 12.
+   (SDK in the session scratchpad, JDK 21, Godot's debug keystore). Bump `version/code` each build. 0.3.0 (build 3) adds Book 7; 0.4.0 (build 4) the joystick; 0.5.0 (build 5) Book 8; 0.6.0 (build 6) the harder start; 0.6.1 (build 7) turns on cloud save and the online Hall of Fame (the Android preset needs `permissions/internet=true` for them); 0.6.2 (build 8) the stalled-page safety; 0.7.0 (build 9) the loot pacing and Book 9; 0.8.0 (build 10) a softer Line 30 boss and Book 10; 0.9.0 (build 11) Book 11; 0.10.0 (build 12) Book 12; 0.11.0 (build 13) The Last Page and softer Line 40/50 bosses.
 
 **Android (Google Play release):**
 1. Play Console developer account ($25 once, ID check). A new *personal* account must run a closed
