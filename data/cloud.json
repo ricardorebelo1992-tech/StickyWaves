@@ -1,6 +1,6 @@
 {
   "_doc": "Cloud save (see docs/cloud_save_setup.md). Empty keys = cloud save is off and the game only saves on the device. These two values are public by design (they go in every copy of the game); the Firestore rules are what keep each player's save private.",
-  "firebase_api_key": "",
-  "firebase_project_id": "",
+  "firebase_api_key": "AIzaSyCQErOtWcaiYBgu11Pt3d546341D98p92Q",
+  "firebase_project_id": "project-6d908a9e-45c3-4900-af8",
   "upload_every_seconds": 120
 }

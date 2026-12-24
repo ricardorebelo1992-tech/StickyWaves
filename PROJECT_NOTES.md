@@ -550,7 +550,25 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   `upload_every_seconds` and on pause, on start a cloud copy that's ahead is loaded, in-app
   delete. Account kept in user://cloud_account.json. **Off until `data/cloud.json` has
   firebase_api_key + firebase_project_id** (Ricardo creates the project: docs/cloud_save_setup.md,
-  rules included). Not yet tested against a live project. Google/Apple account linking is later.
+  rules included). **Live since Dec 18:** Firebase project "Last Doodle"
+  (`project-6d908a9e-45c3-4900-af8`, Blaze plan with a €5/month budget alert), Anonymous sign-in on
+  (auto clean-up off), Firestore `(default)` in production mode with the rules from the doc. Checked
+  over REST with throwaway guests: sign-up, write/read own save OK; another guest's read and a
+  non-string `code` are refused (403). Not yet checked from inside the running game.
+  Google/Apple account linking is later.
+- **Hall of Fame online (Dec 18):** after each cloud backup, `CloudSave.post_score()` writes
+  `scores/<uid>` = {name, best_line, edition, kills}; name is a made-up guest name from the uid
+  (`guest_name`: "Sleepy Pencil #4821", 20 adjectives × 16 nouns × 4 digits), so no typed names
+  to moderate yet. Settings → Saving → "Show me in the Hall of Fame" (`Settings.hall_of_fame`,
+  default on) deletes the row when off; Delete cloud save removes it too. The Hall of Fame tab
+  (`HallOfFameScreen`) shows the top 25 (`runQuery`, orderBy best_line desc) and your place
+  (`runAggregationQuery` count of best_line > yours, + 1), refreshed at most once a minute.
+  Firestore rules for `scores/` are in docs/cloud_save_setup.md and published on the live project.
+  Checked live: own row writes, others' rows/extra fields/best_line 0 refused, unsigned reads
+  refused, the game's own GDScript flow (start → board → hide → delete) works. **Not cheat-proof:**
+  rules only check the shape; a server check (Cloud Function) is needed before prizes.
+  Also fixed: `delete_account` sent the Firebase token as a Bearer header, which identitytoolkit
+  rejects (401), so the guest account was never deleted; it now goes in the body only.
 - **Book 5: Retro Desktop (Dec 18):** world `desktop` from Line 41 (so Book 6+ is "Retro
   Desktop, continued"), `"tools": "digital"`. Theme `desktop`: drawer `papers/desktop.gd` (pale
   teal wallpaper, pixel grid, scanlines; night variant) + decor `desktop_icons` (My Doodles
