@@ -7,6 +7,7 @@ extends NotebookScreen
 const BUILT_EXTRA := 1 ## Locked spines shown past the furthest Book.
 
 var _selected := -1 ## The Book being looked at (-1 = the one you're on).
+var _story_open := {} ## Book number -> true for the Story entries unfolded right now.
 
 
 func _init() -> void:
@@ -16,7 +17,8 @@ func _init() -> void:
 	Sketchbook.stars_changed.connect(mark_dirty)
 	visibility_changed.connect(func() -> void:
 		if visible:
-			_selected = -1)
+			_selected = -1
+			_story_open.clear())
 
 
 static func best_line() -> int:
@@ -52,7 +54,12 @@ func rebuild() -> void:
 	add_section(title if unlocked(book) else "Book %d: ???" % book)
 	if not unlocked(book):
 		add_note("Locked. Beat the boss on the last page of Book %d to open it." % (book - 1))
-		return
+	else:
+		_add_book_details(book, w, first_line)
+	_add_story()
+
+
+func _add_book_details(book: int, w: Dictionary, first_line: int) -> void:
 	var pages := PageGrid.new()
 	pages.book = book
 	pages.book_theme = BookTheme.of_line(first_line)
@@ -89,6 +96,90 @@ func rebuild() -> void:
 		if unknown > 0:
 			text += ("" if names.is_empty() else ", ") + ("%d not met yet" % unknown)
 		add_note(text)
+
+
+## Whether the player has reached this world's first page (only then is its story readable).
+static func story_reached(w: Dictionary) -> bool:
+	return Sketchbook.best_line_ever >= int(w.get("from_line", 1))
+
+
+## The story so far: every reached Book's opening note, and its closing note once its boss
+## has fallen. One foldable entry per Book; locked Books give nothing away.
+func _add_story() -> void:
+	var worlds: Array = Balance.data.get("worlds", [])
+	if worlds.is_empty() or not story_reached(worlds[0]):
+		return
+	add_section("The Story So Far")
+	var heading_done := {}
+	for w: Dictionary in worlds:
+		if not story_reached(w) or not w.has("story"):
+			continue
+		var endless := bool(w.get("endless", false))
+		if endless and "volume_1_end" in Sketchbook.hints_seen and not heading_done.has("end"):
+			heading_done["end"] = true
+			_add_volume_end_button()
+		var vol := "The Last Page" if endless else "Volume 1"
+		if not heading_done.has(vol):
+			heading_done[vol] = true
+			_add_volume_heading(vol)
+		_add_story_entry(w)
+	if "volume_1_end" in Sketchbook.hints_seen and not heading_done.has("end"):
+		_add_volume_end_button()
+
+
+func _add_volume_heading(text: String) -> void:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 30)
+	l.modulate.a = 0.85
+	body.add_child(l)
+
+
+func _add_volume_end_button() -> void:
+	body.add_child(make_button("Read: The End of Volume 1", func() -> void:
+		Audio.play("page")
+		GameState.story_page_requested.emit(GameState.VOLUME_1_END)))
+
+
+func _add_story_entry(w: Dictionary) -> void:
+	var book := GameState.book_of(int(w.get("from_line", 1)))
+	var open := bool(_story_open.get(book, false))
+	var toggle := Button.new()
+	toggle.flat = true
+	toggle.focus_mode = Control.FOCUS_NONE
+	toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	toggle.text = "%s  Book %d: %s" % ["-" if open else "+", book, String(w.get("name", "?"))]
+	toggle.add_theme_font_size_override("font_size", 28)
+	# A plain line of text, not a boxed button, so the list of Books stays tight.
+	var bare := StyleBoxEmpty.new()
+	bare.content_margin_left = 4.0
+	bare.content_margin_top = 0.0
+	bare.content_margin_bottom = 0.0
+	for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		toggle.add_theme_stylebox_override(st, bare)
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		toggle.add_theme_color_override(c, Ink.PLAYER)
+	toggle.pressed.connect(func() -> void:
+		Audio.play("page")
+		_story_open[book] = not open
+		mark_dirty())
+	body.add_child(toggle)
+	if not open:
+		return
+	add_note(String(w["story"]), 0.9)
+	if w.has("outro"):
+		if "outro_" + String(w["id"]) in Sketchbook.hints_seen:
+			add_note(String(w["outro"]), 0.9)
+		else:
+			add_note(_beat_to_read(w), 0.55)
+	elif String(w.get("boss", "")) == "ink_kraken" and not "volume_1_end" in Sketchbook.hints_seen:
+		add_note(_beat_to_read(w), 0.55)
+
+
+static func _beat_to_read(w: Dictionary) -> String:
+	var boss_id := String(w.get("boss", ""))
+	var boss := String(Balance.enemy(boss_id).get("name", "")) if Sketchbook.met.has(boss_id) else ""
+	return "Beat %s to read how this Book ends." % (boss if boss != "" else "the boss on Page 10")
 
 
 ## The shelf: one spine per Book, drawn in ink. Tapping a spine picks that Book.
