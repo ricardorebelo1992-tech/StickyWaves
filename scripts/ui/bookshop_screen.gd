@@ -1,11 +1,14 @@
 class_name BookshopScreen
 extends NotebookScreen
-## The Bookshop, as a picture shop: the Doodle in a mirror, outfits as picture cards (the Doodle
-## wearing each one), inks as paint blobs, a gift box for the Supporter Pack, a coffee cup for
-## the tip. Prices hang on paper tags, owned things get a green tick stamp, and outfits won
-## from bosses show as a padlocked silhouette with the boss beside it. Looks only: nothing here
-## makes the Doodle stronger, and ads are never forced. Buying goes through Store; the screen
-## refreshes on its signals. Every card's tooltip says in words what the picture shows.
+## The Bookshop, as a picture shop: the Doodle in a mirror wearing the current mix, the wardrobe
+## (everything owned, one row per slot: head, body, legs, each card showing that part of the
+## Doodle wearing the piece; tap to put on, tap again to take off), inks as paint blobs, today's
+## showcase (10 picture cards, sets with a "3 in 1" badge, a small clock for the hours until it
+## changes), a gift box for the Supporter Pack, a coffee cup for the tip. Prices hang on paper
+## tags, owned things get a green tick stamp, and outfits won from bosses show as a padlocked
+## silhouette with the boss beside it. Looks only: nothing here makes the Doodle stronger, and
+## ads are never forced. Buying goes through Store; the screen refreshes on its signals. Every
+## card's tooltip says in words what the picture shows.
 
 signal studio_requested
 
@@ -14,8 +17,15 @@ const GOLD := Color("f2c12e")
 const WORN := Color("fff07a")
 const PENCIL_GREY := Color("4a4f63")
 
+## How each slot's wardrobe card crops the Doodle: [figure height in pixels, how far above its
+## feet the card's centre sits in figure heights].
+const CROP := {"head": [190.0, 0.9], "body": [150.0, 0.6], "legs": [130.0, 0.26]}
+const SLOT_TIPS := {"head": "Head", "body": "Body", "legs": "Legs"}
+
 var _animated: Array[CanvasItem] = []
 var _t := 0.0
+var _day := -1
+var _clock_minute := -1
 
 
 func _init() -> void:
@@ -30,6 +40,15 @@ func _process(delta: float) -> void:
 	_t += delta
 	if not is_visible_in_tree():
 		return
+	# A new showcase at local midnight; the clock moves on once a minute (no ticking seconds).
+	if fmod(_t, 2.0) < delta:
+		var minute := int(Time.get_ticks_msec() / 60000.0)
+		if _day >= 0 and Store.today() != _day:
+			mark_dirty()
+		elif minute != _clock_minute:
+			_clock_minute = minute
+			for ci in get_tree().get_nodes_in_group("bookshop_clock"):
+				(ci as CanvasItem).queue_redraw()
 	for ci in _animated:
 		if is_instance_valid(ci):
 			ci.queue_redraw()
@@ -40,6 +59,8 @@ func rebuild() -> void:
 	if Store.test_mode():
 		_test_stamp()
 	_your_doodle()
+	_wardrobe()
+	_showcase()
 	_studio()
 	_supporter_pack()
 	_shop()
@@ -50,15 +71,18 @@ func rebuild() -> void:
 # --- sections ------------------------------------------------------------------
 
 func _your_doodle() -> void:
-	var outfit_id := String(Store.equipped.get("outfit", ""))
+	var worn := Store.worn()
 	var ink_id := String(Store.equipped.get("ink", "black"))
+	var names: Array[String] = []
+	for id in worn:
+		names.append(String(Store.outfit(id).get("name", id)))
 	# The mirror: the Doodle as it looks now, idling and cheering now and then.
 	var mirror_card := _card(340, Callable(), false, false,
-		"Wearing: %s. Ink: %s." % [String(Store.outfit(outfit_id).get("name", "Nothing")), String(Store.ink(ink_id).get("name", "Pencil"))])
+		"Wearing: %s. Ink: %s." % [", ".join(names) if not names.is_empty() else "Nothing", String(Store.ink(ink_id).get("name", "Pencil"))])
 	body.add_child(mirror_card)
 	var mirror := DoodlePreview.new(Vector2(0, 320), 220.0, 6.0)
 	mirror.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mirror.wear(outfit_id, ink_id, Ink.DARK_INK)
+	mirror.wear(worn, ink_id, Ink.DARK_INK)
 	mirror_card.add_child(mirror)
 	_overlay(mirror_card, func(ci: Control) -> void:
 		var s := ci.size
@@ -70,25 +94,219 @@ func _your_doodle() -> void:
 		Ink.stroke(ci, PackedVector2Array([r.position + Vector2(30, 95), r.position + Vector2(100, 25)]), Color(1, 1, 1, 0.6), 4.0, 8, 0.3)
 		Pics.blob(ci, Vector2(r.end.x + 60, 80), 34.0, _ink_color(ink_id), 11))
 
-	add_section("Outfits")
-	var outfits := add_grid()
-	outfits.add_child(_outfit_card("", "None", outfit_id == "", true, ""))
-	var locked: Array[Dictionary] = []
-	for o: Dictionary in Store.data.get("outfits", []):
-		var id := String(o["id"])
-		if Store.owns(id):
-			outfits.add_child(_outfit_card(id, String(o["name"]), outfit_id == id, true, ""))
-		elif String(o.get("source", "")) == "earn":
-			locked.append(o)
-	for o in locked:
-		outfits.add_child(_outfit_card(String(o["id"]), String(o["name"]), false, false, String(o.get("boss", ""))))
 
-	add_section("Inks")
+## Everything owned, one row per slot, to mix freely: tap a piece to put it on, tap the worn
+## one to take it off. Boss outfits not won yet wait at the end under a padlock.
+func _wardrobe() -> void:
+	add_section("Wardrobe")
+	for slot: String in Store.SLOTS:
+		var row := _flow()
+		row.add_child(_slot_sign(slot))
+		var locked: Array[Dictionary] = []
+		for o: Dictionary in Store.data.get("outfits", []):
+			var id := String(o["id"])
+			if Store.slot_of(id) != slot:
+				continue
+			if Store.owns(id):
+				row.add_child(_piece_card(id, slot))
+			elif String(o.get("source", "")) == "earn":
+				locked.append(o)
+		for o in locked:
+			row.add_child(_locked_card(o, slot))
 	var inks := _flow()
+	inks.add_child(_slot_sign("ink"))
 	for k: Dictionary in Store.data.get("inks", []):
 		var id := String(k["id"])
 		if Store.owns(id):
-			inks.add_child(_ink_blob(id, String(k["name"]), ink_id == id))
+			inks.add_child(_ink_blob(id, String(k["name"]), String(Store.equipped.get("ink", "black")) == id))
+
+
+## The row's sign: a little stick figure with that slot coloured in by a highlighter.
+func _slot_sign(slot: String) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(56, 124)
+	c.mouse_filter = Control.MOUSE_FILTER_PASS
+	c.tooltip_text = SLOT_TIPS.get(slot, "Ink")
+	c.draw.connect(func() -> void:
+		var col := Color(Ink.PLAYER, 0.75)
+		var hl := Color(1.0, 0.85, 0.2, 0.7)
+		var head := Vector2(28, 30)
+		var neck := Vector2(28, 44)
+		var hip := Vector2(28, 76)
+		if slot == "ink":
+			Pics.blob(c, Vector2(28, 62), 18.0, Color("3a7bd5"), 5)
+			return
+		match slot:
+			"head": Ink.disc(c, head, 17.0, hl)
+			"body": Ink.fill(c, PackedVector2Array([neck + Vector2(-16, -2), neck + Vector2(16, -2), hip + Vector2(14, 2), hip + Vector2(-14, 2)]), hl)
+			"legs": Ink.fill(c, PackedVector2Array([hip + Vector2(-16, -4), hip + Vector2(16, -4), hip + Vector2(20, 36), hip + Vector2(-20, 36)]), hl)
+		Ink.circle(c, head, 10.0, col, 3.0, 3, 0.4)
+		Ink.stroke(c, PackedVector2Array([neck, hip]), col, 3.0, 4, 0.4)
+		Ink.stroke(c, PackedVector2Array([neck + Vector2(0, 6), neck + Vector2(-13, 26)]), col, 3.0, 5, 0.4)
+		Ink.stroke(c, PackedVector2Array([neck + Vector2(0, 6), neck + Vector2(13, 26)]), col, 3.0, 6, 0.4)
+		Ink.stroke(c, PackedVector2Array([hip, hip + Vector2(-11, 32)]), col, 3.0, 7, 0.4)
+		Ink.stroke(c, PackedVector2Array([hip, hip + Vector2(11, 32)]), col, 3.0, 8, 0.4))
+	return c
+
+
+## The slot's part of the Doodle wearing `ids`, filling `card` (just the head for a hat, the
+## body for a shirt, the legs for trousers), `box_h` tall; `zoom` makes the Doodle bigger.
+func _crop_thumb(card: Control, ids: Variant, slot: String, box_h: float, zoom := 1.0) -> DoodlePreview:
+	var clip := Control.new()
+	clip.clip_contents = true
+	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clip.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	clip.offset_bottom = box_h
+	card.add_child(clip)
+	var h: float = CROP[slot][0] * zoom
+	var above: float = CROP[slot][1] * h
+	var tall := h * 1.4
+	var thumb := DoodlePreview.new(Vector2(0, tall), h, 4.0 * sqrt(zoom), false)
+	thumb.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	# The figure's feet sit at tall - max(8, 0.08 h) in the preview; put the part mid-card.
+	thumb.offset_top = box_h * 0.5 + above - (tall - maxf(8.0, h * 0.08))
+	thumb.offset_bottom = thumb.offset_top + tall
+	thumb.wear(ids, "black", Ink.DARK_INK)
+	clip.add_child(thumb)
+	return thumb
+
+
+## A piece you own in the wardrobe: tap to wear it, tap again to take it off.
+func _piece_card(id: String, slot: String) -> Button:
+	var worn := String(Store.equipped.get(slot, "")) == id
+	var b := _card(124, func() -> void: Store.toggle_wear(id), true, worn, String(Store.outfit(id).get("name", id)))
+	b.size_flags_horizontal = Control.SIZE_FILL
+	b.custom_minimum_size = Vector2(112, 124)
+	_crop_thumb(b, id, slot, 124)
+	if worn:
+		_overlay(b, func(ci: Control) -> void:
+			Pics.tick_stamp(ci, Vector2(ci.size.x - 20, 20), 15.0, 71))
+	return b
+
+
+## A boss outfit not won yet: its silhouette under a padlock, with the boss beside it.
+func _locked_card(o: Dictionary, slot: String) -> Button:
+	var id := String(o["id"])
+	var boss := String(o.get("boss", ""))
+	var b := _card(124, Callable(), false, false, "%s: Beat %s" % [String(o["name"]), _boss_name(boss)])
+	b.size_flags_horizontal = Control.SIZE_FILL
+	b.custom_minimum_size = Vector2(112, 124)
+	var thumb := _crop_thumb(b, id, slot, 124)
+	thumb.modulate = Color(0.0, 0.0, 0.0, 0.2)
+	if boss != "" and Balance.data.get("enemies", {}).has(boss):
+		var frame := Control.new()
+		frame.clip_contents = true
+		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+		frame.offset_left = -50
+		frame.offset_top = -56
+		frame.offset_right = -2
+		frame.offset_bottom = -2
+		b.add_child(frame)
+		var fig := Enemy.new()
+		fig.setup(boss, 1)
+		fig.portrait = true
+		fig.scale = Vector2.ONE * clampf(40.0 / fig.height, 0.2, 1.0)
+		fig.position = Vector2(24, 50)
+		fig.move_speed = 0.0
+		frame.add_child(fig)
+	_overlay(b, func(ci: Control) -> void:
+		Pics.padlock(ci, Vector2(ci.size.x * 0.4, ci.size.y * 0.45), 36.0, Ink.boil_seed(id.length())))
+	return b
+
+
+## Today's showcase: 10 cards (sets first, then single pieces), the same all day, changing at
+## local midnight. Sets show the Doodle in the whole set with a "3 in 1" badge.
+func _showcase() -> void:
+	_day = Store.today()
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	body.add_child(head)
+	var title := Label.new()
+	title.text = "Today"
+	title.add_theme_font_size_override("font_size", 34)
+	head.add_child(title)
+	head.add_child(_clock())
+	var grid := add_grid()
+	grid.columns = 2
+	for e: Dictionary in Store.showcase(_day):
+		if String(e["kind"]) == "set":
+			grid.add_child(_set_card(String(e["id"])))
+		else:
+			grid.add_child(_showcase_piece(String(e["id"])))
+
+
+## A small drawn clock and the hours left until the showcase changes. No seconds, no red.
+func _clock() -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(120, 52)
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	c.mouse_filter = Control.MOUSE_FILTER_PASS
+	c.add_to_group("bookshop_clock")
+	c.tooltip_text = "New things in %d h" % Store.hours_left()
+	c.draw.connect(func() -> void:
+		var centre := Vector2(26, 26)
+		var r := 21.0
+		var left := Store.hours_left()
+		var col := Color(Ink.PLAYER, 0.75)
+		# The hours left as a soft wedge, from the top of the dial.
+		var wedge := PackedVector2Array([centre])
+		for i in 25:
+			var a := -PI * 0.5 + TAU * (left / 24.0) * i / 24.0
+			wedge.append(centre + Vector2.from_angle(a) * (r - 3.0))
+		Ink.fill(c, wedge, Color(0.45, 0.65, 0.95, 0.35))
+		Ink.circle(c, centre, r, col, 3.0, 9, 0.5)
+		var now := Time.get_datetime_dict_from_system()
+		var hr := (float(now["hour"]) + float(now["minute"]) / 60.0) / 12.0 * TAU - PI * 0.5
+		var mn := float(now["minute"]) / 60.0 * TAU - PI * 0.5
+		Ink.stroke(c, PackedVector2Array([centre, centre + Vector2.from_angle(hr) * r * 0.5]), col, 3.0, 10, 0.2)
+		Ink.stroke(c, PackedVector2Array([centre, centre + Vector2.from_angle(mn) * r * 0.78]), col, 2.0, 11, 0.2)
+		Ink.text(c, Vector2(84, 36), "%dh" % left, 26, col))
+	return c
+
+
+## A set in the showcase: the Doodle in all three pieces, a "3 in 1" badge and its price.
+func _set_card(set_id: String) -> Button:
+	var st := Store.outfit_set(set_id)
+	var pid := String(st.get("product", ""))
+	var p := Store.product(pid)
+	var owned := Store.set_owned(set_id)
+	var ids: Array[String] = []
+	for slot: String in Store.SLOTS:
+		ids.append(String(st.get(slot, "")))
+	var on_press: Callable = (func() -> void: Store.wear_set(set_id)) if owned else _buy.bind(pid)
+	var b := _card(290, on_press, true, false, "%s: %s" % [String(p.get("name", set_id)), "Owned" if owned else _price(p)])
+	_thumb(b, ids, 250, 170.0)
+	_overlay(b, func(ci: Control) -> void:
+		var s := ci.size
+		# A gold "3 in 1" sticker: head, body and legs together.
+		Ink.disc(ci, Vector2(40, 40), 30.0, GOLD)
+		Ink.circle(ci, Vector2(40, 40), 30.0, GOLD.darkened(0.4), 3.0, 130 + pid.length(), 0.8)
+		Ink.text(ci, Vector2(40, 48), "3 in 1", 21, Ink.DARK_INK)
+		if owned:
+			Pics.tick_stamp(ci, Vector2(s.x - 36, s.y - 40), 24.0, 131)
+		else:
+			Pics.price_tag(ci, Vector2(s.x - 58, s.y - 92), _price(p), 26, 132 + pid.length(), -0.1))
+	return b
+
+
+## A single piece in the showcase: the Doodle wearing just that piece, and its price.
+func _showcase_piece(id: String) -> Button:
+	var o := Store.outfit(id)
+	var pid := String(o.get("product", ""))
+	var p := Store.product(pid)
+	var owned := Store.owns(id)
+	var on_press: Callable = (func() -> void: Store.toggle_wear(id)) if owned else _buy.bind(pid)
+	var worn := Store.worn().has(id)
+	var b := _card(230, on_press, true, worn, "%s: %s" % [String(o.get("name", id)), "Owned" if owned else _price(p)])
+	_crop_thumb(b, id, Store.slot_of(id), 230, 1.5)
+	_overlay(b, func(ci: Control) -> void:
+		var s := ci.size
+		if owned:
+			Pics.tick_stamp(ci, Vector2(s.x - 32, s.y - 36), 22.0, 140)
+		else:
+			Pics.price_tag(ci, Vector2(s.x - 58, s.y - 92), _price(p), 26, 141 + pid.length(), -0.1))
+	return b
 
 
 func _studio() -> void:
@@ -169,11 +387,6 @@ func _supporter_pack() -> void:
 
 func _shop() -> void:
 	add_section("Shop")
-	var grid := add_grid()
-	for o: Dictionary in Store.data.get("outfits", []):
-		if String(o.get("source", "")) != "shop":
-			continue
-		grid.add_child(_shop_outfit(o))
 	_shop_inks()
 	_shop_studio_pro()
 
@@ -225,11 +438,15 @@ func _on_purchased(product_id: String) -> void:
 	var p := Store.product(product_id)
 	var kind := String(p.get("kind", ""))
 	if kind == "outfit":
-		# A new outfit goes straight on.
+		# A new piece goes straight on, in its own slot.
 		for g: String in p.get("grants", []):
 			if not Store.outfit(g).is_empty():
 				Store.equip("outfit", g)
 				break
+	elif kind == "set":
+		for st: Dictionary in Store.data.get("sets", []):
+			if String(st.get("product", "")) == product_id:
+				Store.wear_set(String(st["id"]))
 	var text := "Thank you! Enjoy your %s." % String(p.get("name", "goodies"))
 	if kind == "tip":
 		text = "Thank you so much! That coffee keeps the pencil moving."
@@ -312,61 +529,14 @@ func _flow() -> HFlowContainer:
 	return f
 
 
-## A small Doodle on the card, wearing `outfit_id`.
-func _thumb(card: Control, outfit_id: String, box_h: float, h: float) -> DoodlePreview:
+## A small Doodle on the card, wearing `outfits` (a piece id or a list of them).
+func _thumb(card: Control, outfits: Variant, box_h: float, h: float) -> DoodlePreview:
 	var thumb := DoodlePreview.new(Vector2(0, box_h), h, 4.0, false)
 	thumb.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	thumb.offset_bottom = box_h
-	thumb.wear(outfit_id, "black", Ink.DARK_INK)
+	thumb.wear(outfits, "black", Ink.DARK_INK)
 	card.add_child(thumb)
 	return thumb
-
-
-## An outfit you have (tap to wear it), or one a boss still holds: the Doodle's silhouette
-## under a padlock, with the boss beside it.
-func _outfit_card(id: String, title: String, worn: bool, owned: bool, boss: String) -> Button:
-	var tip := title if owned else "%s: Beat %s" % [title, _boss_name(boss)]
-	var b := _card(190, func() -> void: Store.equip("outfit", id), owned, worn, tip)
-	var thumb := _thumb(b, id, 170, 120.0)
-	if not owned:
-		thumb.modulate = Color(0.0, 0.0, 0.0, 0.2)
-		if boss != "" and Balance.data.get("enemies", {}).has(boss):
-			var frame := Control.new()
-			frame.clip_contents = true
-			frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			frame.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-			frame.offset_left = -78
-			frame.offset_top = -92
-			frame.offset_right = -4
-			frame.offset_bottom = -26
-			b.add_child(frame)
-			var fig := Enemy.new()
-			fig.setup(boss, 1)
-			fig.portrait = true
-			fig.scale = Vector2.ONE * clampf(56.0 / fig.height, 0.3, 1.2)
-			fig.position = Vector2(37, 62)
-			fig.move_speed = 0.0
-			frame.add_child(fig)
-		var boss_name := _boss_name(boss)
-		_overlay(b, func(ci: Control) -> void:
-			var s := ci.size
-			Pics.padlock(ci, Vector2(s.x * 0.45, s.y * 0.48), 54.0, Ink.boil_seed(id.length()))
-			Ink.text(ci, Vector2(s.x * 0.5, s.y - 8), boss_name, 16, Color(Ink.DARK_INK, 0.6)))
-	elif worn:
-		_overlay(b, func(ci: Control) -> void:
-			Pics.tick_stamp(ci, Vector2(ci.size.x - 30, 30), 22.0, 71))
-	elif id == "":
-		_overlay(b, func(ci: Control) -> void:
-			# "Nothing on": a hat crossed out.
-			var c := Vector2(ci.size.x - 32, 30)
-			StickyTab.draw_icon(ci, "hat", c, 20.0, Color(Ink.DARK_INK, 0.6))
-			Ink.stroke(ci, PackedVector2Array([c + Vector2(-20, -18), c + Vector2(20, 18)]), Ink.HIT, 3.0, 72, 0.4))
-	if id == "" and worn:
-		_overlay(b, func(ci: Control) -> void:
-			var c := Vector2(32, 30)
-			StickyTab.draw_icon(ci, "hat", c, 20.0, Color(Ink.DARK_INK, 0.6))
-			Ink.stroke(ci, PackedVector2Array([c + Vector2(-20, -18), c + Vector2(20, 18)]), Ink.HIT, 3.0, 72, 0.4))
-	return b
 
 
 ## An ink you have, as a blob of paint (tap to draw your Doodle in it).
@@ -379,21 +549,6 @@ func _ink_blob(id: String, title: String, worn: bool) -> Button:
 		Pics.blob(ci, ci.size * 0.5, 30.0, col, 80 + id.length())
 		if worn:
 			Pics.tick_stamp(ci, Vector2(ci.size.x - 20, 20), 16.0, 81))
-	return b
-
-
-func _shop_outfit(o: Dictionary) -> Button:
-	var pid := String(o.get("product", ""))
-	var owned := Store.owns(String(o["id"])) or Store.owns(pid)
-	var p := Store.product(pid)
-	var b := _card(230, _buy.bind(pid), not owned, false, "%s: %s" % [String(o["name"]), "Owned" if owned else _price(p)])
-	_thumb(b, String(o["id"]), 170, 120.0)
-	_overlay(b, func(ci: Control) -> void:
-		var s := ci.size
-		if owned:
-			Pics.tick_stamp(ci, Vector2(s.x * 0.5, s.y - 36), 26.0, 90)
-		else:
-			Pics.price_tag(ci, Vector2(s.x * 0.5 + 6, s.y - 56), _price(p), 28, 91 + pid.length(), -0.08))
 	return b
 
 

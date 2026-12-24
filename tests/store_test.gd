@@ -63,13 +63,15 @@ func _run() -> void:
 
 	print("Equipping:")
 	store.equip("outfit", "wizard_hat")
-	_check(store.equipped["outfit"] == "", "can't wear an outfit you don't own")
+	_check(store.equipped["head"] == "", "can't wear an outfit you don't own")
 	store.equip("ink", "red")
 	_check(store.equipped["ink"] == "black", "can't use an ink you don't own")
 	store.equip("outfit", "pirate_hat")
-	_check(store.equipped["outfit"] == "pirate_hat", "wearing an owned outfit")
+	_check(store.equipped["head"] == "pirate_hat", "wearing an owned outfit puts it in its slot")
 	store.equip("outfit", "gold")
-	_check(store.equipped["outfit"] == "pirate_hat", "an ink can't go in the outfit slot")
+	_check(store.equipped["head"] == "pirate_hat", "an ink can't go in the outfit slot")
+	store.equip("body", "pirate_hat")
+	_check(store.equipped["body"] == "", "a hat can't go in the body slot")
 	store.equip("ink", "golden_crown")
 	_check(store.equipped["ink"] == "black", "an outfit can't go in the ink slot")
 	store.equip("ink", "studio_pro")
@@ -81,9 +83,90 @@ func _run() -> void:
 	store.equip("ink", "")
 	_check(store.equipped["ink"] == "black", "clearing the ink goes back to the Pencil")
 	store.equip("outfit", "")
-	_check(store.equipped["outfit"] == "", "equipping outfit \"\" takes it off")
+	_check(store.equipped["head"] == "", "equipping outfit \"\" takes it off")
 	store.restore_purchases()
 	_check(store.owns("supporter_pack"), "restore_purchases is a no-op in test mode")
+
+	print("Slots and sets:")
+	store.reset_for_tests()
+	var slots_ok := true
+	for o: Dictionary in store.data.get("outfits", []):
+		slots_ok = slots_ok and String(o.get("slot", "")) in ["head", "body", "legs"]
+	_check(slots_ok, "every outfit has a head, body or legs slot")
+	var sets_ok := true
+	for st: Dictionary in store.data.get("sets", []):
+		var p: Dictionary = store.product(String(st.get("product", "")))
+		sets_ok = sets_ok and is_equal_approx(float(p.get("price_eur", 0)), 1.99) and (p.get("grants", []) as Array).size() == 3
+		for slot: String in ["head", "body", "legs"]:
+			sets_ok = sets_ok and store.slot_of(String(st[slot])) == slot
+	_check(sets_ok and (store.data.get("sets", []) as Array).size() >= 6, "every set has one piece per slot and costs 1.99")
+	store.buy("set_santa")
+	_check(store.owns("santa_hat_beard") and store.owns("santa_coat") and store.owns("santa_boots") and store.set_owned("santa"),
+		"buying the Santa set grants all 3 pieces")
+	_check(not store.set_owned("police"), "other sets stay unowned")
+	store.buy("set_robber")
+	store.buy("outfit_police_shoes")
+	_check(store.owns("police_shoes") and not store.owns("police_cap"), "a single piece can be bought on its own")
+	store.equip("head", "santa_hat_beard")
+	store.equip("body", "robber_stripes")
+	store.equip("legs", "police_shoes")
+	_check(store.worn() == ["santa_hat_beard", "robber_stripes", "police_shoes"], "mixing Santa's head, the Robber's body and the Police legs")
+	store.toggle_wear("robber_stripes")
+	_check(store.equipped["body"] == "" and store.equipped["head"] == "santa_hat_beard", "tapping the worn piece takes only it off")
+	store.toggle_wear("robber_stripes")
+	_check(store.equipped["body"] == "robber_stripes", "tapping it again puts it back on")
+	store.equip("outfit", "santa_coat")
+	_check(store.worn() == ["santa_hat_beard", "santa_coat", "police_shoes"], "equip(\"outfit\", id) swaps just that piece's slot")
+	store.wear_set("robber")
+	_check(store.worn() == ["robber_mask", "robber_stripes", "robber_sneakers"], "wear_set puts on the whole set")
+	store.equip("legs", "robber_mask")
+	_check(store.equipped["legs"] == "robber_sneakers", "a head piece can't go on the legs")
+
+	print("Old saves:")
+	store.reset_for_tests()
+	store.apply_save({"owned": ["outfit_top_hat", "top_hat", "red"], "equipped": {"outfit": "top_hat", "ink": "red"}})
+	_check(store.equipped["head"] == "top_hat" and store.equipped["ink"] == "red" and store.equipped["body"] == "",
+		"an old single-outfit save wears its hat on the head")
+	store.reset_for_tests()
+	store.apply_save({"owned": ["napkin_bib"], "equipped": {"outfit": "napkin_bib"}})
+	_check(store.equipped["body"] == "napkin_bib" and store.equipped["head"] == "", "an old save's bib goes on the body")
+	store.reset_for_tests()
+	store.apply_save({"owned": [], "equipped": {"outfit": "top_hat", "head": "wizard_hat"}})
+	_check(store.worn().is_empty(), "an old save can't wear what it doesn't own")
+	store.reset_for_tests()
+	store.apply_save({"owned": ["santa_coat", "jeans"], "equipped": {"head": "", "body": "santa_coat", "legs": "jeans", "ink": "black"}})
+	_check(store.worn() == ["santa_coat", "jeans"], "a new save keeps its three slots")
+
+	print("Showcase:")
+	var day := 20811
+	var a: Array = store.showcase(day)
+	var b: Array = store.showcase(day)
+	_check(a == b, "the showcase is the same all day")
+	_check(a.size() == 10, "10 things in the showcase")
+	var keys := {}
+	var n_sets := 0
+	var earn_in := false
+	for e: Dictionary in a:
+		keys[String(e["kind"]) + ":" + String(e["id"])] = true
+		if e["kind"] == "set":
+			n_sets += 1
+		elif String(store.outfit(String(e["id"])).get("source", "")) != "shop":
+			earn_in = true
+	_check(keys.size() == 10, "all 10 are different")
+	_check(n_sets == 3, "3 sets and 7 single pieces")
+	_check(not earn_in, "no boss or supporter outfit is for sale")
+	_check(store.showcase(day + 1) != a, "the next day shows something else")
+	var seen := {}
+	for k in 6:
+		for e: Dictionary in store.showcase(day + k):
+			seen[String(e["id"])] = true
+	var every := true
+	for id: String in store.shop_pieces():
+		every = every and seen.has(id)
+	for id: String in store.shop_sets():
+		every = every and seen.has(id)
+	_check(every, "every shop item comes round within 6 days (%d pieces, %d sets)" % [store.shop_pieces().size(), store.shop_sets().size()])
+	_check(store.showcase().size() == 10 and store.hours_left() >= 1 and store.hours_left() <= 24, "today's showcase and the hours left")
 
 	print("Boss outfits:")
 	store.reset_for_tests()

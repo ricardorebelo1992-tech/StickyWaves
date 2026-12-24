@@ -9,9 +9,19 @@ extends Node
 ##   buy(product_id)       starts a purchase; `purchased(product_id)` fires when it goes through
 ##   grant(id)             gives a cosmetic or unlock for free (earned by playing)
 ##   earn_for_boss(boss)   grants the outfits whose "boss" is `boss`; returns the ids newly granted
-##   equipped           {"outfit": "" or id, "ink": "black" or id}
-##   equip(slot, id)    wears an owned cosmetic ("" outfit = none); emits `equipped_changed`
-##   outfit(id) / ink(id) / product(id)   the data entries ({} if unknown)
+##   equipped           {"head": "" or id, "body": "" or id, "legs": "" or id, "ink": "black" or id}
+##   equip(slot, id)    wears an owned cosmetic in `slot` ("" = nothing there); emits `equipped_changed`.
+##                      Slot "outfit" puts clothing `id` in its own slot (an "outfit" of "" takes
+##                      every piece off), so the old single-outfit callers keep working.
+##   toggle_wear(id)    taps a piece of clothing: puts it on, or takes it off if it's already worn
+##   wear_set(set_id)   puts on every owned piece of a set
+##   worn()             the clothes worn now, head first (only the slots that have something)
+##   slot_of(id)        "head", "body" or "legs" for a piece of clothing ("" if it isn't one)
+##   outfit(id) / ink(id) / product(id) / outfit_set(id)   the data entries ({} if unknown)
+##   set_owned(set_id)  every piece of the set is owned
+##   showcase(day)      the daily showcase: 10 entries {"kind": "set" or "piece", "id": ...},
+##                      deterministic for `day` (days since 1970, local date; -1 = today)
+##   today() / hours_left()   today's showcase day, and whole hours until the next one
 ##   test_mode()        true until a real store backend (Google Play Billing) is plugged in:
 ##                      purchases then go through for free, clearly labelled as a test.
 ##   restore_purchases()   asks the real store again for what was bought (no-op in test mode)
@@ -26,10 +36,13 @@ signal earned(ids: Array)
 
 const PATH := "user://store.json"
 const DEFAULT_INK := "black"
+const SLOTS := ["head", "body", "legs"]
+const SHOWCASE_SETS := 3
+const SHOWCASE_PIECES := 7
 
 var data: Dictionary = {}
 var owned: Array = [] ## Product ids, unlock ids and cosmetic ids.
-var equipped := {"outfit": "", "ink": DEFAULT_INK}
+var equipped := _fresh_equipped()
 var enabled := DisplayServer.get_name() != "headless"
 
 
@@ -65,6 +78,37 @@ func outfit(id: String) -> Dictionary:
 
 func ink(id: String) -> Dictionary:
 	return _find("inks", id)
+
+
+func outfit_set(id: String) -> Dictionary:
+	return _find("sets", id)
+
+
+func slot_of(id: String) -> String:
+	var o := outfit(id)
+	if o.is_empty():
+		return ""
+	var slot := String(o.get("slot", "head"))
+	return slot if slot in SLOTS else "head"
+
+
+func set_owned(set_id: String) -> bool:
+	var st := outfit_set(set_id)
+	if st.is_empty():
+		return false
+	for slot: String in SLOTS:
+		if not owns(String(st.get(slot, ""))):
+			return false
+	return true
+
+
+func worn() -> Array[String]:
+	var out: Array[String] = []
+	for slot: String in SLOTS:
+		var id := String(equipped.get(slot, ""))
+		if id != "":
+			out.append(id)
+	return out
 
 
 func _find(list: String, id: String) -> Dictionary:
@@ -127,19 +171,111 @@ func earn_for_boss(boss: String) -> Array[String]:
 
 
 func equip(slot: String, id: String) -> void:
+	if slot == "outfit":
+		if id == "":
+			_set_slots({"head": "", "body": "", "legs": ""})
+		elif owns(id) and slot_of(id) != "":
+			_set_slots({slot_of(id): id})
+		return
 	if not slot in equipped:
 		return
 	if slot == "ink" and id == "":
 		id = DEFAULT_INK
 	if id != "":
-		var entry := outfit(id) if slot == "outfit" else ink(id)
-		if entry.is_empty() or not owns(id):
+		if not owns(id):
 			return
-	if equipped[slot] == id:
+		if slot == "ink" and ink(id).is_empty():
+			return
+		if slot != "ink" and slot_of(id) != slot:
+			return
+	_set_slots({slot: id})
+
+
+func toggle_wear(id: String) -> void:
+	var slot := slot_of(id)
+	if slot == "":
 		return
-	equipped[slot] = id
-	save()
-	equipped_changed.emit()
+	equip(slot, "" if equipped.get(slot, "") == id else id)
+
+
+func wear_set(set_id: String) -> void:
+	var st := outfit_set(set_id)
+	var change := {}
+	for slot: String in SLOTS:
+		var id := String(st.get(slot, ""))
+		if owns(id) and slot_of(id) == slot:
+			change[slot] = id
+	_set_slots(change)
+
+
+func _set_slots(change: Dictionary) -> void:
+	var any := false
+	for slot: String in change:
+		if equipped.get(slot, "") != change[slot]:
+			equipped[slot] = change[slot]
+			any = true
+	if any:
+		save()
+		equipped_changed.emit()
+
+
+# --- The daily showcase ------------------------------------------------------------
+
+## Days since 1970 by the player's local calendar.
+func today() -> int:
+	var d := Time.get_datetime_dict_from_system()
+	return floori(Time.get_unix_time_from_datetime_dict({"year": d["year"], "month": d["month"], "day": d["day"]}) / 86400.0)
+
+
+## Whole hours (rounded up) until the showcase changes at local midnight.
+func hours_left() -> int:
+	var d := Time.get_datetime_dict_from_system()
+	var mins := 24 * 60 - (int(d["hour"]) * 60 + int(d["minute"]))
+	return clampi(ceili(mins / 60.0), 1, 24)
+
+
+## Every piece of clothing sold on its own, in a fixed shuffled order (the showcase walks it).
+func shop_pieces() -> Array[String]:
+	var out: Array[String] = []
+	for o: Dictionary in data.get("outfits", []):
+		if String(o.get("source", "")) == "shop" and not product(String(o.get("product", ""))).is_empty():
+			out.append(String(o["id"]))
+	return _shuffled(out, 7)
+
+
+func shop_sets() -> Array[String]:
+	var out: Array[String] = []
+	for st: Dictionary in data.get("sets", []):
+		if not product(String(st.get("product", ""))).is_empty():
+			out.append(String(st["id"]))
+	return _shuffled(out, 3)
+
+
+## Today's showcase (or day `day`'s): a few sets and single pieces, the same for everyone on
+## that date. Each day moves on along a fixed order, so every item comes back within a few days.
+func showcase(day := -1) -> Array[Dictionary]:
+	if day < 0:
+		day = today()
+	var out: Array[Dictionary] = []
+	var sets := shop_sets()
+	for i in mini(SHOWCASE_SETS, sets.size()):
+		out.append({"kind": "set", "id": sets[(day * SHOWCASE_SETS + i) % sets.size()]})
+	var pieces := shop_pieces()
+	for i in mini(SHOWCASE_PIECES, pieces.size()):
+		out.append({"kind": "piece", "id": pieces[(day * SHOWCASE_PIECES + i) % pieces.size()]})
+	return out
+
+
+static func _shuffled(list: Array[String], seed_value: int) -> Array[String]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var out := list.duplicate()
+	for i in range(out.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp: String = out[i]
+		out[i] = out[j]
+		out[j] = tmp
+	return out
 
 
 func save() -> void:
@@ -155,8 +291,12 @@ func _load() -> void:
 		return
 	var f := FileAccess.open(PATH, FileAccess.READ)
 	var d: Variant = JSON.parse_string(f.get_as_text()) if f else null
-	if not d is Dictionary:
-		return
+	if d is Dictionary:
+		apply_save(d)
+
+
+## Takes in a saved till ({"owned": [...], "equipped": {...}}), old single-outfit saves too.
+func apply_save(d: Dictionary) -> void:
 	var o: Variant = d.get("owned", [])
 	if o is Array:
 		for id: Variant in o:
@@ -164,15 +304,24 @@ func _load() -> void:
 				owned.append(id)
 	var e: Variant = d.get("equipped", {})
 	if e is Dictionary:
-		var oid: Variant = e.get("outfit", "")
+		# Old saves had one "outfit" slot: it goes into its own slot now.
+		var old: Variant = e.get("outfit", "")
+		if old is String and owns(String(old)) and slot_of(String(old)) != "":
+			equipped[slot_of(String(old))] = old
+		for slot: String in SLOTS:
+			var oid: Variant = e.get(slot, null)
+			if oid is String and (oid == "" or (owns(String(oid)) and slot_of(String(oid)) == slot)):
+				equipped[slot] = oid
 		var iid: Variant = e.get("ink", DEFAULT_INK)
-		if oid is String and (oid == "" or (not outfit(oid).is_empty() and owns(oid))):
-			equipped["outfit"] = oid
-		if iid is String and not ink(iid).is_empty() and owns(iid):
+		if iid is String and not ink(String(iid)).is_empty() and owns(String(iid)):
 			equipped["ink"] = iid
 
 
 ## Back to a fresh till (nothing owned, nothing worn). Tests only: does not touch the file.
 func reset_for_tests() -> void:
 	owned.clear()
-	equipped = {"outfit": "", "ink": DEFAULT_INK}
+	equipped = _fresh_equipped()
+
+
+static func _fresh_equipped() -> Dictionary:
+	return {"head": "", "body": "", "legs": "", "ink": DEFAULT_INK}

@@ -3,12 +3,21 @@ extends RefCounted
 ## The Bookshop's outfits, drawn as Doodle Studio pen strokes ("parts" mode, see DoodleSkin) so
 ## they wobble and boil like the rest of the ink and sit on top of whatever the Doodle looks like.
 ##
+## Each piece sits in one slot: "head" pieces draw on the head, "body" pieces on the torso and
+## the arms, "legs" pieces on the legs (Store.slot_of), so pieces from different sets mix.
+##
 ## Head points are in DoodleSkin's head square: 1 = SPAN (3) head radii, so the classic head is a
 ## circle of radius 1/3 around (0, 0), its eyes sit at about (0.07, -0.05) and (0.2, -0.05),
 ## +x is the way the Doodle faces and -y is up. Torso points ride on the torso bone (y -1 neck,
-## +1 hip). Widths are in head radii. Fills are zigzag pencil scribbles inside an outline.
+## +1 hip; x 1 = 1.65 head radii, the same as y, shoulders at y -0.76). Arm points ride on the
+## arm (y -1 shoulder, about 0 elbow, +1 hand; x 1 = 1.05 head radii, y 1 = 1.75) and leg points
+## on the leg (y -1 hip, 0 knee, +1 the foot on the ground; x 1 = 1.18 head radii, y 1 = 2.35;
+## +x is the toes' way). Both arms share one drawing, as do both legs. Widths are in head radii.
+## Fills are zigzag pencil scribbles inside an outline; sleeves and trouser legs are "tubes", a
+## coloured core over a darker, wider line.
 ##
-##   skin(id)  -> {"mode": "parts", "keep": all true, "head": [...], "torso": [...]} ({} if unknown)
+##   skin(id)  -> {"mode": "parts", "keep": all true, "head": [...], "torso": [...], "arm": [...],
+##                 "leg": [...]} ({} if unknown)
 
 const R := 1.0 / 3.0 ## The classic head's radius in head-square units.
 const OUTLINE := 0.3
@@ -20,34 +29,58 @@ static var _cache: Dictionary = {}
 static func skin(id: String) -> Dictionary:
 	if _cache.has(id):
 		return _cache[id]
-	var head: Array = []
-	var torso: Array = []
+	var parts := {}
 	match id:
-		"party_hat": head = _party_hat()
-		"graph_glasses": head = _graph_glasses()
-		"napkin_bib": torso = _napkin_bib()
-		"sticky_note_hat": head = _sticky_note_hat()
-		"pixel_shades": head = _pixel_shades()
-		"headphones": head = _headphones()
-		"arcade_crown": head = _arcade_crown()
-		"neon_halo": head = _neon_halo()
-		"astronaut_helmet": head = _astronaut_helmet()
-		"grad_cap": head = _grad_cap()
-		"hard_hat": head = _hard_hat()
-		"pirate_hat": head = _pirate_hat()
-		"wizard_hat": head = _wizard_hat()
-		"chef_hat": head = _chef_hat()
-		"viking_helmet": head = _viking_helmet()
-		"top_hat": head = _top_hat()
-		"cat_ears": head = _cat_ears()
-		"flower_crown": head = _flower_crown()
-		"golden_crown": head = _golden_crown()
+		"party_hat": parts = {"head": _party_hat()}
+		"graph_glasses": parts = {"head": _graph_glasses()}
+		"napkin_bib": parts = {"torso": _napkin_bib()}
+		"sticky_note_hat": parts = {"head": _sticky_note_hat()}
+		"pixel_shades": parts = {"head": _pixel_shades()}
+		"headphones": parts = {"head": _headphones()}
+		"arcade_crown": parts = {"head": _arcade_crown()}
+		"neon_halo": parts = {"head": _neon_halo()}
+		"astronaut_helmet": parts = {"head": _astronaut_helmet()}
+		"grad_cap": parts = {"head": _grad_cap()}
+		"hard_hat": parts = {"head": _hard_hat()}
+		"pirate_hat": parts = {"head": _pirate_hat()}
+		"wizard_hat": parts = {"head": _wizard_hat()}
+		"chef_hat": parts = {"head": _chef_hat()}
+		"viking_helmet": parts = {"head": _viking_helmet()}
+		"top_hat": parts = {"head": _top_hat()}
+		"cat_ears": parts = {"head": _cat_ears()}
+		"flower_crown": parts = {"head": _flower_crown()}
+		"golden_crown": parts = {"head": _golden_crown()}
+		# Sets: one piece per slot.
+		"santa_hat_beard": parts = {"head": _santa_hat_beard()}
+		"santa_coat": parts = _santa_coat()
+		"santa_boots": parts = {"leg": _santa_boots()}
+		"police_cap": parts = {"head": _police_cap()}
+		"police_uniform": parts = _police_uniform()
+		"police_shoes": parts = {"leg": _police_shoes()}
+		"robber_mask": parts = {"head": _robber_mask()}
+		"robber_stripes": parts = _robber_stripes()
+		"robber_sneakers": parts = {"leg": _robber_sneakers()}
+		"knight_helmet": parts = {"head": _knight_helmet()}
+		"knight_armor": parts = _knight_armor()
+		"knight_greaves": parts = {"leg": _knight_greaves()}
+		"chef_jacket": parts = _chef_jacket()
+		"chef_trousers": parts = {"leg": _chef_trousers()}
+		"wizard_robe": parts = _wizard_robe()
+		"wizard_slippers": parts = {"leg": _wizard_slippers()}
+		# Loose pieces.
+		"t_shirt": parts = _t_shirt()
+		"hoodie": parts = _hoodie()
+		"cape": parts = {"torso": _cape()}
+		"astronaut_suit": parts = _astronaut_suit()
+		"jeans": parts = {"leg": _jeans()}
+		"sneakers": parts = {"leg": _sneakers()}
+		"rain_boots": parts = {"leg": _rain_boots()}
+		"moon_boots": parts = {"leg": _moon_boots()}
 		_: return {}
 	var out := {"on": true, "body": "", "mode": "parts",
-		"keep": {"torso": true, "arm": true, "leg": true},
-		"head": head.filter(func(st: Dictionary) -> bool: return not st.is_empty()),
-		"torso": torso.filter(func(st: Dictionary) -> bool: return not st.is_empty()),
-		"arm": [], "leg": [], "free": []}
+		"keep": {"torso": true, "arm": true, "leg": true}, "free": []}
+	for part: String in ["head", "torso", "arm", "leg"]:
+		out[part] = (parts.get(part, []) as Array).filter(func(st: Dictionary) -> bool: return not st.is_empty())
 	_cache[id] = out
 	return out
 
@@ -114,6 +147,28 @@ static func _fill(c: String, poly: Array, step := 0.045, w := 0.42) -> Dictionar
 	if pts.size() < 4:
 		return {}
 	return _s(c, w, pts)
+
+
+## A sleeve or trouser leg along a limb from y0 to y1: a darker line `line` (from `line_from` on,
+## so a sleeve's root melts into the shirt) under a coloured core `w` wide.
+static func _tube(col: String, line: String, w: float, y0: float, y1: float, line_from := -2.0, x := 0.0) -> Array:
+	var core: Array = []
+	var edge: Array = []
+	var e0 := maxf(y0, line_from)
+	for i in 7:
+		core.append_array([x, lerpf(y0, y1, i / 6.0)])
+		edge.append_array([x, lerpf(e0, y1, i / 6.0)])
+	return [_s(line, w + 0.3, edge), _s(col, w, core)]
+
+
+## A band across a limb (a cuff, a stripe) at `y`, `half` across units each side.
+static func _band(c: String, w: float, y: float, half: float) -> Dictionary:
+	return _s(c, w, [-half, y, half, y])
+
+
+## A filled shape with its outline.
+static func _patch(col: String, line: String, poly: Array, step := 0.06, w := 0.5, line_w := 0.22) -> Array:
+	return [_fill(col, poly, step, w), _loop(line, line_w, poly)]
 
 
 ## A five-pointed star outline around (x, y).
@@ -442,3 +497,360 @@ static func _golden_crown() -> Array:
 		_dot("#fff4c2", 0.45, -0.32, -0.68),
 		_s("#fff4c2", 0.16, [-0.2, -0.3, 0.1, -0.3]),
 	]
+
+
+# --- Body, arms and legs ---------------------------------------------------------------------
+
+## A shirt on the torso bone: shoulders a little wider than the hips.
+const SHIRT := [-0.26, -0.98, 0.26, -0.98, 0.58, -0.84, 0.52, 0.98, -0.52, 0.98, -0.58, -0.84]
+## A shoe at the foot (leg bone), toes forward.
+const SHOE := [-0.24, 0.86, 0.12, 0.84, 0.42, 0.89, 0.62, 0.95, 0.62, 1.0, -0.26, 1.0]
+const SLEEVE := 0.46 ## Sleeve core width (head radii).
+const TROUSER := 0.56 ## Trouser leg core width.
+
+
+## Shoes: a filled shoe, its outline and a sole of colour `sole` ("" for none).
+static func _shoes(col: String, line: String, sole := "", poly: Array = SHOE) -> Array:
+	var st: Array = [_fill(col, poly, 0.028, 0.3), _loop(line, 0.2, poly)]
+	if sole != "":
+		st.append(_s(sole, 0.16, [poly[poly.size() - 2] + 0.04, 0.985, poly[8] - 0.04, 0.985]))
+	return st
+
+
+## A Santa hat (flopping back, with a pompom and a fur band) and a big white beard.
+static func _santa_hat_beard() -> Array:
+	var l := _on_head(-62, 0.0)
+	var r := _on_head(52, 0.0)
+	var hat := [r.x, r.y, 0.1, -0.6, -0.16, -0.74, -0.42, -0.66, -0.56, -0.44, -0.4, -0.5, l.x, l.y]
+	var beard := [-0.08, 0.06, 0.1, 0.12, 0.26, 0.08, 0.4, 0.04, 0.43, 0.2, 0.34, 0.38, 0.2, 0.5,
+		0.02, 0.47, -0.1, 0.32, -0.16, 0.16]
+	var grey := "#b9bcc4"
+	var st: Array = _patch("#e0413a", "#8a1c17", hat, 0.035, 0.4, 0.24)
+	st.append(_s(grey, 0.62, _arc(0.0, -0.02, R + 0.03, R + 0.03, PI * 1.12, PI * 1.86, 10)))
+	st.append(_s("#ffffff", 0.48, _arc(0.0, -0.02, R + 0.03, R + 0.03, PI * 1.12, PI * 1.86, 10)))
+	st.append(_dot(grey, 0.95, -0.56, -0.44))
+	st.append(_dot("#ffffff", 0.78, -0.56, -0.44))
+	st.append_array(_patch("#ffffff", grey, beard, 0.035, 0.42, 0.2))
+	# A moustache under the nose.
+	st.append(_s(grey, 0.46, [0.16, 0.13, 0.28, 0.09, 0.4, 0.13]))
+	st.append(_s("#ffffff", 0.32, [0.16, 0.13, 0.28, 0.09, 0.4, 0.13]))
+	return st
+
+
+## A red coat with white fur down the front and round the hem, and a black belt.
+static func _santa_coat() -> Dictionary:
+	var red := "#e0413a"
+	var line := "#8a1c17"
+	var torso: Array = [_fill(red, SHIRT, 0.07, 0.5)]
+	torso.append(_s("#ffffff", 0.36, [0.04, -0.95, 0.04, 0.96]))
+	torso.append(_s("#ffffff", 0.36, [-0.5, 0.88, 0.5, 0.88]))
+	torso.append(_s("#ffffff", 0.36, [-0.26, -0.95, 0.26, -0.95]))
+	torso.append(_s("#1b1b1b", 0.4, [-0.54, 0.45, 0.54, 0.45]))
+	torso.append(_loop("#f2c12e", 0.16, [0.24, 0.36, 0.46, 0.36, 0.46, 0.54, 0.24, 0.54]))
+	torso.append(_loop(line, 0.22, SHIRT))
+	var arm: Array = _tube(red, line, SLEEVE, -1.0, 0.45, -0.5)
+	arm.append(_band("#b9bcc4", 0.38, 0.48, 0.3))
+	arm.append(_band("#ffffff", 0.28, 0.48, 0.26))
+	return {"torso": torso, "arm": arm}
+
+
+## Red trousers tucked into black boots with a white fur cuff.
+static func _santa_boots() -> Array:
+	var st: Array = _tube("#e0413a", "#8a1c17", TROUSER, -1.0, 0.4, -0.9)
+	st.append_array(_tube("#1b1b1b", "#000000", 0.6, 0.4, 0.88))
+	st.append_array(_shoes("#1b1b1b", "#000000", "#6d6d6d"))
+	st.append(_band("#b9bcc4", 0.36, 0.38, 0.32))
+	st.append(_band("#ffffff", 0.26, 0.38, 0.28))
+	return st
+
+
+## A peaked police cap with a gold badge.
+static func _police_cap() -> Array:
+	var navy := "#24346b"
+	var crown := [-0.31, -0.22, 0.31, -0.22, 0.42, -0.5, 0.0, -0.57, -0.42, -0.5]
+	var peak := [0.16, -0.25, 0.5, -0.22, 0.54, -0.15, 0.18, -0.17]
+	var st: Array = _patch(navy, "#111a3a", crown, 0.035, 0.4, 0.24)
+	st.append(_s("#111111", 0.34, [-0.32, -0.27, 0.32, -0.27]))
+	st.append_array(_patch("#111111", "#000000", peak, 0.025, 0.3, 0.18))
+	st.append(_s("#ffffff", 0.1, [0.24, -0.22, 0.44, -0.2]))
+	st.append(_star("#f2c12e", 0.16, 0.0, -0.4, 0.075))
+	st.append(_dot("#f2c12e", 0.3, 0.0, -0.4))
+	return st
+
+
+## A light blue police shirt with a dark tie, a star badge and a belt.
+static func _police_uniform() -> Dictionary:
+	var blue := "#6f9fe0"
+	var line := "#2c4a86"
+	var torso: Array = [_fill(blue, SHIRT, 0.07, 0.5)]
+	torso.append(_fill("#24346b", [-0.07, -0.95, 0.07, -0.95, 0.09, 0.2, 0.0, 0.34, -0.09, 0.2], 0.04, 0.26))
+	torso.append(_s(line, 0.12, [-0.46, -0.5, -0.2, -0.5]))
+	torso.append(_star("#f2c12e", 0.2, 0.36, -0.52, 0.13))
+	torso.append(_dot("#f2c12e", 0.34, 0.36, -0.52))
+	torso.append(_s("#1b1b1b", 0.34, [-0.52, 0.86, 0.52, 0.86]))
+	torso.append(_loop(line, 0.22, SHIRT))
+	var arm: Array = _tube(blue, line, SLEEVE, -1.0, 0.45, -0.5)
+	arm.append(_band(line, 0.16, 0.45, 0.26))
+	return {"torso": torso, "arm": arm}
+
+
+## Navy trousers and polished black shoes.
+static func _police_shoes() -> Array:
+	var st: Array = _tube("#24346b", "#111a3a", TROUSER, -1.0, 0.86, -0.9)
+	st.append(_s("#6f9fe0", 0.08, [0.2, -0.85, 0.2, 0.8]))
+	st.append_array(_shoes("#111111", "#000000"))
+	st.append(_dot("#ffffff", 0.18, 0.4, 0.9))
+	return st
+
+
+## A black beanie and a black eye mask, eyes peering through.
+static func _robber_mask() -> Array:
+	var dark := "#2b2b2b"
+	var dome := _arc(0.0, -0.13, 0.36, 0.3, PI, TAU, 14)
+	var st: Array = _patch(dark, "#000000", dome, 0.035, 0.42, 0.24)
+	st.append(_s("#000000", 0.62, [-0.37, -0.17, 0.37, -0.17]))
+	st.append(_s("#4a4a4a", 0.46, [-0.36, -0.17, 0.36, -0.17]))
+	for x: float in [-0.18, 0.0, 0.18]:
+		st.append(_s("#5a5a5a", 0.1, [x, -0.38, x, -0.22]))
+	var mask := [-0.32, -0.12, -0.04, -0.15, 0.36, -0.15, 0.39, 0.03, 0.14, 0.04, -0.32, 0.03]
+	st.append(_fill("#111111", mask, 0.03, 0.34))
+	st.append(_loop("#000000", 0.2, mask))
+	# Knot at the back, and eye holes.
+	st.append(_s("#111111", 0.2, [-0.32, -0.05, -0.46, -0.13]))
+	st.append(_s("#111111", 0.2, [-0.32, -0.04, -0.47, 0.04]))
+	st.append(_dot("#ffffff", 0.62, 0.07, -0.05))
+	st.append(_dot("#ffffff", 0.62, 0.24, -0.05))
+	st.append(_dot("#111111", 0.36, 0.09, -0.05))
+	st.append(_dot("#111111", 0.36, 0.26, -0.05))
+	return st
+
+
+## A black-and-white striped jumper.
+static func _robber_stripes() -> Dictionary:
+	var torso: Array = [_fill("#ffffff", SHIRT, 0.07, 0.5)]
+	for y: float in [-0.68, -0.3, 0.08, 0.46, 0.84]:
+		torso.append(_s("#1b1b1b", 0.32, [-0.55, y, 0.55, y]))
+	torso.append(_loop("#1b1b1b", 0.22, SHIRT))
+	var arm: Array = _tube("#ffffff", "#1b1b1b", SLEEVE, -1.0, 0.45, -0.5)
+	for y: float in [-0.5, -0.15, 0.2]:
+		arm.append(_band("#1b1b1b", 0.2, y, 0.26))
+	arm.append(_band("#1b1b1b", 0.14, 0.45, 0.26))
+	return {"torso": torso, "arm": arm}
+
+
+## Black trousers and white sneakers.
+static func _robber_sneakers() -> Array:
+	var st: Array = _tube("#2b2b2b", "#000000", TROUSER, -1.0, 0.86, -0.9)
+	st.append_array(_shoes("#ffffff", "#5a5a5a", "#9aa0ab"))
+	st.append(_s("#5a5a5a", 0.1, [0.05, 0.86, 0.12, 0.92]))
+	st.append(_s("#5a5a5a", 0.1, [0.2, 0.87, 0.27, 0.93]))
+	return st
+
+
+## A knight's great helm with a visor slit and a red plume.
+static func _knight_helmet() -> Array:
+	var helm := [-0.37, 0.26, -0.39, -0.12, -0.31, -0.36, 0.0, -0.45, 0.31, -0.36, 0.41, -0.12, 0.41, 0.26]
+	var st: Array = []
+	# The plume first, so it sits behind the helm.
+	for k in 3:
+		var off := k * 0.05
+		st.append(_s(["#e0413a", "#f05a50", "#b8231c"][k], 0.36, [0.0, -0.42, -0.08 - off, -0.66 + off * 0.5,
+			-0.3 - off, -0.74 + off, -0.52 - off * 0.5, -0.62 + off * 1.5]))
+	st.append_array(_patch("#c3c9d2", "#4e5560", helm, 0.035, 0.42, 0.26))
+	st.append(_s("#ffffff", 0.16, _arc(0.0, -0.05, 0.28, 0.3, PI * 1.15, PI * 1.4, 5)))
+	st.append(_s("#1b1b1b", 0.2, [0.02, -0.06, 0.4, -0.07]))
+	st.append(_s("#4e5560", 0.14, [0.02, -0.4, 0.04, 0.25]))
+	for y: float in [0.06, 0.13]:
+		for x: float in [0.18, 0.28]:
+			st.append(_dot("#1b1b1b", 0.13, x, y))
+	return st
+
+
+## Shining armour with a red cross, and pauldrons on the shoulders.
+static func _knight_armor() -> Dictionary:
+	var steel := "#c3c9d2"
+	var line := "#4e5560"
+	var torso: Array = [_fill(steel, SHIRT, 0.07, 0.5)]
+	torso.append(_s("#e0413a", 0.34, [0.02, -0.75, 0.02, 0.6]))
+	torso.append(_s("#e0413a", 0.34, [-0.4, -0.3, 0.44, -0.3]))
+	torso.append(_s("#ffffff", 0.14, [-0.42, -0.75, -0.42, -0.45]))
+	torso.append(_s("#8b5a2b", 0.32, [-0.52, 0.82, 0.52, 0.82]))
+	torso.append(_dot("#f2c12e", 0.28, 0.02, 0.82))
+	torso.append(_loop(line, 0.22, SHIRT))
+	var arm: Array = _tube(steel, line, SLEEVE, -1.0, 0.6, -0.5)
+	arm.append(_band(line, 0.16, 0.02, 0.26))
+	arm.append(_band(line, 0.14, -0.45, 0.26))
+	arm.append(_dot(line, 0.62, 0.0, 0.68))
+	return {"torso": torso, "arm": arm}
+
+
+## Steel legs with round knee plates and pointed sabatons.
+static func _knight_greaves() -> Array:
+	var steel := "#c3c9d2"
+	var line := "#4e5560"
+	var st: Array = _tube(steel, line, TROUSER, -1.0, 0.86, -0.9)
+	st.append(_dot(line, 0.62, 0.05, 0.0))
+	st.append(_dot(steel, 0.46, 0.05, 0.0))
+	st.append(_s("#ffffff", 0.1, [-0.12, -0.7, -0.12, -0.2]))
+	var toe := [-0.24, 0.86, 0.12, 0.84, 0.5, 0.9, 0.78, 0.99, 0.6, 1.0, -0.26, 1.0]
+	st.append_array(_shoes(steel, line, "", toe))
+	return st
+
+
+## A white chef's jacket, double-breasted, with a red neckerchief.
+static func _chef_jacket() -> Dictionary:
+	var grey := "#9aa0ab"
+	var torso: Array = [_fill("#ffffff", SHIRT, 0.07, 0.5)]
+	for y: float in [-0.5, -0.1, 0.3, 0.7]:
+		torso.append(_dot("#4a4f63", 0.26, -0.32, y))
+		torso.append(_dot("#4a4f63", 0.26, 0.36, y))
+	torso.append(_s(grey, 0.1, [0.02, -0.7, 0.02, 0.96]))
+	torso.append(_loop(grey, 0.22, SHIRT))
+	torso.append_array(_patch("#e0413a", "#8a1c17", [-0.26, -0.98, 0.28, -0.98, 0.02, -0.62], 0.035, 0.3, 0.16))
+	var arm: Array = _tube("#ffffff", grey, SLEEVE, -1.0, 0.45, -0.5)
+	arm.append(_band(grey, 0.14, 0.32, 0.26))
+	return {"torso": torso, "arm": arm}
+
+
+## Chequered chef's trousers and black clogs.
+static func _chef_trousers() -> Array:
+	var st: Array = _tube("#ffffff", "#4a4f63", TROUSER, -1.0, 0.86, -0.9)
+	var k := 0
+	for y: float in [-0.8, -0.6, -0.4, -0.2, 0.0, 0.2, 0.4, 0.6, 0.78]:
+		var off := 0.07 if k % 2 == 0 else -0.07
+		st.append(_dot("#1b1b1b", 0.14, off - 0.1, y))
+		st.append(_dot("#1b1b1b", 0.14, off + 0.1, y))
+		k += 1
+	var clog := [-0.24, 0.84, 0.3, 0.83, 0.56, 0.9, 0.6, 1.0, -0.26, 1.0]
+	st.append_array(_shoes("#1b1b1b", "#000000", "", clog))
+	return st
+
+
+## A starry purple wizard's robe with a gold rope belt and wide sleeves.
+static func _wizard_robe() -> Dictionary:
+	var purple := "#8a4fd0"
+	var line := "#4b2580"
+	var robe := [-0.26, -0.98, 0.26, -0.98, 0.58, -0.84, 0.7, 0.98, -0.7, 0.98, -0.58, -0.84]
+	var torso: Array = [_fill(purple, robe, 0.07, 0.5)]
+	torso.append(_s("#f2c12e", 0.22, [-0.6, 0.2, 0.62, 0.2]))
+	torso.append(_s("#f2c12e", 0.16, [0.36, 0.2, 0.42, 0.55]))
+	torso.append(_star("#f2c12e", 0.16, 0.36, -0.5, 0.13))
+	torso.append(_star("#f2c12e", 0.16, -0.38, 0.6, 0.12))
+	torso.append(_dot("#f2c12e", 0.3, -0.36, -0.3))
+	torso.append(_dot("#f2c12e", 0.3, 0.1, 0.72))
+	torso.append(_loop(line, 0.22, robe))
+	var arm: Array = _tube(purple, line, SLEEVE, -1.0, 0.1, -0.5)
+	arm.append_array(_tube(purple, line, 0.64, 0.05, 0.4))
+	arm.append(_band("#f2c12e", 0.16, 0.42, 0.34))
+	return {"torso": torso, "arm": arm}
+
+
+## Purple stockings and golden slippers with curly toes.
+static func _wizard_slippers() -> Array:
+	var st: Array = _tube("#5a2f99", "#34185e", TROUSER - 0.1, -1.0, 0.86, -0.9)
+	st.append(_dot("#f2c12e", 0.2, 0.05, -0.5))
+	st.append(_dot("#f2c12e", 0.2, -0.05, 0.3))
+	var slipper := [-0.24, 0.86, 0.1, 0.85, 0.42, 0.9, 0.62, 0.92, 0.66, 1.0, -0.26, 1.0]
+	st.append_array(_shoes("#f2c12e", "#9a6b12", "", slipper))
+	st.append(_s("#9a6b12", 0.2, [0.62, 0.93, 0.8, 0.85, 0.76, 0.79, 0.69, 0.82]))
+	st.append(_dot("#e0413a", 0.3, 0.69, 0.82))
+	return st
+
+
+## A yellow T-shirt with a smiley on it and short sleeves.
+static func _t_shirt() -> Dictionary:
+	var yellow := "#f2c12e"
+	var line := "#9a6b12"
+	var torso: Array = [_fill(yellow, SHIRT, 0.07, 0.5)]
+	torso.append(_s("#1d2340", 0.14, _arc(0.0, 0.45, 0.2, 0.2, 0.0, TAU, 14)))
+	torso.append(_dot("#1d2340", 0.22, -0.07, 0.4))
+	torso.append(_dot("#1d2340", 0.22, 0.07, 0.4))
+	torso.append(_s("#1d2340", 0.12, _arc(0.0, 0.48, 0.1, 0.07, PI * 0.15, PI * 0.85, 6)))
+	torso.append(_loop(line, 0.22, SHIRT))
+	var arm: Array = _tube(yellow, line, SLEEVE + 0.06, -1.0, -0.42, -0.5)
+	return {"torso": torso, "arm": arm}
+
+
+## A green hoodie: hood round the neck, drawstrings, a front pocket, ribbed cuffs.
+static func _hoodie() -> Dictionary:
+	var green := "#3fae5a"
+	var line := "#1f6b33"
+	var torso: Array = [_fill(green, SHIRT, 0.07, 0.5)]
+	torso.append(_s(line, 0.5, _arc(-0.04, -1.0, 0.36, 0.16, 0.0, PI, 8)))
+	torso.append(_s("#5cc977", 0.32, _arc(-0.04, -1.0, 0.33, 0.14, 0.05, PI * 0.95, 8)))
+	torso.append(_s("#ffffff", 0.1, [-0.08, -0.86, -0.1, -0.45]))
+	torso.append(_s("#ffffff", 0.1, [0.1, -0.86, 0.12, -0.5]))
+	torso.append(_loop(line, 0.14, [-0.36, 0.3, 0.38, 0.3, 0.44, 0.76, -0.42, 0.76]))
+	torso.append(_s(line, 0.32, [-0.5, 0.9, 0.5, 0.9]))
+	torso.append(_loop(line, 0.22, SHIRT))
+	var arm: Array = _tube(green, line, SLEEVE, -1.0, 0.55, -0.5)
+	arm.append(_band(line, 0.26, 0.55, 0.26))
+	return {"torso": torso, "arm": arm}
+
+
+## A red hero's cape flying out behind, with a gold clasp.
+static func _cape() -> Array:
+	var cape := [-0.04, -0.98, 0.14, -0.95, -0.12, -0.3, -0.46, 0.98, -0.98, 0.9, -0.66, 0.1, -0.34, -0.8]
+	var st: Array = _patch("#e0413a", "#8a1c17", cape, 0.06, 0.46, 0.22)
+	st.append(_s("#8a1c17", 0.12, [-0.3, -0.6, -0.62, 0.9]))
+	st.append(_dot("#9a6b12", 0.5, 0.06, -0.92))
+	st.append(_dot("#f2c12e", 0.38, 0.06, -0.92))
+	return st
+
+
+## A puffy white space suit with a control box on the chest and gloves.
+static func _astronaut_suit() -> Dictionary:
+	var white := "#eef1f5"
+	var line := "#6b7280"
+	var torso: Array = [_fill(white, SHIRT, 0.07, 0.5)]
+	torso.append_array(_patch("#b8bec8", line, [-0.2, 0.0, 0.3, 0.0, 0.3, 0.4, -0.2, 0.4], 0.04, 0.3, 0.14))
+	torso.append(_dot("#e0413a", 0.24, -0.06, 0.2))
+	torso.append(_dot("#3a7bd5", 0.24, 0.06, 0.2))
+	torso.append(_dot("#3fae5a", 0.24, 0.18, 0.2))
+	torso.append(_s("#3a7bd5", 0.26, [0.26, -0.6, 0.48, -0.6]))
+	torso.append(_s(line, 0.3, [-0.52, 0.82, 0.52, 0.82]))
+	torso.append(_loop(line, 0.22, SHIRT))
+	var arm: Array = _tube(white, line, SLEEVE + 0.1, -1.0, 0.62, -0.5)
+	for y: float in [-0.35, 0.05, 0.4]:
+		arm.append(_band("#b8bec8", 0.12, y, 0.3))
+	arm.append(_dot(line, 0.62, 0.0, 0.74))
+	arm.append(_dot(white, 0.46, 0.0, 0.74))
+	return {"torso": torso, "arm": arm}
+
+
+## Blue jeans with a seam and turned-up cuffs.
+static func _jeans() -> Array:
+	var st: Array = _tube("#3a6fb5", "#1f3d6b", TROUSER, -1.0, 0.86, -0.9)
+	st.append(_s("#8fb3e6", 0.08, [0.18, -0.85, 0.18, 0.75]))
+	st.append(_s("#f2c12e", 0.06, [-0.12, -0.9, -0.12, -0.7]))
+	st.append(_band("#1f3d6b", 0.28, 0.82, 0.3))
+	st.append(_band("#6c9ad8", 0.18, 0.82, 0.26))
+	return st
+
+
+## Red sneakers with white soles and laces.
+static func _sneakers() -> Array:
+	var st: Array = _shoes("#e0413a", "#8a1c17", "#ffffff")
+	st.append(_s("#ffffff", 0.1, [0.02, 0.86, 0.1, 0.92]))
+	st.append(_s("#ffffff", 0.1, [0.16, 0.86, 0.24, 0.92]))
+	st.append(_s("#ffffff", 0.1, [-0.2, 0.9, 0.1, 0.92]))
+	return st
+
+
+## Tall yellow rain boots.
+static func _rain_boots() -> Array:
+	var st: Array = _tube("#f2c12e", "#9a6b12", 0.62, 0.3, 0.88)
+	st.append_array(_shoes("#f2c12e", "#9a6b12", "#5a3a1c"))
+	st.append(_band("#9a6b12", 0.26, 0.31, 0.32))
+	st.append(_band("#f7dc5a", 0.16, 0.31, 0.28))
+	return st
+
+
+## Chunky moon boots with blue straps.
+static func _moon_boots() -> Array:
+	var st: Array = _tube("#d9dde4", "#4e5560", 0.82, 0.42, 0.86)
+	var boot := [-0.34, 0.8, 0.2, 0.8, 0.52, 0.86, 0.7, 0.94, 0.7, 1.0, -0.36, 1.0]
+	st.append_array(_shoes("#d9dde4", "#4e5560", "#4e5560", boot))
+	st.append(_band("#3a7bd5", 0.14, 0.55, 0.4))
+	st.append(_band("#3a7bd5", 0.14, 0.72, 0.4))
+	return st

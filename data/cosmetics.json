@@ -1,118 +1,305 @@
 {
- "_doc": "Cosmetics: looks only, never power. 'earn' ones come free the first time a boss is beaten; 'shop' ones are bought in the Bookshop; 'supporter' ones come with the Supporter Pack. Prices in euros are placeholders until the store is live.",
+ "_doc": "Cosmetics: looks only, never power. Clothes sit in 3 slots the player mixes freely: 'head', 'body' (torso and arms) and 'legs'. A 'set' is one piece per slot (bought together for less, or piece by piece). 'earn' ones come free the first time a boss is beaten; 'shop' ones are bought in the Bookshop (a daily showcase of 10, deterministic by date, every shop item comes back in rotation); 'supporter' ones come with the Supporter Pack. Prices in euros are placeholders until the store is live.",
  "outfits": [
   {
    "id": "party_hat",
    "name": "Party Hat",
    "source": "earn",
-   "boss": "eraser"
+   "boss": "eraser",
+   "slot": "head"
   },
   {
    "id": "graph_glasses",
    "name": "Graph Glasses",
    "source": "earn",
-   "boss": "compass"
+   "boss": "compass",
+   "slot": "head"
   },
   {
    "id": "napkin_bib",
    "name": "Napkin Bib",
    "source": "earn",
-   "boss": "spill"
+   "boss": "spill",
+   "slot": "body"
   },
   {
    "id": "sticky_note_hat",
    "name": "Sticky Note Hat",
    "source": "earn",
-   "boss": "pad"
+   "boss": "pad",
+   "slot": "head"
   },
   {
    "id": "pixel_shades",
    "name": "Pixel Shades",
    "source": "earn",
-   "boss": "frozen_window"
+   "boss": "frozen_window",
+   "slot": "head"
   },
   {
    "id": "headphones",
    "name": "Headphones",
    "source": "earn",
-   "boss": "group_chat"
+   "boss": "group_chat",
+   "slot": "head"
   },
   {
    "id": "arcade_crown",
    "name": "High Score Crown",
    "source": "earn",
-   "boss": "high_score"
+   "boss": "high_score",
+   "slot": "head"
   },
   {
    "id": "neon_halo",
    "name": "Neon Halo",
    "source": "earn",
-   "boss": "broken_sign"
+   "boss": "broken_sign",
+   "slot": "head"
   },
   {
    "id": "astronaut_helmet",
    "name": "Astronaut Helmet",
    "source": "earn",
-   "boss": "black_hole"
+   "boss": "black_hole",
+   "slot": "head"
   },
   {
    "id": "grad_cap",
    "name": "Graduation Cap",
    "source": "earn",
-   "boss": "final_exam"
+   "boss": "final_exam",
+   "slot": "head"
   },
   {
    "id": "hard_hat",
    "name": "Hard Hat",
    "source": "earn",
-   "boss": "the_machine"
+   "boss": "the_machine",
+   "slot": "head"
   },
   {
    "id": "pirate_hat",
    "name": "Pirate Hat",
    "source": "earn",
-   "boss": "ink_kraken"
+   "boss": "ink_kraken",
+   "slot": "head"
   },
   {
    "id": "wizard_hat",
    "name": "Wizard Hat",
    "source": "shop",
-   "product": "outfit_wizard_hat"
+   "product": "outfit_wizard_hat",
+   "slot": "head"
   },
   {
    "id": "chef_hat",
    "name": "Chef Hat",
    "source": "shop",
-   "product": "outfit_chef_hat"
+   "product": "outfit_chef_hat",
+   "slot": "head"
   },
   {
    "id": "viking_helmet",
    "name": "Viking Helmet",
    "source": "shop",
-   "product": "outfit_viking_helmet"
+   "product": "outfit_viking_helmet",
+   "slot": "head"
   },
   {
    "id": "top_hat",
    "name": "Top Hat",
    "source": "shop",
-   "product": "outfit_top_hat"
+   "product": "outfit_top_hat",
+   "slot": "head"
   },
   {
    "id": "cat_ears",
    "name": "Cat Ears",
    "source": "shop",
-   "product": "outfit_cat_ears"
+   "product": "outfit_cat_ears",
+   "slot": "head"
   },
   {
    "id": "flower_crown",
    "name": "Flower Crown",
    "source": "shop",
-   "product": "outfit_flower_crown"
+   "product": "outfit_flower_crown",
+   "slot": "head"
+  },
+  {
+   "id": "santa_hat_beard",
+   "name": "Santa Hat & Beard",
+   "source": "shop",
+   "slot": "head",
+   "product": "outfit_santa_hat_beard"
+  },
+  {
+   "id": "santa_coat",
+   "name": "Santa Coat",
+   "source": "shop",
+   "slot": "body",
+   "product": "outfit_santa_coat"
+  },
+  {
+   "id": "santa_boots",
+   "name": "Santa Boots",
+   "source": "shop",
+   "slot": "legs",
+   "product": "outfit_santa_boots"
+  },
+  {
+   "id": "police_cap",
+   "name": "Police Cap",
+   "source": "shop",
+   "slot": "head",
+   "product": "outfit_police_cap"
+  },
+  {
+   "id": "police_uniform",
+   "name": "Police Shirt",
+   "source": "shop",
+   "slot": "body",
+   "product": "outfit_police_uniform"
+  },
+  {
+   "id": "police_shoes",
+   "name": "Police Trousers",
+   "source": "shop",
+   "slot": "legs",
+   "product": "outfit_police_shoes"
+  },
+  {
+   "id": "robber_mask",
+   "name": "Robber Mask",
+   "source": "shop",
+   "slot": "head",
+   "product": "outfit_robber_mask"
+  },
+  {
+   "id": "robber_stripes",
+   "name": "Striped Jumper",
+   "source": "shop",
+   "slot": "body",
+   "product": "outfit_robber_stripes"
+  },
+  {
+   "id": "robber_sneakers",
+   "name": "Sneaky Sneakers",
+   "source": "shop",
+   "slot": "legs",
+   "product": "outfit_robber_sneakers"
+  },
+  {
+   "id": "knight_helmet",
+   "name": "Knight Helmet",
+   "source": "shop",
+   "slot": "head",
+   "product": "outfit_knight_helmet"
+  },
+  {
+   "id": "knight_armor",
+   "name": "Knight Armour",
+   "source": "shop",
+   "slot": "body",
+   "product": "outfit_knight_armor"
+  },
+  {
+   "id": "knight_greaves",
+   "name": "Knight Greaves",
+   "source": "shop",
+   "slot": "legs",
+   "product": "outfit_knight_greaves"
+  },
+  {
+   "id": "chef_jacket",
+   "name": "Chef Jacket",
+   "source": "shop",
+   "slot": "body",
+   "product": "outfit_chef_jacket"
+  },
+  {
+   "id": "chef_trousers",
+   "name": "Chef Trousers",
+   "source": "shop",
+   "slot": "legs",
+   "product": "outfit_chef_trousers"
+  },
+  {
+   "id": "wizard_robe",
+   "name": "Wizard Robe",
+   "source": "shop",
+   "slot": "body",
+   "product": "outfit_wizard_robe"
+  },
+  {
+   "id": "wizard_slippers",
+   "name": "Wizard Slippers",
+   "source": "shop",
+   "slot": "legs",
+   "product": "outfit_wizard_slippers"
+  },
+  {
+   "id": "t_shirt",
+   "name": "T-Shirt",
+   "source": "shop",
+   "slot": "body",
+   "product": "outfit_t_shirt"
+  },
+  {
+   "id": "hoodie",
+   "name": "Hoodie",
+   "source": "shop",
+   "slot": "body",
+   "product": "outfit_hoodie"
+  },
+  {
+   "id": "cape",
+   "name": "Hero Cape",
+   "source": "shop",
+   "slot": "body",
+   "product": "outfit_cape"
+  },
+  {
+   "id": "astronaut_suit",
+   "name": "Space Suit",
+   "source": "shop",
+   "slot": "body",
+   "product": "outfit_astronaut_suit"
+  },
+  {
+   "id": "jeans",
+   "name": "Jeans",
+   "source": "shop",
+   "slot": "legs",
+   "product": "outfit_jeans"
+  },
+  {
+   "id": "sneakers",
+   "name": "Sneakers",
+   "source": "shop",
+   "slot": "legs",
+   "product": "outfit_sneakers"
+  },
+  {
+   "id": "rain_boots",
+   "name": "Rain Boots",
+   "source": "shop",
+   "slot": "legs",
+   "product": "outfit_rain_boots"
+  },
+  {
+   "id": "moon_boots",
+   "name": "Moon Boots",
+   "source": "shop",
+   "slot": "legs",
+   "product": "outfit_moon_boots"
   },
   {
    "id": "golden_crown",
    "name": "Golden Crown",
-   "source": "supporter"
+   "source": "supporter",
+   "slot": "head"
   }
  ],
  "inks": [
@@ -209,7 +396,7 @@
    "grants": [
     "wizard_hat"
    ],
-   "desc": "An outfit for your Doodle."
+   "desc": "A piece of clothing for your Doodle."
   },
   {
    "id": "outfit_chef_hat",
@@ -219,7 +406,7 @@
    "grants": [
     "chef_hat"
    ],
-   "desc": "An outfit for your Doodle."
+   "desc": "A piece of clothing for your Doodle."
   },
   {
    "id": "outfit_viking_helmet",
@@ -229,7 +416,7 @@
    "grants": [
     "viking_helmet"
    ],
-   "desc": "An outfit for your Doodle."
+   "desc": "A piece of clothing for your Doodle."
   },
   {
    "id": "outfit_top_hat",
@@ -239,7 +426,7 @@
    "grants": [
     "top_hat"
    ],
-   "desc": "An outfit for your Doodle."
+   "desc": "A piece of clothing for your Doodle."
   },
   {
    "id": "outfit_cat_ears",
@@ -249,7 +436,7 @@
    "grants": [
     "cat_ears"
    ],
-   "desc": "An outfit for your Doodle."
+   "desc": "A piece of clothing for your Doodle."
   },
   {
    "id": "outfit_flower_crown",
@@ -259,7 +446,319 @@
    "grants": [
     "flower_crown"
    ],
-   "desc": "An outfit for your Doodle."
+   "desc": "A piece of clothing for your Doodle."
+  },
+  {
+   "id": "outfit_santa_hat_beard",
+   "name": "Santa Hat & Beard",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "santa_hat_beard"
+   ],
+   "desc": "A piece of clothing for your Doodle."
+  },
+  {
+   "id": "outfit_santa_coat",
+   "name": "Santa Coat",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "santa_coat"
+   ],
+   "desc": "A piece of clothing for your Doodle."
+  },
+  {
+   "id": "outfit_santa_boots",
+   "name": "Santa Boots",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "santa_boots"
+   ],
+   "desc": "A piece of clothing for your Doodle."
+  },
+  {
+   "id": "outfit_police_cap",
+   "name": "Police Cap",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "police_cap"
+   ],
+   "desc": "A piece of clothing for your Doodle."
+  },
+  {
+   "id": "outfit_police_uniform",
+   "name": "Police Shirt",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "police_uniform"
+   ],
+   "desc": "A piece of clothing for your Doodle."
+  },
+  {
+   "id": "outfit_police_shoes",
+   "name": "Police Trousers",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "police_shoes"
+   ],
+   "desc": "A piece of clothing for your Doodle."
+  },
+  {
+   "id": "outfit_robber_mask",
+   "name": "Robber Mask",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "robber_mask"
+   ],
+   "desc": "A piece of clothing for your Doodle."
+  },
+  {
+   "id": "outfit_robber_stripes",
+   "name": "Striped Jumper",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "robber_stripes"
+   ],
+   "desc": "A piece of clothing for your Doodle."
+  },
+  {
+   "id": "outfit_robber_sneakers",
+   "name": "Sneaky Sneakers",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "robber_sneakers"
+   ],
+   "desc": "A piece of clothing for your Doodle."
+  },
+  {
+   "id": "outfit_knight_helmet",
+   "name": "Knight Helmet",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "knight_helmet"
+   ],
+   "desc": "A piece of clothing for your Doodle."
+  },
+  {
+   "id": "outfit_knight_armor",
+   "name": "Knight Armour",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "knight_armor"
+   ],
+   "desc": "A piece of clothing for your Doodle."
+  },
+  {
+   "id": "outfit_knight_greaves",
+   "name": "Knight Greaves",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "knight_greaves"
+   ],
+   "desc": "A piece of clothing for your Doodle."
+  },
+  {
+   "id": "outfit_chef_jacket",
+   "name": "Chef Jacket",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "chef_jacket"
+   ],
+   "desc": "A piece of clothing for your Doodle."
+  },
+  {
+   "id": "outfit_chef_trousers",
+   "name": "Chef Trousers",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "chef_trousers"
+   ],
+   "desc": "A piece of clothing for your Doodle."
+  },
+  {
+   "id": "outfit_wizard_robe",
+   "name": "Wizard Robe",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "wizard_robe"
+   ],
+   "desc": "A piece of clothing for your Doodle."
+  },
+  {
+   "id": "outfit_wizard_slippers",
+   "name": "Wizard Slippers",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "wizard_slippers"
+   ],
+   "desc": "A piece of clothing for your Doodle."
+  },
+  {
+   "id": "outfit_t_shirt",
+   "name": "T-Shirt",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "t_shirt"
+   ],
+   "desc": "A piece of clothing for your Doodle."
+  },
+  {
+   "id": "outfit_hoodie",
+   "name": "Hoodie",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "hoodie"
+   ],
+   "desc": "A piece of clothing for your Doodle."
+  },
+  {
+   "id": "outfit_cape",
+   "name": "Hero Cape",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "cape"
+   ],
+   "desc": "A piece of clothing for your Doodle."
+  },
+  {
+   "id": "outfit_astronaut_suit",
+   "name": "Space Suit",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "astronaut_suit"
+   ],
+   "desc": "A piece of clothing for your Doodle."
+  },
+  {
+   "id": "outfit_jeans",
+   "name": "Jeans",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "jeans"
+   ],
+   "desc": "A piece of clothing for your Doodle."
+  },
+  {
+   "id": "outfit_sneakers",
+   "name": "Sneakers",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "sneakers"
+   ],
+   "desc": "A piece of clothing for your Doodle."
+  },
+  {
+   "id": "outfit_rain_boots",
+   "name": "Rain Boots",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "rain_boots"
+   ],
+   "desc": "A piece of clothing for your Doodle."
+  },
+  {
+   "id": "outfit_moon_boots",
+   "name": "Moon Boots",
+   "price_eur": 0.99,
+   "kind": "outfit",
+   "grants": [
+    "moon_boots"
+   ],
+   "desc": "A piece of clothing for your Doodle."
+  },
+  {
+   "id": "set_santa",
+   "name": "Santa Set",
+   "price_eur": 1.99,
+   "kind": "set",
+   "grants": [
+    "santa_hat_beard",
+    "santa_coat",
+    "santa_boots"
+   ],
+   "desc": "Head, body and legs: all three pieces, cheaper together."
+  },
+  {
+   "id": "set_police",
+   "name": "Police Set",
+   "price_eur": 1.99,
+   "kind": "set",
+   "grants": [
+    "police_cap",
+    "police_uniform",
+    "police_shoes"
+   ],
+   "desc": "Head, body and legs: all three pieces, cheaper together."
+  },
+  {
+   "id": "set_robber",
+   "name": "Robber Set",
+   "price_eur": 1.99,
+   "kind": "set",
+   "grants": [
+    "robber_mask",
+    "robber_stripes",
+    "robber_sneakers"
+   ],
+   "desc": "Head, body and legs: all three pieces, cheaper together."
+  },
+  {
+   "id": "set_knight",
+   "name": "Knight Set",
+   "price_eur": 1.99,
+   "kind": "set",
+   "grants": [
+    "knight_helmet",
+    "knight_armor",
+    "knight_greaves"
+   ],
+   "desc": "Head, body and legs: all three pieces, cheaper together."
+  },
+  {
+   "id": "set_chef",
+   "name": "Chef Set",
+   "price_eur": 1.99,
+   "kind": "set",
+   "grants": [
+    "chef_hat",
+    "chef_jacket",
+    "chef_trousers"
+   ],
+   "desc": "Head, body and legs: all three pieces, cheaper together."
+  },
+  {
+   "id": "set_wizard",
+   "name": "Wizard Set",
+   "price_eur": 1.99,
+   "kind": "set",
+   "grants": [
+    "wizard_hat",
+    "wizard_robe",
+    "wizard_slippers"
+   ],
+   "desc": "Head, body and legs: all three pieces, cheaper together."
   },
   {
    "id": "tip",
@@ -281,5 +780,55 @@
     "per_day": 1
    }
   }
- }
+ },
+ "sets": [
+  {
+   "id": "santa",
+   "name": "Santa",
+   "head": "santa_hat_beard",
+   "body": "santa_coat",
+   "legs": "santa_boots",
+   "product": "set_santa"
+  },
+  {
+   "id": "police",
+   "name": "Police",
+   "head": "police_cap",
+   "body": "police_uniform",
+   "legs": "police_shoes",
+   "product": "set_police"
+  },
+  {
+   "id": "robber",
+   "name": "Robber",
+   "head": "robber_mask",
+   "body": "robber_stripes",
+   "legs": "robber_sneakers",
+   "product": "set_robber"
+  },
+  {
+   "id": "knight",
+   "name": "Knight",
+   "head": "knight_helmet",
+   "body": "knight_armor",
+   "legs": "knight_greaves",
+   "product": "set_knight"
+  },
+  {
+   "id": "chef",
+   "name": "Chef",
+   "head": "chef_hat",
+   "body": "chef_jacket",
+   "legs": "chef_trousers",
+   "product": "set_chef"
+  },
+  {
+   "id": "wizard",
+   "name": "Wizard",
+   "head": "wizard_hat",
+   "body": "wizard_robe",
+   "legs": "wizard_slippers",
+   "product": "set_wizard"
+  }
+ ]
 }
