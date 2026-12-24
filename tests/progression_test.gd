@@ -1291,7 +1291,7 @@ func _world_tests() -> void:
 	_check(sy_notes.count("outro_graph") == 1, "beating a Book's boss shows its closing note, once ever")
 	_gs.boss_story("ink_kraken")
 	_gs.boss_story("ink_kraken")
-	_check(sy_pages.size() == 1 and String(sy_pages[0]["title"]) == "The End of Volume 1", "beating the Ink Kraken shows the end of Volume 1, once ever")
+	_check(sy_pages.size() == 1 and String(sy_pages[0]["title"]) == "The End of Volume 1" and (sy_pages[0]["panels"] as Array).size() == 4, "beating the Ink Kraken shows the end of Volume 1, once ever")
 	_gs.hint_requested.disconnect(sy_note_cb)
 	_gs.story_page_requested.disconnect(sy_page_cb)
 	var sy_all := true

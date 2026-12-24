@@ -1011,12 +1011,11 @@ func request_hint(id: String) -> void:
 
 const VOLUME_1_END := {
 	"title": "The End of Volume 1",
-	"art": "inkwell",
-	"paragraphs": [
-		"The Ink Kraken sinks back into its pool, and the pool shrinks... and shrinks... until all that's left is a tipped-over inkwell, right on the X of the map.",
-		"So that's where the Scribbles came from. Every one of them is a doodle somebody started and never finished. The spilt ink got tired of waiting and finished them itself.",
-		"You stand the inkwell up and screw the lid on tight. The notebook goes quiet. For the first time since the start, nothing is scribbling.",
-		"But the ink has already soaked through the cover. Somewhere, in other people's notebooks, new Scribbles are waking up.",
+	"panels": [
+		{"art": "inkwell_found", "text": "The Ink Kraken sinks back into its pool, and the pool shrinks... and shrinks... until all that's left is a tipped-over inkwell, right on the X."},
+		{"art": "unfinished", "text": "So that's where the Scribbles came from: doodles somebody started and never finished. The spilt ink got tired of waiting and finished them itself."},
+		{"art": "lid", "text": "You stand the inkwell up and screw the lid on tight. The notebook goes quiet. For the first time, nothing is scribbling."},
+		{"art": "soak", "text": "But the ink has already soaked through the cover. In other people's notebooks, new Scribbles are waking up."},
 	],
 	"footer": "Volume 2: Other People's Notebooks · coming soon",
 	"button": "Turn to The Last Page",
