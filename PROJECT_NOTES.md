@@ -1072,3 +1072,16 @@ design them in `The_Last_Doodle_GDD.md` before building.
   none yet = a dashed blank note with "?".
 - The friend along gets `FriendLevel`: one pip per level (filled = reached) and an Ink-drop
   button with the price. FriendCard itself is unchanged.
+
+## 0.12.0 (Dec 24): show-don't-tell round
+- Merged agents: sounds for new UI, Pencil Case rows, Sketchbook cards + New Edition animation,
+  tutorial hints as cartoons (HintPics), Margin ring view + note cards, wardrobe (head/body/legs
+  slots, 6 sets, 8 loose pieces, 10-item daily showcase), Book story strips (opening / boss /
+  ending, replace story text and taunts), Ink Slime + Paper Plane + charging Rider, Field Guide
+  picture cards, 3 new Friends (Paper Clip Snake, Shavings Hedgehog, Origami Crane), combat juice
+  (crit impact frame + words, merged numbers, scribble-out, smudges; no hit-stop), Studio stickers
+  (drag owned pieces anywhere, pinch, bin, 12 max).
+- Margin name stays "Margin" (Ricardo, final for now).
+- APK 0.12.0 / code 14; browser game updated (1798119680-ce3a).
+- Open: late-books playtest (Books 6–12) still running; new Scribbles/friends not yet run through
+  the balance sims; phone performance of the Field Guide (66 animated cards) unmeasured.
