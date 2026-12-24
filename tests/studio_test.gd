@@ -2,6 +2,8 @@ extends SceneTree
 ## Headless test for the Doodle Studio paywall: without Doodle Studio Pro only the pencil ink,
 ## fine and medium pens, "Dress the Doodle" and the classic body can be picked; buying Pro
 ## opens the rest live. A saved drawing is never changed by opening the Studio.
+## Then the sticker drawer: owned Bookshop pieces placed anywhere on the Doodle (free for all),
+## stuck to the right part, sized and turned, saved, worn in a fight, and skipped once unowned.
 ## Run: godot --headless --fixed-fps 60 -s res://tests/studio_test.gd
 
 var _failures := 0
@@ -23,6 +25,9 @@ func _process(_delta: float) -> bool:
 	_frame += 1
 	if _frame == 2:
 		_run()
+		_setup_stickers()
+	if _frame == 5:
+		_run_stickers()
 		_check(_done, "the whole test ran")
 		print("STUDIO TEST " + ("PASSED" if _failures == 0 else "FAILED (%d)" % _failures))
 		quit(1 if _failures > 0 else 0)
@@ -86,4 +91,151 @@ func _run() -> void:
 	_check(_studio.pick_mode("free") and _studio.mode() == "free", "allows Draw anything")
 	_check(not _studio.paywall_open(), "no Pro panel once owned")
 	_studio.close()
+
+
+func _near(a: Vector2, b: Vector2, tol := 1.5) -> bool:
+	return a.distance_to(b) <= tol
+
+
+func _setup_stickers() -> void:
+	_store.reset_for_tests()
+	for id: String in ["party_hat", "graph_glasses", "top_hat", "sneakers"]:
+		_store.grant(id)
+	var sketchbook := root.get_node("Sketchbook")
+	sketchbook.hints_seen.erase("studio_stickers")
+	sketchbook.skin = {}
+	_studio = load("res://scripts/ui/doodle_studio.gd").new()
+	root.add_child(_studio)
+
+
+func _run_stickers() -> void:
+	var sketchbook := root.get_node("Sketchbook")
+	var outfits: GDScript = load("res://scripts/figures/outfits.gd")
+	print("Stickers:")
+	# The frames: a sticker where a piece is worn draws exactly the piece's own strokes.
+	var nat: Dictionary = _skin.natural_sticker("party_hat")
+	var drawn: Array = _skin.sticker_strokes(nat)
+	var orig: Array = outfits.skin("party_hat")["head"]
+	var same := drawn.size() == orig.size()
+	for k in mini(drawn.size(), orig.size()):
+		for i in (orig[k]["p"] as Array).size():
+			same = same and absf(float(drawn[k]["p"][i]) - float(orig[k]["p"][i])) < 0.0005
+	_check(nat["on"] == "head" and same, "a hat stuck where it's worn draws just like the worn hat")
+	var boot: Dictionary = _skin.natural_sticker("sneakers")
+	_check(boot["on"] == "leg" and float(boot["y"]) > 0.7, "a sneaker's own spot is the foot")
+	var fig: Node2D = load("res://scripts/figures/stick_figure.gd").new()
+	fig.height = 100.0
+	fig.animate(0.0)
+	var bones: Dictionary = fig.bones()
+	var spot: Vector2 = _skin.frame_point(bones, "arm", 0, Vector2(0.3, 0.7))[0]
+	var hit: Dictionary = _skin.attach(bones, spot, false)
+	_check(hit["on"] == "arm" and hit["side"] == 0 and _near(hit["at"], Vector2(0.3, 0.7), 0.02), "a point on the forearm attaches to the arm, same spot")
+	spot = _skin.frame_point(bones, "leg", 1, Vector2(-0.4, 1.3))[0]
+	hit = _skin.attach(bones, spot, false)
+	_check(hit["on"] == "leg" and hit["side"] == 1 and _near(hit["at"], Vector2(-0.4, 1.3), 0.02), "below the foot still rides the leg (the frame runs on past its end)")
+	fig.free()
+
+	_check(not _store.studio_pro(), "no Doodle Studio Pro for the sticker tests")
+	var ids: Array = _studio.sticker_ids()
+	_check(ids == ["party_hat", "graph_glasses", "top_hat", "sneakers"], "the drawer holds just the owned pieces")
+	_studio.open_drawer(true)
+	_check(_studio.drawer_open(), "the drawer opens")
+	_check(_studio.show_hint(), "the first time, the drawer's finger shows how")
+	var canvas: Control = _studio._canvas
+	bones = canvas.doll_bones()
+	var o: Vector2 = canvas.doll_origin()
+	var hr: float = bones["head_r"]
+	var head: Vector2 = o + bones["head"]
+	# Three hats stacked on the head, glasses on the belly, a sneaker on the head.
+	var spots := {"party_hat": head + Vector2(0, -hr * 1.3), "top_hat": head + Vector2(0, -hr * 2.6)}
+	var i0: int = _studio.place_sticker("top_hat", head + Vector2(0, -hr * 1.2))
+	var i1: int = _studio.place_sticker("party_hat", spots["party_hat"] + Vector2(0, -hr * 1.6))
+	var i2: int = _studio.place_sticker("top_hat", spots["top_hat"] + Vector2(0, -hr * 1.6))
+	var st: Array = _studio.stickers()
+	_check(i0 == 0 and i1 == 1 and i2 == 2 and st.size() == 3, "three hats placed (without Pro)")
+	_check(st.all(func(s: Dictionary) -> bool: return s["on"] == "head"), "all three hats stick to the head")
+	_check(not _studio.show_hint(), "the finger stops once a sticker is placed")
+	var belly: Vector2 = o + (bones["torso"][0] as PackedVector2Array)[0].lerp((bones["torso"][0] as PackedVector2Array)[1], 0.6)
+	var gi: int = _studio.place_sticker("graph_glasses", belly)
+	_check(gi == 3 and st[gi]["on"] == "torso", "glasses dropped on the belly stick to the body")
+	_check(_near(_studio.sticker_pose(gi)[0], belly), "and sit right where they were dropped")
+	var si: int = _studio.place_sticker("sneakers", head)
+	_check(st[si]["on"] == "head", "a sneaker on the head sticks to the head")
+	var foot: Vector2 = o + (bones["leg"][0] as PackedVector2Array)[2]
+	var fi: int = _studio.place_sticker("sneakers", foot + Vector2(4, 0))
+	_check(st[fi]["on"] == "leg", "a sneaker by the foot sticks to the leg")
+	var hand: Vector2 = o + (bones["arm"][0] as PackedVector2Array)[2]
+	var ai: int = _studio.place_sticker("party_hat", hand)
+	_check(st[ai]["on"] == "arm", "a hat on the hand sticks to the arm")
+	_check(_studio.place_sticker("wizard_hat", head) == -1, "an unowned piece can't be placed")
+	_check(_studio.sticker_at(belly) == gi, "tapping the glasses finds them")
+
+	_studio.turn_sticker(gi, 1.5, 0.5)
+	_check(is_equal_approx(float(st[gi]["s"]), 1.5) and absf(float(st[gi]["r"]) - 0.5) < 0.001, "pinch: the glasses grow and turn")
+	_studio.move_sticker(ai, foot + Vector2(0, -20))
+	_check(st[ai]["on"] == "leg", "moving the hat down to the leg re-sticks it to the leg")
+	_studio.remove_sticker(ai)
+	_check(st.size() == 6, "a sticker is peeled off")
+	while _studio.place_sticker("party_hat", head) >= 0:
+		pass
+	_check(st.size() == _skin.MAX_STICKERS, "the drawer stops at %d stickers" % _skin.MAX_STICKERS)
+	while st.size() > 6:
+		_studio.remove_sticker(st.size() - 1)
+
+	_studio._on_save()
+	var saved: Array = sketchbook.skin.get("stickers", [])
+	_check(saved.size() == 6 and _skin.active(), "the stickers are saved with the Studio drawing")
+	_check(saved[gi].has("side") and is_equal_approx(float(saved[gi]["s"]), 1.5) and saved[gi]["on"] == "torso", "saved with their part, size and turn")
+	var reloaded: Dictionary = _skin.sanitize(JSON.parse_string(JSON.stringify(sketchbook.skin)))
+	_check(JSON.stringify(reloaded["stickers"]) == JSON.stringify(_skin.sanitize(sketchbook.skin)["stickers"]), "and load back the same")
+	var bad: Dictionary = _skin.sanitize({"mode": "parts", "stickers": [{"id": "top_hat", "on": "nose", "x": 0}, {"id": "top_hat", "on": "head", "x": 99, "s": "big"}, 7]})
+	_check(bad["stickers"].size() == 1 and float(bad["stickers"][0]["x"]) == _skin.STICKER_ROOM and float(bad["stickers"][0]["s"]) == 1.0, "a broken save loads only clean stickers")
+
+	var look: Dictionary = _skin.current()
+	var want := 0
+	for s: Dictionary in saved:
+		if s["on"] == "head":
+			want += _skin.sticker_strokes(s).size()
+	_check((look.get("head", []) as Array).size() == want and look.get("classic_head", false), "the fight's look wears the head stickers over the classic head")
+	_check((look.get("torso", []) as Array).size() == _skin.sticker_strokes(saved[gi]).size(), "and the glasses on the body")
+	_check(not (look.get("leg_0", []) as Array).is_empty() and (look.get("leg", []) as Array).is_empty() and not look.has("leg_1"), "the sneaker by the front foot is on that leg only")
+	var shop: Dictionary = _skin.look(["party_hat"], "black")
+	_check((shop.get("head", []) as Array).size() == want + outfits.skin("party_hat")["head"].size(), "the Bookshop mirror wears the stickers on top of the worn clothes")
+
+	_store.owned.erase("top_hat")
+	_store.owned_changed.emit()
+	var less := 0
+	for s: Dictionary in saved:
+		if s["on"] == "head" and s["id"] != "top_hat":
+			less += _skin.sticker_strokes(s).size()
+	_check((_skin.current().get("head", []) as Array).size() == less, "a piece no longer owned is skipped")
+	_check(not "top_hat" in _studio.sticker_ids(), "and leaves the drawer")
+	_studio.close()
+	_store.grant("top_hat")
+
+	print("Stickers in Draw anything:")
+	sketchbook.skin = _skin.sanitize({"on": true, "mode": "free", "body": "", "keep": {},
+		"free": [{"c": "ink", "w": 0.3, "p": [-0.3, -0.5, 0.3, -0.5, 0.3, 0.9, -0.3, 0.9]}], "stickers": saved})
+	_studio = load("res://scripts/ui/doodle_studio.gd").new()
+	root.add_child(_studio)
 	_done = true
+	_studio.open_drawer(true)
+	_check(_studio.mode() == "free", "a saved Draw anything drawing opens in Draw anything (no Pro)")
+	canvas = _studio._canvas
+	var mid: Vector2 = canvas.doll_origin() + Vector2(0, -float(canvas.doll_bones()["height"]) * 0.5)
+	var fi2: int = _studio.place_sticker("graph_glasses", mid)
+	_check(fi2 >= 0 and _studio.stickers()[fi2]["on"] == "free", "stickers stick to the drawing as a whole")
+	_check(_near(_studio.sticker_pose(fi2)[0], mid), "right where they were dropped")
+	var ti: int = _studio.place_sticker("top_hat")
+	_check(ti >= 0 and _studio.stickers()[ti]["on"] == "free", "tapping a tile sticks it on the drawing too")
+	_studio._on_save()
+	var free_look: Dictionary = _skin.current()
+	var free_want := 1
+	for s: Dictionary in sketchbook.skin["stickers"]:
+		if s["on"] == "free":
+			free_want += _skin.sticker_strokes(s).size()
+	_check((free_look.get("free", []) as Array).size() == free_want, "the fight's drawing wears its stickers")
+	_check((free_look.get("head", []) as Array).is_empty(), "and not the Dress the Doodle ones")
+	_studio.close()
+	sketchbook.skin = {}
+	_store.reset_for_tests()

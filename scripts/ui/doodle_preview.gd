@@ -43,7 +43,7 @@ func wear(outfits: Variant, ink_id: String, pencil := Ink.PLAYER) -> void:
 ## Doodle are pencil-coloured, and the pencil is dark on a cream card even on a night page).
 static func _repencil(look: Dictionary, from: String, to: String) -> Dictionary:
 	var out := look.duplicate()
-	for part: String in DoodleSkin.PARTS:
+	for part: String in DoodleSkin.PARTS + DoodleSkin.LIMB_KEYS:
 		var strokes: Array = look.get(part, [])
 		if strokes.is_empty():
 			continue

@@ -23,16 +23,28 @@ extends RefCounted
 ## drawing's own ("parts" mode; a "Draw anything" drawing replaces the whole figure, so it wears
 ## no outfit), or sit on the classic Doodle, whose head and eyes are then drawn as strokes too
 ## ("classic_head": true) so the hat goes over them. The equipped ink is the body colour unless the drawing sets its own.
+##
+## Stickers ("stickers": [{"id", "on", "side", "x", "y", "s", "r"}]): owned Bookshop pieces the
+## player placed anywhere in the Studio, as many as MAX_STICKERS, on top of the worn clothes. "on"
+## is the part they ride on ("free" in "Draw anything"), "side" which arm or leg (0 the front one,
+## 1 the back; a sticker sits on that limb only, in "arm_0", "leg_1"... of the dressed look),
+## (x, y) where the piece's middle sits in that part's frame, s its size (1 = as worn) and r its
+## turn in radians. A piece is drawn with its own part's strokes (a hat's head, a shirt's body,
+## a shoe's leg: `sticker_art`), moved into the target part's frame. Pieces no longer owned are
+## skipped.
 
 const SPAN := 3.0 ## The drawing area reaches this many head radii out from the head's centre.
 const PARTS := ["head", "torso", "arm", "leg"]
 const ALL_PARTS := ["head", "torso", "arm", "leg", "free"]
+const LIMB_KEYS := ["arm_0", "arm_1", "leg_0", "leg_1"] ## One-limb sticker strokes in a dressed look.
 const ACROSS := {"torso": 0.5, "arm": 0.3, "leg": 0.25}
 const LENGTH := {"torso": 0.33, "arm": 0.35, "leg": 0.47} ## Bone length as a share of the figure's height.
 const MAX_STROKES := 200
 const MAX_POINTS := 6000
 const WIDTHS := [0.2, 0.32, 0.5] ## Fine, medium and bold pens, in head radii.
 const COLORS := ["ink", "#e0413a", "#f08c2a", "#f2c12e", "#3fae5a", "#3a7bd5", "#8a4fd0", "#ec6fae", "#8b5a2b", "#ffffff"]
+const MAX_STICKERS := 12
+const STICKER_ROOM := 2.5 ## How far out of its part's frame a sticker may sit, in frame units.
 const BODY_COLORS := ["", "#e0413a", "#3fae5a", "#3a7bd5", "#8a4fd0", "#ec6fae", "#8b5a2b", "#2b2b2b"]
 
 
@@ -41,10 +53,21 @@ static func active() -> bool:
 
 
 static func has_drawing(s: Dictionary) -> bool:
+	if _has_stickers(s):
+		return true
 	if String(s.get("mode", "parts")) == "free":
 		return not (s.get("free", []) as Array).is_empty()
 	for part: String in PARTS:
 		if not (s.get(part, []) as Array).is_empty():
+			return true
+	return false
+
+
+## True if `s` has stickers for its own mode.
+static func _has_stickers(s: Dictionary) -> bool:
+	var free := String(s.get("mode", "parts")) == "free"
+	for st: Variant in s.get("stickers", []):
+		if st is Dictionary and (String((st as Dictionary).get("on", "")) == "free") == free:
 			return true
 	return false
 
@@ -73,11 +96,12 @@ static func current() -> Dictionary:
 	var studio := active()
 	var ids := _known(Store.worn())
 	var ink_hex := String(Store.ink(String(Store.equipped.get("ink", "black"))).get("color", ""))
-	if ids.is_empty() and ink_hex == "":
+	if ids.is_empty() and ink_hex == "" and not (studio and _has_stickers(Sketchbook.skin)):
 		return Sketchbook.skin if studio else {}
 	if not _hooked:
 		_hooked = true
 		Store.equipped_changed.connect(func() -> void: _look_dirty = true)
+		Store.owned_changed.connect(func() -> void: _look_dirty = true)
 		Sketchbook.skin_changed.connect(func() -> void: _look_dirty = true)
 	var key := [ids, ink_hex, studio, Ink.PLAYER]
 	if _look_dirty or key != _look_key or not is_same(_look_src, Sketchbook.skin):
@@ -101,7 +125,7 @@ static func look(outfits: Variant, ink_id: String) -> Dictionary:
 			ids.append(String(id))
 	ids = _known(ids)
 	var base: Dictionary = Sketchbook.skin if active() else {}
-	if ids.is_empty() and ink_hex == "":
+	if ids.is_empty() and ink_hex == "" and not _has_stickers(base):
 		return base
 	return _dress(base, ids, ink_hex)
 
@@ -122,23 +146,213 @@ static func _dress(s: Dictionary, ids: Array[String], ink_hex: String) -> Dictio
 		out = {"on": true, "body": "", "mode": "parts", "keep": {"torso": true, "arm": true, "leg": true}}
 	if String(out.get("body", "")) == "":
 		out["body"] = ink_hex
-	if ids.is_empty() or String(out.get("mode", "parts")) == "free":
-		return out
+	var free := String(out.get("mode", "parts")) == "free"
 	# Outfit lines drawn in "ink" stay pencil-coloured even on a coloured Doodle.
 	var pencil := "ink" if String(out["body"]) == "" else "#" + Ink.PLAYER.to_html(false)
-	for id in ids:
-		var outfit := Outfits.skin(id)
-		for part: String in PARTS:
-			var extra: Array = outfit.get(part, [])
-			if extra.is_empty():
-				continue
-			var merged: Array = (out.get(part, []) as Array).duplicate()
-			for st: Dictionary in extra:
-				merged.append(st if String(st["c"]) != "ink" else {"c": pencil, "w": st["w"], "p": st["p"]})
-			out[part] = merged
-			if part == "head" and (s.get("head", []) as Array).is_empty():
-				out["classic_head"] = true
+	if not free:
+		for id in ids:
+			var outfit := Outfits.skin(id)
+			for part: String in PARTS:
+				_add_strokes(out, part, outfit.get(part, []), pencil)
+	for raw: Variant in s.get("stickers", []):
+		var st: Dictionary = raw if raw is Dictionary else {}
+		var id := String(st.get("id", ""))
+		var on := String(st.get("on", ""))
+		if id == "" or not on in ALL_PARTS or not Store.owns(id) or (on == "free") != free:
+			continue
+		var key := on if not on in ["arm", "leg"] else "%s_%d" % [on, clampi(int(st.get("side", 0)), 0, 1)]
+		_add_strokes(out, key, sticker_strokes(st), pencil)
+	if not free and (s.get("head", []) as Array).is_empty() and not (out.get("head", []) as Array).is_empty():
+		out["classic_head"] = true
 	return out
+
+
+## Drawing `s` with its stickers (no clothes, no ink): what the Studio's previews show.
+static func dressed(s: Dictionary) -> Dictionary:
+	return _dress(s, [], "")
+
+
+## Adds `extra` strokes to `out[part]` (a new array), "ink" lines in `pencil`.
+static func _add_strokes(out: Dictionary, part: String, extra: Array, pencil: String) -> void:
+	if extra.is_empty():
+		return
+	var merged: Array = (out.get(part, []) as Array).duplicate()
+	for st: Dictionary in extra:
+		merged.append(st if String(st["c"]) != "ink" else {"c": pencil, "w": st["w"], "p": st["p"]})
+	out[part] = merged
+
+
+# --- stickers ----------------------------------------------------------------
+
+static var _art: Dictionary = {}
+
+
+## Part `part`'s frame units in head radii (x across, y along the bone).
+static func unit(part: String) -> Vector2:
+	if part == "head":
+		return Vector2(SPAN, SPAN)
+	if part == "free":
+		return Vector2(5.0, 5.0) # Half the figure's height.
+	var half := float(LENGTH.get(part, 0.33)) * 5.0
+	return Vector2(float(ACROSS.get(part, 0.3)) * half * 2.0, half)
+
+
+## Piece `id` as a sticker: the strokes of its own part (a hat's head, a shirt's body, a shoe's
+## leg) in head radii around their middle, and `half` its half-size. {} if it has no drawing.
+static func sticker_art(id: String) -> Dictionary:
+	if _art.has(id):
+		return _art[id]
+	var outfit := Outfits.skin(id)
+	if outfit.is_empty():
+		return {}
+	var part := String({"body": "torso", "legs": "leg"}.get(Store.slot_of(id), "head"))
+	for p: String in [part] + PARTS:
+		if not (outfit.get(p, []) as Array).is_empty():
+			part = p
+			break
+	var src: Array = outfit.get(part, [])
+	if src.is_empty():
+		return {}
+	var u := unit(part)
+	var lo := Vector2(INF, INF)
+	var hi := -lo
+	for st: Dictionary in src:
+		var flat: Array = st["p"]
+		for i in range(0, flat.size() - 1, 2):
+			var q := Vector2(flat[i], flat[i + 1]) * u
+			lo = lo.min(q)
+			hi = hi.max(q)
+	var mid := (lo + hi) * 0.5
+	var strokes: Array = []
+	for st: Dictionary in src:
+		var flat: Array = st["p"]
+		var p: Array = []
+		for i in range(0, flat.size() - 1, 2):
+			var q := Vector2(flat[i], flat[i + 1]) * u - mid
+			p.append_array([q.x, q.y])
+		strokes.append({"c": st["c"], "w": st["w"], "p": p})
+	var art := {"part": part, "strokes": strokes, "mid": mid, "half": ((hi - lo) * 0.5).max(Vector2(0.3, 0.3))}
+	_art[id] = art
+	return art
+
+
+## Sticker `st` as strokes in its part's frame.
+static func sticker_strokes(st: Dictionary) -> Array:
+	var art := sticker_art(String(st.get("id", "")))
+	if art.is_empty():
+		return []
+	var u := unit(String(st.get("on", "head")))
+	var at := Vector2(float(st.get("x", 0.0)), float(st.get("y", 0.0)))
+	var sc := float(st.get("s", 1.0))
+	var rot := float(st.get("r", 0.0))
+	var out: Array = []
+	for a: Dictionary in art["strokes"]:
+		var flat: Array = a["p"]
+		var p: Array = []
+		for i in range(0, flat.size() - 1, 2):
+			var q := (Vector2(flat[i], flat[i + 1]) * sc).rotated(rot) / u + at
+			p.append_array([q.x, q.y])
+		out.append({"c": a["c"], "w": float(a["w"]) * sc, "p": p})
+	return out
+
+
+## A sticker of piece `id` where it is worn: its own part, its usual spot, usual size.
+static func natural_sticker(id: String) -> Dictionary:
+	var art := sticker_art(id)
+	if art.is_empty():
+		return {}
+	var at: Vector2 = art["mid"] / unit(String(art["part"]))
+	return {"id": id, "on": art["part"], "side": 0, "x": at.x, "y": at.y, "s": 1.0, "r": 0.0}
+
+
+## Where point `p` (a figure's local space, see StickFigure.bones()) lands on the Doodle: the
+## nearest part and the point in its frame, {"on", "side", "at"}. `free`: the drawing as a whole.
+static func attach(bones: Dictionary, p: Vector2, free: bool) -> Dictionary:
+	if free:
+		var half := float(bones["height"]) * 0.5
+		return {"on": "free", "side": 0, "at": (p - Vector2(0, -half)) / half}
+	var head: Vector2 = bones["head"]
+	var hr: float = bones["head_r"]
+	var best := {"on": "head", "side": 0, "at": (p - head) / (hr * SPAN)}
+	# The head wins a little way around it, and anything above the neck.
+	var best_d := maxf(0.0, p.distance_to(head) - hr * 1.6)
+	if p.y < head.y + hr:
+		best_d = 0.0
+	for part: String in ["torso", "arm", "leg"]:
+		var paths: Array = bones[part]
+		for side in paths.size():
+			var hit := _bone_hit(paths[side], part, p)
+			if float(hit["d"]) < best_d:
+				best_d = hit["d"]
+				best = {"on": part, "side": side, "at": hit["at"]}
+	return best
+
+
+## The nearest point of bone `path` to `p`: its distance "d" and `p` in the bone's frame "at".
+static func _bone_hit(path: PackedVector2Array, part: String, p: Vector2) -> Dictionary:
+	var cum: Array[float] = [0.0]
+	for i in range(1, path.size()):
+		cum.append(cum[i - 1] + path[i].distance_to(path[i - 1]))
+	var total: float = maxf(cum[cum.size() - 1], 0.001)
+	var best := {"d": INF, "at": Vector2.ZERO}
+	for i in range(1, path.size()):
+		var seg := path[i] - path[i - 1]
+		var seg_len := maxf(seg.length(), 0.001)
+		var t := (p - path[i - 1]).dot(seg) / (seg_len * seg_len)
+		var d := p.distance_to(path[i - 1] + seg * clampf(t, 0.0, 1.0))
+		if d >= float(best["d"]):
+			continue
+		# Past the bone's ends the frame carries on in a straight line.
+		t = clampf(t, -INF if i == 1 else 0.0, INF if i == path.size() - 1 else 1.0)
+		var off := (p - (path[i - 1] + seg * t)).dot((seg / seg_len).rotated(-PI * 0.5))
+		var along := cum[i - 1] + t * seg_len
+		best = {"d": d, "at": Vector2(off / (float(ACROSS[part]) * total), along / total * 2.0 - 1.0)}
+	return best
+
+
+## Frame point `at` of part `on` (bone `side`) in a figure's local space, and the frame's turn
+## there (0 = upright). [position, angle].
+static func frame_point(bones: Dictionary, on: String, side: int, at: Vector2) -> Array:
+	if on == "free":
+		var half := float(bones["height"]) * 0.5
+		return [Vector2(0, -half) + at * half, 0.0]
+	if on == "head":
+		return [(bones["head"] as Vector2) + at * float(bones["head_r"]) * SPAN, 0.0]
+	var paths: Array = bones.get(on, [])
+	if paths.is_empty():
+		return [Vector2.ZERO, 0.0]
+	var path: PackedVector2Array = paths[clampi(side, 0, paths.size() - 1)]
+	var cum: Array[float] = [0.0]
+	for i in range(1, path.size()):
+		cum.append(cum[i - 1] + path[i].distance_to(path[i - 1]))
+	var total: float = maxf(cum[cum.size() - 1], 0.001)
+	var pos := _on_bone(path, cum, total, float(ACROSS[on]) * total, at.x, at.y)
+	var d := (at.y + 1.0) * 0.5 * total
+	var i := 1
+	while i < path.size() - 1 and cum[i] < d:
+		i += 1
+	return [pos, (path[i] - path[i - 1]).angle() - PI * 0.5]
+
+
+## Draws piece `id`'s sticker art centred on `c`, `px` pixels per head radius, turned by `rot`.
+static func draw_sticker(ci: CanvasItem, c: Vector2, px: float, id: String, rot: float, ink: Color, seed_value: int) -> void:
+	var art := sticker_art(id)
+	if art.is_empty():
+		return
+	var k := 0
+	for st: Dictionary in art["strokes"]:
+		var col := ink if String(st["c"]) == "ink" else Color(String(st["c"]))
+		col.a = ink.a
+		var w := maxf(1.0, float(st["w"]) * px)
+		var flat: Array = st["p"]
+		var pts := PackedVector2Array()
+		for i in range(0, flat.size() - 1, 2):
+			pts.append(c + Vector2(flat[i], flat[i + 1]).rotated(rot) * px)
+		if pts.size() == 1:
+			Ink.disc(ci, pts[0], w * 0.5, col)
+		else:
+			Ink.stroke(ci, pts, col, w, seed_value + k * 3, 0.0)
+		k += 1
 
 
 ## The classic head (a loop and two eyes) as strokes, so an outfit can be drawn over it.
@@ -242,7 +456,8 @@ static func _on_bone(path: PackedVector2Array, cum: Array[float], total: float, 
 		i += 1
 	var seg := path[i] - path[i - 1]
 	var seg_len := maxf(seg.length(), 0.001)
-	var t := clampf((d - cum[i - 1]) / seg_len, 0.0, 1.0)
+	# Past the bone's ends (stickers only: drawings stay inside) the frame carries on straight.
+	var t := clampf((d - cum[i - 1]) / seg_len, -INF if i == 1 else 0.0, INF if i == path.size() - 1 else 1.0)
 	var tangent := seg / seg_len
 	return path[i - 1].lerp(path[i], t) + tangent.rotated(-PI * 0.5) * x * across
 
@@ -299,7 +514,31 @@ static func sanitize(d: Variant) -> Dictionary:
 				out[part].append(cleaned)
 				count += 1
 				total += (cleaned["p"] as Array).size() / 2
+	out["stickers"] = []
+	var raw_st: Variant = d.get("stickers", [])
+	if typeof(raw_st) == TYPE_ARRAY:
+		for st: Variant in raw_st:
+			if typeof(st) == TYPE_DICTIONARY and (out["stickers"] as Array).size() < MAX_STICKERS:
+				var cleaned := clean_sticker(st)
+				if not cleaned.is_empty():
+					out["stickers"].append(cleaned)
 	return out
+
+
+## A sticker with known keys only and numbers in range ({} if it isn't one).
+static func clean_sticker(st: Dictionary) -> Dictionary:
+	var id := String(st.get("id", ""))
+	var on := String(st.get("on", ""))
+	if id == "" or id.length() > 64 or not on in ALL_PARTS:
+		return {}
+	var num := func(key: String, lo: float, hi: float, fallback: float) -> float:
+		var v: Variant = st.get(key, fallback)
+		var f := float(v) if typeof(v) in [TYPE_FLOAT, TYPE_INT] else fallback
+		return clampf(fallback if is_nan(f) else f, lo, hi)
+	return {"id": id, "on": on, "side": 1 if int(num.call("side", 0.0, 1.0, 0.0)) == 1 else 0,
+		"x": num.call("x", -STICKER_ROOM, STICKER_ROOM, 0.0),
+		"y": num.call("y", -STICKER_ROOM, STICKER_ROOM, 0.0), "s": num.call("s", 0.25, 4.0, 1.0),
+		"r": wrapf(num.call("r", -TAU, TAU, 0.0), -PI, PI)}
 
 
 static func _clean_stroke(st: Dictionary, budget: int) -> Dictionary:

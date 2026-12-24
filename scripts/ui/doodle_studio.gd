@@ -12,8 +12,17 @@ extends Control
 ## body. Doodle Studio Pro (Store.studio_pro()) opens every pen colour, the bold pen, body colours
 ## and "Draw anything". Locks only apply to the tools while editing: a saved drawing keeps showing
 ## exactly as it is, Pro colours and all, and opening the Studio never changes it.
+##
+## The sticker drawer (at the bottom) holds the Bookshop clothes the player owns: drag one onto
+## the Doodle and it sticks to the nearest part (head, body, arm, leg; the whole drawing in
+## "Draw anything"), as many as DoodleSkin.MAX_STICKERS. Drag to move, pinch (or the corner
+## handle; mouse wheel = size, shift + wheel = turn) to size and turn, drop on the bin or hold
+## to peel off. Free for everyone: the player already owns the pieces.
 
 signal closed
+
+const FINGER := preload("res://scripts/world/finger.gd")
+const STICKER_HINT := "studio_stickers" ## Sketchbook.hints_seen id: the drawer's finger stops once a sticker is placed.
 
 var _parts: Dictionary = {} ## part -> strokes, for every part in DoodleSkin.ALL_PARTS.
 var _keep: Dictionary = {"torso": true, "arm": true, "leg": true}
@@ -32,6 +41,14 @@ var _note: Label
 var _pro_note: Label
 var _paywall: Control
 var _time := 0.0
+var _stickers: Array = [] ## Placed stickers (see DoodleSkin).
+var _drawer_open := false
+var _sel := -1 ## The selected sticker, or -1.
+var _pen_tools: VBoxContainer
+var _drawer: Drawer
+var _ghost: Ghost
+var _drag_id := "" ## The drawer piece being dragged onto the canvas.
+var _drag_pos := Vector2.ZERO ## Where it is, in the Studio's space.
 
 
 func _init() -> void:
@@ -44,7 +61,8 @@ func _init() -> void:
 	if not saved.is_empty():
 		_keep = saved["keep"].duplicate()
 		_mode = String(saved["mode"])
-	if _mode == "parts" and not DoodleSkin.has_drawing({"mode": "parts", "head": _parts["head"], "torso": _parts["torso"], "arm": _parts["arm"], "leg": _parts["leg"]}):
+	_stickers = (saved.get("stickers", []) as Array).duplicate(true)
+	if _mode == "parts" and not DoodleSkin.has_drawing({"mode": "parts", "head": _parts["head"], "torso": _parts["torso"], "arm": _parts["arm"], "leg": _parts["leg"], "stickers": _stickers}):
 		_mode = "free"
 	_body = String(saved.get("body", ""))
 	# Without Pro the Studio opens on "Dress the Doodle", unless there is a saved "Draw anything"
@@ -93,7 +111,11 @@ func _ready() -> void:
 	parts_row.add_theme_constant_override("v_separation", 8)
 	col.add_child(parts_row)
 	for p in [["head", "Head"], ["torso", "Body"], ["arm", "Arms"], ["leg", "Legs"]]:
-		var b := _tool_button(p[1], func() -> void: _part = p[0]; _changed_view())
+		var b := _tool_button(p[1], func() -> void:
+			_part = p[0]
+			if _drawer_open:
+				open_drawer(false)
+			_changed_view())
 		b.set_meta("part", p[0])
 		parts_row.add_child(b)
 	var keep := _tool_button("Stick line", func() -> void:
@@ -116,12 +138,15 @@ func _ready() -> void:
 	_big = _preview(side, "Close up", 150.0, 5.0, Vector2(150, 260))
 	_small = _preview(side, "In a fight", 76.0, 4.0, Vector2(150, 140))
 
-	col.add_child(_label("Pen colour"))
-	col.add_child(_swatches(DoodleSkin.COLORS, pick_color, "ink"))
+	_pen_tools = VBoxContainer.new()
+	_pen_tools.add_theme_constant_override("separation", 10)
+	col.add_child(_pen_tools)
+	_pen_tools.add_child(_label("Pen colour"))
+	_pen_tools.add_child(_swatches(DoodleSkin.COLORS, pick_color, "ink"))
 	var tools := HFlowContainer.new()
 	tools.add_theme_constant_override("h_separation", 8)
 	tools.add_theme_constant_override("v_separation", 8)
-	col.add_child(tools)
+	_pen_tools.add_child(tools)
 	var names := ["Fine", "Medium", "Bold"]
 	for k in 3:
 		var b := _tool_button(names[k], func() -> void: pick_width(DoodleSkin.WIDTHS[k]))
@@ -131,12 +156,15 @@ func _ready() -> void:
 	tools.add_child(_tool_button("Mirror", func() -> void: _mirror = not _mirror; _refresh_tools(), "mirror"))
 	tools.add_child(_tool_button("Undo", _on_undo))
 	tools.add_child(_tool_button("Clear", _on_clear))
-	col.add_child(_label("Body ink"))
-	col.add_child(_swatches(DoodleSkin.BODY_COLORS, pick_body, "body"))
+	_pen_tools.add_child(_label("Body ink"))
+	_pen_tools.add_child(_swatches(DoodleSkin.BODY_COLORS, pick_body, "body"))
 
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(spacer)
+	_drawer = Drawer.new()
+	_drawer.studio = self
+	col.add_child(_drawer)
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 10)
 	col.add_child(bottom)
@@ -169,6 +197,9 @@ func _ready() -> void:
 			lock.offset_right = 8
 			lock.offset_bottom = 14
 			b.add_child(lock)
+	_ghost = Ghost.new()
+	_ghost.studio = self
+	add_child(_ghost)
 	Store.owned_changed.connect(_on_owned_changed)
 	_changed_view()
 
@@ -182,6 +213,8 @@ func _process(delta: float) -> void:
 	if fmod(_time, 4.0) < delta:
 		_big.cheer = 1.0
 	queue_redraw()
+	if _ghost:
+		_ghost.tick(delta)
 
 
 func _draw() -> void:
@@ -194,6 +227,12 @@ func _draw() -> void:
 
 
 # --- building blocks ---------------------------------------------------------
+
+## The drawing board's and the drawer tiles' paper: a little whiter than the page on a light
+## Book, a little lighter on a dark one.
+static func card() -> Color:
+	return Ink.PAPER.lerp(Color.WHITE, 0.55) if Ink.PAPER.get_luminance() > 0.5 else Ink.PAPER.lerp(Ink.PLAYER, 0.07)
+
 
 func _label(text: String) -> Label:
 	var l := Label.new()
@@ -403,6 +442,8 @@ func hide_paywall() -> void:
 func _on_owned_changed() -> void:
 	if _pro():
 		hide_paywall()
+	if _drawer:
+		_drawer.rebuild()
 	_changed_view()
 
 
@@ -426,7 +467,7 @@ func _refresh_tools() -> void:
 		elif b.has_meta("mode"):
 			on = _mode == String(b.get_meta("mode"))
 		elif b.has_meta("part"):
-			on = _part == String(b.get_meta("part"))
+			on = _part == String(b.get_meta("part")) and not _drawer_open
 		var toggles := b.has_meta("width") or b.has_meta("tag") or b.has_meta("mode") or b.has_meta("part")
 		var shut := (b.has_meta("width") and width_locked(float(b.get_meta("width")))) \
 				or (b.has_meta("mode") and mode_locked(String(b.get_meta("mode"))))
@@ -437,7 +478,7 @@ func _refresh_tools() -> void:
 		if lock:
 			(lock as Control).visible = shut
 	if _pro_note:
-		_pro_note.visible = not _pro()
+		_pro_note.visible = not _pro() and not _drawer_open
 	for sw in find_children("*", "Control", true, false):
 		if sw is Swatch:
 			(sw as Control).queue_redraw()
@@ -454,7 +495,9 @@ func _changed_view() -> void:
 	var row := find_child("PartsRow", true, false)
 	if row:
 		(row as Control).visible = _mode == "parts"
-	if _note:
+	if _note and _drawer_open:
+		_note.text = "Drag your clothes onto your Doodle. Pinch to size and turn."
+	elif _note:
 		_note.text = {
 			"free": "Draw anything: a dog, a robot, a wizard... It replaces the stick figure and hops around as one piece. Stand it on the bottom line.",
 			"head": "Draw the head. The dashed circle is its usual size; go as big as the box.",
@@ -469,7 +512,7 @@ func _changed_view() -> void:
 
 
 func _draft() -> Dictionary:
-	var d := {"on": true, "mode": _mode, "body": _body, "keep": _keep.duplicate()}
+	var d := {"on": true, "mode": _mode, "body": _body, "keep": _keep.duplicate(), "stickers": _stickers}
 	for part: String in DoodleSkin.ALL_PARTS:
 		d[part] = _parts[part]
 	return d
@@ -570,11 +613,13 @@ func _on_clear() -> void:
 
 
 func _sync_previews() -> void:
+	var look := DoodleSkin.dressed(_draft())
 	for f: StickFigure in [_big, _small]:
 		if f == null:
 			continue
-		DoodleSkin.wear(f, _draft(), Ink.PLAYER)
+		DoodleSkin.wear(f, look, Ink.PLAYER)
 	if _canvas:
+		_canvas.wear(look)
 		_canvas.queue_redraw()
 
 
@@ -610,16 +655,356 @@ func _set_paused(on: bool) -> void:
 	get_tree().paused = on
 
 
+# --- stickers -----------------------------------------------------------------
+
+func stickers() -> Array:
+	return _stickers
+
+
+func drawer_open() -> bool:
+	return _drawer_open
+
+
+## Opens the sticker drawer (the canvas shows the whole Doodle to stick things on) or shuts it.
+func open_drawer(on: bool) -> void:
+	_drawer_open = on
+	_sel = -1
+	if _pen_tools:
+		_pen_tools.visible = not on
+	if _drawer:
+		_drawer.set_open(on)
+	if _canvas:
+		_canvas.layout_doll()
+	_changed_view()
+
+
+## The owned pieces that can be stickers, in the Bookshop's order.
+func sticker_ids() -> Array[String]:
+	var out: Array[String] = []
+	for o: Variant in Store.data.get("outfits", []):
+		var id := String((o as Dictionary).get("id", "")) if o is Dictionary else ""
+		if id != "" and Store.owns(id) and not DoodleSkin.sticker_art(id).is_empty():
+			out.append(id)
+	return out
+
+
+func stickers_full() -> bool:
+	return _stickers.size() >= DoodleSkin.MAX_STICKERS
+
+
+func selected_sticker() -> int:
+	return _sel
+
+
+func select_sticker(i: int) -> void:
+	_sel = i if i >= 0 and i < _stickers.size() else -1
+	if _canvas:
+		_canvas.queue_redraw()
+
+
+## Sticks owned piece `id` on the Doodle where canvas point `at` lands, or (no `at`) where the
+## piece is usually worn. Returns its index, or -1 if it can't (not owned, drawer full).
+func place_sticker(id: String, at: Variant = null) -> int:
+	if not Store.owns(id) or DoodleSkin.sticker_art(id).is_empty():
+		return -1
+	if stickers_full():
+		if _drawer:
+			_drawer.shake()
+		return -1
+	var st := {"id": id, "s": 1.0, "r": 0.0}
+	if at is Vector2:
+		_attach_at(st, at, 0.0)
+	else:
+		st = DoodleSkin.natural_sticker(id)
+		if _mode == "free":
+			var spot: Vector2 = DoodleSkin.frame_point(_canvas.doll_bones(), String(st["on"]), 0, Vector2(st["x"], st["y"]))[0]
+			_attach_at(st, spot + _canvas.doll_origin(), 0.0)
+	_stickers.append(st)
+	_sel = _stickers.size() - 1
+	if not STICKER_HINT in Sketchbook.hints_seen:
+		Sketchbook.hints_seen.append(STICKER_HINT)
+	Audio.play("tap")
+	_sync_previews()
+	return _sel
+
+
+## Sticker `st` re-attached to the part under canvas point `at`, keeping its turn on screen.
+func _attach_at(st: Dictionary, at: Vector2, screen_angle: float) -> void:
+	var bones := _canvas.doll_bones()
+	var hit := DoodleSkin.attach(bones, at - _canvas.doll_origin(), _mode == "free")
+	var room := Vector2.ONE * DoodleSkin.STICKER_ROOM
+	var where: Vector2 = (hit["at"] as Vector2).clamp(-room, room)
+	st["on"] = hit["on"]
+	st["side"] = hit["side"]
+	st["x"] = where.x
+	st["y"] = where.y
+	var frame_angle: float = DoodleSkin.frame_point(bones, String(hit["on"]), int(hit["side"]), where)[1]
+	st["r"] = wrapf(screen_angle - frame_angle, -PI, PI)
+
+
+## Sticker `i` on the canvas: [centre, turn on screen, half-size in px].
+func sticker_pose(i: int) -> Array:
+	var st: Dictionary = _stickers[i]
+	var bones := _canvas.doll_bones()
+	var fp := DoodleSkin.frame_point(bones, String(st["on"]), int(st.get("side", 0)), Vector2(st["x"], st["y"]))
+	var art := DoodleSkin.sticker_art(String(st["id"]))
+	var half: Vector2 = art.get("half", Vector2.ONE) * float(st["s"]) * float(bones["head_r"])
+	return [(fp[0] as Vector2) + _canvas.doll_origin(), float(fp[1]) + float(st["r"]), half]
+
+
+## True if sticker `i` shows now (owned, and on the drawing of the current mode).
+func sticker_shown(i: int) -> bool:
+	var st: Dictionary = _stickers[i]
+	return Store.owns(String(st["id"])) and (String(st["on"]) == "free") == (_mode == "free")
+
+
+## The top sticker under canvas point `p`, or -1.
+func sticker_at(p: Vector2) -> int:
+	for i in range(_stickers.size() - 1, -1, -1):
+		if not sticker_shown(i):
+			continue
+		var pose := sticker_pose(i)
+		var local := (p - (pose[0] as Vector2)).rotated(-float(pose[1]))
+		var half: Vector2 = pose[2]
+		if absf(local.x) <= half.x + 12.0 and absf(local.y) <= half.y + 12.0:
+			return i
+	return -1
+
+
+## Moves sticker `i`'s middle to canvas point `p` (it sticks to the part there now).
+func move_sticker(i: int, p: Vector2) -> void:
+	if i < 0 or i >= _stickers.size():
+		return
+	_attach_at(_stickers[i], p, float(sticker_pose(i)[1]))
+	_sync_previews()
+
+
+## Sizes sticker `i` by `factor` and turns it by `angle` radians.
+func turn_sticker(i: int, factor: float, angle: float) -> void:
+	if i < 0 or i >= _stickers.size():
+		return
+	var st: Dictionary = _stickers[i]
+	st["s"] = clampf(float(st["s"]) * factor, 0.25, 4.0)
+	st["r"] = wrapf(float(st["r"]) + angle, -PI, PI)
+	_sync_previews()
+
+
+func remove_sticker(i: int) -> void:
+	if i < 0 or i >= _stickers.size():
+		return
+	_stickers.remove_at(i)
+	_sel = -1
+	Audio.play("splat")
+	_sync_previews()
+
+
+## A drawer piece is being dragged: the ghost follows the finger (`global` position).
+func drag_tile(id: String, global: Vector2) -> void:
+	_drag_id = id
+	_drag_pos = global - global_position
+
+
+## The dragged piece is let go at `global`: it sticks if it landed on the canvas.
+func drop_tile(id: String, global: Vector2) -> void:
+	_drag_id = ""
+	var local := _canvas.get_global_transform().affine_inverse() * global
+	if Rect2(Vector2.ZERO, _canvas.size).has_point(local):
+		place_sticker(id, local)
+
+
+func dragging_tile() -> String:
+	return _drag_id
+
+
+func drag_pos() -> Vector2:
+	return _drag_pos
+
+
+## True while the drawer's little finger should show how to drag a piece on.
+func show_hint() -> bool:
+	return _drawer_open and _drag_id == "" and _stickers.is_empty() and not STICKER_HINT in Sketchbook.hints_seen \
+		and not sticker_ids().is_empty()
+
+
+## The first drawer tile's centre, in the Studio's space.
+func first_tile() -> Vector2:
+	return _drawer.first_tile() - global_position if _drawer else Vector2.ZERO
+
+
+## The canvas Doodle's head centre, in the Studio's space.
+func canvas_head() -> Vector2:
+	return canvas_to_studio(_canvas.doll_origin() + (_canvas.doll_bones()["head"] as Vector2))
+
+
+## Pixels per head radius on the canvas Doodle.
+func doll_px() -> float:
+	return float(_canvas.doll_bones()["head_r"])
+
+
+## Canvas point `p` in the Studio's space.
+func canvas_to_studio(p: Vector2) -> Vector2:
+	return _canvas.get_global_transform() * p - global_position
+
+
 # --- the drawing board -------------------------------------------------------
 
 class StudioCanvas extends Control:
+	const HOLD := 0.7 ## Seconds of holding a sticker still to peel it off.
 	var studio: DoodleStudio
 	var _drawing: Dictionary = {}
 	var _down := false
+	var _doll: StickFigure ## The whole Doodle, while the sticker drawer is open.
+	var _over: Control ## Selection, handle and bin, drawn over the Doodle.
+	var _touches: Dictionary = {} ## Finger index -> position, for the two-finger pinch.
+	var _pinch: Array = [] ## [distance, angle] of the two fingers last time.
+	var _grab := -1 ## The sticker being moved.
+	var _grab_off := Vector2.ZERO
+	var _press := Vector2.ZERO
+	var _moved := false
+	var _turning := false ## Dragging the corner handle.
+	var _hold := 0.0
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_STOP
-		resized.connect(queue_redraw)
+		clip_contents = true
+		_doll = StickFigure.new()
+		_doll.visible = false
+		add_child(_doll)
+		_over = Control.new()
+		_over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_over.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_over.draw.connect(func() -> void: _draw_over(_over))
+		add_child(_over)
+		resized.connect(func() -> void: layout_doll(); queue_redraw())
+		layout_doll()
+
+	func sticker_view() -> bool:
+		return studio.drawer_open()
+
+	## Stands the whole Doodle in the box, with room above its head for tall hats.
+	func layout_doll() -> void:
+		var side := maxf(_side(), 100.0)
+		var c := _center()
+		_doll.height = side * 0.56
+		_doll.line_width = maxf(3.0, side * 0.016)
+		_doll.position = Vector2(c.x, c.y + side * 0.5 - side * 0.08)
+		_doll.visible = sticker_view()
+		_doll.animate(0.0)
+
+	func wear(look: Dictionary) -> void:
+		DoodleSkin.wear(_doll, look, Ink.PLAYER)
+		_doll.queue_redraw()
+		_over.queue_redraw()
+
+	func doll_bones() -> Dictionary:
+		return _doll.bones()
+
+	func doll_origin() -> Vector2:
+		return _doll.position
+
+	func queue_redraw_all() -> void:
+		queue_redraw()
+		_over.queue_redraw()
+
+	func _process(delta: float) -> void:
+		if not sticker_view():
+			return
+		_doll.animate(0.0) # Still, but redrawn so the pencil keeps its boil.
+		if _grab >= 0 and not _moved and _pinch.is_empty():
+			_hold += delta
+			if _hold >= HOLD:
+				studio.remove_sticker(_grab)
+				_grab = -1
+		_over.queue_redraw()
+
+	## The bin in the box's bottom-right corner: drop a sticker on it to peel it off.
+	func trash_rect() -> Rect2:
+		var side := _side()
+		var box_end := _center() + Vector2(side, side) * 0.5
+		return Rect2(box_end - Vector2(78, 84), Vector2(66, 72))
+
+	func _handle(i: int) -> Vector2:
+		var pose := studio.sticker_pose(i)
+		var half: Vector2 = pose[2]
+		return (pose[0] as Vector2) + (Vector2(half.x, -half.y) + Vector2(12, -12)).rotated(float(pose[1]))
+
+	func _sticker_input(event: InputEvent) -> void:
+		accept_event()
+		if event is InputEventScreenTouch:
+			if event.pressed:
+				_touches[event.index] = event.position
+			else:
+				_touches.erase(event.index)
+			_pinch = []
+			if _touches.size() >= 2:
+				_grab = -1
+				_turning = false
+				var keys := _touches.keys()
+				if studio.selected_sticker() < 0:
+					studio.select_sticker(studio.sticker_at((_touches[keys[0]] as Vector2).lerp(_touches[keys[1]], 0.5)))
+				var v: Vector2 = _touches[keys[1]] - _touches[keys[0]]
+				_pinch = [v.length(), v.angle()]
+			return
+		if event is InputEventScreenDrag:
+			_touches[event.index] = event.position
+			if _touches.size() >= 2 and not _pinch.is_empty():
+				var keys := _touches.keys()
+				var v: Vector2 = _touches[keys[1]] - _touches[keys[0]]
+				studio.turn_sticker(studio.selected_sticker(), v.length() / maxf(float(_pinch[0]), 1.0), angle_difference(float(_pinch[1]), v.angle()))
+				_pinch = [v.length(), v.angle()]
+			return
+		if event is InputEventMagnifyGesture:
+			studio.turn_sticker(studio.selected_sticker(), event.factor, 0.0)
+			return
+		if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			var i := studio.sticker_at(event.position)
+			if i < 0:
+				i = studio.selected_sticker()
+			studio.select_sticker(i)
+			var up: bool = event.button_index == MOUSE_BUTTON_WHEEL_UP
+			if event.shift_pressed:
+				studio.turn_sticker(i, 1.0, 0.12 if up else -0.12)
+			else:
+				studio.turn_sticker(i, 1.08 if up else 1.0 / 1.08, 0.0)
+			return
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				if _touches.size() >= 2:
+					return
+				var sel := studio.selected_sticker()
+				_turning = sel >= 0 and event.position.distance_to(_handle(sel)) < 30.0
+				if _turning:
+					_grab = sel
+					_press = event.position
+					return
+				_grab = studio.sticker_at(event.position)
+				studio.select_sticker(_grab)
+				if _grab >= 0:
+					_grab_off = event.position - (studio.sticker_pose(_grab)[0] as Vector2)
+					_press = event.position
+					_moved = false
+					_hold = 0.0
+			else:
+				if _grab >= 0 and not _turning and _moved and trash_rect().has_point(event.position):
+					studio.remove_sticker(_grab)
+				_grab = -1
+				_turning = false
+			queue_redraw_all()
+			return
+		if event is InputEventMouseMotion and _grab >= 0 and _pinch.is_empty():
+			if _turning:
+				var c: Vector2 = studio.sticker_pose(_grab)[0]
+				var was := _press - c
+				var now: Vector2 = event.position - c
+				if was.length() > 4.0 and now.length() > 4.0:
+					studio.turn_sticker(_grab, now.length() / was.length(), angle_difference(was.angle(), now.angle()))
+				_press = event.position
+			else:
+				if event.position.distance_to(_press) > 10.0:
+					_moved = true
+				if _moved:
+					studio.move_sticker(_grab, event.position - _grab_off)
+			queue_redraw_all()
 
 	func _side() -> float:
 		return minf(size.x, size.y)
@@ -644,6 +1029,9 @@ class StudioCanvas extends Control:
 		return ((p - r.get_center()) / (r.size * 0.5)).clamp(Vector2(-1, -1), Vector2(1, 1))
 
 	func _gui_input(event: InputEvent) -> void:
+		if sticker_view():
+			_sticker_input(event)
+			return
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 			_down = event.pressed
 			if event.pressed:
@@ -676,7 +1064,14 @@ class StudioCanvas extends Control:
 		var side := _side()
 		var c := _center()
 		var box := Rect2(c - Vector2(side, side) * 0.5, Vector2(side, side))
-		draw_rect(box, Color(1, 1, 1, 0.55) if not Ink.night else Color(1, 1, 1, 0.06))
+		draw_rect(box, DoodleStudio.card())
+		if sticker_view():
+			# The whole Doodle (a child) stands on a pencil ground line.
+			var ground := _doll.position.y + 2.0
+			Ink.stroke(self, PackedVector2Array([Vector2(box.position.x + 16, ground), Vector2(box.end.x - 16, ground)]),
+				Color(Ink.PLAYER, 0.35), 3.0, 91, 0.6)
+			draw_rect(box, Ink.PLAYER, false, 3.0)
+			return
 		var guide := Color(Ink.PLAYER, 0.22)
 		var part := studio.current()
 		var r := _region()
@@ -717,6 +1112,296 @@ class StudioCanvas extends Control:
 		if studio.strokes().is_empty():
 			Ink.text(self, c + Vector2(0, side * 0.32), "draw here", 30, Color(Ink.PLAYER, 0.35))
 		draw_rect(box, Ink.PLAYER, false, 3.0)
+
+	## Over the Doodle: the bin, the selected sticker's dashed box and handle, the peel-off ring.
+	func _draw_over(ci: Control) -> void:
+		if not sticker_view():
+			return
+		var grabbing := _grab >= 0 and _moved and not _turning
+		var tr := trash_rect()
+		var over_bin := grabbing and tr.has_point(get_local_mouse_position())
+		_paint_bin(ci, tr, 0.9 if grabbing else 0.3, over_bin)
+		var sel := studio.selected_sticker()
+		if sel < 0 or sel >= studio.stickers().size():
+			return
+		var pose := studio.sticker_pose(sel)
+		var c: Vector2 = pose[0]
+		var rot: float = pose[1]
+		var half: Vector2 = (pose[2] as Vector2) + Vector2(8, 8)
+		var corners := [Vector2(-half.x, -half.y), Vector2(half.x, -half.y), Vector2(half.x, half.y), Vector2(-half.x, half.y)]
+		var col := Color(Ink.HIGHLIGHT.darkened(0.2), 0.9)
+		for k in 4:
+			var a: Vector2 = c + (corners[k] as Vector2).rotated(rot)
+			var b: Vector2 = c + (corners[(k + 1) % 4] as Vector2).rotated(rot)
+			ci.draw_dashed_line(a, b, col, 2.5, 9.0)
+		# The handle: a round knob with a curled arrow (turn) and a stretch arrow (size).
+		var h := _handle(sel)
+		Ink.disc(ci, h, 17.0, Ink.PAPER)
+		Ink.arc(ci, h, 17.0, 0.0, TAU, 20, Ink.PLAYER, 2.5)
+		Ink.arc(ci, h, 9.0, -PI * 0.9, PI * 0.4, 10, Ink.PLAYER, 2.5)
+		var tip := h + Vector2.from_angle(PI * 0.4) * 9.0
+		ci.draw_line(tip, tip + Vector2(-6, -1), Ink.PLAYER, 2.5)
+		ci.draw_line(tip, tip + Vector2(1, -6), Ink.PLAYER, 2.5)
+		if _grab == sel and not _moved and not _turning and _hold > 0.15:
+			# Holding still: a ring fills up, then the sticker peels off.
+			var k := clampf((_hold - 0.15) / (HOLD - 0.15), 0.0, 1.0)
+			Ink.arc(ci, c, maxf(half.x, half.y) + 10.0, -PI * 0.5, -PI * 0.5 + TAU * k, 28, Color(Ink.HIT, 0.85), 5.0)
+
+	## A pencil waste-paper bin; its lid lifts when a sticker hovers over it.
+	func _paint_bin(ci: Control, r: Rect2, alpha: float, open: bool) -> void:
+		var col := Color(Ink.HIT if open else Ink.PLAYER, alpha)
+		var top := r.position.y + 18.0
+		var body := PackedVector2Array([Vector2(r.position.x + 8, top), Vector2(r.end.x - 8, top),
+			Vector2(r.end.x - 14, r.end.y), Vector2(r.position.x + 14, r.end.y), Vector2(r.position.x + 8, top)])
+		Ink.fill(ci, body.slice(0, 4), Color(Ink.PAPER, alpha))
+		Ink.stroke(ci, body, col, 3.0, 61, 0.5)
+		for k in 3:
+			var x := lerpf(r.position.x + 22, r.end.x - 22, k / 2.0)
+			Ink.stroke(ci, PackedVector2Array([Vector2(x, top + 9), Vector2(x, r.end.y - 8)]), col, 2.0, 63 + k, 0.3)
+		var lid_y := top - (12.0 if open else 4.0)
+		var tilt := -0.35 if open else 0.0
+		var lc := Vector2(r.get_center().x, lid_y)
+		var la := lc + Vector2(-r.size.x * 0.5 + 2, 0).rotated(tilt)
+		var lb := lc + Vector2(r.size.x * 0.5 - 2, 0).rotated(tilt)
+		Ink.stroke(ci, PackedVector2Array([la, lb]), col, 4.0, 67, 0.3)
+		Ink.stroke(ci, PackedVector2Array([lc + Vector2(-7, -6).rotated(tilt), lc + Vector2(7, -6).rotated(tilt)]), col, 3.0, 69, 0.2)
+
+
+# --- the sticker drawer ------------------------------------------------------
+
+## The drawer at the bottom: a handle (the first few owned pieces and an arrow) that opens a
+## tray of picture tiles, one per owned piece. Nothing owned yet: three padlocked ghosts.
+class Drawer extends VBoxContainer:
+	var studio: DoodleStudio
+	var _handle: DrawerHandle
+	var _scroll: ScrollContainer
+	var _grid: GridContainer
+	var _shake := 0.0
+
+	func _ready() -> void:
+		add_theme_constant_override("separation", 6)
+		_handle = DrawerHandle.new()
+		_handle.drawer = self
+		add_child(_handle)
+		_scroll = ScrollContainer.new()
+		_scroll.name = "Tray"
+		_scroll.custom_minimum_size = Vector2(0, StickerTile.SIZE * 2 + 18)
+		_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		_scroll.visible = false
+		add_child(_scroll)
+		_grid = GridContainer.new()
+		_grid.add_theme_constant_override("h_separation", 8)
+		_grid.add_theme_constant_override("v_separation", 8)
+		_scroll.add_child(_grid)
+		rebuild()
+
+	func is_open() -> bool:
+		return _scroll.visible
+
+	func set_open(on: bool) -> void:
+		_scroll.visible = on
+		_handle.queue_redraw()
+
+	func toggle() -> void:
+		Audio.play("page")
+		studio.open_drawer(not is_open())
+
+	## One tile per owned piece (two rows, scrolling sideways).
+	func rebuild() -> void:
+		for c in _grid.get_children():
+			c.queue_free()
+		var ids := studio.sticker_ids()
+		var locked := ids.is_empty()
+		if locked:
+			ids.assign(["top_hat", "t_shirt", "sneakers"])
+		_grid.columns = maxi(1, ceili(ids.size() / 2.0)) if ids.size() > 6 else maxi(1, ids.size())
+		for id in ids:
+			var t := StickerTile.new()
+			t.id = id
+			t.studio = studio
+			t.locked = locked
+			_grid.add_child(t)
+		_handle.queue_redraw()
+
+	## The first tile's centre (global), for the drawer's little finger.
+	func first_tile() -> Vector2:
+		for t in _grid.get_children():
+			if t is StickerTile and not t.is_queued_for_deletion():
+				return (t as Control).get_global_rect().get_center()
+		return global_position
+
+	## A little no-shake: the drawer is full, or nothing to stick yet.
+	func shake() -> void:
+		_shake = 1.0
+		Audio.play("block")
+
+	func _process(delta: float) -> void:
+		if _shake > 0.0:
+			_shake = maxf(0.0, _shake - delta * 3.0)
+			_grid.position.x = sin(_shake * 40.0) * 8.0 * _shake
+
+
+## The drawer's handle: a paper tab with the first owned pieces peeking out and an arrow.
+class DrawerHandle extends Control:
+	var drawer: Drawer
+	var _t := 0.0
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(0, 64)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+			drawer.toggle()
+			accept_event()
+
+	func _process(delta: float) -> void:
+		_t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var studio := drawer.studio
+		var open := drawer.is_open()
+		var r := Rect2(Vector2(0, 4), size - Vector2(0, 4))
+		var tab := PackedVector2Array([r.position + Vector2(0, r.size.y), r.position + Vector2(10, 0),
+			Vector2(r.end.x - 10, r.position.y), r.end])
+		Ink.fill(self, tab, Color(Ink.HIGHLIGHT, 0.35) if not open else Color(Ink.PLAYER, 0.06))
+		Ink.stroke(self, tab, Ink.PLAYER, 3.0, 41, 0.6)
+		var ids := studio.sticker_ids()
+		# A gentle bob until the first sticker is placed, so the eye finds the drawer.
+		var bob := 0.0
+		if not open and not DoodleStudio.STICKER_HINT in Sketchbook.hints_seen and not ids.is_empty():
+			bob = absf(sin(_t * 3.0)) * -6.0
+		var x := 46.0
+		for id in ids.slice(0, 5):
+			var art := DoodleSkin.sticker_art(id)
+			var half: Vector2 = art["half"]
+			var px := minf(22.0 / half.x, 22.0 / half.y)
+			DoodleSkin.draw_sticker(self, Vector2(x, r.get_center().y + bob), px, id, 0.0, Ink.PLAYER, 5)
+			x += 56.0
+		if ids.is_empty():
+			DoodleSkin.draw_sticker(self, Vector2(x, r.get_center().y), 7.0, "top_hat", 0.0, Color(Ink.PLAYER, 0.3), 5)
+			Padlock.paint(self, Vector2(x + 16, r.get_center().y + 10), 0.8, Ink.PLAYER)
+		# The arrow: up to open, down to shut.
+		var a := Vector2(r.end.x - 40, r.get_center().y)
+		var d := 9.0 if open else -9.0
+		Ink.stroke(self, PackedVector2Array([a + Vector2(-14, -d * 0.6), a + Vector2(0, d * 0.6), a + Vector2(14, -d * 0.6)]),
+			Ink.PLAYER, 4.0, 47, 0.3)
+
+
+## One owned piece in the drawer. Tap: stick it where it's worn. Drag it out (up, on a touch
+## screen, so sideways still scrolls the tray): stick it where it's dropped.
+class StickerTile extends Control:
+	const SIZE := 84.0
+	var id := ""
+	var studio: DoodleStudio
+	var locked := false
+	var _down := false
+	var _from := Vector2.ZERO
+	var _dragging := false
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(SIZE, SIZE)
+		mouse_filter = Control.MOUSE_FILTER_PASS
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				_down = true
+				_dragging = false
+				_from = event.position
+			elif _down:
+				_down = false
+				if _dragging:
+					_dragging = false
+					studio.drop_tile(id, event.global_position)
+					accept_event()
+				elif event.position.distance_to(_from) < 14.0:
+					if locked or studio.place_sticker(id) < 0:
+						studio._drawer.shake()
+					accept_event()
+				queue_redraw()
+		elif event is InputEventMouseMotion and _down and not locked:
+			var mv: Vector2 = event.position - _from
+			if not _dragging and mv.length() > 14.0 and not studio.stickers_full() \
+					and (not DisplayServer.is_touchscreen_available() or absf(mv.y) > absf(mv.x)):
+				_dragging = true
+			if _dragging:
+				studio.drag_tile(id, event.global_position)
+				accept_event()
+			queue_redraw()
+
+	func _draw() -> void:
+		var r := Rect2(Vector2(3, 3), size - Vector2(6, 6))
+		Ink.fill(self, PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]),
+			DoodleStudio.card())
+		var faded := locked or studio.stickers_full() or _dragging
+		var ink := Color(Ink.PLAYER, 0.3 if faded else 1.0)
+		var box := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position])
+		Ink.stroke(self, box, ink, 2.5, id.hash() % 97, 0.6)
+		var art := DoodleSkin.sticker_art(id)
+		if art.is_empty():
+			return
+		var half: Vector2 = art["half"]
+		var px := minf((r.size.x * 0.5 - 10.0) / half.x, (r.size.y * 0.5 - 10.0) / half.y)
+		DoodleSkin.draw_sticker(self, r.get_center(), px, id, 0.0, ink, 7)
+		if locked:
+			Padlock.paint(self, r.end - Vector2(16, 18), 0.9, Ink.PLAYER)
+
+
+## On top of the whole Studio: the piece being dragged out of the drawer, and the first-time
+## finger that drags a piece from the drawer onto the Doodle's head.
+class Ghost extends Control:
+	const LOOP := 2.6
+	var studio: DoodleStudio
+	var _t := 0.0
+	var _finger: Node2D
+	var _trail: Array = []
+	var _alpha := 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_finger = Node2D.new()
+		_finger.draw.connect(func() -> void:
+			FINGER.draw(_finger, _finger.position, _trail, _alpha, Ink.HIGHLIGHT))
+		_finger.visible = false
+		add_child(_finger)
+
+	func tick(delta: float) -> void:
+		_t += delta
+		_finger.visible = studio.show_hint()
+		if _finger.visible:
+			var k := fmod(_t, LOOP) / LOOP
+			var from := studio.first_tile()
+			var hr := studio.doll_px()
+			var to := studio.canvas_head() + Vector2(0, -hr * 1.4)
+			var move := smoothstep(0.15, 0.7, k)
+			var lift := sin(move * PI) * 60.0
+			_finger.position = from.lerp(to, move) + Vector2(0, -lift)
+			_alpha = clampf(minf(k / 0.08, (1.0 - k) / 0.12), 0.0, 1.0)
+			FINGER.track(_trail, _finger.position, delta)
+			_finger.queue_redraw()
+		queue_redraw()
+
+	func _draw() -> void:
+		var id := studio.dragging_tile()
+		var at := studio.drag_pos()
+		var alpha := 1.0
+		var ids := studio.sticker_ids()
+		if id == "" and _finger.visible and not ids.is_empty():
+			id = ids[0]
+			at = _finger.position + Vector2(0, -10)
+			alpha = _alpha * 0.8
+		if id == "":
+			return
+		var art := DoodleSkin.sticker_art(id)
+		if art.is_empty():
+			return
+		var px := studio.doll_px()
+		# Lifted off the page: a soft shadow under the piece.
+		Ink.disc(self, at + Vector2(5, 8), minf((art["half"] as Vector2).x, (art["half"] as Vector2).y) * px * 0.6, Color(0, 0, 0, 0.07 * alpha))
+		DoodleSkin.draw_sticker(self, at, px, id, 0.0, Color(Ink.PLAYER, alpha), 9)
 
 
 # --- colour swatch -----------------------------------------------------------

@@ -16,13 +16,14 @@ const GAIT_BY_NAME := {
 # Look
 static var crowd := 0 ## How many Scribbles are on the page (set by the Battlefield each frame).
 var crowd_throttle := false ## Scribbles redraw less often in a big crowd; the Doodle never does.
+const BONE_PARTS := ["torso", "arm", "arm", "leg", "leg"]
 var height := 48.0
 var ink_color := Ink.PLAYER
 var line_width := 3.0
 var gait: Gait = Gait.IDLE
 var head_style := "face" ## "face" (eyes), "scribble", "block" (an eraser) or "custom" (a Doodle Studio drawing).
 var custom_head: Array = [] ## The Doodle Studio strokes, when head_style is "custom" (see DoodleSkin).
-var custom_parts: Dictionary = {} ## Doodle Studio drawings on the bones: "torso", "arm", "leg" + "keep".
+var custom_parts: Dictionary = {} ## Doodle Studio drawings on the bones: "torso", "arm", "leg" + "keep", and "arm_0" / "arm_1" / "leg_0" / "leg_1" for one limb only.
 var free_drawing: Array = [] ## A whole Doodle Studio drawing that replaces the stick figure.
 var figure_seed := 0
 var fall_angle := 0.5 ## How far the figure slumps when it dies, in radians.
@@ -126,11 +127,11 @@ func _draw_erasing(col: Color, w: float, s: int) -> void:
 			DoodleSkin.draw_head(self, _head, _head_r, custom_head, Color(col, col.a * (1.0 - gone)), 0.0, s + 1)
 			continue
 		if k > 0:
-			var part: String = ["torso", "arm", "arm", "leg", "leg"][k - 1]
-			var drawn: Array = custom_parts.get(part, [])
+			var part: String = BONE_PARTS[k - 1]
+			var drawn := _bone_strokes(k - 1)
 			if not drawn.is_empty():
 				DoodleSkin.draw_part(self, strokes[k], part, drawn, Color(col, col.a * (1.0 - gone)), 0.0, _head_r, s + 40 + (k - 1) * 11)
-				if not bool(custom_parts.get("keep", {}).get(part, true)):
+				if not _keeps_line(k - 1):
 					continue
 		var pts := strokes[k]
 		if gone > 0.0:
@@ -145,9 +146,29 @@ func _draw_erasing(col: Color, w: float, s: int) -> void:
 			Ink.disc(self, _head + Vector2(_head_r * 0.6, -_head_r * 0.15), w * 0.45, col)
 
 
+## Bone `k`'s Studio strokes (0 the torso, 1-2 the arms, 3-4 the legs): the part's drawing, plus
+## stickers stuck on just that arm or leg.
+func _bone_strokes(k: int) -> Array:
+	var own: Array = custom_parts.get(BONE_PARTS[k], [])
+	var extra: Array = custom_parts.get("%s_%d" % [BONE_PARTS[k], (k - 1) % 2], []) if k > 0 else []
+	return own if extra.is_empty() else own + extra
+
+
+## True if bone `k`'s plain stick line shows (always, unless its drawing says otherwise).
+func _keeps_line(k: int) -> bool:
+	return (custom_parts.get(BONE_PARTS[k], []) as Array).is_empty() or bool(custom_parts.get("keep", {}).get(BONE_PARTS[k], true))
+
+
 ## Center of the torso, for aiming and hit tests.
 func body_center() -> Vector2:
 	return position + Vector2(0, -height * 0.5)
+
+
+## The pose's bones in local coordinates (facing right), for placing Studio stickers on them:
+## {"height", "head": centre, "head_r", "torso": [path], "arm": [path, path], "leg": [path, path]}.
+func bones() -> Dictionary:
+	return {"height": height, "head": _head, "head_r": _head_r, "torso": [PackedVector2Array([_neck, _hip])],
+		"arm": [_arm_a, _arm_b], "leg": [_leg_a, _leg_b]}
 
 
 func _compute_pose() -> void:
@@ -272,14 +293,13 @@ func _draw() -> void:
 	var strokes: Array[PackedVector2Array] = [
 		PackedVector2Array([_neck, _hip]), _arm_a, _arm_b, _leg_a, _leg_b,
 	]
-	var parts := ["torso", "arm", "arm", "leg", "leg"]
 	for k in strokes.size():
 		var tk := clampf(reveal * steps - (k + 1), 0.0, 1.0)
-		var drawn: Array = custom_parts.get(parts[k], [])
-		if drawn.is_empty() or bool(custom_parts.get("keep", {}).get(parts[k], true)):
+		var drawn := _bone_strokes(k)
+		if _keeps_line(k):
 			Ink.stroke(self, strokes[k], col, w, s + 10 + k * 7, 1.1, tk)
 		if not drawn.is_empty():
-			DoodleSkin.draw_part(self, strokes[k], parts[k], drawn, col, hit_flash, _head_r, s + 40 + k * 11, tk)
+			DoodleSkin.draw_part(self, strokes[k], BONE_PARTS[k], drawn, col, hit_flash, _head_r, s + 40 + k * 11, tk)
 
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if dying:
