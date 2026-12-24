@@ -185,7 +185,7 @@ func check_friends() -> void:
 		if friend == "":
 			friend = id
 		Audio.play("discover")
-		GameState.announce("New Doodle Friend: %s! (see the Margin)" % f["name"])
+		GameState.announce("New Doodle Friend: %s! (see the Margin)" % f["name"], {"kind": "friend", "id": id})
 		friends_changed.emit()
 
 

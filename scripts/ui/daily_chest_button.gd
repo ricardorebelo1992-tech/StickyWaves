@@ -97,7 +97,7 @@ func _on_ad_done(rewarded: bool) -> void:
 		_found = w
 		_found_shavings = shavings
 		_open_t = 0.0
-		GameState.announce(found)
+		GameState.announce(found, {"kind": "chest", "weapon": w, "amount": shavings})
 		Audio.play("chest_open")
 		opened.emit(w, shavings)
 	refresh()

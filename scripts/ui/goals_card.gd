@@ -3,7 +3,7 @@ extends Control
 ## Today's three Daily Doodles on a paper card: each goal is a picture, a progress bar and a
 ## number ("120/300"), no sentences. A finished goal gets the teacher's red tick and a yellow
 ## collect button with its reward drawn on it; tapping it throws a little shower of shavings.
-## Collecting all three adds a sticker. Tap outside the card to close. The fight pauses
+## Collecting all three adds a gem. Tap outside the card to close. The fight pauses
 ## while it's open.
 
 const CARD := Vector2(620, 664)
@@ -13,6 +13,9 @@ const BAR_GREEN := Color("#2f9e57")
 
 var _t := 0.0
 var _bits: Array[Dictionary] = [] ## The shower: {"p", "v", "t", "kind", "rot"}.
+## The gem drawn top right as the all-three prize (any Chipped gem; the real one is random).
+const BONUS_GEM := "ruby:1"
+
 var _pops: Array[Dictionary] = [] ## Rising "+123" amounts and the sticker: {"p", "t", "value", "kind"}.
 var _stamp_t := {} ## Goal index -> seconds since its tick was stamped on this card.
 
@@ -89,8 +92,8 @@ func collect(i: int) -> void:
 		_bits.append({"p": from, "v": Vector2.from_angle(a) * (320.0 + 220.0 * Ink.rand01(81, k)), "t": 0.0,
 			"kind": "drop" if k == 0 else "shaving", "rot": Ink.rand01(82, k) * TAU})
 	_pops.append({"p": from + Vector2(-10, 20), "t": 0.0, "value": int(got["shavings"]), "kind": "amount"})
-	if String(got.get("sticker", "")) != "":
-		_pops.append({"p": card_rect().get_center(), "t": -0.3, "value": 0, "kind": "sticker"})
+	if String(got.get("gem", "")) != "":
+		_pops.append({"p": card_rect().get_center(), "t": -0.3, "value": 0, "kind": "gem", "key": String(got["gem"])})
 		Audio.play("sparkle")
 
 
@@ -148,12 +151,12 @@ func _draw() -> void:
 			var fade := 1.0 - clampf((t - 1.1) / 0.7, 0.0, 1.0)
 			Pics.amount(self, Vector2(p["p"]) + Vector2(0, -36.0 * ease(minf(t, 1.0), 0.4)), int(p["value"]), 40, seed_v + 7, Color(Ink.DARK_INK, fade))
 		else:
-			# The sticker for all three: it pops in big, spins a little and settles.
+			# The gem for all three: it pops in big, twinkles and settles.
 			var k := ease(clampf(t / 0.35, 0.0, 1.0), 0.3)
 			var fade := 1.0 - clampf((t - 1.3) / 0.5, 0.0, 1.0)
 			Ink.glow_dot(self, p["p"], 140.0 * k, Color(Pics.GOLD, 0.8 * fade), 0.9 * fade)
 			if fade > 0.05:
-				HintPics._star_sticker(self, p["p"], 70.0 * k * (0.6 + 0.4 * fade), t * 2.0)
+				MarginPics.gem(self, String(p["key"]), p["p"], 60.0 * k * (0.6 + 0.4 * fade), seed_v + 31, 1.0, t)
 
 
 func _draw_row(i: int, g: Dictionary, seed_v: int) -> void:
@@ -203,8 +206,8 @@ func _draw_row(i: int, g: Dictionary, seed_v: int) -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-## Top right: three little ticks and a star sticker, "collect all three for a sticker".
-## Each tick fills in red as a goal is collected; the sticker lights up when all are.
+## Top right: three little ticks and a gem, "collect all three for a gem".
+## Each tick fills in red as a goal is collected; the gem lights up when all are.
 func _draw_bonus(c: Vector2, seed_v: int) -> void:
 	var n := 0
 	for g: Dictionary in Goals.goals:
@@ -217,7 +220,7 @@ func _draw_bonus(c: Vector2, seed_v: int) -> void:
 	var sc := c + Vector2(66, 0)
 	if n >= Goals.COUNT:
 		Ink.glow_dot(self, sc, 46, Pics.GOLD, 0.6 + 0.2 * sin(_t * 4.0))
-	HintPics._star_sticker(self, sc, 26.0, sin(_t * 1.5) * 0.15)
+	MarginPics.gem(self, BONUS_GEM, sc, 22.0, seed_v + 9, 1.0, _t)
 	if n < Goals.COUNT:
 		Ink.disc(self, sc, 27, Color(Pics.CREAM, 0.55)) # Greyed out until it's earned.
 

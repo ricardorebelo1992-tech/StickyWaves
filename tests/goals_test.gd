@@ -65,25 +65,25 @@ func _run() -> void:
 	gs.line_changed.emit(3)
 	_check(int(goals.goals[2]["progress"]) == 2, "going back doesn't count")
 
-	# Collect: once each; the third adds a sticker.
+	# Collect: once each; the third adds a gem.
 	var ink0: int = sb.ink
 	var sh0: int = gs.shavings
 	var got: Dictionary = goals.collect(0)
 	_check(int(got.get("shavings", 0)) > 0 and gs.shavings > sh0, "shavings paid")
 	_check(sb.ink == ink0 + 1, "one Ink paid")
-	_check(String(got["sticker"]) == "", "no sticker before all three")
+	_check(String(got["gem"]) == "", "no gem before all three")
 	_check(goals.collect(0).is_empty(), "collects only once")
 	_check(sb.ink == ink0 + 1, "no double Ink")
 	_check(goals.ready_count() == 2, "two left to collect")
 	goals.collect(1)
-	var stickers0: int = 0
-	for k: String in gs.stickers:
-		stickers0 += int(gs.stickers[k])
+	var gems0: int = 0
+	for k: String in sb.gems:
+		gems0 += int(sb.gems[k])
 	got = goals.collect(2)
-	var stickers1: int = 0
-	for k: String in gs.stickers:
-		stickers1 += int(gs.stickers[k])
-	_check(String(got["sticker"]) != "" and stickers1 == stickers0 + 1, "a sticker for all three")
+	var gems1: int = 0
+	for k: String in sb.gems:
+		gems1 += int(sb.gems[k])
+	_check(String(got["gem"]).ends_with(":1") and gems1 == gems0 + 1, "a Chipped gem for all three (it outlives a New Edition)")
 	_check(goals.ready_count() == 0, "all collected")
 
 	# Save and load.

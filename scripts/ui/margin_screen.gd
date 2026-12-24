@@ -31,6 +31,7 @@ func rebuild() -> void:
 	add_section("Your ring")
 	var ring := RingView.new()
 	ring.selected = _selected
+	ring.show_merge = _selected.is_empty() and _held.is_empty()
 	for i in 6:
 		if not _held.is_empty() and can_take(GameState.equipped[i]):
 			ring.takers.append(i)
@@ -45,12 +46,10 @@ func rebuild() -> void:
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	var unequip := make_button("Move to Margin", _on_unequip, GameState.slot_of(_selected) >= 0 if not _selected.is_empty() else false)
-	unequip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var unequip := _pic_button(_paint_unequip, _on_unequip, "Move to Margin: take the picked-up weapon off the ring",
+		GameState.slot_of(_selected) >= 0 if not _selected.is_empty() else false)
 	row.add_child(unequip)
-	var best := make_button("Equip best", _on_equip_best)
-	best.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(best)
+	row.add_child(_pic_button(_paint_best, _on_equip_best, "Equip best: put your strongest weapons on the ring"))
 	body.add_child(row)
 	_merge_button()
 	_stickers()
@@ -298,3 +297,44 @@ func _on_unequip() -> void:
 func _on_equip_best() -> void:
 	_selected = {}
 	GameState.equip_best()
+
+
+## A normal notebook button with a picture instead of words (the words go in the tooltip).
+func _pic_button(painter: Callable, on_press: Callable, tip: String, enabled := true) -> Button:
+	var b := make_button("", on_press, enabled)
+	b.tooltip_text = tip
+	b.custom_minimum_size.y = 72
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.draw.connect(func() -> void: painter.call(b, Color(Ink.DARK_INK, 0.35 if b.disabled else 1.0)))
+	return b
+
+
+## "Move to Margin": a weapon hops off a little ring onto the notebook's red margin line.
+func _paint_unequip(b: Button, ink: Color) -> void:
+	var c := b.size * 0.5
+	var s := Ink.boil_seed(301)
+	var ring := c + Vector2(34, 0)
+	Ink.circle(b, ring, 20.0, ink, 3.0, s, 1.0)
+	var margin_x := c.x - 52.0
+	Ink.stroke(b, PackedVector2Array([Vector2(margin_x, c.y - 26), Vector2(margin_x, c.y + 26)]), Color(Ink.HIT, ink.a), 3.0, s + 1, 0.4)
+	var from := ring + Vector2(-24, -4)
+	var to := Vector2(margin_x + 12, c.y - 4)
+	Ink.stroke(b, PackedVector2Array([from, (from + to) * 0.5 + Vector2(0, -14), to]), ink, 3.0, s + 2, 0.5)
+	Ink.stroke(b, PackedVector2Array([to + Vector2(8, -8), to, to + Vector2(9, 5)]), ink, 3.0, s + 3, 0.4)
+	b.draw_set_transform(ring + Vector2(0, -20), -PI / 4.0, Vector2.ONE * 0.42)
+	WeaponArt.draw(b, "sword", ink, 0.0, 0.0, 0.0, s + 4, ink)
+	b.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## "Equip best": a full ring with a crown on top and a green up arrow.
+func _paint_best(b: Button, ink: Color) -> void:
+	var c := b.size * 0.5 + Vector2(-10, 6)
+	var s := Ink.boil_seed(311)
+	Ink.circle(b, c, 20.0, ink, 3.0, s, 1.0)
+	for k in 6:
+		Ink.disc(b, c + Vector2.from_angle(-PI / 2.0 + TAU * k / 6.0) * 20.0, 5.0, Color(Pics.GOLD, ink.a))
+	Pics.crown(b, c + Vector2(0, -30), 18.0, s + 2)
+	var up := Color(Pics.GREEN, ink.a)
+	var a := c + Vector2(42, 0)
+	Ink.stroke(b, PackedVector2Array([a + Vector2(0, 14), a + Vector2(0, -12)]), up, 4.0, s + 3, 0.4)
+	Ink.stroke(b, PackedVector2Array([a + Vector2(-9, -3), a + Vector2(0, -13), a + Vector2(9, -3)]), up, 4.0, s + 4, 0.4)

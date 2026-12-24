@@ -37,6 +37,9 @@ func _init() -> void:
 	Store.purchased.connect(_on_purchased)
 
 
+var _anim_left := 0.0
+
+
 func _process(delta: float) -> void:
 	_t += delta
 	if not is_visible_in_tree():
@@ -50,8 +53,13 @@ func _process(delta: float) -> void:
 			_clock_minute = minute
 			for ci in get_tree().get_nodes_in_group("bookshop_clock"):
 				(ci as CanvasItem).queue_redraw()
+	# Picture cards move at OnScreen.ANIM_FPS and only while they're scrolled into view.
+	_anim_left -= delta
+	if _anim_left > 0.0:
+		return
+	_anim_left = 1.0 / OnScreen.ANIM_FPS
 	for ci in _animated:
-		if is_instance_valid(ci):
+		if is_instance_valid(ci) and OnScreen.seen(ci):
 			ci.queue_redraw()
 
 

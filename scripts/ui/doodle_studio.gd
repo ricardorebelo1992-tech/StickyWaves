@@ -631,7 +631,7 @@ func _on_save() -> void:
 	Sketchbook.skin = DoodleSkin.sanitize(d)
 	Sketchbook.skin_changed.emit()
 	Audio.play("upgrade")
-	GameState.announce("Your Doodle is redrawn!" if DoodleSkin.active() else "Back to the classic Doodle.")
+	GameState.announce("Your Doodle is redrawn!" if DoodleSkin.active() else "Back to the classic Doodle.", {"kind": "doodle"})
 	close()
 
 

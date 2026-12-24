@@ -1143,3 +1143,16 @@ design them in `The_Last_Doodle_GDD.md` before building.
   Scribble + NEW! stamp, flies to the Field Guide tab), erased (eraser rubs a mini Doodle out), redrawn
   (page number counts back), outfit (gift drops on a mini Doodle, flies to the Bookshop), drop (weapons
   in rarity circles, flies to the Pencil Case), shavings / ink (+amount). Rare messages stay text.
+
+## Loose ends (Dec 24)
+- Daily Doodles: the all-three prize is now a Chipped gem (gems outlive a New Edition; stickers didn't).
+- Margin: "Move to Margin" and "Equip best" are picture buttons (words in the tooltip); ring weapons
+  that can merge get the green up arrow too; the Margin's ring is drawn in the worn ring style.
+- Trails: Rainbow Trail has a pencil edge and a white core (reads over the Rainbow Highlighter ring);
+  Graphite is stronger on light paper.
+- Picture announcements for the daily chest (chest opens, weapon jumps out, +shavings), the Studio
+  ("doodle": your Doodle cheering under a pencil), a new Edition (notebook with "2nd"), the
+  "stuck? New Edition pays +N Ink" hint (flies to the Sketchbook) and a new Doodle Friend (its demo,
+  flies to the Margin). Cloud-save messages stay text (cloud_save.gd is not ours).
+- Performance: Bookshop picture cards redraw at 30 fps and only on screen; the HUD boils on
+  OnScreen.boil_step() instead of every 8th frame.

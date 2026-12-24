@@ -19,6 +19,10 @@ var _doodle: Player
 var _finger: _Finger
 
 
+## Green up arrows on ring weapons that can merge right now (nothing picked up or held).
+var show_merge := false
+
+
 func _init() -> void:
 	custom_minimum_size = Vector2(0, 600)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -121,8 +125,15 @@ func _draw() -> void:
 	var s := Ink.boil_seed(_seed)
 	var c := ring_center()
 	var r := ring_radius()
-	# The orbit: a big pencil circle with little arrowheads showing which way the ring turns.
-	Ink.circle(self, c, r, Ink.PENCIL, 3.0, s, 2.5)
+	# The orbit: the ring style you wear (plain pencil by default), with little arrowheads
+	# showing which way the ring turns.
+	var style := Store.ring_style()
+	if style == "dashes" or style == "":
+		Ink.circle(self, c, r, Ink.PENCIL, 3.0, s, 2.5)
+	else:
+		draw_set_transform(c, 0.0, Vector2.ONE)
+		RingStyle.draw_ring(self, style, r, Ink.PENCIL, _t * 0.4)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	for i in 6:
 		var a := -PI / 2.0 + TAU * (i + 0.5) / 6.0
 		var p := c + Vector2.from_angle(a) * r
@@ -164,6 +175,8 @@ func _draw_slot(i: int, w: Dictionary, lifted: bool, target: bool, s: int) -> vo
 	draw_set_transform(p + Vector2(-2, 2) * f, -PI / 4.0, Vector2.ONE * f)
 	WeaponArt.draw(self, w["type"], Color(String(rarity["color"])), float(rarity["glow"]) + 0.2, 1.0, 0.0, s + 20 + i)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if show_merge and GameState.can_merge(w):
+		_compare_arrow(p + Vector2(sr * 0.78, -sr * 0.78), 1.0, s + 50 + i) # Ready to merge.
 	if target and not selected.is_empty():
 		_compare_arrow(p + Vector2(sr * 0.78, -sr * 0.78), GameState.weapon_power(selected) - GameState.weapon_power(w), s + 40 + i)
 

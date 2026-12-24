@@ -117,6 +117,9 @@ static func compact(v: float) -> String:
 	return str(int(v))
 
 
+var _boil := 0
+
+
 func _process(delta: float) -> void:
 	var target := clampf(GameState.hp / maxf(1.0, GameState.max_hp), 0.0, 1.0)
 	var animating := not _chunks.is_empty() or not _crumbs.is_empty() or _bar_shake > 0.0 or _fill < target - 0.001
@@ -140,8 +143,9 @@ func _process(delta: float) -> void:
 		if _announce_time <= 0.6 and not _queue.is_empty():
 			_show(_queue.pop_front())
 		queue_redraw()
-	elif Engine.get_frames_drawn() % 8 == 0:
-		queue_redraw() # keep the hand-drawn lines boiling
+	elif OnScreen.boil_step() != _boil:
+		_boil = OnScreen.boil_step()
+		queue_redraw() # keep the hand-drawn lines boiling (Ink.BOIL_FPS, whatever the frame rate)
 
 
 func _draw() -> void:

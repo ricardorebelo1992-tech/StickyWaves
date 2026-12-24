@@ -14,11 +14,20 @@ extends Control
 ##   {"kind": "drop", "weapons": [...]} the weapons in their rarity glow; off to the Pencil Case
 ##   {"kind": "shavings", "amount": n}  a tick and "+n" with a shaving
 ##   {"kind": "ink", "amount": n}       an Ink drop and "+n"
+##   {"kind": "chest", "weapon": w, "amount": n}   the daily chest pops open: the weapon (if
+##                                      any) jumps out over "+n" shavings; off to the Pencil Case
+##   {"kind": "doodle"}                 your (re)drawn Doodle cheering under a little pencil
+##   {"kind": "edition", "name": "2nd"} a new notebook with its Edition on the cover, opening
+##   {"kind": "stuck", "amount": n}     a notebook with "+n" Ink: a New Edition would pay this;
+##                                      off to the Sketchbook
+##   {"kind": "friend", "id": id}       the new Doodle Friend acting out its trick; off to the Margin
 
-const KINDS := ["scribble", "erased", "redrawn", "outfit", "drop", "shavings", "ink"]
+const KINDS := ["scribble", "erased", "redrawn", "outfit", "drop", "shavings", "ink", "chest", "doodle", "edition",
+	"stuck", "friend"]
 const FLY_TIME := 0.6 ## The last part of its time: flying to its tab (or fading out).
 ## Where each kind flies off to (a bottom tab's name).
-const TABS := {"scribble": "Field Guide", "outfit": "Bookshop", "drop": "Pencil Case"}
+const TABS := {"scribble": "Field Guide", "outfit": "Bookshop", "drop": "Pencil Case", "chest": "Pencil Case",
+	"stuck": "Sketchbook", "friend": "Margin"}
 
 var kind := ""
 var info: Dictionary = {}
@@ -59,7 +68,12 @@ func _init(pic: Dictionary, centre: Vector2) -> void:
 			e.position = Vector2(size.x * 0.42, size.y - 14)
 			_fig = e
 			add_child(e)
-		"erased", "outfit":
+		"friend":
+			var demo := FriendDemo.new(String(info.get("id", "")))
+			demo.position = Vector2(20, 22)
+			_fig = demo
+			add_child(demo)
+		"erased", "outfit", "doodle":
 			_doodle = DoodlePreview.new(Vector2(120, 130), 96.0, 3.4)
 			_doodle.position = Vector2(size.x * 0.5 - 60, size.y - 136)
 			_doodle.wear([], String(Store.equipped.get("ink", "black")))
@@ -69,6 +83,8 @@ func _init(pic: Dictionary, centre: Vector2) -> void:
 				_eraser.scale = Vector2.ONE * 0.6
 				_eraser.rubbing = true
 				add_child(_eraser)
+			elif kind == "doodle":
+				_doodle.figure.cheer = 1.0
 
 
 func _card_size() -> Vector2:
@@ -77,6 +93,8 @@ func _card_size() -> Vector2:
 			return Vector2(40 + 74 * mini(5, (info.get("weapons", []) as Array).size()), 110)
 		"shavings", "ink":
 			return Vector2(240, 84)
+		"chest", "edition", "stuck":
+			return Vector2(240, 130)
 		"redrawn":
 			return Vector2(260, 110)
 	return Vector2(200, 150)
@@ -136,6 +154,17 @@ func _draw() -> void:
 			_draw_weapons(s)
 		"redrawn":
 			_draw_count_back(s)
+		"chest":
+			_draw_chest(s)
+		"doodle":
+			_draw_pencil(s)
+		"edition":
+			_draw_book(Vector2(size.x * 0.5, size.y * 0.5), String(info.get("name", "1st")), s)
+		"stuck":
+			_draw_book(Vector2(74, size.y * 0.5), GameState.edition_name(Sketchbook.pages + 1).get_slice(" ", 0), s)
+			Pics.ink_drop(self, Vector2(150, size.y * 0.5 - 4), 38, s + 3)
+			draw_string(Ink.FONT, Vector2(172, size.y * 0.5 + 12), "+" + Pics.group(int(info.get("amount", 0))),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Ink.PLAYER)
 		"shavings":
 			Pics.tick_stamp(self, Vector2(42, size.y * 0.5), 24, s + 3)
 			Pics.amount(self, Vector2(size.x * 0.58, size.y * 0.5), int(info.get("amount", 0)), 38, s + 7, Ink.PLAYER)
@@ -205,3 +234,54 @@ func _draw_count_back(s: int) -> void:
 	var tip := pts[pts.size() - 1]
 	var back := (pts[pts.size() - 3] - tip).normalized() * 14.0
 	Ink.stroke(self, PackedVector2Array([tip + back.rotated(0.6), tip, tip + back.rotated(-0.6)]), Ink.HIT, 4.5, s + 3, 0.3)
+
+
+## The daily chest: its lid flips open, then the weapon (if any) jumps out and "+n" rises.
+func _draw_chest(s: int) -> void:
+	var lid := clampf((_age - 0.15) / 0.3, 0.0, 1.0)
+	var c := Vector2(62, size.y * 0.5 + 12)
+	Pics.chest(self, c, 44.0, lid, s + 4)
+	var k := clampf((_age - 0.45) / 0.35, 0.0, 1.0)
+	if k <= 0.0:
+		return
+	var w: Dictionary = info.get("weapon", {})
+	if not w.is_empty():
+		var rarity := Balance.rarity(String(w.get("rarity", "common")))
+		var col := Color(String(rarity.get("color", "#888888")))
+		var at := c.lerp(Vector2(150, 44), ease(k, 0.4)) + Vector2(0, -sin(k * PI) * 26.0)
+		Ink.glow_dot(self, at, 30 * k, col, 0.6)
+		Ink.circle(self, at, 26 * k, col, 3.0, s + 6, 1.0)
+		draw_set_transform(at + Vector2(-2, 2), -PI / 4.0, Vector2.ONE * 1.1 * k)
+		WeaponArt.draw(self, String(w.get("type", "sword")), col, float(rarity.get("glow", 0.0)) + 0.2, 1.0, 0.0, s + 7)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var y := size.y - 22.0 - 10.0 * ease(k, 0.4)
+	Pics.shaving(self, Vector2(124, y - 10), 22, -PI * 0.5, s + 8, Ink.PLAYER)
+	draw_string(Ink.FONT, Vector2(140, y), "+" + Hud.compact(int(info.get("amount", 0))), HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Ink.PLAYER)
+
+
+## A little pencil swooping round the cheering Doodle: "freshly drawn".
+func _draw_pencil(s: int) -> void:
+	var a := _age * 5.0
+	var c := Vector2(size.x * 0.5, size.y * 0.45)
+	var tip := c + Vector2(cos(a) * 62.0, sin(a) * 40.0)
+	Pics.pencil(self, tip + Vector2(26, -26), tip, s + 3, Ink.PLAYER, 9.0)
+	for i in 3:
+		var d := Vector2.from_angle(-PI * 0.5 + (i - 1) * 0.6)
+		var p := c + Vector2(0, -70) + d * (8.0 + 6.0 * sin(_age * 8.0 + i))
+		draw_line(p, p + d * 9.0, Color(Ink.PLAYER, 0.7), 2.5)
+
+
+## A spiral notebook seen from the front, its Edition ("2nd") on the cover, the cover
+## swinging open a little as the card pops in.
+func _draw_book(c: Vector2, ed: String, s: int) -> void:
+	var r := Rect2(c - Vector2(46, 52), Vector2(92, 104))
+	var open := clampf((_age - 0.2) / 0.4, 0.0, 1.0)
+	draw_rect(r, Ink.PAPER.lerp(Color.WHITE, 0.4))
+	var cover := r
+	cover.size.x *= lerpf(1.0, 0.82, sin(open * PI))
+	draw_rect(cover, Color("cfe3ff"))
+	Ink.stroke(self, PackedVector2Array([cover.position, Vector2(cover.end.x, cover.position.y), cover.end,
+		Vector2(cover.position.x, cover.end.y), cover.position]), Ink.DARK_INK, 2.5, s + 10, 0.8)
+	for i in 7:
+		Ink.circle(self, Vector2(r.position.x, r.position.y + 10 + i * 14), 3.5, Ink.DARK_INK, 1.6, s + 11 + i, 0.3)
+	Ink.text(self, cover.get_center() + Vector2(0, 12), ed, 34, Ink.DARK_INK)

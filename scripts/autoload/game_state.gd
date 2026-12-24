@@ -199,7 +199,8 @@ func apply_setback() -> void:
 		_stuck_count = 0
 		var ink := new_page_ink()
 		if ink > 0:
-			announce("Stuck here? A New Edition (Sketchbook) pays +%d Ink now, and Ink makes you stronger for good." % ink)
+			announce("Stuck here? A New Edition (Sketchbook) pays +%d Ink now, and Ink makes you stronger for good." % ink,
+				{"kind": "stuck", "amount": ink})
 	line = maxi(1, line - int(Balance.section("lines")["death_setback"]))
 	hp = 0.0 # The battlefield refills it while the Doodle is redrawn.
 	line_changed.emit(line)

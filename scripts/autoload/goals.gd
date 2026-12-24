@@ -7,7 +7,7 @@ extends Node
 ##   goals              today's goals: [{"kind", "target", "progress", "collected"}] (3 of them)
 ##   kind_def(kind)     the KINDS entry ({} if unknown)
 ##   done(i) / ready_count()   goal i is finished; how many are finished but not collected
-##   collect(i) -> Dictionary  pays goal i once: {"shavings", "ink", "sticker"} ({} if it can't)
+##   collect(i) -> Dictionary  pays goal i once: {"shavings", "ink", "gem"} ({} if it can't)
 ##   roll(day, best_line, has_clothes) -> Array   the goals for that day (deterministic)
 ##   add(kind, amount)  progress on today's goal of that kind (the game's signals call this)
 ##   today()            days since 1970 by the local calendar
@@ -149,7 +149,7 @@ func add(kind: String, amount := 1) -> void:
 
 
 ## Pays goal `i` (once): shavings worth a few Lines and a drop of Ink; the last of the three
-## adds a sticker. `quiet` skips the sound (used when yesterday's goals are paid at midnight).
+## adds a Chipped gem (gems outlive a New Edition, stickers don't). `quiet` skips the sound (used when yesterday's goals are paid at midnight).
 func collect(i: int, quiet := false) -> Dictionary:
 	if not done(i) or bool(goals[i]["collected"]):
 		return {}
@@ -157,15 +157,15 @@ func collect(i: int, quiet := false) -> Dictionary:
 	var got := {
 		"shavings": GameState.earn_shavings(GameState.line_reward(GameState.line) * LINES_OF_SHAVINGS),
 		"ink": INK_PER_GOAL,
-		"sticker": "",
+		"gem": "",
 	}
 	Sketchbook.add_ink(INK_PER_GOAL)
 	var all := true
 	for g: Dictionary in goals:
 		all = all and bool(g["collected"])
 	if all:
-		got["sticker"] = GameState.roll_sticker()
-		GameState.add_sticker(got["sticker"])
+		got["gem"] = GameState.roll_gem()
+		GameState.add_gem(got["gem"], true)
 	if not quiet:
 		Audio.play("collect")
 	save()

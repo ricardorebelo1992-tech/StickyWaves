@@ -231,7 +231,8 @@ func _on_page_covered() -> void:
 	GameState.new_page()
 	_current_tab = ""
 	_show_screen("Page")
-	GameState.announce("%s · Book 1, Page 1" % GameState.edition_name(Sketchbook.pages))
+	GameState.announce("%s · Book 1, Page 1" % GameState.edition_name(Sketchbook.pages),
+		{"kind": "edition", "name": GameState.edition_name(Sketchbook.pages).get_slice(" ", 0)})
 
 
 ## Flags the Pencil Case tab while a weapon could be merged up a rarity.

@@ -88,19 +88,30 @@ static func draw_trail(ci: CanvasItem, id: String, radius: float, angle: float, 
 	match id:
 		"graphite":
 			# A smudged pencil streak: grey, thinner and fainter toward the tail.
-			var grey := Color(ink.r, ink.g, ink.b, 1.0).lerp(Color(0.5, 0.5, 0.55), 0.35)
+			# On light paper the pencil is dark already: keep it near full strength so it reads.
+			var light_paper := ink.get_luminance() < 0.5
+			var grey := Color(ink.r, ink.g, ink.b, 1.0).lerp(Color(0.5, 0.5, 0.55), 0.12 if light_paper else 0.35)
+			var strength := 0.85 if light_paper else 0.7
 			for i in TRAIL_POINTS - 1:
 				var f := 1.0 - float(i) / TRAIL_POINTS
-				ci.draw_line(pts[i], pts[i + 1], Color(grey, 0.7 * f), 3.0 + 10.0 * f, true)
+				ci.draw_line(pts[i], pts[i + 1], Color(grey, strength * f), 3.0 + 10.0 * f, true)
 			for i in range(1, TRAIL_POINTS - 2, 2):
 				var n := pts[i].normalized()
 				var f := 1.0 - float(i) / TRAIL_POINTS
 				ci.draw_line(pts[i] - n * 5.0 * f, pts[i + 1] + n * 5.0 * f, Color(grey, 0.6 * f), 1.2, true)
 		"rainbow_trail":
+			# A pencil edge under the colours and a white core on top, so it still stands out
+			# over the Rainbow Highlighter ring (and on any paper).
 			for i in TRAIL_POINTS - 1:
 				var f := 1.0 - float(i) / TRAIL_POINTS
-				var col := Color(String(RAINBOW[i % RAINBOW.size()]), 0.75 * f)
+				ci.draw_line(pts[i], pts[i + 1], Color(ink, 0.55 * f), 7.0 + 9.0 * f, true)
+			for i in TRAIL_POINTS - 1:
+				var f := 1.0 - float(i) / TRAIL_POINTS
+				var col := Color(String(RAINBOW[i % RAINBOW.size()]), 0.9 * f)
 				ci.draw_line(pts[i], pts[i + 1], col, 3.0 + 9.0 * f, true)
+			for i in TRAIL_POINTS - 1:
+				var f := 1.0 - float(i) / TRAIL_POINTS
+				ci.draw_line(pts[i], pts[i + 1], Color(1, 1, 1, 0.7 * f), 1.0 + 2.0 * f, true)
 		"sparkles":
 			for i in range(1, TRAIL_POINTS):
 				var f := 1.0 - float(i) / TRAIL_POINTS
