@@ -103,8 +103,9 @@ static func story_reached(w: Dictionary) -> bool:
 	return Sketchbook.best_line_ever >= int(w.get("from_line", 1))
 
 
-## The story so far: every reached Book's opening note, and its closing note once its boss
-## has fallen. One foldable entry per Book; locked Books give nothing away.
+## The story so far: every reached Book's comic strips to watch again (its opening, its boss
+## once met, its ending once the boss has fallen). One foldable entry per Book; locked Books
+## give nothing away.
 func _add_story() -> void:
 	var worlds: Array = Balance.data.get("worlds", [])
 	if worlds.is_empty() or not story_reached(worlds[0]):
@@ -112,7 +113,7 @@ func _add_story() -> void:
 	add_section("The Story So Far")
 	var heading_done := {}
 	for w: Dictionary in worlds:
-		if not story_reached(w) or not w.has("story"):
+		if not story_reached(w):
 			continue
 		var endless := bool(w.get("endless", false))
 		if endless and "volume_1_end" in Sketchbook.hints_seen and not heading_done.has("end"):
@@ -166,20 +167,40 @@ func _add_story_entry(w: Dictionary) -> void:
 	body.add_child(toggle)
 	if not open:
 		return
-	add_note(String(w["story"]), 0.9)
-	if w.has("outro"):
-		if "outro_" + String(w["id"]) in Sketchbook.hints_seen:
-			add_note(String(w["outro"]), 0.9)
-		else:
-			add_note(_beat_to_read(w), 0.55)
-	elif String(w.get("boss", "")) == "ink_kraken" and not "volume_1_end" in Sketchbook.hints_seen:
+	var id := String(w["id"])
+	var boss := String(w.get("boss", ""))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	body.add_child(row)
+	var watch := func(label: String, strip: Dictionary) -> void:
+		var b := make_button(label, func() -> void:
+			Audio.play("page")
+			GameState.story_strip_requested.emit(strip))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(b)
+	watch.call("Opening", {"kind": "open", "world": id})
+	if "boss_" + boss in Sketchbook.hints_seen or ending_seen(w):
+		watch.call("Boss", {"kind": "boss", "world": id, "boss": boss})
+	if bool(w.get("endless", false)):
+		return
+	if ending_seen(w):
+		watch.call("Ending", {"kind": "outro", "world": id})
+	else:
 		add_note(_beat_to_read(w), 0.55)
+
+
+## Whether this Book's ending strip has been shown (older saves: the end of Volume 1 counts
+## for the Ink Kraken's Book).
+static func ending_seen(w: Dictionary) -> bool:
+	if "outro_" + String(w.get("id", "")) in Sketchbook.hints_seen:
+		return true
+	return String(w.get("boss", "")) == "ink_kraken" and "volume_1_end" in Sketchbook.hints_seen
 
 
 static func _beat_to_read(w: Dictionary) -> String:
 	var boss_id := String(w.get("boss", ""))
 	var boss := String(Balance.enemy(boss_id).get("name", "")) if Sketchbook.met.has(boss_id) else ""
-	return "Beat %s to read how this Book ends." % (boss if boss != "" else "the boss on Page 10")
+	return "Beat %s to see how this Book ends." % (boss if boss != "" else "the boss on Page 10")
 
 
 ## The shelf: one spine per Book, drawn in ink. Tapping a spine picks that Book.

@@ -34,6 +34,9 @@ func _ready() -> void:
 	var story := StoryPage.new()
 	story.name = "StoryPage"
 	reveal_layer.add_child(story)
+	var strip := StoryStrip.new()
+	strip.name = "StoryStrip"
+	reveal_layer.add_child(strip)
 	var notes_picker := MarginNotesPicker.new()
 	notes_picker.name = "MarginNotesPicker"
 	reveal_layer.add_child(notes_picker)
@@ -57,7 +60,9 @@ func _ready() -> void:
 		title.theme = ui.theme # same notebook look as the game's screens
 		Settings.changed.connect(func() -> void: if is_instance_valid(title): title.theme = ui.theme)
 		top.add_child(title)
-	top.add_child(LoadingScreen.new())
+	var loading := LoadingScreen.new()
+	loading.name = "LoadingScreen"
+	top.add_child(loading)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 
@@ -109,4 +114,4 @@ func _on_line_changed(at_line: int) -> void:
 		GameState.announce("Book %d: %s" % [GameState.book_of(GameState.line), w["name"]])
 	else:
 		_set_theme(String(w.get("theme", "notebook")))
-	GameState.show_note_once("story_" + String(w["id"]), String(w["story"]))
+	GameState.show_strip_once("story_" + String(w["id"]), {"kind": "open", "world": String(w["id"])})

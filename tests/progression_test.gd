@@ -1282,23 +1282,30 @@ func _world_tests() -> void:
 	_gs.announced.disconnect(st_cb)
 	_check(st_heard.any(func(t: String) -> bool: return t.begins_with("Stuck here?")), "erased three times on the same Line, the game suggests a New Edition")
 	_gs.hp = _gs.max_hp
-	# Story: a Book's closing note the first time its boss falls; the Ink Kraken ends Volume 1.
+	# Story: a Book's closing strip the first time its boss falls; the Ink Kraken's strip leads
+	# on to the end of Volume 1.
 	var sb_book: Node = root.get_node("Sketchbook")
 	sb_book.hints_seen.erase("outro_graph")
+	sb_book.hints_seen.erase("outro_treasure")
 	sb_book.hints_seen.erase("volume_1_end")
-	var sy_notes := []
+	var sy_strips := []
 	var sy_pages := []
-	var sy_note_cb := func(id: String, _text: String) -> void: sy_notes.append(id)
+	var sy_strip_cb := func(strip: Dictionary) -> void: sy_strips.append(strip)
 	var sy_page_cb := func(page: Dictionary) -> void: sy_pages.append(page)
-	_gs.hint_requested.connect(sy_note_cb)
+	_gs.story_strip_requested.connect(sy_strip_cb)
 	_gs.story_page_requested.connect(sy_page_cb)
 	_gs.boss_story("compass")
 	_gs.boss_story("compass")
-	_check(sy_notes.count("outro_graph") == 1, "beating a Book's boss shows its closing note, once ever")
+	_check(sy_strips.size() == 1 and sy_strips[0]["kind"] == "outro" and sy_strips[0]["world"] == "graph", "beating a Book's boss shows its closing strip, once ever")
 	_gs.boss_story("ink_kraken")
 	_gs.boss_story("ink_kraken")
-	_check(sy_pages.size() == 1 and String(sy_pages[0]["title"]) == "The End of Volume 1" and (sy_pages[0]["panels"] as Array).size() == 4, "beating the Ink Kraken shows the end of Volume 1, once ever")
-	_gs.hint_requested.disconnect(sy_note_cb)
+	var sy_then: Dictionary = sy_strips[-1].get("then", {}) if sy_strips.size() == 2 else {}
+	_check(sy_pages.is_empty() and String(sy_then.get("title", "")) == "The End of Volume 1" and (sy_then["panels"] as Array).size() == 4, "beating the Ink Kraken shows its strip, then the end of Volume 1, once ever")
+	# An old save that saw the Kraken's ending as a note still gets the end of Volume 1 page.
+	sb_book.hints_seen.erase("volume_1_end")
+	_gs.boss_story("ink_kraken")
+	_check(sy_pages.size() == 1 and sy_strips.size() == 2, "the end of Volume 1 on its own when the strip was seen")
+	_gs.story_strip_requested.disconnect(sy_strip_cb)
 	_gs.story_page_requested.disconnect(sy_page_cb)
 	# Tutorial tips are little cartoons with a label of at most 3 words; story notes stay text.
 	var hint_pics: GDScript = load("res://scripts/ui/hint_pics.gd")
@@ -1319,10 +1326,9 @@ func _world_tests() -> void:
 	hp_note.queue_free()
 	var sy_all := true
 	for sy_w: Dictionary in Balance_data_worlds(root):
-		if not bool(sy_w.get("endless", false)):
-			sy_all = sy_all and String(Balance_enemy(root, String(sy_w["boss"])).get("taunt", "")) != ""
-			sy_all = sy_all and (sy_w.has("outro") or String(sy_w["id"]) == "treasure")
-	_check(sy_all, "every Book has a closing note and every Book boss has an entrance line")
+		var sy_words: Dictionary = sy_w.get("strip", {})
+		sy_all = sy_all and String(sy_words.get("loom", "")) != "" and String(sy_words.get("poof", "")) != ""
+	_check(sy_all, "every Book has the sound words for its strips")
 	for x in bf.enemies.duplicate():
 		x.die(false)
 	for n in bf.get_node("Projectiles").get_children():
