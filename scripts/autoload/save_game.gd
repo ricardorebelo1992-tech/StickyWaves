@@ -14,6 +14,7 @@ signal loaded ## After a save code or a cloud save replaced the notebook.
 signal offline_paid(amount: int) ## Shavings were paid for time away (the welcome-back card).
 
 var enabled := DisplayServer.get_name() != "headless"
+var path := PATH ## Where the save lives (tests point it at a temp folder).
 var _timer := 0.0
 ## The last time-away payout not yet shown on the welcome-back card (0 once it's shown).
 var offline_amount := 0
@@ -44,22 +45,22 @@ func save_game() -> void:
 	_timer = 0.0
 	if not enabled:
 		return
-	var f := FileAccess.open(PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(snapshot()))
+	if not SaveFile.write_json(path, snapshot()):
+		push_warning("Couldn't write the save; the last good one is kept.")
 	saved.emit()
 
 
 func load_game() -> void:
-	if not FileAccess.file_exists(PATH):
+	if not SaveFile.exists(path):
 		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
-	if not parsed is Dictionary:
+	var data := SaveFile.read_json(path)
+	if data.is_empty():
 		push_warning("Save file is unreadable; starting fresh.")
 		return
-	var data: Dictionary = parsed
 	_apply(data)
-	_pay_offline(Time.get_unix_time_from_system() - float(data.get("saved_at", 0.0)))
+	# A save without a readable time pays nothing (not the full time-away cap).
+	var now := Time.get_unix_time_from_system()
+	_pay_offline(now - SaveFile.real(data.get("saved_at"), now))
 
 
 ## Shavings for time away: a fraction of what clearing Lines at this depth would earn.
@@ -76,8 +77,7 @@ func _pay_offline(seconds_away: float) -> void:
 
 
 func delete_save() -> void:
-	if FileAccess.file_exists(PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+	SaveFile.remove(path)
 
 
 ## The whole notebook as one dictionary: what's written to the device, to a save code and to the cloud.
@@ -91,14 +91,15 @@ func snapshot() -> Dictionary:
 
 
 func _apply(data: Dictionary) -> void:
-	Sketchbook.from_dict(data.get("sketchbook", {}))
-	GameState.from_dict(data.get("page", {}))
+	Sketchbook.from_dict(SaveFile.dict(data.get("sketchbook")))
+	GameState.from_dict(SaveFile.dict(data.get("page")))
 
 
 ## How far a save got, to pick between two of them: furthest Line ever, then Editions, then Ink, then newest.
 static func progress(data: Dictionary) -> Array:
-	var sb: Dictionary = data.get("sketchbook", {})
-	return [int(sb.get("best_line_ever", 1)), int(sb.get("pages", 1)), int(sb.get("ink", 0)), float(data.get("saved_at", 0.0))]
+	var sb := SaveFile.dict(data.get("sketchbook"))
+	return [SaveFile.num(sb.get("best_line_ever"), 1), SaveFile.num(sb.get("pages"), 1), SaveFile.num(sb.get("ink"), 0),
+		SaveFile.real(data.get("saved_at"), 0.0)]
 
 
 ## True if save `a` is further along than save `b`.

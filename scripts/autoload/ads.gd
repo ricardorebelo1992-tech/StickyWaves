@@ -22,6 +22,7 @@ const PATH := "user://ads.json"
 var day := ""
 var counts := {} ## reward_id -> times today; "_all" -> total today
 var enabled := DisplayServer.get_name() != "headless"
+var path := PATH ## Where the counts are saved (tests point it at a temp folder).
 ## The test card. main.gd puts one on its overlay layer and it registers itself here; if
 ## none is registered (a screen shown on its own) Ads makes one of its own on demand.
 var card: AdCard
@@ -153,16 +154,16 @@ func _count(reward_id: String) -> void:
 func _save() -> void:
 	if not enabled:
 		return
-	var f := FileAccess.open(PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify({"day": day, "counts": counts}))
+	SaveFile.write_json(path, {"day": day, "counts": counts})
 
 
+## Reads the saved counts (a damaged file reads as no ads watched today).
 func _load() -> void:
-	if not FileAccess.file_exists(PATH):
-		return
-	var f := FileAccess.open(PATH, FileAccess.READ)
-	var d: Variant = JSON.parse_string(f.get_as_text()) if f else null
-	if d is Dictionary:
-		day = String(d.get("day", ""))
-		counts = d.get("counts", {})
+	var d := SaveFile.read_json(path)
+	day = SaveFile.text(d.get("day"))
+	counts = {}
+	var saved := SaveFile.dict(d.get("counts"))
+	for id: Variant in saved:
+		var n := SaveFile.num(saved[id], -1)
+		if n >= 0:
+			counts[String(id)] = n

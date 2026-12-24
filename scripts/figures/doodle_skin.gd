@@ -491,14 +491,14 @@ static func draw_free(ci: CanvasItem, feet: Vector2, height: float, strokes: Arr
 static func sanitize(d: Variant) -> Dictionary:
 	if typeof(d) != TYPE_DICTIONARY:
 		return {}
-	var out := {"on": bool(d.get("on", false)), "body": "", "keep": {},
-		"mode": "free" if String(d.get("mode", "parts")) == "free" else "parts"}
-	var body := String(d.get("body", ""))
+	var out := {"on": SaveFile.flag(d.get("on")), "body": "", "keep": {},
+		"mode": "free" if SaveFile.text(d.get("mode")) == "free" else "parts"}
+	var body := SaveFile.text(d.get("body"))
 	if body == "" or body.is_valid_html_color():
 		out["body"] = body
 	var keep: Variant = d.get("keep", {})
 	for part: String in ["torso", "arm", "leg"]:
-		out["keep"][part] = bool(keep.get(part, true)) if typeof(keep) == TYPE_DICTIONARY else true
+		out["keep"][part] = SaveFile.flag(SaveFile.dict(keep).get(part), true)
 	var total := 0
 	var count := 0
 	for part: String in ALL_PARTS:
@@ -527,8 +527,8 @@ static func sanitize(d: Variant) -> Dictionary:
 
 ## A sticker with known keys only and numbers in range ({} if it isn't one).
 static func clean_sticker(st: Dictionary) -> Dictionary:
-	var id := String(st.get("id", ""))
-	var on := String(st.get("on", ""))
+	var id := SaveFile.text(st.get("id"))
+	var on := SaveFile.text(st.get("on"))
 	if id == "" or id.length() > 64 or not on in ALL_PARTS:
 		return {}
 	var num := func(key: String, lo: float, hi: float, fallback: float) -> float:
@@ -544,7 +544,7 @@ static func clean_sticker(st: Dictionary) -> Dictionary:
 static func _clean_stroke(st: Dictionary, budget: int) -> Dictionary:
 	if budget <= 0:
 		return {}
-	var c := String(st.get("c", "ink"))
+	var c := SaveFile.text(st.get("c"), "ink")
 	if c != "ink" and not c.is_valid_html_color():
 		c = "ink"
 	var flat: Array = st.get("p", []) if typeof(st.get("p", [])) == TYPE_ARRAY else []
@@ -552,8 +552,8 @@ static func _clean_stroke(st: Dictionary, budget: int) -> Dictionary:
 	for i in range(0, flat.size() - 1, 2):
 		if pts.size() / 2 >= budget:
 			break
-		pts.append(clampf(float(flat[i]), -1.0, 1.0))
-		pts.append(clampf(float(flat[i + 1]), -1.0, 1.0))
+		pts.append(clampf(SaveFile.real(flat[i]), -1.0, 1.0))
+		pts.append(clampf(SaveFile.real(flat[i + 1]), -1.0, 1.0))
 	if pts.size() < 2:
 		return {}
-	return {"c": c, "w": clampf(float(st.get("w", 0.3)), 0.05, 1.5), "p": pts}
+	return {"c": c, "w": clampf(SaveFile.real(st.get("w"), 0.3), 0.05, 1.5), "p": pts}
