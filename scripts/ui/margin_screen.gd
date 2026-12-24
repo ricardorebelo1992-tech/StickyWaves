@@ -33,7 +33,7 @@ func rebuild() -> void:
 	var ring := RingView.new()
 	ring.selected = _selected
 	ring.show_merge = _selected.is_empty() and _held.is_empty()
-	for i in 6:
+	for i in GameState.equipped.size():
 		if not _held.is_empty() and can_take(GameState.equipped[i]):
 			ring.takers.append(i)
 	ring.slot_pressed.connect(_on_slot_pressed)

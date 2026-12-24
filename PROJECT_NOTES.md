@@ -1286,3 +1286,25 @@ design them in `The_Last_Doodle_GDD.md` before building.
 - Idle-bot check (never moves): a run lasts ~1–5 min depending on Book and twist.
 - `tests/daily_test.gd`: deterministic page per day, best kept, prize once a day, save/load, twist hooks,
   a real run (fixed loadout, no upgrades, the real notebook saved meanwhile, everything back after).
+## Second Circle: extra weapon rings from a Margin Note (Dec 24)
+- New rare Margin Note `second_circle` (effect `rings: 1`, weight 2, `from_line` 41, `max` 2): each pick
+  adds an outer ring of `ring.outer_slots` (3) weapon slots, `ring.ring_gap` (66 px) further out, turning
+  the other way (`outer_spin` -0.7). Two picks = a third ring. Gone on a New Edition like every note.
+  `roll_notes` now honours `from_line` and `max` on any note.
+- `GameState.ring_sizes()` ([6 or 7, 3, 3]) drives everything: `equipped` is all rings in a row (inner
+  first), so saves, `add_weapon` (fills outer slots), Equip best and the Margin work unchanged.
+  `WeaponRing` places slots per ring (`ring_of`, `slot_angle`, `slot_radius`, `slot_origin`) and draws one
+  orbit per ring in the worn ring style; skill arcs and trails follow each ring.
+- The camera: `Battlefield.zoom` eases (`ring.zoom_speed`) to `target_zoom()` = (ring + margin) /
+  (outermost ring + margin), `ring.zoom_margin` 300 px, so the page around the rings looks as roomy as with
+  one ring (0.86 with one outer ring, 0.77 with two). The battlefield node is scaled and `play_rect` grows
+  to match (`set_page_rect`, called by main's layout); the paper isn't scaled. Back to 1 on a New Edition.
+  Big Circle doesn't zoom.
+- The Margin's `RingView` draws every ring (inner one shrinks, outer slots sit in the gaps); it no longer
+  assumes 6 slots (the Seventh Slot now shows there too).
+- The pick card is a looping picture only (`NoteIcon.rings`): ring of six, a gold ring grows out, three
+  slots pop on and fill, the view zooms out and two Scribbles come into view. The small note icon uses it too.
+- Tested in `tests/rings_test.gd`. Balance (balance_sim, active, 3 seeds, ~25 min): with the note forced
+  from Line 1 (two outer rings by Line 11, far stronger than the real Line 41+ offer) best Line 29/30/29
+  vs 21/28/30 without it; both stall at the Line 30 boss. A nice edge, not a must-have; spare weapons
+  are what limit it.

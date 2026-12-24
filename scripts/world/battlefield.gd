@@ -56,6 +56,10 @@ var _shake := 0.0
 var _redrawn := false
 var _erased_from := 0 ## The line the Doodle was erased on (the redrawn picture counts back from it).
 var base_position := Vector2.ZERO
+## The camera: below 1 the whole fight is drawn smaller, so a Second Circle's outer ring and the
+## Scribbles around it still fit on the page. It eases toward target_zoom(); play_rect grows to match.
+var zoom := 1.0
+var page_rect := Rect2(-360, -500, 720, 1000) ## The page on screen around base_position (at zoom 1).
 
 ## Touch and hold anywhere on the page: a joystick appears under the finger and the Doodle walks
 ## the way you slide it. Let go and it stops and keeps fighting.
@@ -198,6 +202,38 @@ func _move_doodle(delta: float) -> void:
 	ring.position = player.position + Vector2(0, -player.height * 0.5)
 
 
+## Sets the page's rect on screen (around base_position); the play area is it, seen at this zoom.
+func set_page_rect(r: Rect2) -> void:
+	page_rect = r
+	_apply_zoom()
+
+
+## How far out the camera wants to be: 1 with only the Doodle's own ring, smaller with each outer
+## ring, so the outermost ring keeps the same `ring.zoom_margin` of page around it.
+func target_zoom() -> float:
+	var outer := GameState.ring_radius_of(GameState.extra_rings())
+	var margin := float(Balance.section("ring").get("zoom_margin", 300.0))
+	return clampf((GameState.ring_radius + margin) / (outer + margin), 0.5, 1.0)
+
+
+func _ease_zoom(delta: float) -> void:
+	var want := target_zoom()
+	if is_equal_approx(zoom, want):
+		return
+	zoom = lerpf(zoom, want, minf(1.0, delta * float(Balance.section("ring").get("zoom_speed", 1.5))))
+	if absf(zoom - want) < 0.001:
+		zoom = want
+	_apply_zoom()
+
+
+func _apply_zoom() -> void:
+	scale = Vector2.ONE * zoom
+	play_rect = Rect2(page_rect.position / zoom, page_rect.size / zoom)
+	# Keep the Doodle on the page as it shrinks back in.
+	if player != null:
+		player.position = player.position.clamp(walk_rect().position, walk_rect().end)
+
+
 ## Where the Doodle can walk: the page, minus a margin so it stays in view.
 func walk_rect() -> Rect2:
 	return play_rect.grow_individual(-50, -110, -50, -30)
@@ -236,6 +272,7 @@ func _process(delta: float) -> void:
 	lifted = maxf(0.0, lifted - delta)
 	_move_doodle(delta)
 	_shake = move_toward(_shake, 0.0, delta * 30.0)
+	_ease_zoom(delta)
 	position = base_position + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake
 	match _state:
 		State.PAUSED:

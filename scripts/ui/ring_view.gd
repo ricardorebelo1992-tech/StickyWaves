@@ -1,7 +1,8 @@
 class_name RingView
 extends Control
 ## The Margin's ring, drawn: a big pencil circle with the six weapon slots around a little
-## Doodle. The picked-up weapon glows; while one is picked up the other slots pulse (with a
+## Doodle (plus an outer ring or two from the Second Circle Margin Note, the inner one shrinking
+## to make room). The picked-up weapon glows; while one is picked up the other slots pulse (with a
 ## green up or red down arrow when it would be stronger or weaker there). The first time, a
 ## finger shows the tap-tap: pick one up, put it down somewhere else.
 
@@ -51,22 +52,45 @@ func ring_center() -> Vector2:
 	return size * 0.5
 
 
-func ring_radius() -> float:
-	return minf(size.x, size.y) * 0.36
+## The radius of ring `k` (0 = the Doodle's own): with outer rings the inner one shrinks so the
+## outermost stays where a lone ring would be.
+func ring_radius(k := 0) -> float:
+	var rings := GameState.ring_sizes().size()
+	var outer := minf(size.x, size.y) * (0.36 if rings == 1 else 0.4)
+	var inner := outer * (1.0 if rings == 1 else (0.55 if rings == 2 else 0.42))
+	return inner if rings == 1 else lerpf(inner, outer, k / float(rings - 1))
 
 
 func slot_radius() -> float:
-	return minf(size.x, size.y) * 0.105
+	return minf(size.x, size.y) * [0.105, 0.075, 0.06][clampi(GameState.ring_sizes().size() - 1, 0, 2)]
 
 
-## Slot `i`'s center: slot 1 at the top, then clockwise.
+## Which ring slot `i` is on, and its place along it.
+static func ring_of(i: int) -> Vector2i:
+	var sizes := GameState.ring_sizes()
+	var k := 0
+	while k < sizes.size() - 1 and i >= sizes[k]:
+		i -= sizes[k]
+		k += 1
+	return Vector2i(k, i)
+
+
+## Where ring `k`'s first slot sits: the top, and the second ring half an inner slot round, so
+## its slots sit in the gaps between the inner ones.
+static func ring_start(k: int) -> float:
+	return -PI / 2.0 + (PI / maxi(1, GameState.ring_sizes()[0]) if k % 2 == 1 else 0.0)
+
+
+## Slot `i`'s center: slot 1 at the top, then clockwise, ring by ring.
 func slot_pos(i: int) -> Vector2:
-	return ring_center() + Vector2.from_angle(-PI / 2.0 + TAU * i / 6.0) * ring_radius()
+	var at := ring_of(i)
+	var n := maxi(1, GameState.ring_sizes()[at.x])
+	return ring_center() + Vector2.from_angle(ring_start(at.x) + TAU * at.y / n) * ring_radius(at.x)
 
 
 ## The slot under `p`, or -1.
 func slot_at(p: Vector2) -> int:
-	for i in 6:
+	for i in GameState.equipped.size():
 		if p.distance_to(slot_pos(i)) <= slot_radius() * 1.3:
 			return i
 	return -1
@@ -94,6 +118,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_doodle.scale = Vector2.ONE * (2.0 if GameState.ring_sizes().size() == 1 else 1.4)
 	_doodle.position = ring_center() + Vector2(0, _doodle.height * _doodle.scale.y * 0.5)
 	if _finger:
 		_update_finger()
@@ -102,9 +127,10 @@ func _process(delta: float) -> void:
 
 ## The tutorial: which two slots the finger taps (the first weapon, then the next slot).
 func _demo_slots() -> Vector2i:
-	for i in 6:
+	var n := GameState.equipped.size()
+	for i in n:
 		if not GameState.equipped[i].is_empty():
-			return Vector2i(i, (i + 1) % 6)
+			return Vector2i(i, (i + 1) % n)
 	return Vector2i(-1, -1)
 
 
@@ -133,28 +159,32 @@ static func _bump(k: float, at: float) -> float:
 func _draw() -> void:
 	var s := Ink.boil_seed(_seed)
 	var c := ring_center()
-	var r := ring_radius()
-	# The orbit: the ring style you wear (plain pencil by default), with little arrowheads
-	# showing which way the ring turns.
+	# The orbits: the ring style you wear (plain pencil by default), with little arrowheads
+	# showing which way each ring turns (outer rings turn the other way).
 	var style := Store.ring_style()
-	if style == "dashes" or style == "":
-		Ink.circle(self, c, r, Ink.PENCIL, 3.0, s, 2.5)
-	else:
-		draw_set_transform(c, 0.0, Vector2.ONE)
-		RingStyle.draw_ring(self, style, r, Ink.PENCIL, _t * 0.4)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	for i in 6:
-		var a := -PI / 2.0 + TAU * (i + 0.5) / 6.0
-		var p := c + Vector2.from_angle(a) * r
-		var along := Vector2.from_angle(a + PI / 2.0)
-		var out := Vector2.from_angle(a)
-		Ink.stroke(self, PackedVector2Array([p - along * 9 + out * 8, p, p - along * 9 - out * 8]), Ink.PENCIL, 3.0, s + i, 0.6)
+	var sizes := GameState.ring_sizes()
+	for ring in sizes.size():
+		var r := ring_radius(ring)
+		if style == "dashes" or style == "":
+			Ink.line(self, Ink.circle_points(c, r, s + ring * 3, 1.4, maxi(14, int(r / 7.0))), Ink.PENCIL, 3.0)
+		else:
+			draw_set_transform(c, 0.0, Vector2.ONE)
+			RingStyle.draw_ring(self, style, r, Ink.PENCIL, _t * 0.4 * (1.0 if ring % 2 == 0 else -0.7), false, 7 + ring)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var way := 1.0 if ring % 2 == 0 else -1.0
+		var n: int = sizes[ring]
+		for i in n:
+			var a := ring_start(ring) + TAU * (i + 0.5) / n
+			var p := c + Vector2.from_angle(a) * r
+			var along := Vector2.from_angle(a + PI / 2.0) * way
+			var out := Vector2.from_angle(a)
+			Ink.stroke(self, PackedVector2Array([p - along * 9 + out * 8, p, p - along * 9 - out * 8]), Ink.PENCIL, 3.0, s + i + ring * 10, 0.6)
 	# The demo's fake pick-up, so the finger's first tap visibly does something.
 	var demo := _demo_slots() if _finger and _finger.visible else Vector2i(-1, -1)
 	var k := fmod(_t, TAP_LOOP) / TAP_LOOP
 	var demo_held := demo.x >= 0 and k > 0.2 and k < 0.72
 	var held := GameState.slot_of(selected) if not selected.is_empty() else -1
-	for i in 6:
+	for i in GameState.equipped.size():
 		var w := GameState.equipped[i]
 		var lifted := i == held or (demo_held and i == demo.x)
 		var target := (not selected.is_empty() and i != held) or (demo_held and i == demo.y) or i in takers

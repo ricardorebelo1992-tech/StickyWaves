@@ -21,9 +21,11 @@ class Slot:
 	var auto_timer := 0.0
 
 var battlefield: Battlefield
-var radius := 92.0
+var radius := 92.0 ## The Doodle's own ring; outer rings (Second Circle) sit further out, see slot_radius().
 var angle := 0.0
+var outer_angle := 0.0 ## The outer rings' turn (they go the other way, a bit slower).
 var slots: Array[Slot] = []
+var sizes: Array[int] = [6] ## Slots per ring, the Doodle's own ring first (GameState.ring_sizes()).
 var drain := 1.0 ## Below 1 while a Low Battery drains the weapons (they charge this much slower).
 
 
@@ -35,6 +37,7 @@ func _ready() -> void:
 
 func _rebuild() -> void:
 	slots.clear()
+	sizes = GameState.ring_sizes()
 	for w: Dictionary in GameState.equipped:
 		var s := Slot.new()
 		s.weapon = w
@@ -45,8 +48,35 @@ func _rebuild() -> void:
 		slots.append(s)
 
 
+## Which ring slot `i` rides (0 = the Doodle's own) and its place on that ring.
+func ring_of(i: int) -> Vector2i:
+	var k := 0
+	while k < sizes.size() - 1 and i >= sizes[k]:
+		i -= sizes[k]
+		k += 1
+	return Vector2i(k, i)
+
+
+func slot_angle(i: int) -> float:
+	var at := ring_of(i)
+	var n := maxi(1, sizes[at.x])
+	if at.x == 0:
+		return angle + TAU * at.y / n
+	# Each outer ring is set half a slot round from the one inside it, so they don't line up.
+	return (outer_angle if at.x % 2 == 1 else -outer_angle) + TAU * (at.y + 0.5 * at.x) / n
+
+
 func slot_direction(i: int) -> Vector2:
-	return Vector2.from_angle(angle + TAU * i / maxi(1, slots.size()))
+	return Vector2.from_angle(slot_angle(i))
+
+
+func slot_radius(i: int) -> float:
+	return radius + ring_of(i).x * float(Balance.section("ring").get("ring_gap", 66.0))
+
+
+## Where slot `i`'s weapon is, in the battlefield's space.
+func slot_origin(i: int) -> Vector2:
+	return position + slot_direction(i) * slot_radius(i)
 
 
 func _process(delta: float) -> void:
@@ -55,6 +85,7 @@ func _process(delta: float) -> void:
 		_rebuild()
 	var speed := float(Balance.section("ring")["rotation_speed"]) * GameState.attack_speed
 	angle = wrapf(angle + speed * delta, 0.0, TAU)
+	outer_angle = wrapf(outer_angle + speed * float(Balance.section("ring").get("outer_spin", -0.7)) * delta, 0.0, TAU)
 	drain = battlefield.weapon_drain() if battlefield != null else 1.0
 	for i in slots.size():
 		var s := slots[i]
@@ -75,10 +106,10 @@ func _process(delta: float) -> void:
 		if s.cooldown > 0.0:
 			continue
 		var dir := slot_direction(i)
-		var origin := position + dir * radius
+		var origin := slot_origin(i)
 		# A Scribble that got inside the ring is a threat to the Doodle: the weapons that can
 		# reach it turn inward and attack it instead of looking outward.
-		var inside := battlefield.nearest_inside_ring(origin, radius, GameState.weapon_range(s.weapon))
+		var inside := battlefield.nearest_inside_ring(origin, slot_radius(i), GameState.weapon_range(s.weapon))
 		var turn := 0.0
 		if inside != null:
 			var inward := (inside.body_center() - origin).normalized()
@@ -123,7 +154,7 @@ func _full_auto(s: Slot, i: int, delta: float) -> void:
 		s.auto_timer += float(def.get("interval", 0.04))
 		s.auto_angle += TAU * float(def.get("interval", 0.04)) / dur
 		var aim := Vector2.from_angle(s.auto_angle)
-		var origin := position + slot_direction(i) * radius
+		var origin := slot_origin(i)
 		var shot := battlefield.spawn_projectile("bullet", origin, aim * float(wdef.get("projectile_speed", 900.0)),
 			dmg, GameState.weapon_range(s.weapon), 0.0, color, glow)
 		shot.element = GameState.weapon_element(s.weapon)
@@ -230,7 +261,7 @@ func _dragon_breath(s: Slot, i: int, delta: float) -> void:
 		s.auto_timer += float(def.get("interval", 0.1))
 		s.auto_angle += TAU * float(def.get("interval", 0.1)) / dur
 		var dir := Vector2.from_angle(s.auto_angle)
-		var origin := position + slot_direction(i) * radius
+		var origin := slot_origin(i)
 		var half := deg_to_rad(50.0) * 0.5
 		for e in battlefield.enemies_in_cone(origin, dir, reach, half):
 			e.take_hit(dmg, e.body_center() - origin, 30.0, element, bonus)
@@ -695,6 +726,9 @@ func _draw_low_battery(at: Vector2) -> void:
 func _draw() -> void:
 	# The orbit, in the ring style the player picked in the Bookshop (pencil dashes by default).
 	RingStyle.draw_ring(self, Store.ring_style(), radius, Ink.PENCIL, angle, drain < 1.0)
+	for k in range(1, sizes.size()):
+		RingStyle.draw_ring(self, Store.ring_style(), radius + k * float(Balance.section("ring").get("ring_gap", 66.0)),
+			Ink.PENCIL, outer_angle if k % 2 == 1 else -outer_angle, drain < 1.0, 7 + k)
 	if drain < 1.0:
 		_draw_low_battery(Vector2(0, -radius - 26.0))
 
@@ -711,29 +745,33 @@ func _draw() -> void:
 			continue
 		var color := Color(String(Balance.rarity(s.weapon["rarity"])["color"]))
 		var fill := clampf(s.skill, 0.0, 1.0)
-		var mid := slot_direction(i).angle()
-		var half := 0.32
-		Ink.arc(self, Vector2.ZERO, radius, mid - half, mid + half, 10, backing, 6.0)
-		Ink.arc(self, Vector2.ZERO, radius, mid - half, mid + half, 10, Color(Ink.PENCIL, 0.35), 4.0)
+		var mid := slot_angle(i)
+		var sr := slot_radius(i)
+		var half := 0.32 * radius / sr # the same length of arc on a bigger ring
+		Ink.arc(self, Vector2.ZERO, sr, mid - half, mid + half, 10, backing, 6.0)
+		Ink.arc(self, Vector2.ZERO, sr, mid - half, mid + half, 10, Color(Ink.PENCIL, 0.35), 4.0)
 		if fill > 0.0:
-			Ink.arc(self, Vector2.ZERO, radius, mid - half, mid - half + 2.0 * half * fill, 10, color.darkened(0.1), 4.0)
+			Ink.arc(self, Vector2.ZERO, sr, mid - half, mid - half + 2.0 * half * fill, 10, color.darkened(0.1), 4.0)
 		if fill >= 0.99 or s.skill_flash > 0.0:
 			for k in 3:
-				Ink.glow_dot(self, Vector2.from_angle(mid - half + half * k) * radius, 8.0, color, 0.6 + s.skill_flash)
+				Ink.glow_dot(self, Vector2.from_angle(mid - half + half * k) * sr, 8.0, color, 0.6 + s.skill_flash)
 	# Weapon trails (looks only) go under the weapons: the arc each one just came along.
 	var trail := Store.trail_style()
 	if trail != "":
 		var speed := float(Balance.section("ring")["rotation_speed"]) * GameState.attack_speed
 		var back := -1.0 if speed >= 0.0 else 1.0
 		var length := clampf(absf(speed) / 1.6, 0.6, 1.4)
+		var outer_back := back * signf(float(Balance.section("ring").get("outer_spin", -0.7)))
 		for i in slots.size():
 			if not slots[i].weapon.is_empty():
-				RingStyle.draw_trail(self, trail, radius, angle + TAU * i / maxi(1, slots.size()), back, length, Ink.PENCIL,
+				var k := ring_of(i).x
+				var way := back if k == 0 else (outer_back if k % 2 == 1 else -outer_back)
+				RingStyle.draw_trail(self, trail, slot_radius(i), slot_angle(i), way, length, Ink.PENCIL,
 					Time.get_ticks_msec() / 1000.0, slots[i].seed_value)
 	for i in slots.size():
 		var s := slots[i]
 		var dir := slot_direction(i)
-		var pos := dir * radius
+		var pos := dir * slot_radius(i)
 		if s.weapon.is_empty():
 			Ink.circle(self, pos, 15.0, Ink.PENCIL, 1.5, Ink.boil_seed(s.seed_value + i), 1.0)
 			continue

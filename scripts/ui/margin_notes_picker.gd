@@ -65,6 +65,26 @@ func _card_icon(id: String, at: Vector2, _a: float) -> bool:
 	return true
 
 
+## A note told only by a moving picture (no words): Second Circle's ring growing out of the ring.
+## Returns true if it drew the whole card.
+func _card_film(id: String, local: Rect2, a: float) -> bool:
+	if NoteIcon.main_effect(id) != "rings":
+		return false
+	NoteIcon.rings(self, Vector2(0, 2), local.size.y * 0.46, _t, 31, a)
+	# Little Scribbles at the card's ends: the wider view takes them in too.
+	var grow := smoothstep(0.08, 0.42, fmod(_t, 3.2) / 3.2)
+	for side in [-1.0, 1.0]:
+		var p := Vector2(side * lerpf(local.size.x * 0.56, local.size.x * 0.32, grow), 10.0)
+		Ink.scribble_fill(self, p, 16.0 * lerpf(1.2, 1.0, grow), Color(Ink.HIT, a * grow), 2.5, 90 + int(side))
+	var stacked := GameState.notes.count(id)
+	if stacked > 0:
+		var t := "×%d" % (stacked + 1)
+		var at := Vector2(local.end.x - 70, local.position.y + 44)
+		draw_string_outline(Ink.FONT, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, 6, Color(Color.WHITE, a))
+		draw_string(Ink.FONT, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color(Ink.HIT, a))
+	return true
+
+
 func _on_offered(choices: Array) -> void:
 	_choices = choices
 	_picked = ""
@@ -162,16 +182,17 @@ func _draw() -> void:
 		draw_rect(Rect2(local.position + Vector2(5, 6), local.size), Color(0, 0, 0, 0.18 * a * drop))
 		draw_rect(local, Color(_card_color(i, id), a * drop))
 		draw_rect(Rect2(Vector2(-40, local.position.y - 10), Vector2(80, 22)), Color(1, 1, 1, 0.55 * a * drop)) # tape
-		var text := _card_text(id)
-		var tx := 0.0
-		if drop > 0.5 and _card_icon(id, Vector2(local.position.x + 80.0, 0), a * drop):
-			tx = 60.0
-		Ink.text(self, Vector2(tx, -18), text[0], 40, Color(ink, a * drop))
-		var chips := _card_chips(id)
-		if chips.is_empty():
-			Ink.text(self, Vector2(tx, 34), text[1], 28 if text[1].length() < 30 or tx == 0.0 else 22, Color(ink, 0.8 * a * drop))
-		else:
-			StatChips.draw_row(self, chips, Vector2(tx, 36), 50.0, _t + i, a, clampf((_t - 0.15 - i * 0.08) / 0.45, 0.0, 1.0), ink, 31 + i * 13)
+		if not _card_film(id, local, a * drop):
+			var text := _card_text(id)
+			var tx := 0.0
+			if drop > 0.5 and _card_icon(id, Vector2(local.position.x + 80.0, 0), a * drop):
+				tx = 60.0
+			Ink.text(self, Vector2(tx, -18), text[0], 40, Color(ink, a * drop))
+			var chips := _card_chips(id)
+			if chips.is_empty():
+				Ink.text(self, Vector2(tx, 34), text[1], 28 if text[1].length() < 30 or tx == 0.0 else 22, Color(ink, 0.8 * a * drop))
+			else:
+				StatChips.draw_row(self, chips, Vector2(tx, 36), 50.0, _t + i, a, clampf((_t - 0.15 - i * 0.08) / 0.45, 0.0, 1.0), ink, 31 + i * 13)
 		if chosen:
 			# Ringed in red pen, with a tick in the corner.
 			var o := local.grow(8.0)
