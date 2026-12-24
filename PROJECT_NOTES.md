@@ -780,6 +780,25 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   **Round 11** (8 agents): Line 50 passed by 6 of 8, most in under 40 min (was 4 of 7); one
   agent reached Line 79 in 3 h. Kept. Difficulty tuning paused here: Lines 1–50 now have no
   boss that holds an active player more than about an hour.
+  **Round 12 (Dec 24), Books 6–12:** `agent_sim ... start=<line>` begins at a late Line with the
+  gear a player would have there (see `_late_start`). With the old growth every agent slid back
+  from Line 71/91 to 50–58 within an hour. Now, after `lines.late_from` (50), Scribbles grow
+  `hp_growth_late` ×1.01 and `damage_growth_late` ×1.00 per Line (Book base stats still rise);
+  1.03/1.015 still slid back. Two sim-only artefacts hid the real walls: the auto-picked Margin
+  Note stacked Glass Pen/Overcharge to 90–119 max HP (`GameState.auto_note` now skips notes that
+  cost HP when another choice doesn't; this also helps idle players), and the bot never walked to
+  Kraken Tentacles / Exam Questions at the page edge (`_dodge` now does). Boss outliers: Final
+  Exam questions HP 55 → 30, shield 0.15 → 0.3, damage 10 → 8, final-phase shots 5 → 4; Kraken
+  Tentacle HP 55 → 40, damage 9 → 6; Ink Kraken damage 9 → 8 and its head stays up 12 s (was 9);
+  Block Invader damage 4 → 3 and Group Chat 8 → 7 (Bruno's walls). Result (20–30 min runs): active
+  agents climb ~1.5–2 Lines a minute between bosses; Black Hole, Final Exam and The Machine fall
+  first try or in 3–5 min; Carla went 81 → 120 in 18 min without an erasure. With the head up 9 s
+  the Kraken held a 300-HP Carla 25+ min (twice) and Diogo 10+ min; with 12 s two Carlas beat it
+  first try. Bruno (casual, never moves) is slower (71 → 91 in 25 min, 91 → 110 in 30) and his
+  wall is The Machine (Line 110, 20+ min at 300 HP): next candidate. Max HP (300–1200, from the
+  Notes) decides boss time more than anything. Biggest damage left: the plain Archers/Shooters
+  (22%), as in Books 1–5; the charging Rider ~4%. If the late Books feel too quick, try
+  `hp_growth_late` 1.015–1.02 (keep damage at 1.0). Line 121+ (The Last Page) is untuned.
 - **Rule (Ricardo, Dec 24): show, don't tell.** Nobody reads text. Whatever the game wants to
   say (story, rewards, tutorials, shop) is animated or shown in pictures; text is a few words at
   most (sound effects, labels, short bubbles).

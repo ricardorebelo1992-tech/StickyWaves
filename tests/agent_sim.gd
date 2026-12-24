@@ -37,6 +37,7 @@ var _world := ""
 var _move_dir := Vector2.ZERO
 var _dmg_at_erase := {} ## damage_taken_by at the last erasure, to tell what did this life in.
 var _erase_frame := 0
+var _boss_seen := -1.0 ## HP fraction of the boss last seen on the page (the field clears before "Erased!").
 var start_line := 0 ## 0 = fresh save; otherwise the Line the run starts on (see _late_start).
 
 const PROFILES := {
@@ -50,6 +51,7 @@ const PROFILES := {
 	"eva": {"name": "Eva (farmer)", "shop_every": 30, "sketch_every": 30, "flip_after": 6, "dodge": true, "focus": "weakest", "kite": true,
 		"sketch_order": ["max_hp", "armor", "damage", "attack_speed", "regen"]},
 }
+const OBJECTIVES := ["kraken_tentacle", "exam_question", "machine_part"] ## What _dodge walks to.
 const SKETCH_REST := ["ink_mult", "shavings_bonus", "regen", "ring_size", "start_weapon", "start_shavings", "loot_luck",
 	"upgrade_discount", "bow_speed", "sword_cone", "staff_aoe", "boss_extra_loot", "smudge_rate", "seventh_slot"]
 
@@ -95,6 +97,8 @@ func _process(_delta: float) -> bool:
 	if bool(p["dodge"]):
 		_dodge()
 	_watch_ring()
+	if _frame % 10 == 0:
+		_watch_boss()
 	if _gs.line > _page_best:
 		_page_best = _gs.line
 		_page_erasures = 0
@@ -136,7 +140,9 @@ func _on_announced(text: String) -> void:
 	if text == "Erased!":
 		kind = "erased"
 		_page_erasures += 1
-		_add(kind, text, _erase_details())
+		var why := _erase_details()
+		_add(kind, text, why)
+		print("  %s erased on line %d: %s boss %.2f" % [_t(), _gs.line, why["took"], why["boss_hp"]])
 		return
 	elif text.begins_with("Margin Note"):
 		kind = "note"
@@ -144,6 +150,7 @@ func _on_announced(text: String) -> void:
 		kind = "boss_coming"
 	elif text.contains("beaten"):
 		kind = "beaten"
+		print("  %s %s (line %d)" % [_t(), text, _gs.line])
 	elif text == "The last Scribbles charge in!":
 		kind = "stall"
 		var parts: Array[String] = []
@@ -169,13 +176,20 @@ func _erase_details() -> Dictionary:
 	var top := {}
 	for k: String in keys.slice(0, 3):
 		top[k] = int(round(life[k]))
-	var boss_hp := -1.0
-	for e in _bf.enemies:
-		if root.get_node("Balance").enemy(e.type_id).get("boss", false):
-			boss_hp = snappedf(e.hp / e.max_hp, 0.01)
+	var boss_hp := _boss_seen
+	_boss_seen = -1.0
 	var out := {"life_s": (_frame - _erase_frame) / 60, "took": top, "max_hp": int(_gs.max_hp), "boss_hp": boss_hp}
 	_erase_frame = _frame
 	return out
+
+
+func _watch_boss() -> void:
+	for e in _bf.enemies:
+		if root.get_node("Balance").enemy(e.type_id).get("boss", false):
+			_boss_seen = snappedf(e.hp / e.max_hp, 0.01)
+			return
+	if _gs.line % 10 != 0:
+		_boss_seen = -1.0
 
 
 func _watch_world() -> void:
@@ -395,16 +409,27 @@ func _spent_ink() -> int:
 
 
 ## Walks away from nearby Scribbles (a kiter keeps a wider berth) and back toward the middle.
+## When a boss hides behind something that has to be broken first (Kraken Tentacles, Exam
+## Questions, Machine parts), walks over to the nearest one instead, as a player would.
 func _dodge() -> void:
 	var me: Vector2 = _bf.player.position
 	var push := Vector2.ZERO
 	var reach := 260.0 if bool(_p()["kite"]) else 150.0
+	var goal: Node2D = null
 	for e in _bf.enemies:
+		if e.type_id in OBJECTIVES and not e.dying and (goal == null or me.distance_to(e.position) < me.distance_to(goal.position)):
+			goal = e
+	for e in _bf.enemies:
+		if e == goal:
+			continue
 		var d: Vector2 = me - e.position
 		var l := d.length()
 		if l < reach and l > 0.1:
 			push += d / l * (reach - l) / reach * (2.0 if root.get_node("Balance").enemy(e.type_id).get("boss", false) else 1.0)
-	push += (-me) / 400.0 * 0.6 # Drift back to the middle of the page.
+	if goal == null:
+		push += (-me) / 400.0 * 0.6 # Drift back to the middle of the page.
+	elif me.distance_to(goal.position) > 120.0:
+		push += (goal.position - me).normalized() * 0.9
 	_move_dir = _move_dir.lerp(push, 0.15)
 	var j = _bf.joystick
 	if _move_dir.length() > 0.25:
