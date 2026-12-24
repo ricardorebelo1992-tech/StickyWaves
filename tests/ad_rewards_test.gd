@@ -47,7 +47,7 @@ func _run() -> void:
 	ads.counts = {}
 	var chest: Control = load("res://scripts/ui/daily_chest_button.gd").new()
 	root.add_child(chest)
-	_check(chest.state() == "ready" and not chest.button.disabled, "the chest is ready: \"%s\"" % chest.button.text)
+	_check(chest.state() == "ready" and not chest.button.disabled, "the chest is ready: \"%s\"" % chest.button.tooltip_text)
 	var weapons_before: int = gs.weapons.size()
 	var shav_before: int = gs.shavings
 	var got := []
@@ -58,14 +58,14 @@ func _run() -> void:
 	var expect: float = gs.line_reward(gs.line) * 2.0 * gs.shavings_mult * float(root.get_node("Balance").section("economy").get("shavings_scale", 1.0))
 	_check(absf(float(gs.shavings - shav_before) - expect) <= maxf(2.0, expect * 0.05), "worth about two Lines of play (%d)" % roundi(expect))
 	_check(got.size() == 1 and not got[0][0].is_empty(), "the find is announced: %s" % chest.result.text)
-	_check(chest.state() == "tomorrow" and chest.button.disabled and "tomorrow" in chest.button.text, "then: \"%s\"" % chest.button.text)
+	_check(chest.state() == "tomorrow" and chest.button.disabled and "tomorrow" in chest.button.tooltip_text, "then: \"%s\"" % chest.button.tooltip_text)
 	var w_after: int = gs.weapons.size()
 	var s_after: int = gs.shavings
 	chest.open_chest()
 	_check(gs.weapons.size() == w_after and gs.shavings == s_after, "a second chest the same day is refused")
 	ads.counts = {"_all": 5}
 	chest.refresh()
-	_check(chest.state() == "cap" and chest.button.disabled and "No more ads today".to_lower() in chest.button.text.to_lower(), "at the daily cap: \"%s\"" % chest.button.text)
+	_check(chest.state() == "cap" and chest.button.disabled and "No more ads today".to_lower() in chest.button.tooltip_text.to_lower(), "at the daily cap: \"%s\"" % chest.button.tooltip_text)
 	var capped: Control = load("res://scripts/ui/welcome_back.gd").new(100)
 	root.add_child(capped)
 	_check(not capped.can_double(), "at the cap the welcome-back note offers no ad")

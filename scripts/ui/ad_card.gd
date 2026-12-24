@@ -1,8 +1,8 @@
 class_name AdCard
 extends Control
 ## The test-mode stand-in for a rewarded ad: a clean notebook page with a little doodled TV,
-## "An ad would play here", and a 5-second countdown drawn as a pencil circle filling up.
-## When it is full, "Collect reward" gives the reward; the small "Close" in the corner gives
+## "Ad", and a 5-second countdown drawn as a pencil circle filling up.
+## When it is full, "Collect" gives the reward; the small "Close" in the corner gives
 ## up on it. The fight pauses underneath. Opened only by the Ads autoload (never in headless
 ## runs, where Ads hands out the reward straight away).
 
@@ -45,7 +45,7 @@ func _build() -> void:
 	for c in get_children():
 		c.queue_free()
 	var view := get_viewport_rect().size
-	_collect = _make_button("Collect reward", 34)
+	_collect = _make_button("Collect", 40)
 	_collect.position = Vector2(view.x * 0.5 - 210, view.y - 250)
 	_collect.size = Vector2(420, 90)
 	_collect.visible = false
@@ -110,9 +110,16 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-func _reward_name() -> String:
-	var rewards: Dictionary = Store.data.get("ads", {}).get("rewards", {})
-	return String(rewards.get(_reward_id, {}).get("name", ""))
+## The reward, as a picture under the heading: a shaving "x2" or the daily chest.
+func _draw_reward(c: Vector2, a: float) -> void:
+	if a < 0.99:
+		return
+	match _reward_id:
+		"offline_double":
+			Pics.shaving(self, c + Vector2(-40, 0), 56.0, -PI * 0.5, Ink.boil_seed(87))
+			Ink.text(self, c + Vector2(30, 20), "x2", 56, Ink.HIT)
+		"daily_chest":
+			Pics.chest(self, c + Vector2(0, -6), 44.0, 0.0, Ink.boil_seed(88))
 
 
 func _draw() -> void:
@@ -135,16 +142,14 @@ func _draw() -> void:
 	Ink.stroke(self, PackedVector2Array([cp + Vector2(20, 18), cp + Vector2(4, 36)]), Color(Ink.PENCIL, a), 3.0, seed_v + 41, 0.5)
 
 	# The heading, underlined in red.
-	var title := "An ad would play here"
+	var title := "Ad"
 	var tsize := 52
 	var tw := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, tsize).x
 	draw_string(font, Vector2(view.x * 0.5 - tw * 0.5, 210), title, HORIZONTAL_ALIGNMENT_LEFT, -1, tsize, ink)
 	var under := clampf((_t - 0.2) / 0.5, 0.0, 1.0)
 	Ink.stroke(self, PackedVector2Array([Vector2(view.x * 0.5 - tw * 0.5, 230), Vector2(view.x * 0.5 + tw * 0.5, 234)]), Color(Ink.HIT, a), 4.0, seed_v, 0.6, under)
-	var rname := _reward_name()
-	if rname != "":
-		_centered("Reward: " + rname, 286, 30, Color(Ink.DARK_INK, 0.75 * a))
 
+	_draw_reward(Vector2(view.x * 0.5, 300), a)
 	_draw_tv(Vector2(view.x * 0.5, 520), seed_v, a)
 
 	# The countdown: a faint pencil ring, drawn over in dark pencil as the seconds pass.
@@ -158,18 +163,16 @@ func _draw() -> void:
 		var nsize := 70
 		var nw := font.get_string_size(left, HORIZONTAL_ALIGNMENT_LEFT, -1, nsize).x
 		draw_string(font, c + Vector2(-nw * 0.5, 24), left, HORIZONTAL_ALIGNMENT_LEFT, -1, nsize, ink)
-		_centered("Wait for it...", c.y + r + 60, 28, Color(Ink.DARK_INK, 0.6 * a))
 	else:
 		# Done: a red tick drawn into the ring.
 		var tick := clampf((_t - COUNTDOWN) / 0.3, 0.0, 1.0)
 		Ink.stroke(self, PackedVector2Array([c + Vector2(-34, 2), c + Vector2(-8, 30), c + Vector2(38, -30)]), Color(Ink.HIT, a), 8.0, seed_v + 3, 0.8, tick)
-		_centered("Thanks for watching!", c.y + r + 60, 28, Color(Ink.DARK_INK, 0.75 * a))
 		# A wobbly pencil box around the Collect button.
 		var br := Rect2(_collect.position, _collect.size)
 		var box := PackedVector2Array([br.position, br.position + Vector2(br.size.x, 0), br.end, br.position + Vector2(0, br.size.y), br.position])
 		Ink.fill(self, PackedVector2Array([br.position, br.position + Vector2(br.size.x, 0), br.end, br.position + Vector2(0, br.size.y)]), Color(1.0, 0.9, 0.2, 0.35 * a))
 		Ink.stroke(self, box, ink, 4.0, seed_v + 5, 1.4, clampf((_t - COUNTDOWN) / 0.4, 0.0, 1.0))
-	_centered("Test mode: no real ads yet", view.y - 90, 24, Color(Ink.DARK_INK, 0.4 * a))
+	_centered("TEST", view.y - 90, 24, Color(Ink.DARK_INK, 0.4 * a))
 
 
 func _centered(text: String, y: float, font_size: int, color: Color) -> void:

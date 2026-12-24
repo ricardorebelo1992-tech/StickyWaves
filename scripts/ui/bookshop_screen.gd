@@ -1,13 +1,21 @@
 class_name BookshopScreen
 extends NotebookScreen
-## The Bookshop: dress your Doodle, open the Doodle Studio, and (only if you want to) support
-## the game. Looks only: nothing here makes the Doodle stronger, there's no premium currency,
-## and ads are never forced. Buying goes through Store; the screen refreshes on its signals.
+## The Bookshop, as a picture shop: the Doodle in a mirror, outfits as picture cards (the Doodle
+## wearing each one), inks as paint blobs, a gift box for the Supporter Pack, a coffee cup for
+## the tip. Prices hang on paper tags, owned things get a green tick stamp, and outfits won
+## from bosses show as a padlocked silhouette with the boss beside it. Looks only: nothing here
+## makes the Doodle stronger, and ads are never forced. Buying goes through Store; the screen
+## refreshes on its signals. Every card's tooltip says in words what the picture shows.
 
 signal studio_requested
 
 const CHEST_PATH := "res://scripts/ui/daily_chest_button.gd"
 const GOLD := Color("f2c12e")
+const WORN := Color("fff07a")
+const PENCIL_GREY := Color("4a4f63")
+
+var _animated: Array[CanvasItem] = []
+var _t := 0.0
 
 
 func _init() -> void:
@@ -18,9 +26,19 @@ func _init() -> void:
 	Store.purchased.connect(_on_purchased)
 
 
+func _process(delta: float) -> void:
+	_t += delta
+	if not is_visible_in_tree():
+		return
+	for ci in _animated:
+		if is_instance_valid(ci):
+			ci.queue_redraw()
+
+
 func rebuild() -> void:
+	_animated.clear()
 	if Store.test_mode():
-		_test_banner()
+		_test_stamp()
 	_your_doodle()
 	_studio()
 	_supporter_pack()
@@ -32,148 +50,169 @@ func rebuild() -> void:
 # --- sections ------------------------------------------------------------------
 
 func _your_doodle() -> void:
-	add_section("Your Doodle")
 	var outfit_id := String(Store.equipped.get("outfit", ""))
 	var ink_id := String(Store.equipped.get("ink", "black"))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-	body.add_child(row)
-	var mirror := DoodlePreview.new(Vector2(220, 250), 170.0, 5.0)
-	mirror.wear(outfit_id, ink_id)
-	row.add_child(mirror)
-	var info := VBoxContainer.new()
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_child(info)
-	info.add_child(_label("Wearing", 22, 0.6))
-	info.add_child(_label(String(Store.outfit(outfit_id).get("name", "Nothing")), 30))
-	info.add_child(_label("Ink", 22, 0.6))
-	info.add_child(_label(String(Store.ink(ink_id).get("name", "Pencil")), 30, 1.0, _ink_color(ink_id)))
-	info.add_child(_label("Looks only: your Doodle fights the same in any outfit.", 20, 0.55))
+	# The mirror: the Doodle as it looks now, idling and cheering now and then.
+	var mirror_card := _card(340, Callable(), false, false,
+		"Wearing: %s. Ink: %s." % [String(Store.outfit(outfit_id).get("name", "Nothing")), String(Store.ink(ink_id).get("name", "Pencil"))])
+	body.add_child(mirror_card)
+	var mirror := DoodlePreview.new(Vector2(0, 320), 220.0, 6.0)
+	mirror.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mirror.wear(outfit_id, ink_id, Ink.DARK_INK)
+	mirror_card.add_child(mirror)
+	_overlay(mirror_card, func(ci: Control) -> void:
+		var s := ci.size
+		# A mirror frame around the Doodle, a shine across it, and the ink it's drawn in.
+		var r := Rect2(Vector2(s.x * 0.5 - 140, 18), Vector2(280, s.y - 36))
+		Ink.stroke(ci, PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position]),
+			Color("b07a3c"), 7.0, Ink.boil_seed(5), 0.8)
+		Ink.stroke(ci, PackedVector2Array([r.position + Vector2(30, 60), r.position + Vector2(70, 20)]), Color(1, 1, 1, 0.8), 6.0, 7, 0.3)
+		Ink.stroke(ci, PackedVector2Array([r.position + Vector2(30, 95), r.position + Vector2(100, 25)]), Color(1, 1, 1, 0.6), 4.0, 8, 0.3)
+		Pics.blob(ci, Vector2(r.end.x + 60, 80), 34.0, _ink_color(ink_id), 11))
 
-	body.add_child(_label("Outfits", 26))
+	add_section("Outfits")
 	var outfits := add_grid()
-	outfits.add_child(_outfit_chip("", "None", outfit_id == "", true, ""))
+	outfits.add_child(_outfit_card("", "None", outfit_id == "", true, ""))
 	var locked: Array[Dictionary] = []
 	for o: Dictionary in Store.data.get("outfits", []):
 		var id := String(o["id"])
 		if Store.owns(id):
-			outfits.add_child(_outfit_chip(id, String(o["name"]), outfit_id == id, true, ""))
+			outfits.add_child(_outfit_card(id, String(o["name"]), outfit_id == id, true, ""))
 		elif String(o.get("source", "")) == "earn":
 			locked.append(o)
 	for o in locked:
-		outfits.add_child(_outfit_chip(String(o["id"]), String(o["name"]), false, false, "Beat " + _boss_name(String(o.get("boss", "")))))
+		outfits.add_child(_outfit_card(String(o["id"]), String(o["name"]), false, false, String(o.get("boss", ""))))
 
-	body.add_child(_label("Inks", 26))
+	add_section("Inks")
 	var inks := _flow()
 	for k: Dictionary in Store.data.get("inks", []):
 		var id := String(k["id"])
 		if Store.owns(id):
-			inks.add_child(_ink_chip(id, String(k["name"]), ink_id == id))
-	if not Store.owns("ink_colours"):
-		add_note("More inks come with Ink Colours in the Shop below.", 0.55)
+			inks.add_child(_ink_blob(id, String(k["name"]), ink_id == id))
 
 
 func _studio() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 12)
 	body.add_child(head)
-	var title := _label("Doodle Studio", 34)
-	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var title := Label.new()
+	title.text = "Studio"
+	title.add_theme_font_size_override("font_size", 34)
 	head.add_child(title)
 	if Store.studio_pro():
 		var badge := _badge("Pro")
 		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		head.add_child(badge)
-	add_note("Draw your Doodle's own head, pick its colours, and watch it fight.", 0.8)
-	if not Store.studio_pro():
-		add_note("Doodle Studio Pro adds every pen colour, the bold pen, body colours and Draw Anything mode.", 0.6)
-	var open := make_button("Open the Doodle Studio", func() -> void: studio_requested.emit())
-	open.custom_minimum_size = Vector2(0, 64)
+	var open := _card(190, func() -> void: studio_requested.emit(), true, false, "Open the Doodle Studio")
 	body.add_child(open)
-	if DoodleSkin.active():
-		add_note("You're using your own drawing.", 0.6)
+	_animated.append(open)
+	_overlay(open, func(ci: Control) -> void:
+		var s := ci.size
+		var seed_v := Ink.boil_seed(31)
+		# A pencil drawing a Doodle's face on a scrap of paper, over and over, and the pens.
+		var c := Vector2(s.x * 0.36, s.y * 0.5)
+		var k := fmod(_t * 0.45, 1.0)
+		var draw_k := clampf(k / 0.7, 0.0, 1.0)
+		Ink.circle(ci, c, 52.0, Ink.DARK_INK, 5.0, 33, 1.5, draw_k)
+		if draw_k > 0.75:
+			Ink.disc(ci, c + Vector2(-18, -8), 5.0, Ink.DARK_INK)
+		if draw_k > 0.85:
+			Ink.disc(ci, c + Vector2(18, -8), 5.0, Ink.DARK_INK)
+		if draw_k >= 1.0:
+			Ink.arc(ci, c + Vector2(0, 6), 22.0, 0.3, PI - 0.3, 10, Ink.DARK_INK, 4.0)
+		var a := -PI * 0.5 + TAU * draw_k * 1.07
+		var tip := c + Vector2.from_angle(a) * 52.0 if draw_k < 1.0 else c + Vector2(60, 40)
+		Pics.pencil(ci, tip + Vector2(110, -90), tip, seed_v, Ink.DARK_INK, 18.0)
+		for i in 5:
+			var cols := ["#e0413a", "#f2c12e", "#3fae5a", "#3a7bd5", "#8a4fd0"]
+			Ink.disc(ci, Vector2(s.x * 0.66 + i * 36, s.y * 0.78), 13.0, Color(String(cols[i])))
+			Ink.circle(ci, Vector2(s.x * 0.66 + i * 36, s.y * 0.78), 13.0, Ink.DARK_INK, 2.0, 40 + i, 0.4)
+		if not Store.studio_pro():
+			Pics.padlock(ci, Vector2(s.x * 0.66 + 4 * 36 + 34, s.y * 0.72), 34.0, seed_v + 9))
 
 
 func _supporter_pack() -> void:
 	var p := Store.product("supporter_pack")
 	if p.is_empty():
 		return
-	var card := PanelContainer.new()
-	var box := GameUI.paper_box()
-	box.bg_color = Color(GOLD, 0.28 if not Ink.night else 0.18)
-	box.border_color = GOLD.darkened(0.25)
-	box.set_border_width_all(4)
-	box.set_content_margin_all(20)
-	box.shadow_size = 0
-	card.add_theme_stylebox_override("panel", box)
-	body.add_child(card)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
-	card.add_child(col)
-	col.add_child(_label("Supporter Pack", 36))
-	col.add_child(_label("Everything you'd want to look your best, and a big thank-you.", 22, 0.75))
-	for line in ["Doodle Studio Pro", "The Golden Crown outfit", "Gold Ink", "A warm thank-you from the author"]:
-		col.add_child(_label("✓  " + line, 24, 0.9))
-	col.add_child(_label("Looks only. The game stays free forever.", 20, 0.55))
 	var owned := Store.owns("supporter_pack")
-	var buy := _price_button("supporter_pack")
-	buy.custom_minimum_size = Vector2(0, 68)
-	if not owned:
-		buy.text = "Support for " + _price(p)
-	col.add_child(buy)
-	if owned:
-		col.add_child(_label("Thank you for supporting The Last Doodle!", 22, 0.8))
+	var card := _card(360, _buy.bind("supporter_pack"), not owned, false,
+		"Supporter Pack: Doodle Studio Pro, the Golden Crown, Gold Ink and a thank-you. " + ("Owned" if owned else _price(p)),
+		Color("fbecc0"), GOLD.darkened(0.3))
+	body.add_child(card)
+	_animated.append(card)
+	_overlay(card, func(ci: Control) -> void:
+		var s := ci.size
+		var seed_v := Ink.boil_seed(51)
+		Ink.text(ci, Vector2(s.x * 0.5, 44), "Supporter Pack", 32, Ink.DARK_INK)
+		# The gift box, its lid lifting, with everything inside floating up out of it.
+		var c := Vector2(s.x * 0.32, s.y - 84)
+		var open := 0.55 + 0.12 * sin(_t * 2.0)
+		Pics.gift(ci, c, 82.0, seed_v, open)
+		var items := [Vector2(-115, -120), Vector2(-42, -160), Vector2(42, -160), Vector2(115, -120)]
+		for i in items.size():
+			var p2: Vector2 = c + (items[i] as Vector2) + Vector2(0, sin(_t * 2.4 + i) * 6.0)
+			match i:
+				0:
+					Pics.crown(ci, p2, 54.0, seed_v + 10)
+				1:
+					Pics.blob(ci, p2, 22.0, Color("d4a82a"), seed_v + 11)
+				2:
+					Pics.pencil(ci, p2 + Vector2(28, -24), p2 + Vector2(-26, 24), seed_v + 12, Ink.DARK_INK, 14.0)
+				3:
+					Pics.heart(ci, p2, 46.0, Ink.HIT, seed_v + 13)
+		if owned:
+			Pics.tick_stamp(ci, Vector2(s.x * 0.78, s.y * 0.58), 54.0, seed_v + 20)
+		else:
+			Pics.price_tag(ci, Vector2(s.x - 100, s.y * 0.42), _price(p), 40, seed_v + 21))
 
 
 func _shop() -> void:
 	add_section("Shop")
-	body.add_child(_label("Outfits", 26))
 	var grid := add_grid()
 	for o: Dictionary in Store.data.get("outfits", []):
 		if String(o.get("source", "")) != "shop":
 			continue
 		grid.add_child(_shop_outfit(o))
-	body.add_child(_label("More", 26))
-	_shop_row("ink_colours", "Ink Colours", _ink_names())
-	_shop_row("studio_pro", "Doodle Studio Pro", "")
+	_shop_inks()
+	_shop_studio_pro()
 
 
 func _free_rewards() -> void:
-	add_section("Free rewards")
+	add_section("Free")
 	if ResourceLoader.exists(CHEST_PATH):
 		var script := load(CHEST_PATH) as Script
 		if script != null and script.can_instantiate():
 			var chest: Variant = script.new()
 			if chest is Control:
+				(chest as Control).tooltip_text = "Free rewards: ads are always optional, at most 5 a day."
 				body.add_child(chest as Control)
-	add_note("Ads are always optional. At most 5 a day.", 0.65)
 
 
 func _tip() -> void:
 	var p := Store.product("tip")
 	if p.is_empty():
 		return
-	add_section("Tip the author")
-	add_note("Enjoying the game? Buy the author a coffee.", 0.8)
-	add_note("Nothing in return but a thank-you.", 0.6)
-	var b := _price_button("tip")
-	b.text = "Tip " + _price(p)
-	b.custom_minimum_size = Vector2(0, 64)
-	body.add_child(b)
+	add_section("Tip")
+	var card := _card(200, _buy.bind("tip"), true, false, "Tip the author: buy them a coffee, %s" % _price(p))
+	body.add_child(card)
+	_animated.append(card)
+	_overlay(card, func(ci: Control) -> void:
+		var s := ci.size
+		var seed_v := Ink.boil_seed(61)
+		Pics.coffee(ci, Vector2(s.x * 0.32, s.y * 0.56), 120.0, seed_v, _t)
+		Pics.price_tag(ci, Vector2(s.x * 0.6, s.y * 0.32), _price(p), 40, seed_v + 5))
 
 
-func _test_banner() -> void:
-	var panel := PanelContainer.new()
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(Ink.HIT, 0.12)
-	box.border_color = Color(Ink.HIT, 0.7)
-	box.set_border_width_all(2)
-	box.set_corner_radius_all(6)
-	box.set_content_margin_all(12)
-	panel.add_theme_stylebox_override("panel", box)
-	panel.add_child(_label("Test build: everything here is free, no real money.", 22, 1.0))
-	body.add_child(panel)
+## "TEST: FREE": a small red rubber stamp at the top (a test build: nothing costs money).
+func _test_stamp() -> void:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(0, 60)
+	c.tooltip_text = "Test build: everything here is free, no real money."
+	c.mouse_filter = Control.MOUSE_FILTER_PASS
+	c.draw.connect(func() -> void:
+		Pics.stamp(c, Vector2(c.size.x - 120, 30), "TEST: FREE", 30, Ink.HIT, -0.06, 3))
+	body.add_child(c)
 
 
 # --- buying ----------------------------------------------------------------------
@@ -202,15 +241,49 @@ func _on_purchased(product_id: String) -> void:
 
 # --- building blocks ---------------------------------------------------------
 
-func _label(text: String, font_size: int, alpha := 1.0, color := Color(0, 0, 0, 0)) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override("font_size", font_size)
-	if color.a > 0.0:
-		l.add_theme_color_override("font_color", color)
-	l.modulate.a = alpha
-	return l
+## A cream picture card: a button that the pictures are drawn on (with `_overlay`).
+## `worn` highlights it like a marker.
+func _card(h: float, on_press: Callable, enabled: bool, worn: bool, tip: String,
+		fill := Pics.CREAM, border := Ink.DARK_INK) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.custom_minimum_size = Vector2(0, h)
+	b.tooltip_text = tip
+	b.disabled = not enabled
+	if on_press.is_valid():
+		b.pressed.connect(on_press)
+	for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = WORN if worn else fill
+		if state == "hover":
+			sb.bg_color = sb.bg_color.lightened(0.25)
+		elif state == "pressed":
+			sb.bg_color = sb.bg_color.darkened(0.08)
+		sb.border_color = border
+		sb.set_border_width_all(5 if worn else 3)
+		sb.set_corner_radius_all(8)
+		sb.shadow_color = Color(0, 0, 0, 0.12)
+		sb.shadow_size = 3
+		sb.shadow_offset = Vector2(2, 3)
+		if state == "focus":
+			sb.draw_center = false
+			sb.set_border_width_all(0)
+			sb.shadow_size = 0
+		b.add_theme_stylebox_override(state, sb)
+	return b
+
+
+## Draws `fn(control)` over `parent` and everything already in it.
+func _overlay(parent: Control, fn: Callable) -> Control:
+	var o := Control.new()
+	o.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	o.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	o.draw.connect(fn.bind(o))
+	parent.add_child(o)
+	if parent in _animated:
+		_animated.append(o)
+	return o
 
 
 func _badge(text: String) -> PanelContainer:
@@ -223,144 +296,158 @@ func _badge(text: String) -> PanelContainer:
 	box.content_margin_top = 2
 	box.content_margin_bottom = 2
 	p.add_theme_stylebox_override("panel", box)
-	var l := _label(text, 22, 1.0, Ink.DARK_INK)
-	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 22)
+	l.add_theme_color_override("font_color", Ink.DARK_INK)
 	p.add_child(l)
 	return p
 
 
 func _flow() -> HFlowContainer:
 	var f := HFlowContainer.new()
-	f.add_theme_constant_override("h_separation", 10)
-	f.add_theme_constant_override("v_separation", 10)
+	f.add_theme_constant_override("h_separation", 12)
+	f.add_theme_constant_override("v_separation", 12)
 	body.add_child(f)
 	return f
 
 
-func _chip(on_press: Callable, pressed: bool, enabled: bool) -> Button:
-	var b := Button.new()
-	b.toggle_mode = true
-	b.button_pressed = pressed
-	b.disabled = not enabled
-	b.focus_mode = Control.FOCUS_NONE
-	b.pressed.connect(on_press)
-	# What's being worn is highlighted like a marker, in dark ink on any page theme.
-	var worn := GameUI.paper_box()
-	worn.set_content_margin_all(8)
-	worn.shadow_size = 0
-	worn.bg_color = Color("fff07a")
-	worn.border_color = Ink.DARK_INK
-	worn.set_border_width_all(4)
-	b.add_theme_stylebox_override("pressed", worn)
-	b.add_theme_stylebox_override("hover_pressed", worn)
-	for state: String in ["font_pressed_color", "font_hover_pressed_color"]:
-		b.add_theme_color_override(state, Ink.DARK_INK)
+## A small Doodle on the card, wearing `outfit_id`.
+func _thumb(card: Control, outfit_id: String, box_h: float, h: float) -> DoodlePreview:
+	var thumb := DoodlePreview.new(Vector2(0, box_h), h, 4.0, false)
+	thumb.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	thumb.offset_bottom = box_h
+	thumb.wear(outfit_id, "black", Ink.DARK_INK)
+	card.add_child(thumb)
+	return thumb
+
+
+## An outfit you have (tap to wear it), or one a boss still holds: the Doodle's silhouette
+## under a padlock, with the boss beside it.
+func _outfit_card(id: String, title: String, worn: bool, owned: bool, boss: String) -> Button:
+	var tip := title if owned else "%s: Beat %s" % [title, _boss_name(boss)]
+	var b := _card(190, func() -> void: Store.equip("outfit", id), owned, worn, tip)
+	var thumb := _thumb(b, id, 170, 120.0)
+	if not owned:
+		thumb.modulate = Color(0.0, 0.0, 0.0, 0.2)
+		if boss != "" and Balance.data.get("enemies", {}).has(boss):
+			var frame := Control.new()
+			frame.clip_contents = true
+			frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			frame.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+			frame.offset_left = -78
+			frame.offset_top = -92
+			frame.offset_right = -4
+			frame.offset_bottom = -26
+			b.add_child(frame)
+			var fig := Enemy.new()
+			fig.setup(boss, 1)
+			fig.portrait = true
+			fig.scale = Vector2.ONE * clampf(56.0 / fig.height, 0.3, 1.2)
+			fig.position = Vector2(37, 62)
+			fig.move_speed = 0.0
+			frame.add_child(fig)
+		var boss_name := _boss_name(boss)
+		_overlay(b, func(ci: Control) -> void:
+			var s := ci.size
+			Pics.padlock(ci, Vector2(s.x * 0.45, s.y * 0.48), 54.0, Ink.boil_seed(id.length()))
+			Ink.text(ci, Vector2(s.x * 0.5, s.y - 8), boss_name, 16, Color(Ink.DARK_INK, 0.6)))
+	elif worn:
+		_overlay(b, func(ci: Control) -> void:
+			Pics.tick_stamp(ci, Vector2(ci.size.x - 30, 30), 22.0, 71))
+	elif id == "":
+		_overlay(b, func(ci: Control) -> void:
+			# "Nothing on": a hat crossed out.
+			var c := Vector2(ci.size.x - 32, 30)
+			StickyTab.draw_icon(ci, "hat", c, 20.0, Color(Ink.DARK_INK, 0.6))
+			Ink.stroke(ci, PackedVector2Array([c + Vector2(-20, -18), c + Vector2(20, 18)]), Ink.HIT, 3.0, 72, 0.4))
+	if id == "" and worn:
+		_overlay(b, func(ci: Control) -> void:
+			var c := Vector2(32, 30)
+			StickyTab.draw_icon(ci, "hat", c, 20.0, Color(Ink.DARK_INK, 0.6))
+			Ink.stroke(ci, PackedVector2Array([c + Vector2(-20, -18), c + Vector2(20, 18)]), Ink.HIT, 3.0, 72, 0.4))
 	return b
 
 
-func _outfit_chip(id: String, title: String, worn: bool, owned: bool, hint: String) -> Button:
-	var b := _chip(func() -> void: Store.equip("outfit", id), worn, owned)
-	var thumbs := DoodlePreview.outfits_ready()
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.custom_minimum_size = Vector2(0, 150 if thumbs else 64)
-	var col := VBoxContainer.new()
-	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_theme_constant_override("separation", 0)
-	b.add_child(col)
-	if thumbs:
-		var thumb := DoodlePreview.new(Vector2(0, 80), 60.0, 3.0, false)
-		thumb.wear(id, "black")
-		if not owned:
-			thumb.modulate.a = 0.3
-		col.add_child(thumb)
-	var name_l := _label(title, 22 if owned else 20, 1.0 if owned else 0.45, Ink.DARK_INK if worn else Color(0, 0, 0, 0))
-	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(name_l)
-	if hint != "":
-		var h := _label(hint, 16, 0.5)
-		h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.add_child(h)
-		b.custom_minimum_size.y += 30
-	return b
-
-
-func _ink_chip(id: String, title: String, worn: bool) -> Button:
-	var b := _chip(func() -> void: Store.equip("ink", id), worn, true)
-	b.text = "●  " + title
-	b.custom_minimum_size = Vector2(0, 56)
-	b.add_theme_font_size_override("font_size", 22)
-	var c := _ink_color(id)
-	for state: String in ["font_color", "font_hover_color"]:
-		b.add_theme_color_override(state, c)
-	if String(Store.ink(id).get("color", "")) != "":
-		for state: String in ["font_pressed_color", "font_hover_pressed_color"]:
-			b.add_theme_color_override(state, c.darkened(0.15))
+## An ink you have, as a blob of paint (tap to draw your Doodle in it).
+func _ink_blob(id: String, title: String, worn: bool) -> Button:
+	var b := _card(104, func() -> void: Store.equip("ink", id), true, worn, title)
+	b.size_flags_horizontal = Control.SIZE_FILL
+	b.custom_minimum_size = Vector2(104, 104)
+	var col := _ink_color(id)
+	_overlay(b, func(ci: Control) -> void:
+		Pics.blob(ci, ci.size * 0.5, 30.0, col, 80 + id.length())
+		if worn:
+			Pics.tick_stamp(ci, Vector2(ci.size.x - 20, 20), 16.0, 81))
 	return b
 
 
 func _shop_outfit(o: Dictionary) -> Button:
 	var pid := String(o.get("product", ""))
 	var owned := Store.owns(String(o["id"])) or Store.owns(pid)
-	var b := Button.new()
-	b.focus_mode = Control.FOCUS_NONE
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var thumbs := DoodlePreview.outfits_ready()
-	b.custom_minimum_size = Vector2(0, 190 if thumbs else 110)
-	b.disabled = owned
-	b.pressed.connect(_buy.bind(pid))
-	var col := VBoxContainer.new()
-	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_theme_constant_override("separation", 2)
-	b.add_child(col)
-	if thumbs:
-		var thumb := DoodlePreview.new(Vector2(0, 80), 60.0, 3.0, false)
-		thumb.wear(String(o["id"]), "black")
-		col.add_child(thumb)
-	var n := _label(String(o["name"]), 23)
-	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(n)
-	var price := _label("Owned" if owned else _price(Store.product(pid)), 24, 0.6 if owned else 1.0)
-	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	price.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(price)
+	var p := Store.product(pid)
+	var b := _card(230, _buy.bind(pid), not owned, false, "%s: %s" % [String(o["name"]), "Owned" if owned else _price(p)])
+	_thumb(b, String(o["id"]), 170, 120.0)
+	_overlay(b, func(ci: Control) -> void:
+		var s := ci.size
+		if owned:
+			Pics.tick_stamp(ci, Vector2(s.x * 0.5, s.y - 36), 26.0, 90)
+		else:
+			Pics.price_tag(ci, Vector2(s.x * 0.5 + 6, s.y - 56), _price(p), 28, 91 + pid.length(), -0.08))
 	return b
 
 
-func _shop_row(product_id: String, title: String, extra: String) -> void:
-	var p := Store.product(product_id)
+## Ink Colours: five blobs of paint and a price tag.
+func _shop_inks() -> void:
+	var p := Store.product("ink_colours")
 	if p.is_empty():
 		return
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	body.add_child(row)
-	var col := VBoxContainer.new()
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", 0)
-	row.add_child(col)
-	col.add_child(_label(title, 28))
-	col.add_child(_label(String(p.get("desc", "")), 20, 0.6))
-	if extra != "":
-		col.add_child(_label(extra, 18, 0.5))
-	var b := _price_button(product_id)
-	b.custom_minimum_size = Vector2(140, 64)
-	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(b)
+	var owned := Store.owns("ink_colours")
+	var cols: Array[Color] = []
+	var names: Array[String] = []
+	for g: String in p.get("grants", []):
+		var k := Store.ink(g)
+		if not k.is_empty():
+			cols.append(_ink_color(g))
+			names.append(String(k["name"]))
+	var b := _card(150, _buy.bind("ink_colours"), not owned, false,
+		"Ink Colours (%s): %s" % [", ".join(names), "Owned" if owned else _price(p)])
+	body.add_child(b)
+	_overlay(b, func(ci: Control) -> void:
+		var s := ci.size
+		for i in cols.size():
+			Pics.blob(ci, Vector2(56 + i * 74, s.y * 0.5 + (10 if i % 2 == 0 else -10)), 28.0, cols[i], 100 + i)
+		if owned:
+			Pics.tick_stamp(ci, Vector2(s.x - 60, s.y * 0.5), 34.0, 106)
+		else:
+			Pics.price_tag(ci, Vector2(s.x - 80, s.y * 0.3), _price(p), 34, 107))
 
 
-## "€0.99" (or "Owned", greyed out, once it's yours). Tips can always be given again.
-func _price_button(product_id: String) -> Button:
-	var p := Store.product(product_id)
-	var owned := Store.owns(product_id) and String(p.get("kind", "")) != "tip"
-	var b := make_button("Owned" if owned else _price(p), _buy.bind(product_id), not owned)
-	b.add_theme_font_size_override("font_size", 28)
-	return b
+## Doodle Studio Pro: a fat marker, every pen colour, and a "Pro" badge, with its price tag.
+func _shop_studio_pro() -> void:
+	var p := Store.product("studio_pro")
+	if p.is_empty():
+		return
+	var owned := Store.owns("studio_pro")
+	var b := _card(150, _buy.bind("studio_pro"), not owned, false,
+		"Doodle Studio Pro: %s" % ("Owned" if owned else _price(p)))
+	body.add_child(b)
+	_overlay(b, func(ci: Control) -> void:
+		var s := ci.size
+		Pics.pencil(ci, Vector2(150, 30), Vector2(40, s.y - 30), 110, Ink.DARK_INK, 22.0)
+		var dots := DoodleSkin.COLORS
+		for i in dots.size():
+			var hex := String(dots[i])
+			var cc := Ink.DARK_INK if hex == "ink" else Color(hex)
+			var pos := Vector2(190 + (i % 5) * 34, s.y * 0.36 + int(i / 5.0) * 40)
+			Ink.disc(ci, pos, 13.0, cc)
+			Ink.circle(ci, pos, 13.0, Ink.DARK_INK, 2.0, 111 + i, 0.4)
+		Ink.disc(ci, Vector2(372, s.y * 0.5), 26.0, GOLD)
+		Ink.text(ci, Vector2(372, s.y * 0.5 + 9), "Pro", 26, Ink.DARK_INK)
+		if owned:
+			Pics.tick_stamp(ci, Vector2(s.x - 60, s.y * 0.5), 34.0, 120)
+		else:
+			Pics.price_tag(ci, Vector2(s.x - 78, s.y * 0.3), _price(p), 34, 121))
 
 
 func _price(p: Dictionary) -> String:
@@ -369,16 +456,7 @@ func _price(p: Dictionary) -> String:
 
 func _ink_color(id: String) -> Color:
 	var hex := String(Store.ink(id).get("color", ""))
-	return Ink.PLAYER if hex == "" else Color(hex)
-
-
-func _ink_names() -> String:
-	var names: Array[String] = []
-	for g: String in Store.product("ink_colours").get("grants", []):
-		var k := Store.ink(g)
-		if not k.is_empty():
-			names.append(String(k["name"]))
-	return ", ".join(names)
+	return PENCIL_GREY if hex == "" else Color(hex)
 
 
 func _boss_name(boss: String) -> String:
