@@ -184,8 +184,9 @@ func _move_doodle(delta: float) -> void:
 	var dir := joystick.direction() if _state != State.ERASED else Vector2.ZERO
 	if dir != Vector2.ZERO:
 		var r := walk_rect()
-		player.position = (player.position + dir * MOVE_SPEED * slow_at(player.position) * delta).clamp(r.position, r.end)
-		player.move_speed = MOVE_SPEED * dir.length()
+		var speed := MOVE_SPEED * Gear.move_mult()
+		player.position = (player.position + dir * speed * slow_at(player.position) * delta).clamp(r.position, r.end)
+		player.move_speed = speed * dir.length()
 		player.gait = StickFigure.Gait.WALK
 		if absf(dir.x) > 0.1:
 			player.facing = signf(dir.x)
@@ -427,12 +428,13 @@ func _line_cleared() -> void:
 		reward *= GameState.path_value("reward_mult", 1.0)
 		for i in int(GameState.path_value("stickers", 0.0)):
 			GameState.add_sticker(GameState.roll_sticker())
+		Gear.roll_drop(GameState.path, GameState.line) # A Treasure Page can leave a piece of gear.
 	elif page_event != "":
 		reward *= float(Balance.section("page_events").get("reward_mult", 1.5))
 	GameState.clear_path()
 	var earned := GameState.earn_shavings(reward)
 	_set_event("")
-	var regen := float(Balance.section("player")["regen_per_line_pct"]) + Sketchbook.bonus("regen") / 100.0 + GameState.note_bonus("page_heal")
+	var regen := float(Balance.section("player")["regen_per_line_pct"]) + Sketchbook.bonus("regen") / 100.0 + GameState.note_bonus("page_heal") + Gear.page_heal()
 	GameState.heal(GameState.max_hp * regen)
 	GameState.announce("Page %d done!  +%d shavings" % [GameState.page_of(GameState.line), earned], {"kind": "shavings", "amount": earned})
 	Audio.play("line_clear", 0.0)
@@ -835,6 +837,7 @@ func _drop_loot(e: Enemy) -> void:
 	if kind_key != "" and randf() < float(sticker_drops.get(kind_key, 0.0)) * (1.0 + GameState.note_bonus("sticker_drops")):
 		GameState.add_sticker(GameState.roll_sticker())
 	if kind_key in ["boss", "elite"]:
+		Gear.roll_drop(kind_key, GameState.line)
 		var gem := GameState.roll_gem_drop(kind_key)
 		if gem != "":
 			spawn_combo_text(e.body_center() + Vector2(0, -e.height * 0.9), "GEM!", GameState.gem_color(gem))
@@ -1008,6 +1011,10 @@ var _stall_count := -1
 ## Something reached the Doodle: an attack or an ink blot.
 func hurt_player(amount: float, source := "") -> void:
 	if _state == State.ERASED or lifted > 0.0:
+		return
+	if randf() < Gear.dodge_chance():
+		# The charm's dodge: the hit misses completely.
+		spawn_combo_text(player.position + Vector2(0, -player.height * 1.1), "dodge!", Ink.PLAYER)
 		return
 	if source != "":
 		damage_taken_by[source] = float(damage_taken_by.get(source, 0.0)) + amount

@@ -1,7 +1,7 @@
 extends SceneTree
 ## Headless test for everything the game keeps on the device: the save (Sketchbook + page,
 ## with the Doodle Studio drawing and its stickers, friends, hints and comic strips seen,
-## Margin Notes), the Bookshop till (wardrobe slots) and the daily ad counts.
+## Margin Notes, the Doodle's gear), the Bookshop till (wardrobe slots) and the daily ad counts.
 ## Checks a full round trip, loading a 0.11.0-era save, damaged and hand-edited files, and
 ## that writes go through a temp file. All files live in a temp folder: the real user://
 ## save of this machine is never read or written.
@@ -15,6 +15,7 @@ var _sb: Node
 var _gs: Node
 var _store: Node
 var _ads: Node
+var _gear: Node
 
 
 func _check(ok: bool, what: String) -> void:
@@ -43,6 +44,7 @@ func _setup() -> void:
 	_gs = root.get_node("GameState")
 	_store = root.get_node("Store")
 	_ads = root.get_node("Ads")
+	_gear = root.get_node("Gear")
 	_dir = OS.get_temp_dir().path_join("last_doodle_save_test_%d" % OS.get_process_id())
 	DirAccess.make_dir_recursive_absolute(_dir)
 	_check(not _sg.enabled and not _store.enabled and not _ads.enabled, "nothing saves in headless runs by default")
@@ -68,7 +70,7 @@ func _teardown() -> void:
 ## The parts of a save that should come back exactly (everything but the time it was written).
 func _state() -> String:
 	var snap: Dictionary = _sg.snapshot()
-	return JSON.stringify({"sketchbook": snap["sketchbook"], "page": snap["page"]})
+	return JSON.stringify({"sketchbook": snap["sketchbook"], "page": snap["page"], "gear": snap["gear"]})
 
 
 func _write(file: String, text: String) -> void:
@@ -82,6 +84,7 @@ func _write(file: String, text: String) -> void:
 func _fresh() -> void:
 	_sg.enabled = false
 	_sb.from_dict({})
+	_gear.from_dict({})
 	_gs.from_dict({})
 	_store.reset_for_tests()
 	_sg.enabled = true
@@ -122,6 +125,18 @@ func _rich_page() -> Dictionary:
 	}
 
 
+func _rich_gear() -> Dictionary:
+	return {
+		"pieces": [
+			{"id": 1, "slot": "helmet", "rarity": "rare", "stats": [{"s": "max_hp", "v": 5.0}, {"s": "dodge", "v": 0.8}]},
+			{"id": 2, "slot": "boots", "rarity": "common", "stats": [{"s": "move", "v": 3.0}]},
+			{"id": 5, "slot": "boots", "rarity": "epic", "stats": [{"s": "move", "v": 6.5}, {"s": "armor", "v": 1.0}, {"s": "regen", "v": 0.9}]},
+			{"id": 6, "slot": "charm", "rarity": "uncommon", "stats": [{"s": "regen", "v": 1.5}, {"s": "max_hp", "v": 1.2}]},
+		],
+		"worn": {"helmet": 1, "boots": 5, "charm": 6}, "next_id": 7,
+	}
+
+
 func _round_trip() -> void:
 	print("Round trip:")
 	var real_save := "user://save.json"
@@ -129,8 +144,12 @@ func _round_trip() -> void:
 	var real_time := FileAccess.get_modified_time(real_save) if real_had else 0
 	_fresh()
 	_sb.from_dict(_rich_sketchbook())
+	_gear.from_dict(_rich_gear())
 	_gs.from_dict(_rich_page())
 	var before := _state()
+	_check(_gear.pieces.size() == 4 and _gear.worn_piece("boots").get("id", -1) == 5 and _gear.worn_piece("armour").is_empty(),
+		"gear is set: four pieces, three worn, no armour")
+	_check(is_equal_approx(_gs.max_hp, 100.0 * 1.062), "the worn gear's max HP counts (+5% helmet, +1.2% charm)")
 	_check(_sb.friend == "cat" and int(_sb.friends["cat"]) == 3, "friends and their levels are set")
 	_check((_sb.skin["stickers"] as Array).size() == 3, "the Studio drawing has its three wardrobe stickers")
 	_check(_gs.notes.size() == 3 and _gs.path == "treasure", "Margin Notes (stacked) and the page path are set")
@@ -146,6 +165,9 @@ func _round_trip() -> void:
 		"comic strips seen (story_, boss_, outro_) are remembered")
 	_check(not _gs.show_strip_once("story_napkin", {}), "a strip already seen doesn't show again after loading")
 	_check(_gs.equipped[0].get("id", -1) == 4, "the ring keeps its weapons in their slots")
+	_check(_gear.worn_piece("helmet").get("id", -1) == 1 and _gear.spares().size() == 1 and is_equal_approx(_gear.total("move"), 6.5),
+		"the gear comes back worn in the same slots, with the same stats")
+	_check(is_equal_approx(_gs.max_hp, 100.0 * 1.062), "max HP counts the loaded gear")
 
 	_store.reset_for_tests()
 	for id: String in ["santa_hat_beard", "robber_stripes", "police_shoes", "red", "studio_pro"]:
@@ -215,6 +237,7 @@ func _old_save() -> void:
 	_check(_sb.skin["on"] and (_sb.skin["head"] as Array).size() == 1 and _sb.skin["stickers"] == [],
 		"the Studio drawing loads, with no stickers yet")
 	_check(_gs.weapons.size() == 2, "boss loot that was waiting goes straight into the weapons")
+	_check(_gear.pieces.is_empty() and _gear.worn.is_empty(), "a save from before gear has none")
 	_check(_gs.weapons.all(func(w: Dictionary) -> bool: return w.has("stickers") and w.has("gems")),
 		"old weapons get sticker and gem slots")
 	_check(not _gs.show_strip_once("story_notebook", {}), "an opening read as a story note in 0.11 isn't shown again as a strip")
@@ -288,6 +311,11 @@ func _damaged() -> void:
 			"stickers": {"fire": "many", "bolt": 2, "laser": 4}, "notes": [1, "nope", "sharpened"], "notes_upto": "x",
 			"path": 4, "paths_upto": null, "erased_in_book": "yes",
 		},
+		"gear": {"next_id": "x", "worn": {"helmet": 3, "boots": "4", "charm": 9, "cape": 1},
+			"pieces": [5, null, {"id": "a", "slot": "helmet"}, {"id": 2, "slot": "cape", "rarity": "rare"},
+				{"id": 3, "slot": "helmet", "rarity": "ultra", "stats": [{"s": "laser", "v": 9}, {"s": "dodge", "v": 9999}, "x"]},
+				{"id": 3, "slot": "boots", "rarity": "rare", "stats": []},
+				{"id": 9, "slot": "boots", "rarity": "rare", "stats": [{"s": "move", "v": "fast"}]}]},
 	}
 	sb_done[0] = 0
 	gs_done[0] = 0
@@ -322,6 +350,14 @@ func _damaged() -> void:
 	_check(_gs.stickers == {"bolt": 2}, "the sticker sheet keeps only real stickers")
 	_check(_gs.notes == ["sharpened"] and _gs.path == "" and not _gs.erased_in_book, "unknown Margin Notes and paths are dropped")
 	_check(int(_gs._next_weapon_id) > 5, "new weapon ids never reuse a loaded one")
+	_check(_gear.pieces.size() == 2, "gear without an id or a real slot is dropped, and an id is never used twice")
+	var helm: Dictionary = _gear.by_id(3)
+	_check(helm.get("rarity", "") == "common" and helm["stats"][0]["s"] == "max_hp" and helm["stats"].size() == 2,
+		"an unknown rarity reads as Common, unknown stats are dropped and the main stat is put back")
+	_check(float(helm["stats"][1]["v"]) <= 4.0, "a hand-edited stat can't go past a Mythic main stat")
+	_check(_gear.worn_piece("helmet").get("id", -1) == 3 and _gear.worn_piece("charm").is_empty() and not _gear.worn.has("cape"),
+		"only real pieces in their own slot are worn")
+	_check(_gear.make("charm", "rare")["id"] > 9, "new gear ids never reuse a loaded one")
 	_sb.ranks_changed.disconnect(on_sb)
 	_gs.page_started.disconnect(on_gs)
 

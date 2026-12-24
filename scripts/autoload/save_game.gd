@@ -26,6 +26,7 @@ func _ready() -> void:
 	GameState.line_changed.connect(func(_l: int) -> void: save_game())
 	GameState.page_started.connect(save_game)
 	Sketchbook.ranks_changed.connect(save_game)
+	Gear.changed.connect(save_game)
 
 
 func _process(delta: float) -> void:
@@ -87,11 +88,13 @@ func snapshot() -> Dictionary:
 		"saved_at": Time.get_unix_time_from_system(),
 		"sketchbook": Sketchbook.to_dict(),
 		"page": GameState.to_dict(),
+		"gear": Gear.to_dict(),
 	}
 
 
 func _apply(data: Dictionary) -> void:
 	Sketchbook.from_dict(SaveFile.dict(data.get("sketchbook")))
+	Gear.from_dict(SaveFile.dict(data.get("gear"))) # Before the page, so max HP counts the gear.
 	GameState.from_dict(SaveFile.dict(data.get("page")))
 
 
