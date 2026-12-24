@@ -116,6 +116,10 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   when useful: moving (on start), the red "!" (first wind-up), the first 40 shavings (packs),
   boss loot, the first erasure, and when a New Page starts paying (Line 12). Tap to close.
   `GameState.HINTS` / `request_hint()`, `Sketchbook.hints_seen` (saved), `HintNote`.
+  Since then the tips are told as tiny looping cartoons (`HintPics`: the Doodle steps out of a
+  Scribble's dotted danger lane, 3 gems make 1, spares feed a weapon...) with a 2-3 word label
+  and a tapping-finger "tap to close"; the sentence in `HINTS` is only the tooltip. Story notes
+  (`story_*` / `outro_*`) still show as text. A new tip needs a `HintPics.PICS` entry (tested).
 - **Sounds (session 3):** `new_page` (rising pluck arpeggio + paper swoosh) and `discover`
   (two-note chime: new Field Guide entry, achievements).
 - **Achievements (session 3):** 13, in the Field Guide behind a Scribbles / Achievements switch,
