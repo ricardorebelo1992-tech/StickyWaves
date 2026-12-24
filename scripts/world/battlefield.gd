@@ -274,9 +274,8 @@ func _start_line() -> void:
 			GameState.announce("The Last Page: %s is back!" % _boss_name(boss_id))
 		else:
 			GameState.announce("Last page of Book %d! %s is coming!" % [GameState.book_of(GameState.line), _boss_name(boss_id)])
-		var taunt := String(Balance.enemy(boss_id).get("taunt", ""))
-		if taunt != "":
-			GameState.announce("\"%s\"" % taunt)
+		# The first time ever a boss shows up, it bursts onto its page in a one-panel strip.
+		GameState.show_strip_once("boss_" + boss_id, {"kind": "boss", "world": String(GameState.world().get("id", "")), "boss": boss_id})
 		Audio.play("boss", 0.0)
 		Audio.play_music("boss")
 	else:

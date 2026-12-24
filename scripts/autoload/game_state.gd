@@ -15,6 +15,7 @@ signal page_started
 signal rare_find(w: Dictionary) ## A Legendary or Mythic (or a first Epic) just turned up.
 signal hint_requested(id: String, text: String)
 signal story_page_requested(page: Dictionary) ## A full page of story (the end of a Volume).
+signal story_strip_requested(strip: Dictionary) ## A Book's short comic strip (see StoryStrip).
 signal notes_offered(choices: Array) ## Margin Notes to pick from (ids); the UI shows the picker.
 signal notes_changed
 signal paths_offered(choices: Array) ## The path fork: path ids to pick from for the next page.
@@ -1017,8 +1018,8 @@ const VOLUME_1_END := {
 }
 
 
-## A world's boss was just beaten: the first time ever, its Book's closing note (and after
-## the Ink Kraken, the end of Volume 1). Called by the battlefield.
+## A world's boss was just beaten: the first time ever, its Book's closing strip (and after
+## the Ink Kraken, the end of Volume 1 once the strip is done). Called by the battlefield.
 func boss_story(boss_id: String) -> void:
 	# Bookshop outfits earned by beating this boss (once ever, so a boss back on The Last Page
 	# gives nothing new).
@@ -1027,12 +1028,22 @@ func boss_story(boss_id: String) -> void:
 	for w: Dictionary in Balance.data.get("worlds", []):
 		if String(w.get("boss", "")) != boss_id or bool(w.get("endless", false)):
 			continue
-		if w.has("outro"):
-			show_note_once("outro_" + String(w["id"]), String(w["outro"]))
+		var page := {}
 		if boss_id == "ink_kraken" and not "volume_1_end" in Sketchbook.hints_seen:
 			Sketchbook.hints_seen.append("volume_1_end")
-			story_page_requested.emit(VOLUME_1_END)
+			page = VOLUME_1_END
+		if not show_strip_once("outro_" + String(w["id"]), {"kind": "outro", "world": String(w["id"]), "then": page}) and not page.is_empty():
+			story_page_requested.emit(page)
 		return
+
+
+## Shows a Book's comic strip once ever, remembered by `id`; false if it was seen already.
+func show_strip_once(id: String, strip: Dictionary) -> bool:
+	if id in Sketchbook.hints_seen:
+		return false
+	Sketchbook.hints_seen.append(id)
+	story_strip_requested.emit(strip)
+	return true
 
 
 ## Shows a sticky note (tip or story) once ever, remembered by `id`.

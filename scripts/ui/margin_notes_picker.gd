@@ -79,7 +79,8 @@ func _process(delta: float) -> void:
 	if _choices.is_empty():
 		return
 	# A big weapon find goes first; the notes wait for it.
-	if (_reveal and _reveal.showing()) or _waits_for():
+	var strip := get_parent().get_node_or_null("StoryStrip") as StoryStrip
+	if (_reveal and _reveal.showing()) or (strip and strip.showing()) or _waits_for():
 		return
 	if not visible:
 		visible = true

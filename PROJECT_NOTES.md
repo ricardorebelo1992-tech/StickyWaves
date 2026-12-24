@@ -190,7 +190,7 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   `line_changed` and, on moving forward into a new world mid-fight, plays the page turn and
   announces "A new page: …". Every page turn (new world or after an erasure) puts the Doodle back
   in the middle of the page while the turning page hides it. Going back (an erasure or New Page) just swaps the paper. Each world
-  has a one-time story sticky note (`GameState.show_note_once`, remembered in `hints_seen`).
+  has a one-time story comic strip (see "Book comic strips").
   Not done yet: world bosses (every boss is still the Eraser Spawn), and the ending. Night mode keeps
   the dark paper and only changes the pattern.
 - **Eraser animation, second pass:** the eraser (×1.1) is held at a slant from above and rubs the
@@ -721,6 +721,21 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
 - **Rule (Ricardo, Dec 24): show, don't tell.** Nobody reads text. Whatever the game wants to
   say (story, rewards, tutorials, shop) is animated or shown in pictures; text is a few words at
   most (sound effects, labels, short bubbles).
+- **Book comic strips (Dec 24):** the Books' story notes, closing notes and boss taunts are gone;
+  each is now a short animated comic strip (`StoryStrip`, `scripts/ui/story_strip.gd`, on the
+  reveal layer beside `StoryPage`). A card drops in over the paused fight, 1-3 live panels
+  (`StripScene` extends `ComicScene`: the Book's own paper, the real boss Enemy, the player's
+  Doodle via DoodleSkin) pop in 1.1 s apart, it leaves by itself ~2.5 s after the last one (a tap
+  closes it). Kinds: `open` (page turns, Doodle drops in FWUMP!, looks round "?", the boss's
+  silhouette looms with glowing eyes and its word), `boss` (first time a boss is met ever: it
+  bursts onto the page and roars; replaces the taunt), `outro` (POW, flash, its POOF word; the
+  Doodle cheers and the outfit that boss gives drops onto its head, PLOP!; the page turns to the
+  next Book's paper). Sound words per Book: `worlds[].strip` {"loom", "poof"} in balance.json.
+  Shown once ever via `GameState.show_strip_once` (ids `story_<world>`, `boss_<boss>`,
+  `outro_<world>` in `hints_seen`). The Ink Kraken's outro has no page turn and carries
+  `"then": VOLUME_1_END`, so the full Volume 1 page follows it. Strips wait for the cover, the
+  launch card and any other overlay with `showing()`; the Margin Notes picker waits for a strip.
+  Bookshelf "The Story So Far": per Book, buttons Opening / Boss / Ending replay the strips.
 - **Stuck nudge (Dec 24):** `GameState.apply_setback` counts erasures on the same Line; at 3 in a
   row it announces "Stuck here? A New Edition (Sketchbook) pays +N Ink now..." (only if
   `new_page_ink()` > 0), then counts again. Round 7's Ana stayed on Lines 20–27 for 2.5 h without
