@@ -1175,3 +1175,11 @@ design them in `The_Last_Doodle_GDD.md` before building.
   flies to the Margin). Cloud-save messages stay text (cloud_save.gd is not ours).
 - Performance: Bookshop picture cards redraw at 30 fps and only on screen; the HUD boils on
   OnScreen.boil_step() instead of every 8th frame.
+
+## 0.13.0 (Dec 24)
+- APK 0.13.0 / code 15 and the browser game rebuilt with: late Books tuning, phone performance,
+  illustrated Bookshelf, picture HUD/announcements, Margin in pictures, Daily Doodles, ring styles and
+  trails, Studio/wardrobe polish, sounds round 2, robust saves, and the loose-ends pass.
+- Open: casual players (agent Bruno) still stall ~20+ min at The Machine (Line 110); next step would be
+  its damage 10 → 9. Between bosses the late Books may now be quick for active players (try HP growth
+  1.015–1.02). Line 121+ (The Last Page) is untuned.
