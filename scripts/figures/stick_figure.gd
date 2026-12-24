@@ -293,7 +293,9 @@ func _draw() -> void:
 	var strokes: Array[PackedVector2Array] = [
 		PackedVector2Array([_neck, _hip]), _arm_a, _arm_b, _leg_a, _leg_b,
 	]
-	for k in strokes.size():
+	# A drawn torso (a coat, armour...) goes over the arms, so its chest details show at fight size.
+	var order := [1, 2, 0, 3, 4] if not _bone_strokes(0).is_empty() else [0, 1, 2, 3, 4]
+	for k: int in order:
 		var tk := clampf(reveal * steps - (k + 1), 0.0, 1.0)
 		var drawn := _bone_strokes(k)
 		if _keeps_line(k):

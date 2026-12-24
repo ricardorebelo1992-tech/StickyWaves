@@ -106,5 +106,37 @@ func _run() -> void:
 	sbk.skin = keep_skin
 	store.equipped = keep_eq
 
+	print("Fit and contrast:")
+	# Santa's hat sits above the classic eyes and his beard hangs below them.
+	var clear := true
+	for st: Dictionary in santa["head"]:
+		var half := float(st["w"]) / 6.0
+		var flat: Array = st["p"]
+		for i in range(0, flat.size() - 1, 2):
+			var x := float(flat[i])
+			var y := float(flat[i + 1])
+			if x > -0.02 and x < 0.29 and y + half > -0.11 and y - half < 0.0:
+				clear = false
+	_check(clear, "Santa's hat and beard leave the eyes showing")
+	_check(skin_script.head_fit({}) == 1.0, "no drawn head: pieces at their own size")
+	var ring: Array = []
+	for i in 13:
+		ring.append_array([cos(TAU * i / 12.0) * 0.6, sin(TAU * i / 12.0) * 0.6])
+	var big := {"on": true, "mode": "parts", "head": [{"c": "ink", "w": 0.3, "p": ring}], "torso": [], "arm": [], "leg": []}
+	var fit: float = skin_script.head_fit(big)
+	_check(absf(fit - 1.8) < 0.06, "a big drawn head (radius 0.6) fits hats 1.8x (%.2f)" % fit)
+	var dressed: Dictionary = skin_script._dress(big, ["top_hat"] as Array[String], "")
+	var top_y := 0.0
+	for st: Dictionary in dressed["head"]:
+		for i in range(1, (st["p"] as Array).size(), 2):
+			top_y = minf(top_y, float(st["p"][i]))
+	_check(top_y < -0.86 * 1.7, "so the top hat sits on top of it, not inside")
+	var ink: GDScript = load("res://scripts/world/ink.gd")
+	_check(skin_script.halo("#1b1b1b").a == 0.0, "a light page: no halo on a black hat")
+	ink.set_night(true)
+	_check(skin_script.halo("#1b1b1b").a > 0.0 and skin_script.halo("#24346b").a > 0.0, "a dark page: black and navy pieces get a light halo")
+	_check(skin_script.halo("#ffffff").a == 0.0 and skin_script.halo("#e0413a").a == 0.0 and skin_script.halo("ink").a == 0.0, "but not white, red or the Doodle's own ink")
+	ink.set_night(false)
+
 	print("TESTS ", "PASSED" if _failures == 0 else "FAILED (%d)" % _failures)
 	quit(0 if _failures == 0 else 1)
