@@ -17,6 +17,7 @@ boot_splash/show_image=false
 Settings="*res://scripts/autoload/settings.gd"
 Balance="*res://scripts/autoload/balance.gd"
 Sketchbook="*res://scripts/autoload/sketchbook.gd"
+Gear="*res://scripts/autoload/gear.gd"
 GameState="*res://scripts/autoload/game_state.gd"
 SaveGame="*res://scripts/autoload/save_game.gd"
 CloudSave="*res://scripts/autoload/cloud_save.gd"

@@ -21,13 +21,14 @@ extends Control
 ##   {"kind": "stuck", "amount": n}     a notebook with "+n" Ink: a New Edition would pay this;
 ##                                      off to the Sketchbook
 ##   {"kind": "friend", "id": id}       the new Doodle Friend acting out its trick; off to the Margin
+##   {"kind": "gear", "piece": p}       a piece of gear (Gear) drops into its rarity circle; off to the Margin
 
 const KINDS := ["scribble", "erased", "redrawn", "outfit", "drop", "shavings", "ink", "chest", "doodle", "edition",
-	"stuck", "friend"]
+	"stuck", "friend", "gear"]
 const FLY_TIME := 0.6 ## The last part of its time: flying to its tab (or fading out).
 ## Where each kind flies off to (a bottom tab's name).
 const TABS := {"scribble": "Field Guide", "outfit": "Bookshop", "drop": "Pencil Case", "chest": "Pencil Case",
-	"stuck": "Sketchbook", "friend": "Margin"}
+	"stuck": "Sketchbook", "friend": "Margin", "gear": "Margin"}
 
 var kind := ""
 var info: Dictionary = {}
@@ -93,7 +94,7 @@ func _card_size() -> Vector2:
 			return Vector2(40 + 74 * mini(5, (info.get("weapons", []) as Array).size()), 110)
 		"shavings", "ink":
 			return Vector2(240, 84)
-		"chest", "edition", "stuck":
+		"chest", "edition", "stuck", "gear":
 			return Vector2(240, 130)
 		"redrawn":
 			return Vector2(260, 110)
@@ -152,6 +153,8 @@ func _draw() -> void:
 			_draw_gift(s)
 		"drop":
 			_draw_weapons(s)
+		"gear":
+			_draw_gear(s)
 		"redrawn":
 			_draw_count_back(s)
 		"chest":
@@ -210,6 +213,31 @@ func _draw_weapons(s: int) -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if list.size() > 5:
 		draw_string(Ink.FONT, Vector2(size.x - 34, size.y - 10), "+%d" % (list.size() - 5), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Ink.PLAYER)
+
+
+## A piece of gear falls into its rarity circle with a bounce, its main stat popping up beside it.
+func _draw_gear(s: int) -> void:
+	var p: Dictionary = info.get("piece", {})
+	var col := Balance.rarity_color(String(p.get("rarity", "common")))
+	var c := Vector2(78, size.y * 0.5)
+	var fall := clampf((_age - 0.05) / 0.35, 0.0, 1.0)
+	var bounce := absf(sin(fall * PI * 1.5)) * (1.0 - fall) * 18.0
+	Ink.glow_dot(self, c, 40.0 * fall, col, 0.6)
+	Ink.disc(self, c, 44.0, Color(col, 0.25 * fall))
+	Ink.circle(self, c, 44.0, col, 3.0, s + 3, 1.0, fall)
+	GearPics.piece(self, String(p.get("slot", "helmet")), c + Vector2(0, lerpf(-40.0, 0.0, fall * fall) - bounce), 64.0, col, s + 5,
+		clampf(fall * 3.0, 0.0, 1.0))
+	MarginPics.rarity_pips(self, c + Vector2(0, 52), Balance.rarity_index(String(p.get("rarity", "common"))) + 1, col, 4.0, s + 9)
+	var k := clampf((_age - 0.45) / 0.25, 0.0, 1.0)
+	var stats: Array = p.get("stats", [])
+	if k > 0.0 and not stats.is_empty():
+		var st: Dictionary = stats[0]
+		var at := Vector2(150, size.y * 0.5 + (1.0 - k) * 16.0)
+		GearPics.stat_icon(self, String(st["s"]), at + Vector2(0, -26), 20.0, s + 11)
+		Ink.text(self, at + Vector2(14, 30), Gear.format(String(st["s"]), float(st["v"])), 32, Color(Ink.PLAYER, k))
+		if stats.size() > 1: # Side stats: one small dot each.
+			for i in stats.size() - 1:
+				Ink.disc(self, Vector2(196 + i * 12, size.y * 0.5 - 30), 4.0, Color(col.darkened(0.2), k))
 
 
 ## "Page 7" counting back down to the page the Doodle was sent back to, with a curly back arrow.

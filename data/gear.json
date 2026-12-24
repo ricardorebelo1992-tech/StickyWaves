@@ -1,0 +1,24 @@
+{
+	"_doc": "The Doodle's gear: four slots (helmet, armour, boots, charm), stats only, never drawn on the Doodle. Kept forever like gems (Gear autoload, saved as \"gear\"), earned only through play, never sold. A piece has a main stat (from its slot's list) and `sides` random secondary stats by rarity (common..mythic). main/side: the value at each rarity, in the stat's unit (percent, or armour points = percent less damage); a side rolls 60-100% of it. caps: the most a stat adds from all worn gear. drops: chance per beaten boss / Elite / cleared path page (by path id). weights: rarity odds per source; bosses lean rarer with every 10 Lines (boss_tier_luck). 3 spares of one slot and rarity merge into 1 a rarity up.",
+	"slots": ["helmet", "armour", "boots", "charm"],
+	"names": {"helmet": "Helmet", "armour": "Armour", "boots": "Boots", "charm": "Charm"},
+	"main": {"helmet": ["max_hp"], "armour": ["armor"], "boots": ["move"], "charm": ["dodge", "regen"]},
+	"stats": {
+		"max_hp": {"name": "Max HP", "main": [3, 4, 5, 6.5, 8, 10], "side": [1, 1.5, 2, 2.5, 3, 4], "cap": 25, "percent": true},
+		"armor": {"name": "Armour", "main": [1, 1.5, 2, 2.5, 3, 4], "side": [0.5, 0.7, 1, 1.2, 1.5, 2], "cap": 10, "percent": false},
+		"regen": {"name": "Heal per page", "main": [1, 1.5, 2, 2.5, 3, 4], "side": [0.5, 0.7, 1, 1.2, 1.5, 2], "cap": 8, "percent": true},
+		"dodge": {"name": "Dodge", "main": [1, 1.5, 2, 2.5, 3, 4], "side": [0.5, 0.7, 1, 1.2, 1.5, 2], "cap": 10, "percent": true},
+		"move": {"name": "Move speed", "main": [3, 4, 5, 6.5, 8, 10], "side": [1, 1.5, 2, 2.5, 3, 4], "cap": 20, "percent": true}
+	},
+	"sides": [0, 1, 1, 2, 2, 3],
+	"first_line": 10,
+	"drops": {"boss": 1.0, "elite": 0.1, "treasure": 0.5},
+	"weights": {
+		"boss": [30, 40, 22, 7, 1, 0],
+		"elite": [60, 30, 10, 0, 0, 0],
+		"treasure": [55, 35, 10, 0, 0, 0]
+	},
+	"boss_tier_luck": 0.3,
+	"merge": 3,
+	"max_spares": 40
+}

@@ -67,6 +67,7 @@ var _next_weapon_id := 1
 
 func _ready() -> void:
 	Sketchbook.ranks_changed.connect(recalculate)
+	Gear.changed.connect(recalculate)
 	start_page()
 
 
@@ -116,12 +117,12 @@ func recalculate() -> void:
 	var hp_frac := hp / max_hp if max_hp > 0.0 else 1.0
 	max_hp = float(Balance.section("player")["max_hp"]) * Sketchbook.mult("max_hp")
 	hp = max_hp * hp_frac
-	max_hp *= maxf(0.3, 1.0 + note_bonus("max_hp"))
+	max_hp *= maxf(0.3, 1.0 + note_bonus("max_hp")) * Gear.hp_mult()
 	hp = max_hp * hp_frac
 	damage_mult = Sketchbook.mult("damage") * (1.0 + note_bonus("damage"))
 	attack_speed = Sketchbook.mult("attack_speed") * (1.0 + note_bonus("attack_speed"))
 	ring_radius = float(Balance.section("ring")["radius"]) + Sketchbook.bonus("ring_size") + note_bonus("ring")
-	armor = minf(0.8, (Sketchbook.bonus("armor") + note_bonus("armor")) / 100.0)
+	armor = minf(0.8, (Sketchbook.bonus("armor") + note_bonus("armor") + Gear.total("armor")) / 100.0)
 	shavings_mult = Sketchbook.mult("shavings_bonus") * (1.0 + note_bonus("shavings"))
 	var slots := int(Balance.section("ring")["slots"]) + int(Sketchbook.bonus("seventh_slot"))
 	var grew := equipped.size() < slots

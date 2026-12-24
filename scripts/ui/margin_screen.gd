@@ -1,6 +1,6 @@
 class_name MarginScreen
 extends NotebookScreen
-## The Margin: your Doodle Friend, the six ring slots and every spare weapon.
+## The Margin: your Doodle Friend, the six ring slots, the Doodle's gear and every spare weapon.
 ## Tap a weapon to pick it up (it glows), then tap a pulsing ring slot to put it there.
 ## Stickers and gems work the same way: tap one, then tap the weapon it goes on.
 
@@ -14,6 +14,7 @@ func _init() -> void:
 	Sketchbook.friends_changed.connect(mark_dirty)
 	GameState.stickers_changed.connect(mark_dirty)
 	Sketchbook.gems_changed.connect(mark_dirty)
+	Gear.changed.connect(mark_dirty)
 	GameState.notes_changed.connect(mark_dirty)
 	GameState.page_started.connect(mark_dirty)
 	Sketchbook.ink_changed.connect(func(_i: int) -> void: mark_dirty())
@@ -52,6 +53,7 @@ func rebuild() -> void:
 	row.add_child(_pic_button(_paint_best, _on_equip_best, "Equip best: put your strongest weapons on the ring"))
 	body.add_child(row)
 	_merge_button()
+	_gear()
 	_stickers()
 	_gems()
 
@@ -116,6 +118,15 @@ func _stickers() -> void:
 	var sheet := StickerSheet.new(GameState.stickers, String(_held.get("sticker", "")), room, _selected.is_empty())
 	sheet.picked.connect(_on_sticker_tapped)
 	body.add_child(sheet)
+
+
+## The Doodle's gear: four pictured slots, the totals, the picked piece's stats and the spares (see GearRack).
+func _gear() -> void:
+	add_section("Gear")
+	var rack := GearRack.new()
+	rack.name = "GearRack"
+	rack.poked.connect(mark_dirty)
+	body.add_child(rack)
 
 
 ## The gem pouch (see GemPouch). Nothing shows until the first gem drops.

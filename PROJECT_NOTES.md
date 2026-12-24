@@ -1237,3 +1237,23 @@ design them in `The_Last_Doodle_GDD.md` before building.
 - Left as text: boss-intro / page / Elite / event announcements (they go through hud.gd /
   announce_pic.gd, done by another pass); the Pencil Case lock label ("Book 3, Page 10") is short.
 - Test: `tests/pictures_test.gd`.
+## The Doodle's gear (Dec 24)
+- `Gear` autoload (`scripts/autoload/gear.gd`, tuning in `data/gear.json`, saved as `"gear"` next to
+  `"sketchbook"`/`"page"` in the save): helmet, armour, boots, charm. Stats only, never drawn on the Doodle.
+  Main stat per slot (helmet max HP %, armour = armour points, boots move speed %, charm dodge % or heal
+  per page %) plus 0–3 random side stats by rarity (common..mythic, the weapon rarities). Modest: a Mythic
+  main stat is +10% HP / +4 armour; each stat has a cap over all worn gear (HP 25%, armour 10, heal 8%,
+  dodge 10%, move 20%).
+- Earned only through play, never sold, kept forever (like gems): bosses always drop a piece (from Line 10,
+  rarer every 10 Lines), Elites 10%, a cleared Treasure Page 50%. A piece for an empty slot is worn at once.
+  3 spares of one slot + rarity merge into 1 a rarity up (main stat to the new rarity, sides scale, a side may
+  join; counts as a Daily Doodles rarity-up). Spares stop at 40 (the weakest go).
+- In the fight: `GameState.recalculate` multiplies max HP and adds armour, `Battlefield` uses the move speed,
+  heals `Gear.page_heal()` on a cleared page, and a dodge roll in `hurt_player` skips the hit ("dodge!").
+- Margin: a Gear section (`GearRack`, pictures in `GearPics`): four pictured slots (dashed outline when
+  empty), the totals as stat icons + numbers, spares as tiles. Tap a piece: a stat card (icon + number,
+  green/red arrow vs the worn main stat), a "wear"/"take off" picture button and the 3 → 1 merge picture.
+  A drop announces as an AnnouncePic `gear` card that flies to the Margin.
+- Tests: `tests/gear_test.gd`; `save_test` round-trips gear and checks broken gear data.
+- Capture scripts must free the CloudSave node first: on a desktop run it signs in and can replace the
+  page with (or back up over) a cloud copy mid-capture.
