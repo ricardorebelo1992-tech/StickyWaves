@@ -134,8 +134,8 @@ func ready_count() -> int:
 
 ## Adds `amount` to today's goal of `kind`, if there is one.
 func add(kind: String, amount := 1) -> void:
-	if amount <= 0:
-		return
+	if amount <= 0 or Daily.active or Daily.swapping:
+		return # The Daily Page is a page of its own: it doesn't count toward the goals.
 	refresh_day()
 	for i in goals.size():
 		var g: Dictionary = goals[i]

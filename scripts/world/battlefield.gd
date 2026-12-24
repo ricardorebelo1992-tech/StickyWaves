@@ -303,7 +303,7 @@ func _start_line() -> void:
 		# after that a page never goes more than `miniboss_pity` (`_late` past the first boss)
 		# pages without one. You still have to beat it to get the weapon.
 		var pity := int(loot.get("miniboss_pity_late" if late else "miniboss_pity", 9999))
-		if GameState.line >= int(loot["miniboss_first_line"]):
+		if GameState.line >= int(loot["miniboss_first_line"]) and not Daily.active: # no loot on the Daily Page
 			if randf() < smudge_chance or pages_since_smudge >= pity:
 				_spawn_queue.insert(randi_range(1, _spawn_queue.size()), "smudge")
 				pages_since_smudge = 0
@@ -311,6 +311,8 @@ func _start_line() -> void:
 				pages_since_smudge += 1
 		# Challenge paths, and every page of The Last Page, always have an event.
 		var challenge := GameState.path_value("event", 0.0) > 0.0 or bool(GameState.world().get("endless", false))
+		if Daily.forced_event() != "":
+			forced_event = Daily.forced_event()
 		_set_event(forced_event if forced_event != "" else PageEvents.roll(GameState.line, challenge))
 		forced_event = ""
 		var elite := GameState.line >= int(waves.get("elite_first_line", 8)) and randf() < float(waves.get("elite_chance", 0.0))
@@ -385,7 +387,7 @@ func weapon_drain() -> float:
 
 
 func is_boss_line(line: int) -> bool:
-	return line % int(Balance.section("loot")["boss_every"]) == 0
+	return line % (Daily.boss_every() if Daily.active else int(Balance.section("loot")["boss_every"])) == 0
 
 
 func _spawn_interval() -> float:
@@ -493,6 +495,11 @@ func _process_erase(delta: float) -> void:
 				spawn_splat(player.position + Vector2(0, -player.height * 0.5), Color(0.55, 0.5, 0.55, 0.22), player.height * 0.35)
 				_eraser.leave()
 				_eraser = null
+				if Daily.active:
+					# The Daily Page ends here: score it; Daily puts the notebook back after the results.
+					_erase_phase = ""
+					Daily.end_run()
+					return
 				GameState.apply_setback()
 				page_turn_needed.emit()
 				_erase_phase = "turn"
@@ -541,6 +548,13 @@ func _pick_enemy_type() -> String:
 			var home: Variant = def["world"]
 			if (world_id not in home) if home is Array else String(home) != world_id:
 				continue
+		if Daily.active:
+			# The Daily Page: the Book's own Scribbles from its first page, and more of them.
+			if Daily.pool_line(def) <= GameState.line:
+				pool.append(id)
+				weights.append(Daily.pool_weight(def))
+				total += weights[-1]
+			continue
 		if int(def["first_line"]) <= GameState.line:
 			pool.append(id)
 			weights.append(float(defs[id]["weight"]))
@@ -749,6 +763,8 @@ func _around_player(dir: Vector2) -> Vector2:
 func _place_enemy(e: Enemy, type_id: String, pos: Vector2) -> void:
 	e.battlefield = self
 	e.setup(type_id, GameState.line)
+	if Daily.active:
+		Daily.tweak(e)
 	e.position = pos
 	e.died.connect(_on_enemy_died)
 	enemies.append(e)
@@ -810,6 +826,8 @@ func _on_enemy_died(e: Enemy, rewarded: bool) -> void:
 
 
 func _drop_loot(e: Enemy) -> void:
+	if Daily.active:
+		return # The Daily Page's loadout is fixed: no drops, no Ink, no outfits.
 	var loot := Balance.section("loot")
 	if Balance.enemy(e.type_id).get("boss", false):
 		var drops := randi_range(int(loot["boss_drops_min"]), int(loot["boss_drops_max"]))

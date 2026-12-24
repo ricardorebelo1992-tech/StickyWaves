@@ -156,8 +156,9 @@ func _draw() -> void:
 
 	# Where you are, written on the page like a heading: "Book 2 · Page 4", then the Book's
 	# 10 pages as little boxes (ticked, circled for this one, a boss face on the last).
-	draw_string(font, Vector2(84, 58), "Book %d · " % GameState.book_of(GameState.line), HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(ink, 0.7))
-	var bw := font.get_string_size("Book %d · " % GameState.book_of(GameState.line), HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
+	var book_n := Daily.book() if Daily.active else GameState.book_of(GameState.line)
+	draw_string(font, Vector2(84, 58), "Book %d · " % book_n, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(ink, 0.7))
+	var bw := font.get_string_size("Book %d · " % book_n, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
 	draw_string(font, Vector2(84 + bw, 60), "Page %d" % GameState.page_of(GameState.line), HORIZONTAL_ALIGNMENT_LEFT, -1, 46, ink)
 	Ink.stroke(self, PackedVector2Array([Vector2(82, 70), Vector2(84 + bw + font.get_string_size("Page %d" % GameState.page_of(GameState.line), HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x + 4, 68)]), Color(ink, 0.7), 2.0, s, 1.5)
 	# Scribbles still to beat: a little Scribble head and the number, then the Book's pages.
@@ -260,6 +261,8 @@ func _draw_page_boxes(origin: Vector2, s: int) -> void:
 		var r := Rect2(p, Vector2(BOX, BOX))
 		var col := Color(ink, 0.75 if i + 1 <= here else 0.35)
 		var last := i + 1 == GameState.PAGES_PER_BOOK
+		if Daily.active:
+			last = (i + 1) % Daily.boss_every() == 0 # a giant Daily Page has a boss every 5 pages
 		if last:
 			# The boss page: a little angry face instead of a box.
 			var c := r.get_center()
