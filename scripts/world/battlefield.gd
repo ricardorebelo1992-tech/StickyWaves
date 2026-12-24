@@ -17,6 +17,13 @@ var events: PageEvents
 signal page_event_changed(id: String)
 var player_radius := 20.0
 var enemies: Array[Enemy] = []
+# separation(): this frame's Scribble spots, radii and grid (cell -> indices), built once a frame.
+var _sep_frame := -1
+var _sep_who: Array[Enemy] = []
+var _sep_pos := PackedVector2Array()
+var _sep_r := PackedFloat32Array()
+var _sep_cells := {}
+var _sep_cell := 1.0
 
 var player: Player
 var ring: WeaponRing
@@ -1014,18 +1021,49 @@ func hurt_player(amount: float, source := "") -> void:
 
 
 ## Pushes overlapping Scribbles apart so they crowd around instead of stacking.
+## Once a frame their spots go into a grid of cells as wide as the biggest overlap, so each one
+## only checks the cells round it instead of the whole crowd (60 Scribbles: 3600 checks → ~300).
 func separation(e: Enemy) -> Vector2:
+	if _sep_frame != Engine.get_process_frames():
+		_sep_snapshot()
 	var push := Vector2.ZERO
-	for o in enemies:
-		if o == e:
-			continue
-		var d := e.position - o.position
-		var min_d := (e.hit_radius + o.hit_radius) * 1.1
-		var d2 := d.length_squared()
-		if d2 < min_d * min_d and d2 > 0.0001:
-			var dist := sqrt(d2)
-			push += d / dist * (min_d - dist) * 6.0
+	var c := Vector2i((e.position / _sep_cell).floor())
+	for cx in range(c.x - 1, c.x + 2):
+		for cy in range(c.y - 1, c.y + 2):
+			var cell: Variant = _sep_cells.get(Vector2i(cx, cy))
+			if cell == null:
+				continue
+			for i: int in cell:
+				if _sep_who[i] == e:
+					continue
+				var d := e.position - _sep_pos[i]
+				var min_d := (e.hit_radius + _sep_r[i]) * 1.1
+				var d2 := d.length_squared()
+				if d2 < min_d * min_d and d2 > 0.0001:
+					var dist := sqrt(d2)
+					push += d / dist * (min_d - dist) * 6.0
 	return push
+
+
+func _sep_snapshot() -> void:
+	_sep_frame = Engine.get_process_frames()
+	var n := enemies.size()
+	_sep_who = enemies.duplicate()
+	_sep_pos.resize(n)
+	_sep_r.resize(n)
+	var big := 1.0
+	for i in n:
+		_sep_pos[i] = enemies[i].position
+		_sep_r[i] = enemies[i].hit_radius
+		big = maxf(big, enemies[i].hit_radius)
+	_sep_cell = big * 2.2
+	_sep_cells.clear()
+	for i in n:
+		var k := Vector2i((_sep_pos[i] / _sep_cell).floor())
+		if _sep_cells.has(k):
+			(_sep_cells[k] as Array).append(i)
+		else:
+			_sep_cells[k] = [i]
 
 
 func enemies_in_cone(origin: Vector2, dir: Vector2, reach: float, half_angle: float) -> Array[Enemy]:

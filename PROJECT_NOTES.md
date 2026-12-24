@@ -1129,3 +1129,9 @@ design them in `The_Last_Doodle_GDD.md` before building.
 - Trails keep no history: the weapons ride a circle, so each trail is the arc just behind its weapon
   from the ring angle, a fixed 10 points per weapon. The skill meters' paper strip is faint under a
   fancy ring so the style shows through.
+## Phone performance (Dec 24)
+- `OnScreen.seen()`: animated cards (GuideCard, SketchCard, FriendDemo, DoodlePreview, PencilCaseRow,
+  WeaponIcon, portrait Scribbles) only step and redraw while inside their scroll view; decorative loops
+  step at `OnScreen.ANIM_FPS` (30); lines that only boil redraw at `Ink.BOIL_FPS`. Closed notebook
+  screens stop processing. Scribble separation uses a per-frame grid. Field Guide over a 60-Scribble
+  fight: ~235 → ~37 redraws a frame. Guarded by `tests/perf_test.gd`.

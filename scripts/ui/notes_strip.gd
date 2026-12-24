@@ -16,6 +16,7 @@ var _pop := {} ## Note id -> seconds since it was added (a new chip pops in).
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	GameState.notes_changed.connect(_on_notes_changed)
+	Settings.changed.connect(queue_redraw) # night page: fresh colours
 	_refresh()
 
 
@@ -42,10 +43,15 @@ func _refresh() -> void:
 	queue_redraw()
 
 
+## Redraws only while a new note is popping in (the chips themselves never move).
 func _process(delta: float) -> void:
+	var popping := false
 	for id in _pop:
+		if float(_pop[id]) < 0.5:
+			popping = true
 		_pop[id] = float(_pop[id]) + delta
-	queue_redraw()
+	if popping and is_visible_in_tree():
+		queue_redraw()
 
 
 func _gui_input(event: InputEvent) -> void:

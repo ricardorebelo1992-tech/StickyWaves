@@ -27,6 +27,9 @@ var _windup_left := -1.0 ## >= 0 while winding up.
 var stuck := 0.0 ## Seconds left frozen under a Sticky Bird's note.
 var held := false ## Wrapped by the Paper Clip Snake: `stuck` without the sticky note.
 var portrait := false ## Drawn in the Field Guide: walks in place, never fights.
+## A portrait steps this often, and only while on screen (0 = every frame, always: comics).
+var portrait_fps := OnScreen.ANIM_FPS
+var _portrait_step := 1.0
 var aim_at := Vector2.ZERO ## Where a Bow Scribble locked its aim when it started drawing.
 var grid_walk := false ## Ruler Scribble: only moves straight across or straight down the grid.
 var _grid_axis := 0 ## 0 = moving across, 1 = moving up/down.
@@ -657,8 +660,12 @@ func die(rewarded: bool) -> void:
 func _process(delta: float) -> void:
 	crowd_throttle = not portrait
 	if portrait:
+		_portrait_step += delta
+		if portrait_fps > 0.0 and (_portrait_step + 0.001 < 1.0 / portrait_fps or not OnScreen.seen(self)):
+			return
 		reveal = 1.0
-		animate(delta)
+		animate(minf(_portrait_step, 0.1))
+		_portrait_step = 0.0
 		queue_redraw()
 		return
 	if dying:

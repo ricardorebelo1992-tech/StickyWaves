@@ -17,8 +17,11 @@ var boss := false
 var traits: Array[String] = []
 var _def: Dictionary = {}
 var _fig: Enemy
-var _fx: Control ## Drawn above the Scribble: the trait pictures, stats and name.
+var _fx: Control ## Drawn above the Scribble: the stats and name (they only boil).
+var _anim: Control ## The looping trait pictures, on top.
 var _t := 0.0
+var _boil := -1 ## The boil step the paper was last drawn at.
+var _step := 1.0 ## Time since the trait pictures last moved (they step at OnScreen.ANIM_FPS).
 var _on_book := false ## Drawn on its Book's paper (bosses, and pale Scribbles that vanish on plain paper).
 var _seed := 0
 
@@ -51,6 +54,11 @@ func _init(id: String) -> void:
 	_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fx.draw.connect(_draw_fx)
 	add_child(_fx)
+	_anim = Control.new()
+	_anim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_anim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_anim.draw.connect(_draw_anim)
+	add_child(_anim)
 	resized.connect(_place_figure)
 
 
@@ -99,12 +107,22 @@ static func traits_of(def: Dictionary) -> Array[String]:
 	return out
 
 
+## Only cards you can see move: the paper and words redraw when the lines boil, the trait
+## pictures step at OnScreen.ANIM_FPS (the Scribble, a portrait, does the same by itself).
 func _process(delta: float) -> void:
-	if not is_visible_in_tree():
+	if not OnScreen.seen(self):
+		_boil = -1 # redraw as soon as it scrolls back in
 		return
 	_t += delta
-	queue_redraw()
-	_fx.queue_redraw()
+	var b := OnScreen.boil_step()
+	if b != _boil:
+		_boil = b
+		queue_redraw()
+		_fx.queue_redraw()
+	_step += delta
+	if known and not traits.is_empty() and _step + 0.001 >= 1.0 / OnScreen.ANIM_FPS:
+		_step = 0.0
+		_anim.queue_redraw()
 
 
 func _place_figure() -> void:
@@ -150,7 +168,6 @@ func _draw_fx() -> void:
 		Pics.crown(ci, Vector2(tag.position.x + 30, tag.position.y + 30), 34, s)
 		_label(ci, name_text, Vector2(tag.get_center().x + 16, tag.position.y + 42), tag.size.x - 70, 30, Ink.DARK_INK)
 		_stats(ci, Vector2(tag.position.x + 22, tag.position.y + 96), Ink.DARK_INK, 28)
-		_traits(ci, Vector2(tag.position.x + 36, tag.end.y - 48), 29.0, 4, Ink.DARK_INK)
 	else:
 		var col := Ink.PLAYER
 		if _on_book:
@@ -159,7 +176,6 @@ func _draw_fx() -> void:
 			col = Ink.DARK_INK
 		_label(ci, name_text, Vector2(size.x * 0.5, 196), size.x - 20, 22, col)
 		_stats(ci, Vector2(14, 228), col, 22)
-		_traits(ci, Vector2(size.x - 34, 36), 23.0, 3, Ink.PLAYER, true)
 	if known and int(Sketchbook.met[type_id]) > 0:
 		# How many you've beaten: a tick and a number in the top-left corner.
 		var at := Vector2(22, 26) if not boss else Vector2(size.x * 0.5 + 30, size.y - 108)
@@ -169,6 +185,14 @@ func _draw_fx() -> void:
 		Pics.tick(ci, at, 22, Pics.GREEN, s + 5)
 		ci.draw_string(Ink.FONT, at + Vector2(14, 8), Pics.group(int(Sketchbook.met[type_id])),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(col, 0.75))
+
+
+func _draw_anim() -> void:
+	if boss:
+		var tag := Rect2(Vector2(size.x * 0.5, 22), Vector2(size.x * 0.5 - 22, size.y - 44))
+		_traits(_anim, Vector2(tag.position.x + 36, tag.end.y - 48), 29.0, 4, Ink.DARK_INK)
+	else:
+		_traits(_anim, Vector2(size.x - 34, 36), 23.0, 3, Ink.PLAYER, true)
 
 
 ## A centered name, shrunk until it fits `width`.

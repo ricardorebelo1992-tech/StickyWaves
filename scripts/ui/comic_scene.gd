@@ -92,6 +92,7 @@ func _scribble(id: String, parent: Node, pos: Vector2, s: float) -> Enemy:
 	var e := Enemy.new()
 	e.setup(id, 1)
 	e.portrait = true
+	e.portrait_fps = 0.0 # the story's actors move every frame, like the Doodle
 	e.reveal = 1.0
 	e.position = pos
 	e.scale = Vector2.ONE * s
