@@ -763,6 +763,13 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   fight, title, Bookshop mirror and thumbnails all show them; unowned pieces are skipped. One-limb
   strokes ride in `arm_0`/`leg_1`... keys (`StickFigure._bone_strokes`). Free for everyone (not
   behind Studio Pro). First time: a finger drags the first tile onto the head.
+- **Studio + wardrobe polish (Dec 24):** the Studio's previews and board wear the worn wardrobe
+  too (the full fight look). Stickers stick to the truly nearest part and rest within
+  `DoodleSkin.REACH` head radii of it (more above the head, for stacked hats). On a dark page dark
+  strokes get a thin light halo (`DoodleSkin.halo`). A drawn torso goes over the arms
+  (StickFigure), so Santa's belt, the knight's cross and badges read at fight size; Santa's beard
+  hangs from the chin; head pieces grow with a big drawn head (`head_fit`). The open drawer has no
+  words (the finger shows how, while nothing is stuck on) and the board grows down to it.
 - **Difficulty round 7 (3 h, no changes):** Line 30 passed at 26–36 min; then **every boss from
   Line 40 was a ~1 h wall** (Pad: 48–67 min; Frozen Window: 14–68 min, two still stuck after 67+),
   while the 10 Lines between bosses take only 4–19 min. Best Line in 3 h: 50–58 (Book 12 would be

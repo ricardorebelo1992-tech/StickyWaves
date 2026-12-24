@@ -23,6 +23,8 @@ extends RefCounted
 ## drawing's own ("parts" mode; a "Draw anything" drawing replaces the whole figure, so it wears
 ## no outfit), or sit on the classic Doodle, whose head and eyes are then drawn as strokes too
 ## ("classic_head": true) so the hat goes over them. The equipped ink is the body colour unless the drawing sets its own.
+## Head pieces grow with a big drawn head (`head_fit`), and on a dark page dark strokes get a thin
+## light halo (`halo`) so a top hat or black trousers still read.
 ##
 ## Stickers ("stickers": [{"id", "on", "side", "x", "y", "s", "r"}]): owned Bookshop pieces the
 ## player placed anywhere in the Studio, as many as MAX_STICKERS, on top of the worn clothes. "on"
@@ -150,10 +152,12 @@ static func _dress(s: Dictionary, ids: Array[String], ink_hex: String) -> Dictio
 	# Outfit lines drawn in "ink" stay pencil-coloured even on a coloured Doodle.
 	var pencil := "ink" if String(out["body"]) == "" else "#" + Ink.PLAYER.to_html(false)
 	if not free:
+		var fit := head_fit(s)
 		for id in ids:
 			var outfit := Outfits.skin(id)
 			for part: String in PARTS:
-				_add_strokes(out, part, outfit.get(part, []), pencil)
+				var extra: Array = outfit.get(part, [])
+				_add_strokes(out, part, _scaled(extra, fit) if part == "head" and fit != 1.0 else extra, pencil)
 	for raw: Variant in s.get("stickers", []):
 		var st: Dictionary = raw if raw is Dictionary else {}
 		var id := String(st.get("id", ""))
@@ -167,9 +171,37 @@ static func _dress(s: Dictionary, ids: Array[String], ink_hex: String) -> Dictio
 	return out
 
 
-## Drawing `s` with its stickers (no clothes, no ink): what the Studio's previews show.
+## How much bigger than the classic head drawing `s`'s own head is (1 without one): head pieces
+## are scaled by it, so a hat sits on top of a big drawn head and a beard hangs from its chin
+## instead of covering the face. Most of the head's points (not the odd stray ear) count.
+static func head_fit(s: Dictionary) -> float:
+	var d: Array[float] = []
+	for st: Variant in s.get("head", []):
+		var flat: Array = (st as Dictionary).get("p", []) if st is Dictionary else []
+		for i in range(0, flat.size() - 1, 2):
+			d.append(Vector2(float(flat[i]), float(flat[i + 1])).length())
+	if d.size() < 4:
+		return 1.0
+	d.sort()
+	return snappedf(clampf(d[int(d.size() * 0.85)] / Outfits.R, 0.8, 2.4), 0.05)
+
+
+## `strokes` (head square) scaled by `k` around the head's centre, lines a little thicker.
+static func _scaled(strokes: Array, k: float) -> Array:
+	var out: Array = []
+	for st: Dictionary in strokes:
+		var p: Array = []
+		for v: Variant in st["p"]:
+			p.append(float(v) * k)
+		out.append({"c": st["c"], "w": float(st["w"]) * sqrt(k), "p": p})
+	return out
+
+
+## Drawing `s` as a fight would show it once saved: its stickers, the worn clothes and the
+## equipped ink (an empty drawing is the classic Doodle). What the Studio's previews show.
 static func dressed(s: Dictionary) -> Dictionary:
-	return _dress(s, [], "")
+	var ink_hex := String(Store.ink(String(Store.equipped.get("ink", "black"))).get("color", ""))
+	return _dress(s if has_drawing(s) else {}, _known(Store.worn()), ink_hex)
 
 
 ## Adds `extra` strokes to `out[part]` (a new array), "ink" lines in `pencil`.
@@ -266,18 +298,18 @@ static func natural_sticker(id: String) -> Dictionary:
 
 
 ## Where point `p` (a figure's local space, see StickFigure.bones()) lands on the Doodle: the
-## nearest part and the point in its frame, {"on", "side", "at"}. `free`: the drawing as a whole.
+## truly nearest part and the point in its frame, {"on", "side", "at"}, kept within REACH of that
+## part (`clamp_at`), so a piece dropped out in the air comes to rest against the Doodle.
+## `free`: the drawing as a whole.
 static func attach(bones: Dictionary, p: Vector2, free: bool) -> Dictionary:
 	if free:
 		var half := float(bones["height"]) * 0.5
-		return {"on": "free", "side": 0, "at": (p - Vector2(0, -half)) / half}
+		return {"on": "free", "side": 0, "at": clamp_at("free", (p - Vector2(0, -half)) / half)}
 	var head: Vector2 = bones["head"]
 	var hr: float = bones["head_r"]
 	var best := {"on": "head", "side": 0, "at": (p - head) / (hr * SPAN)}
-	# The head wins a little way around it, and anything above the neck.
-	var best_d := maxf(0.0, p.distance_to(head) - hr * 1.6)
-	if p.y < head.y + hr:
-		best_d = 0.0
+	# Distance to the head's outline (a little way around it counts as on it); the head wins ties.
+	var best_d := maxf(0.0, p.distance_to(head) - hr * 1.2)
 	for part: String in ["torso", "arm", "leg"]:
 		var paths: Array = bones[part]
 		for side in paths.size():
@@ -285,7 +317,25 @@ static func attach(bones: Dictionary, p: Vector2, free: bool) -> Dictionary:
 			if float(hit["d"]) < best_d:
 				best_d = hit["d"]
 				best = {"on": part, "side": side, "at": hit["at"]}
+	best["at"] = clamp_at(String(best["on"]), best["at"])
 	return best
+
+
+## How far a sticker's middle may sit from its part, in head radii (more above the head, for
+## stacked hats).
+const REACH := 1.6
+const REACH_UP := 4.5
+
+
+## Frame point `at` of part `on` pulled back to within REACH of the part.
+static func clamp_at(on: String, at: Vector2) -> Vector2:
+	var u := unit(on)
+	if on == "free":
+		return at.clamp(Vector2(-1.3, -1.3), Vector2(1.3, 1.1))
+	if on == "head":
+		return at.clamp(Vector2(-REACH - 1.0, -REACH_UP) / u, Vector2(REACH + 1.0, REACH + 1.0) / u)
+	var room := Vector2(REACH / u.x, 1.0 + REACH / u.y)
+	return at.clamp(-room, room)
 
 
 ## The nearest point of bone `path` to `p`: its distance "d" and `p` in the bone's frame "at".
@@ -339,20 +389,15 @@ static func draw_sticker(ci: CanvasItem, c: Vector2, px: float, id: String, rot:
 	var art := sticker_art(id)
 	if art.is_empty():
 		return
-	var k := 0
-	for st: Dictionary in art["strokes"]:
-		var col := ink if String(st["c"]) == "ink" else Color(String(st["c"]))
-		col.a = ink.a
-		var w := maxf(1.0, float(st["w"]) * px)
+	var strokes: Array = art["strokes"]
+	var placed: Array[PackedVector2Array] = []
+	for st: Dictionary in strokes:
 		var flat: Array = st["p"]
 		var pts := PackedVector2Array()
 		for i in range(0, flat.size() - 1, 2):
 			pts.append(c + Vector2(flat[i], flat[i + 1]).rotated(rot) * px)
-		if pts.size() == 1:
-			Ink.disc(ci, pts[0], w * 0.5, col)
-		else:
-			Ink.stroke(ci, pts, col, w, seed_value + k * 3, 0.0)
-		k += 1
+		placed.append(pts)
+	_paint(ci, strokes, placed, px, ink, 0.0, seed_value, 1.0, 0.0)
 
 
 ## The classic head (a loop and two eyes) as strokes, so an outfit can be drawn over it.
@@ -395,28 +440,48 @@ static func _with_classic_head(f: StickFigure, s: Dictionary, head: Array) -> Ar
 	return full
 
 
+## On a dark page, a stroke in a dark colour (a top hat, a robber's beanie, black trousers) gets
+## a thin halo of the page's light ink under it, the way the Doodle's own ink turns light at night.
+## The halo colour, or clear if `hex` reads fine on this paper ("ink" always does).
+static func halo(hex: String) -> Color:
+	if hex == "ink" or Ink.PAPER.get_luminance() > 0.4:
+		return Color.TRANSPARENT
+	if Color(hex).get_luminance() > 0.25:
+		return Color.TRANSPARENT
+	return Color(Ink.PLAYER, 0.55)
+
+
+## How much wider than its stroke a halo is, for strokes about `head_r` pixels per head radius.
+static func halo_pad(head_r: float) -> float:
+	return clampf(head_r * 0.32, 2.0, 5.0)
+
+
+## Draws `pts` (one stroke, `k`-th of its list) as its halo only, if it needs one.
+static func _halo_stroke(ci: CanvasItem, pts: PackedVector2Array, hex: String, w: float, pad: float,
+		alpha: float, seed_value: int, wobble: float, shown: float) -> void:
+	var h := halo(hex)
+	if h.a <= 0.0:
+		return
+	h.a *= alpha
+	if pts.size() == 1:
+		Ink.disc(ci, pts[0], w * 0.5 + pad * 0.5, h)
+	else:
+		Ink.stroke(ci, pts, h, w + pad, seed_value, wobble, shown)
+
+
 ## Draws the strokes around `center`. `ink` is the figure's ink (already tinted by hits);
 ## `flash` tints coloured strokes red too. `reveal` < 1 draws only the first strokes.
 static func draw_head(ci: CanvasItem, center: Vector2, head_r: float, strokes: Array, ink: Color,
 		flash: float, seed_value: int, reveal := 1.0, wobble := 0.5) -> void:
 	var span := head_r * SPAN
-	var shown := strokes.size() * clampf(reveal, 0.0, 1.0)
-	for k in strokes.size():
-		var part := clampf(shown - k, 0.0, 1.0)
-		if part <= 0.0:
-			break
-		var st: Dictionary = strokes[k]
-		var col := ink if String(st.get("c", "ink")) == "ink" else Color(String(st["c"])).lerp(Ink.HIT, flash * 0.8)
-		col.a = ink.a
-		var w := maxf(1.0, float(st.get("w", 0.3)) * head_r)
+	var placed: Array[PackedVector2Array] = []
+	for st: Dictionary in strokes:
 		var flat: Array = st.get("p", [])
-		if flat.size() == 2:
-			Ink.disc(ci, center + Vector2(flat[0], flat[1]) * span, w * 0.5, col)
-			continue
 		var pts := PackedVector2Array()
 		for i in range(0, flat.size() - 1, 2):
 			pts.append(center + Vector2(float(flat[i]), float(flat[i + 1])) * span)
-		Ink.stroke(ci, pts, col, w, seed_value + k * 3, wobble, part)
+		placed.append(pts)
+	_paint(ci, strokes, placed, head_r, ink, flash, seed_value, reveal, wobble)
 
 
 ## Draws a body part's strokes along its bone `path` (root first; 2 or 3 points).
@@ -429,7 +494,30 @@ static func draw_part(ci: CanvasItem, path: PackedVector2Array, part: String, st
 		cum.append(cum[i - 1] + path[i].distance_to(path[i - 1]))
 	var total: float = maxf(cum[cum.size() - 1], 0.001)
 	var across := float(ACROSS.get(part, 0.3)) * total
+	var placed: Array[PackedVector2Array] = []
+	for st: Dictionary in strokes:
+		var flat: Array = st.get("p", [])
+		var pts := PackedVector2Array()
+		for i in range(0, flat.size() - 1, 2):
+			pts.append(_on_bone(path, cum, total, across, float(flat[i]), float(flat[i + 1])))
+		placed.append(pts)
+	_paint(ci, strokes, placed, head_r, ink, flash, seed_value, reveal, wobble)
+
+
+## Draws `strokes` at their points `placed` (widths in head radii of `head_r` px): halos first
+## on a dark page (see `halo`), then the strokes, the first `reveal` share of them.
+static func _paint(ci: CanvasItem, strokes: Array, placed: Array[PackedVector2Array], head_r: float, ink: Color,
+		flash: float, seed_value: int, reveal: float, wobble: float) -> void:
 	var shown := strokes.size() * clampf(reveal, 0.0, 1.0)
+	if Ink.PAPER.get_luminance() <= 0.4:
+		var pad := halo_pad(head_r)
+		for k in strokes.size():
+			var part_shown := clampf(shown - k, 0.0, 1.0)
+			if part_shown <= 0.0:
+				break
+			var st: Dictionary = strokes[k]
+			var w := maxf(1.0, float(st.get("w", 0.3)) * head_r)
+			_halo_stroke(ci, placed[k], String(st.get("c", "ink")), w, pad, ink.a, seed_value + k * 3, wobble, part_shown)
 	for k in strokes.size():
 		var part_shown := clampf(shown - k, 0.0, 1.0)
 		if part_shown <= 0.0:
@@ -438,10 +526,7 @@ static func draw_part(ci: CanvasItem, path: PackedVector2Array, part: String, st
 		var col := ink if String(st.get("c", "ink")) == "ink" else Color(String(st["c"])).lerp(Ink.HIT, flash * 0.8)
 		col.a = ink.a
 		var w := maxf(1.0, float(st.get("w", 0.3)) * head_r)
-		var flat: Array = st.get("p", [])
-		var pts := PackedVector2Array()
-		for i in range(0, flat.size() - 1, 2):
-			pts.append(_on_bone(path, cum, total, across, float(flat[i]), float(flat[i + 1])))
+		var pts := placed[k]
 		if pts.size() == 1:
 			Ink.disc(ci, pts[0], w * 0.5, col)
 		else:
@@ -467,24 +552,14 @@ static func draw_free(ci: CanvasItem, feet: Vector2, height: float, strokes: Arr
 		flash: float, seed_value: int, reveal := 1.0, wobble := 0.5) -> void:
 	var half := height * 0.5
 	var center := feet - Vector2(0, half)
-	var head_r := height * 0.1
-	var shown := strokes.size() * clampf(reveal, 0.0, 1.0)
-	for k in strokes.size():
-		var part_shown := clampf(shown - k, 0.0, 1.0)
-		if part_shown <= 0.0:
-			break
-		var st: Dictionary = strokes[k]
-		var col := ink if String(st.get("c", "ink")) == "ink" else Color(String(st["c"])).lerp(Ink.HIT, flash * 0.8)
-		col.a = ink.a
-		var w := maxf(1.0, float(st.get("w", 0.3)) * head_r)
+	var placed: Array[PackedVector2Array] = []
+	for st: Dictionary in strokes:
 		var flat: Array = st.get("p", [])
 		var pts := PackedVector2Array()
 		for i in range(0, flat.size() - 1, 2):
 			pts.append(center + Vector2(float(flat[i]), float(flat[i + 1])) * half)
-		if pts.size() == 1:
-			Ink.disc(ci, pts[0], w * 0.5, col)
-		else:
-			Ink.stroke(ci, pts, col, w, seed_value + k * 3, wobble, part_shown)
+		placed.append(pts)
+	_paint(ci, strokes, placed, height * 0.1, ink, flash, seed_value, reveal, wobble)
 
 
 ## Cleans a drawing loaded from a save or the cloud: known keys only, numbers in range, size caps.

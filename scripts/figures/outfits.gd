@@ -517,23 +517,25 @@ static func _shoes(col: String, line: String, sole := "", poly: Array = SHOE) ->
 	return st
 
 
-## A Santa hat (flopping back, with a pompom and a fur band) and a big white beard.
+## A Santa hat (flopping back, with a pompom and a fur band) and a white beard. The hat sits on
+## the top of the head and the beard hangs from the chin, so the eyes (and a drawn face) show.
 static func _santa_hat_beard() -> Array:
-	var l := _on_head(-62, 0.0)
-	var r := _on_head(52, 0.0)
-	var hat := [r.x, r.y, 0.1, -0.6, -0.16, -0.74, -0.42, -0.66, -0.56, -0.44, -0.4, -0.5, l.x, l.y]
-	var beard := [-0.08, 0.06, 0.1, 0.12, 0.26, 0.08, 0.4, 0.04, 0.43, 0.2, 0.34, 0.38, 0.2, 0.5,
-		0.02, 0.47, -0.1, 0.32, -0.16, 0.16]
+	var l := _on_head(-60, 0.02)
+	var r := _on_head(48, 0.02)
+	var hat := [r.x, r.y, 0.1, -0.64, -0.16, -0.78, -0.42, -0.7, -0.56, -0.48, -0.4, -0.54, l.x, l.y]
+	var beard := [-0.02, 0.16, 0.12, 0.2, 0.26, 0.17, 0.38, 0.12, 0.41, 0.26, 0.32, 0.42, 0.18, 0.52,
+		0.02, 0.49, -0.08, 0.36, -0.1, 0.22]
 	var grey := "#b9bcc4"
+	var band := _arc(0.0, -0.05, R + 0.03, R + 0.03, PI * 1.15, PI * 1.82, 10)
 	var st: Array = _patch("#e0413a", "#8a1c17", hat, 0.035, 0.4, 0.24)
-	st.append(_s(grey, 0.62, _arc(0.0, -0.02, R + 0.03, R + 0.03, PI * 1.12, PI * 1.86, 10)))
-	st.append(_s("#ffffff", 0.48, _arc(0.0, -0.02, R + 0.03, R + 0.03, PI * 1.12, PI * 1.86, 10)))
-	st.append(_dot(grey, 0.95, -0.56, -0.44))
-	st.append(_dot("#ffffff", 0.78, -0.56, -0.44))
+	st.append(_s(grey, 0.62, band))
+	st.append(_s("#ffffff", 0.48, band))
+	st.append(_dot(grey, 0.95, -0.56, -0.48))
+	st.append(_dot("#ffffff", 0.78, -0.56, -0.48))
 	st.append_array(_patch("#ffffff", grey, beard, 0.035, 0.42, 0.2))
 	# A moustache under the nose.
-	st.append(_s(grey, 0.46, [0.16, 0.13, 0.28, 0.09, 0.4, 0.13]))
-	st.append(_s("#ffffff", 0.32, [0.16, 0.13, 0.28, 0.09, 0.4, 0.13]))
+	st.append(_s(grey, 0.4, [0.18, 0.17, 0.28, 0.13, 0.38, 0.17]))
+	st.append(_s("#ffffff", 0.28, [0.18, 0.17, 0.28, 0.13, 0.38, 0.17]))
 	return st
 
 

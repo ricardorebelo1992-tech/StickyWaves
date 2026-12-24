@@ -141,6 +141,16 @@ func _run_stickers() -> void:
 	_studio.open_drawer(true)
 	_check(_studio.drawer_open(), "the drawer opens")
 	_check(_studio.show_hint(), "the first time, the drawer's finger shows how")
+	_check(not _studio._note.visible, "the open drawer has no words, just the finger")
+	# The previews and the board wear the worn wardrobe, like the fight.
+	_store.equip("head", "top_hat")
+	_studio._sync_previews()
+	var top: int = (outfits.skin("top_hat")["head"] as Array).size()
+	_check(_studio._big.custom_head.size() == 3 + top and _studio._small.custom_head.size() == 3 + top, "the previews wear the worn top hat")
+	_check(_studio._canvas._doll.custom_head.size() == 3 + top, "and so does the Doodle on the board")
+	_store.equip("head", "")
+	_studio._sync_previews()
+	_check(_studio._big.head_style == "face", "taking it off in the wardrobe takes it off the previews")
 	var canvas: Control = _studio._canvas
 	bones = canvas.doll_bones()
 	var o: Vector2 = canvas.doll_origin()
@@ -154,6 +164,16 @@ func _run_stickers() -> void:
 	var st: Array = _studio.stickers()
 	_check(i0 == 0 and i1 == 1 and i2 == 2 and st.size() == 3, "three hats placed (without Pro)")
 	_check(st.all(func(s: Dictionary) -> bool: return s["on"] == "head"), "all three hats stick to the head")
+	# Dropped out in the air far beside the head: it comes to rest against the head.
+	var far: int = _studio.place_sticker("party_hat", head + Vector2(hr * 8.0, -hr * 0.5))
+	var rest: Vector2 = (_studio.sticker_pose(far)[0] as Vector2) - head
+	_check(st[far]["on"] == "head" and absf(rest.x) <= hr * (_skin.REACH + 1.05), "a hat dropped far beside the head comes back against it")
+	_studio.remove_sticker(far)
+	var toe: Vector2 = o + (bones["leg"][0] as PackedVector2Array)[2]
+	var li: int = _studio.place_sticker("party_hat", toe + Vector2(hr * 9.0, 0))
+	var rest_leg: Vector2 = _studio.sticker_pose(li)[0]
+	_check(st[li]["on"] == "leg" and rest_leg.distance_to(toe) < hr * 2.5, "one dropped far in front of the foot sticks to the leg, by the foot")
+	_studio.remove_sticker(li)
 	_check(not _studio.show_hint(), "the finger stops once a sticker is placed")
 	var belly: Vector2 = o + (bones["torso"][0] as PackedVector2Array)[0].lerp((bones["torso"][0] as PackedVector2Array)[1], 0.6)
 	var gi: int = _studio.place_sticker("graph_glasses", belly)

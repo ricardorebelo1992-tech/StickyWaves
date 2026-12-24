@@ -45,6 +45,7 @@ var _stickers: Array = [] ## Placed stickers (see DoodleSkin).
 var _drawer_open := false
 var _sel := -1 ## The selected sticker, or -1.
 var _pen_tools: VBoxContainer
+var _spacer: Control ## Pushes the shut drawer down; the open drawer fills the room itself.
 var _drawer: Drawer
 var _ghost: Ghost
 var _drag_id := "" ## The drawer piece being dragged onto the canvas.
@@ -125,6 +126,7 @@ func _ready() -> void:
 	parts_row.add_child(keep)
 
 	var row := HBoxContainer.new()
+	row.name = "BoardRow"
 	row.add_theme_constant_override("separation", 12)
 	col.add_child(row)
 	_canvas = StudioCanvas.new()
@@ -159,9 +161,9 @@ func _ready() -> void:
 	_pen_tools.add_child(_label("Body ink"))
 	_pen_tools.add_child(_swatches(DoodleSkin.BODY_COLORS, pick_body, "body"))
 
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	col.add_child(spacer)
+	_spacer = Control.new()
+	_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(_spacer)
 	_drawer = Drawer.new()
 	_drawer.studio = self
 	col.add_child(_drawer)
@@ -495,9 +497,9 @@ func _changed_view() -> void:
 	var row := find_child("PartsRow", true, false)
 	if row:
 		(row as Control).visible = _mode == "parts"
-	if _note and _drawer_open:
-		_note.text = "Drag your clothes onto your Doodle. Pinch to size and turn."
-	elif _note:
+	if _note:
+		# The open drawer explains itself: its finger drags the first piece on (no words).
+		_note.visible = not _drawer_open
 		_note.text = {
 			"free": "Draw anything: a dog, a robot, a wizard... It replaces the stick figure and hops around as one piece. Stand it on the bottom line.",
 			"head": "Draw the head. The dashed circle is its usual size; go as big as the box.",
@@ -671,6 +673,12 @@ func open_drawer(on: bool) -> void:
 	_sel = -1
 	if _pen_tools:
 		_pen_tools.visible = not on
+	# Open, the board grows down to the drawer (a bigger Doodle to dress), no gap between them.
+	if _spacer:
+		_spacer.visible = not on
+	var row := find_child("BoardRow", true, false) as Control
+	if row:
+		row.size_flags_vertical = Control.SIZE_EXPAND_FILL if on else Control.SIZE_FILL
 	if _drawer:
 		_drawer.set_open(on)
 	if _canvas:
@@ -732,8 +740,7 @@ func place_sticker(id: String, at: Variant = null) -> int:
 func _attach_at(st: Dictionary, at: Vector2, screen_angle: float) -> void:
 	var bones := _canvas.doll_bones()
 	var hit := DoodleSkin.attach(bones, at - _canvas.doll_origin(), _mode == "free")
-	var room := Vector2.ONE * DoodleSkin.STICKER_ROOM
-	var where: Vector2 = (hit["at"] as Vector2).clamp(-room, room)
+	var where: Vector2 = hit["at"]
 	st["on"] = hit["on"]
 	st["side"] = hit["side"]
 	st["x"] = where.x
@@ -820,10 +827,10 @@ func drag_pos() -> Vector2:
 	return _drag_pos
 
 
-## True while the drawer's little finger should show how to drag a piece on.
+## True while the drawer's little finger should show how to drag a piece on: the drawer is open
+## and nothing is stuck on yet (the finger is the drawer's only explanation).
 func show_hint() -> bool:
-	return _drawer_open and _drag_id == "" and _stickers.is_empty() and not STICKER_HINT in Sketchbook.hints_seen \
-		and not sticker_ids().is_empty()
+	return _drawer_open and _drag_id == "" and _stickers.is_empty() and not sticker_ids().is_empty()
 
 
 ## The first drawer tile's centre, in the Studio's space.
@@ -883,11 +890,11 @@ class StudioCanvas extends Control:
 
 	## Stands the whole Doodle in the box, with room above its head for tall hats.
 	func layout_doll() -> void:
-		var side := maxf(_side(), 100.0)
-		var c := _center()
-		_doll.height = side * 0.56
-		_doll.line_width = maxf(3.0, side * 0.016)
-		_doll.position = Vector2(c.x, c.y + side * 0.5 - side * 0.08)
+		var box := _box()
+		var tall := maxf(minf(box.size.y, box.size.x * 1.5), 100.0)
+		_doll.height = tall * 0.56
+		_doll.line_width = maxf(3.0, tall * 0.016)
+		_doll.position = Vector2(box.get_center().x, box.end.y - tall * 0.08)
 		_doll.visible = sticker_view()
 		_doll.animate(0.0)
 
@@ -919,9 +926,7 @@ class StudioCanvas extends Control:
 
 	## The bin in the box's bottom-right corner: drop a sticker on it to peel it off.
 	func trash_rect() -> Rect2:
-		var side := _side()
-		var box_end := _center() + Vector2(side, side) * 0.5
-		return Rect2(box_end - Vector2(78, 84), Vector2(66, 72))
+		return Rect2(_box().end - Vector2(78, 84), Vector2(66, 72))
 
 	func _handle(i: int) -> Vector2:
 		var pose := studio.sticker_pose(i)
@@ -1009,6 +1014,13 @@ class StudioCanvas extends Control:
 	func _side() -> float:
 		return minf(size.x, size.y)
 
+	## The board: a square for drawing; with the drawer open, all of the canvas (it grows taller).
+	func _box() -> Rect2:
+		if sticker_view():
+			return Rect2(Vector2.ZERO, size)
+		var side := _side()
+		return Rect2(_center() - Vector2(side, side) * 0.5, Vector2(side, side))
+
 	func _center() -> Vector2:
 		return Vector2(size.x * 0.5, _side() * 0.5)
 
@@ -1063,7 +1075,7 @@ class StudioCanvas extends Control:
 	func _draw() -> void:
 		var side := _side()
 		var c := _center()
-		var box := Rect2(c - Vector2(side, side) * 0.5, Vector2(side, side))
+		var box := _box()
 		draw_rect(box, DoodleStudio.card())
 		if sticker_view():
 			# The whole Doodle (a child) stands on a pencil ground line.
