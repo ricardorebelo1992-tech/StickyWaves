@@ -9,7 +9,7 @@ var _dirty := true
 
 
 func _init(title: String) -> void:
-	add_theme_stylebox_override("panel", GameUI.paper_box())
+	add_theme_stylebox_override("panel", DogEarBox.make())
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 12)
 	add_child(outer)
@@ -29,6 +29,8 @@ func _init(title: String) -> void:
 	add_child(overlay)
 	var closer := PageCloser.new()
 	closer.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	# Its corner is the panel's corner (the overlay sits inside the 28 px content margin): the
+	# flap folds down over DogEarBox's cut-away corner.
 	closer.offset_left = -PageCloser.SIZE + 28
 	closer.offset_right = 28
 	closer.offset_top = -28
@@ -46,7 +48,7 @@ func _init(title: String) -> void:
 	visibility_changed.connect(func() -> void: if visible: _rebuild_now())
 	# Follow the page theme: fresh paper box and rebuilt contents.
 	Settings.changed.connect(func() -> void:
-		add_theme_stylebox_override("panel", GameUI.paper_box())
+		add_theme_stylebox_override("panel", DogEarBox.make())
 		mark_dirty())
 
 

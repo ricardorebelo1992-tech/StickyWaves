@@ -34,7 +34,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
-	var fold := 62.0 if not _pressed else 70.0
+	var fold := DogEarBox.FOLD if not _pressed else DogEarBox.FOLD + 8.0
 	var corner := Vector2(size.x, 0) # the panel's own corner
 	var a := corner - Vector2(fold, 0)
 	var b := corner + Vector2(0, fold)
