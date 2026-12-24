@@ -11,3 +11,4 @@ export_credentials.cfg
 *.aab
 *.ipa
 .DS_Store
+.claude/worktrees/
