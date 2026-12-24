@@ -126,7 +126,7 @@ func _gui_input(event: InputEvent) -> void:
 func _pick(id: String) -> void:
 	_picked = id
 	_out = 0.0
-	Audio.play("pen")
+	Audio.play("note_pick")
 
 
 func _draw() -> void:

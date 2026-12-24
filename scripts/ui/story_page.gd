@@ -136,7 +136,7 @@ func _next_panel() -> int:
 
 func _arrive(i: int) -> void:
 	_arrived[i] = _t
-	Audio.play("page", 0.0)
+	Audio.play("panel")
 
 
 func _all_in_time() -> float:
@@ -175,6 +175,7 @@ func _process(delta: float) -> void:
 			_scenes[i].position = _panel_rect(i).position + Vector2(off, 0)
 			_scenes[i].play(_t - _arrived[i])
 	var done := _all_in_time()
+	if _t - delta < done + 0.05 and _t >= done + 0.05: Audio.play("stamp", 0.03) # THE END lands
 	_footer_label.modulate.a = clampf((_t - done - 0.6) / 0.5, 0.0, 1.0)
 	_button.visible = _t >= done + 1.0
 	queue_redraw()

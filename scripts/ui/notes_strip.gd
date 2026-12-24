@@ -23,6 +23,7 @@ func _on_notes_changed() -> void:
 	for id in unique():
 		if not _pop.has(id):
 			_pop[id] = 0.0
+			Audio.play("note_pop")
 	_refresh()
 
 
@@ -51,7 +52,6 @@ func _gui_input(event: InputEvent) -> void:
 	var tap: bool = (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed) \
 		or (event is InputEventScreenTouch and not event.pressed)
 	if tap and not unique().is_empty():
-		Audio.play("page")
 		tapped.emit()
 		accept_event()
 

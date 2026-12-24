@@ -110,6 +110,7 @@ func _init(paid := 0) -> void:
 
 func _ready() -> void:
 	_doodle.animate(0.0)
+	Audio.play("pour", 0.0)
 
 
 func _place() -> void:
@@ -144,7 +145,7 @@ func _on_ad_done(rewarded: bool) -> void:
 		doubled = true
 		_t2 = 0.0
 		GameState.add_shavings(amount)
-		Audio.play("loot")
+		Audio.play("pour", 0.0)
 	if is_instance_valid(_ad):
 		_refresh()
 
@@ -164,6 +165,7 @@ func _process(delta: float) -> void:
 	if _t - delta < WAKE + 0.35 and _t >= WAKE + 0.35:
 		_doodle.cheer = 1.0
 		Audio.play("pen", 0.0)
+	if _t2 >= 0.0 and _t2 - delta < 0.25 and _t2 >= 0.25: Audio.play("stamp") # x2 lands
 	if _t2 >= 0.0 and _t2 - delta < 0.6 and _t2 >= 0.6:
 		_doodle.cheer = 1.0
 	_doodle.animate(delta)

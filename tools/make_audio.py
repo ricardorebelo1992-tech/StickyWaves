@@ -270,6 +270,140 @@ def make_sfx():
     sfx("tap", lowpass(noise(d), 1800) * env(int(d * SR), 0.001, d, 5), 0.35)
 
 
+# --- story pages, rewards and Margin Notes -----------------------------------
+
+def make_sfx_extra():
+    """Sounds for the comic pages, the daily chest, welcome-back, ads and Margin Notes.
+    Own random seed, so adding them doesn't change any sound or loop above."""
+    global rng
+    rng = np.random.default_rng(11)
+
+    def at(out, x, sec=0.0, gain=1.0):
+        s = int(sec * SR)
+        out[s:s + len(x)] += x[:len(out) - s] * gain
+
+    # Comic panel sliding in: a quick paper whoosh, brighter and shorter than a page turn.
+    d = 0.32
+    n = noise(d)
+    sw = lowpass(highpass(n, 600), 1500 + 4500 * np.sin(np.linspace(0, np.pi, len(n))) ** 1.5)
+    sfx("panel", sw * env(len(n), 0.12, 0.2, 1.8), 0.5)
+
+    # GLUB!: two wobbly bubbles sinking into ink.
+    out = np.zeros(int(0.45 * SR))
+    for k, (f0, f1) in enumerate([(320, 140), (260, 120)]):
+        dd = 0.2
+        t = t_of(dd)
+        b = tone(np.linspace(f0, f1, len(t)) * (1 + 0.15 * np.sin(t * 2 * np.pi * 28)), dd) * env(len(t), 0.01, dd, 2.5)
+        at(out, b, k * 0.17, 1.0 - 0.3 * k)
+    sfx("glub", lowpass(out, 1800), 0.5)
+
+    # CREAK: a lid grinding round, slowing knocks of wood grain.
+    d = 0.45
+    n = int(d * SR)
+    pulses = (np.sin(2 * np.pi * np.cumsum(np.linspace(38, 20, n)) / SR) > 0.5).astype(float)
+    cr = highpass(lowpass(noise(d), 2200), 600) * lowpass(pulses, 400) + tone(np.linspace(210, 170, n), d, "tri") * 0.2 * pulses
+    sfx("creak", cr * env(n, 0.06, 0.35, 1.3), 0.38)
+
+    # CLICK!: the lid snapping shut, two crisp clicks with a little body.
+    out = np.zeros(int(0.16 * SR))
+    for k, g in enumerate([0.6, 1.0]):
+        dd = 0.05
+        c = highpass(noise(dd), 2500) * env(int(dd * SR), 0.0005, dd, 8) + tone(900, dd) * env(int(dd * SR), 0.0005, dd, 7) * 0.5
+        at(out, c, k * 0.05, g)
+    sfx("click", out, 0.5)
+
+    # PLINK!: an inkwell landing, a bright little glassy ping.
+    d = 0.45
+    p = (tone(1568, d) + tone(1568 * 2.4, d) * 0.3) * env(int(d * SR), 0.001, d, 5)
+    p += highpass(noise(d), 4000) * env(int(d * SR), 0.0005, 0.02, 6) * 0.4
+    sfx("plink", p, 0.42)
+
+    # ZOOM!: something dashing past, a whoosh with a rising whistle.
+    d = 0.42
+    n = int(d * SR)
+    wh = lowpass(highpass(noise(d), 400), np.linspace(600, 5000, n))
+    wi = tone(np.linspace(500, 1100, n), d, "tri") * 0.2
+    sfx("zoom", (wh + wi) * np.sin(np.linspace(0, np.pi, n)) ** 2, 0.45)
+
+    # THE END stamp: a rubber stamp thump on paper.
+    d = 0.3
+    n = int(d * SR)
+    th = tone(np.linspace(130, 45, n), d) * env(n, 0.002, d, 3)
+    sl = lowpass(noise(d), 1200) * env(n, 0.001, 0.08, 4)
+    sfx("stamp", th + sl * 0.8, 0.7)
+
+    # Daily chest wobble: three soft wooden knocks.
+    out = np.zeros(int(0.4 * SR))
+    for k in range(3):
+        dd = 0.06
+        kn = lowpass(noise(dd), 900) * env(int(dd * SR), 0.001, dd, 5) + tone(240 - 20 * k, dd) * env(int(dd * SR), 0.001, dd, 5) * 0.6
+        at(out, kn, k * 0.1, 1.0 - 0.25 * k)
+    sfx("chest_wobble", out, 0.35)
+
+    # Daily chest opening: the lid pops and a shimmer rises out.
+    out = np.zeros(int(0.8 * SR))
+    dd = 0.15
+    at(out, tone(np.linspace(220, 90, int(dd * SR)), dd) * env(int(dd * SR), 0.001, dd, 3) + lowpass(noise(dd), 1500) * env(int(dd * SR), 0.001, 0.05, 4))
+    sh = tone(np.linspace(700, 1500, int(0.6 * SR)), 0.6, "tri") * env(int(0.6 * SR), 0.15, 0.45, 2) * (0.6 + 0.4 * np.sin(t_of(0.6) * 2 * np.pi * 14))
+    at(out, sh, 0.1, 0.35)
+    sfx("chest_open", out, 0.55)
+
+    # Reward sparkle: a handful of tiny high glints.
+    out = np.zeros(int(0.7 * SR))
+    for k, f in enumerate([2093, 2637, 2349, 3136, 2794]):
+        dd = 0.25
+        g = tone(f, dd) * env(int(dd * SR), 0.001, dd, 5)
+        at(out, g, k * 0.07, 0.9 - 0.1 * k)
+    sfx("sparkle", out, 0.35)
+
+    # Shavings pouring: a trickle of tiny woody ticks, swelling then thinning out.
+    d = 1.6
+    out = np.zeros(int(d * SR))
+    for k in range(70):
+        s = rng.uniform(0, 1) ** 1.2 * (d - 0.05)
+        dd = 0.012
+        c = lowpass(noise(dd), 3500) * env(int(dd * SR), 0.0005, dd, 4)
+        at(out, c, s, rng.uniform(0.4, 1.0))
+    out *= np.sin(np.linspace(0, np.pi, len(out))) ** 0.6
+    sfx("pour", out, 0.4)
+
+    # Bookshop buy: two pencil ticks and a little register "ding".
+    out = np.zeros(int(0.7 * SR))
+    for k in range(2):
+        dd = 0.03
+        at(out, highpass(noise(dd), 1800) * env(int(dd * SR), 0.0005, dd, 6), k * 0.07)
+    dd = 0.55
+    ding = (tone(1760, dd) + tone(2637, dd) * 0.4) * env(int(dd * SR), 0.002, dd, 4)
+    at(out, ding, 0.15, 0.6)
+    sfx("register", out, 0.45)
+
+    # Ad card collected: a quick bright three-note pluck.
+    out = np.zeros(int(0.6 * SR))
+    for k, f in enumerate([783.99, 987.77, 1318.5]):
+        at(out, pluck(f, 0.4, 0.8, 0.992), k * 0.06)
+    sfx("collect", out, 0.45)
+
+    # Margin Note chip popping into the strip: a little paper "pip".
+    d = 0.11
+    pp = tone(np.linspace(420, 950, int(d * SR)), d) * env(int(d * SR), 0.003, d, 3) + highpass(noise(d), 3000) * env(int(d * SR), 0.001, 0.02, 6) * 0.3
+    sfx("note_pop", pp, 0.38)
+
+    # Notes panel opening: sticky notes fluttering out.
+    d = 0.35
+    n = noise(d)
+    fl = lowpass(highpass(n, 700), 2500 + 2500 * np.sin(np.linspace(0, np.pi, len(n))))
+    fl *= 0.6 + 0.4 * (np.sin(t_of(d) * 2 * np.pi * 22) > 0)
+    sfx("panel_open", lowpass(fl, 5000) * env(len(n), 0.08, 0.27, 1.6), 0.42)
+
+    # Margin Note picked: a sticky note peeled off and slapped down.
+    out = np.zeros(int(0.32 * SR))
+    dd = 0.12
+    at(out, highpass(lowpass(noise(dd), np.linspace(1500, 6000, int(dd * SR))), 1000) * env(int(dd * SR), 0.06, 0.06, 1.5) * 0.6)
+    dd = 0.12
+    at(out, lowpass(noise(dd), 1100) * env(int(dd * SR), 0.001, dd, 4) + tone(np.linspace(200, 110, int(dd * SR)), dd) * env(int(dd * SR), 0.001, dd, 4) * 0.6, 0.15)
+    sfx("note_pick", out, 0.5)
+
+
 # --- music -------------------------------------------------------------------
 
 def music_loop(path, chords, bpm, bright, boss=False):
@@ -350,4 +484,5 @@ def make_music():
 if __name__ == "__main__":
     make_sfx()
     make_music()
+    make_sfx_extra()
     print("audio written to", os.path.normpath(ROOT))

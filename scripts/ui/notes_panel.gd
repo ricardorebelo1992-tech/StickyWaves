@@ -22,6 +22,7 @@ func open() -> void:
 	visible = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_set_paused(true)
+	Audio.play("panel_open")
 
 
 func close() -> void:

@@ -98,15 +98,17 @@ func _on_ad_done(rewarded: bool) -> void:
 		_found_shavings = shavings
 		_open_t = 0.0
 		GameState.announce(found)
-		Audio.play("loot")
+		Audio.play("chest_open")
 		opened.emit(w, shavings)
 	refresh()
 
 
 func _process(delta: float) -> void:
 	_t += delta
+	if state() == "ready" and _open_t < 0.0 and is_visible_in_tree() and fmod(_t, 6.6) < fmod(_t - delta, 6.6): Audio.play("chest_wobble")
 	if _open_t >= 0.0:
 		_open_t += delta
+		if _open_t >= 0.5 and _open_t - delta < 0.5: Audio.play("sparkle")
 	if is_visible_in_tree():
 		button.queue_redraw()
 

@@ -76,7 +76,7 @@ func _make_button(text: String, font_size: int) -> Button:
 func _end(earned: bool) -> void:
 	if not visible:
 		return
-	Audio.play("page")
+	Audio.play("collect" if earned else "page")
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_set_paused(false)

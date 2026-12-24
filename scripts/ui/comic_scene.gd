@@ -119,6 +119,7 @@ func _treasure(ci: CanvasItem, x_at: Vector2) -> void:
 
 ## Moves the scene on to `local_t` seconds since the panel arrived.
 func play(local_t: float) -> void:
+	_cue(t, local_t)
 	t = local_t
 	match art:
 		"inkwell_found":
@@ -131,6 +132,21 @@ func play(local_t: float) -> void:
 			pass
 	for l in _layers:
 		l.queue_redraw()
+
+
+## Each scene's sound effects: [art, seconds since it arrived, sound, loop length (0 = once)].
+const CUES := [["inkwell_found", 1.25, "glub", 0.0], ["inkwell_found", 2.3, "glub", 0.0], ["inkwell_found", 3.05, "plink", 0.0],
+	["unfinished", 3.5, "zoom", CROWD_LOOP], ["lid", HOP + 0.5, "creak", 0.0], ["lid", HOP + 1.25, "creak", 0.0],
+	["lid", CLICK, "click", 0.0], ["soak", 0.5, "glub", 0.0]]
+
+
+## Plays the sounds whose moment came between `from` and `to`.
+func _cue(from: float, to: float) -> void:
+	for c: Array in CUES:
+		var at := float(c[1])
+		var loop := float(c[3])
+		if c[0] == art and to > from and (fposmod(to - at, loop) < to - from if loop > 0.0 and to >= at else from < at and to >= at):
+			Audio.play(String(c[2]))
 
 
 func _paint_halftone(ci: CanvasItem) -> void:

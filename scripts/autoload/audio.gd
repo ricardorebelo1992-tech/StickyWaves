@@ -3,13 +3,17 @@ extends Node
 ## Respects the Music and Sound effects switches in Settings.
 
 const SFX := ["sword", "bow", "staff", "blast", "hit", "splat", "hurt", "blot", "line_clear", "boss",
-	"boss_beaten", "erase", "pen", "page", "buy", "upgrade", "loot", "tap", "block", "windup", "bowdraw", "new_page", "discover", "quill"]
+	"boss_beaten", "erase", "pen", "page", "buy", "upgrade", "loot", "tap", "block", "windup", "bowdraw", "new_page", "discover", "quill",
+	"panel", "glub", "creak", "click", "plink", "zoom", "stamp", "chest_wobble", "chest_open", "sparkle", "pour",
+	"register", "collect", "note_pop", "panel_open", "note_pick"]
 ## Per-sound volume (dB) and the shortest gap between two plays, so a crowd of
 ## hits doesn't stack into noise.
 const MIX := {
 	"hit": [-9.0, 0.06], "splat": [-6.0, 0.05], "sword": [-6.0, 0.05], "bow": [-7.0, 0.05],
 	"staff": [-6.0, 0.08], "blast": [-5.0, 0.08], "hurt": [-6.0, 0.15], "blot": [-9.0, 0.1],
 	"block": [-7.0, 0.06], "windup": [-6.0, 0.2], "bowdraw": [-8.0, 0.2], "new_page": [-5.0, 1.0], "discover": [-6.0, 0.5], "quill": [-8.0, 0.08],
+	"panel": [-7.0, 0.1], "glub": [-6.0, 0.15], "creak": [-6.0, 0.2], "zoom": [-6.0, 0.3], "chest_wobble": [-9.0, 0.3],
+	"sparkle": [-6.0, 0.3], "pour": [-5.0, 0.5], "note_pop": [-7.0, 0.08], "panel_open": [-6.0, 0.2],
 }
 const MUSIC_DB := -6.0
 const POOL_SIZE := 16
@@ -41,6 +45,12 @@ func _ready() -> void:
 	Settings.changed.connect(_apply_settings)
 	Settings.volume_changed.connect(_apply_volume)
 	play_music("calm")
+	_hook_store.call_deferred()
+
+
+## A cash-register tick when a Bookshop purchase goes through (Store loads after Audio).
+func _hook_store() -> void:
+	Store.purchased.connect(func(_id: String) -> void: play("register"))
 
 
 ## Plays a sound effect with a little random pitch, unless it just played.
