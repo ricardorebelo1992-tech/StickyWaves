@@ -5,7 +5,6 @@ extends Control
 ## The fight pauses while it's open.
 
 const CARD := Vector2(300, 220)
-const COLORS := [Color("fff3a6"), Color("ffd6e0"), Color("cdeccf"), Color("d6e6ff")]
 
 var _t := 0.0
 
@@ -80,21 +79,5 @@ func _draw() -> void:
 		var drop := clampf((_t - i * 0.05) / 0.25, 0.0, 1.0)
 		var c := origin + Vector2(col * (CARD.x + gap), row * (CARD.y + gap)) + CARD * 0.5 + Vector2(0, (1.0 - drop) * -50.0)
 		draw_set_transform(c, ((i * 7) % 5 - 2) * 0.012, Vector2.ONE)
-		var local := Rect2(-CARD * 0.5, CARD)
-		draw_rect(Rect2(local.position + Vector2(5, 6), local.size), Color(0, 0, 0, 0.2 * drop))
-		draw_rect(local, Color(COLORS[i % COLORS.size()], drop))
-		draw_rect(Rect2(Vector2(-36, local.position.y - 10), Vector2(72, 22)), Color(1, 1, 1, 0.55 * drop)) # tape
-		NoteIcon.draw(self, id, Vector2(0, -34), 52.0, 21 + i)
-		var big := headline(id)
-		var name := String(GameState.note_def(id).get("name", id))
-		if big != "":
-			Ink.text(self, Vector2(0, 62), big, 40, Color(Ink.DARK_INK, drop))
-			Ink.text(self, Vector2(0, 96), name, 22, Color(Ink.DARK_INK, 0.7 * drop))
-		else:
-			Ink.text(self, Vector2(0, 74), name, 28, Color(Ink.DARK_INK, drop))
-		var count := GameState.notes.count(id)
-		if count > 1:
-			var t := "×%d" % count
-			draw_string_outline(Ink.FONT, Vector2(local.end.x - 64, local.position.y + 44), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, 6, Color.WHITE)
-			draw_string(Ink.FONT, Vector2(local.end.x - 64, local.position.y + 44), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Ink.HIT)
+		NoteCard.paint(self, id, CARD, i, GameState.notes.count(id), drop)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

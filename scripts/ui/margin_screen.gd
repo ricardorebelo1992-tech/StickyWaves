@@ -1,7 +1,7 @@
 class_name MarginScreen
 extends NotebookScreen
 ## The Margin: your Doodle Friend, the six ring slots and every spare weapon.
-## Tap a weapon to pick it up, then tap a ring slot to put it there.
+## Tap a weapon to pick it up (it glows), then tap a pulsing ring slot to put it there.
 
 var _selected: Dictionary = {}
 
@@ -27,16 +27,12 @@ func rebuild() -> void:
 	_friends()
 	_notes()
 	add_section("Your ring")
-	var hint := "Tap a ring slot to put the %s there." % GameState.weapon_name(_selected) \
-		if not _selected.is_empty() else "Tap a weapon to pick it up, then tap a ring slot."
-	add_note(hint)
-	var ring := add_grid()
-	for i in GameState.equipped.size():
-		var w := GameState.equipped[i]
-		var card := WeaponCard.new(w, "Slot %d" % (i + 1))
-		card.button_pressed = _is_selected(w)
-		card.pressed.connect(_on_slot_pressed.bind(i))
-		ring.add_child(card)
+	var ring := RingView.new()
+	ring.selected = _selected
+	ring.slot_pressed.connect(_on_slot_pressed)
+	body.add_child(ring)
+	if not _selected.is_empty():
+		add_note(_selected_caption(_selected), 1.0).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -65,7 +61,6 @@ func rebuild() -> void:
 	var spares := GameState.spare_weapons()
 	add_section("Spare weapons (%d)" % spares.size())
 	if spares.is_empty():
-		add_note("Nothing here yet. Smudges and bosses drop weapons.")
 		return
 	spares.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return GameState.weapon_power(a) > GameState.weapon_power(b))
 	var grid := add_grid()
@@ -213,42 +208,54 @@ func _on_peel(index: int) -> void:
 	mark_dirty()
 
 
-## Margin Notes picked this Edition (run perks), with how many of each.
+## Margin Notes picked this Edition (run perks) as little sticky notes, like the fight's
+## notes panel. None yet: one blank note with a question mark.
 func _notes() -> void:
 	add_section("Margin Notes")
+	var row := _flow()
+	body.add_child(row)
 	if GameState.notes.is_empty():
-		add_note("On Page 5 of every Book, and after every boss, you pick 1 of 3 Margin Notes. They last until your next New Edition.")
+		var blank := Control.new()
+		blank.custom_minimum_size = Vector2(174, 136)
+		blank.draw.connect(_draw_blank_note.bind(blank))
+		row.add_child(blank)
 		return
 	var seen: Array[String] = []
 	for id in GameState.notes:
-		if id in seen:
-			continue
-		seen.append(id)
-		var def := GameState.note_def(id)
-		var n := GameState.notes.count(id)
-		add_note("%s%s: %s" % [def.get("name", id), "  ×%d" % n if n > 1 else "", def.get("desc", "")], 0.95)
+		if not String(id) in seen:
+			seen.append(String(id))
+			row.add_child(NoteCard.new(String(id), seen.size() - 1))
 
 
-## Doodle Friends: tap one to bring it along (tap again to go alone); level it up with Ink.
+## A dashed, empty sticky note with a "?": no Margin Notes picked yet.
+static func _draw_blank_note(c: Control) -> void:
+	var r := Rect2(Vector2(8, 8), c.size - Vector2(16, 16))
+	var corners := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+	for k in 4:
+		var a: Vector2 = corners[k]
+		var b: Vector2 = corners[(k + 1) % 4]
+		for d in 8:
+			Ink.line(c, PackedVector2Array([a.lerp(b, d / 8.0), a.lerp(b, (d + 0.5) / 8.0)]), Ink.PENCIL, 3.0)
+	Ink.text(c, c.size * 0.5 + Vector2(0, 26), "?", 72, Ink.PENCIL)
+
+
+## Doodle Friends: tap one to bring it along (tap again to go alone). The one along shows its
+## level as pips, with an Ink-drop button to level it up.
 func _friends() -> void:
 	add_section("Doodle Friend")
-	if Sketchbook.friends.is_empty():
-		add_note("Friends tag along and help. Your first one shows up when you beat your first boss.")
 	var grid := add_grid()
 	for id: String in Balance.data.get("friends", {}):
 		var card := FriendCard.new(id)
 		card.pressed.connect(func() -> void:
 			Sketchbook.set_friend("" if Sketchbook.friend == id else id))
 		grid.add_child(card)
-	var id := Sketchbook.friend
-	if id == "":
-		return
-	var def: Dictionary = Balance.data["friends"][id]
-	var level := int(Sketchbook.friends[id])
-	add_note("%s, level %d: %s (%d%% strength)" % [def["name"], level, def["desc"], roundi(Sketchbook.friend_power(id) * 100.0)])
-	var cost := Sketchbook.friend_level_cost(id)
-	var text := "Max level" if cost < 0 else "Level up: %d Ink (you have %d)" % [cost, Sketchbook.ink]
-	body.add_child(make_button(text, func() -> void: Sketchbook.level_friend(id), cost >= 0 and cost <= Sketchbook.ink))
+	if Sketchbook.friend != "":
+		body.add_child(FriendLevel.new(Sketchbook.friend))
+
+
+## The picked-up weapon in a few words: "Epic Bow · 42 dmg".
+static func _selected_caption(w: Dictionary) -> String:
+	return "%s · %d dmg" % [GameState.weapon_name(w), roundi(GameState.weapon_damage(w))]
 
 
 func _is_selected(w: Dictionary) -> bool:
@@ -258,6 +265,7 @@ func _is_selected(w: Dictionary) -> bool:
 func _on_slot_pressed(slot: int) -> void:
 	var here := GameState.equipped[slot]
 	if not _selected.is_empty() and not _is_selected(here):
+		RingView.mark_used()
 		var w := _selected
 		_selected = {}
 		GameState.equip(w, slot)
@@ -267,6 +275,7 @@ func _on_slot_pressed(slot: int) -> void:
 
 
 func _on_spare_pressed(w: Dictionary) -> void:
+	Audio.play("page")
 	_selected = {} if _is_selected(w) else w
 	mark_dirty()
 

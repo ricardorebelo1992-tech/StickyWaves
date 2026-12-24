@@ -180,6 +180,26 @@ func _initialize() -> void:
 	_gs.equip_best()
 	_check(_gs.spare_weapons().size() == 1 and _gs.weapon_power(_gs.equipped[0]) >= _gs.weapon_power(_gs.spare_weapons()[0]), "equip best keeps the weakest in the Margin")
 
+	print("The Margin's drawn ring:")
+	var ring_view: GDScript = load("res://scripts/ui/ring_view.gd")
+	var ring: Control = ring_view.new()
+	ring.size = Vector2(600, 600)
+	var hit_all := true
+	for i in 6:
+		hit_all = hit_all and ring.slot_at(ring.slot_pos(i)) == i
+	_check(hit_all and ring.slot_at(ring.ring_center()) == -1, "each drawn slot is tapped where it's drawn; the Doodle in the middle isn't a slot")
+	ring.free()
+	sb.hints_seen.erase(ring_view.HINT)
+	_check(ring_view.show_finger(), "the tap-tap finger shows until the ring is used")
+	var margin: Node = load("res://scripts/ui/margin_screen.gd").new()
+	var spare2: Dictionary = _gs.spare_weapons()[0]
+	margin._on_spare_pressed(spare2)
+	margin._on_slot_pressed(3)
+	_check(_gs.slot_of(spare2) == 3 and not ring_view.show_finger(), "tap a spare, tap a slot: it goes there, and the finger is done")
+	margin.free()
+	_check(load("res://scripts/ui/friend_level.gd").max_level() == int(bal.section("friend_levels")["max"]), "one pip per friend level")
+	_gs.equip_best()
+
 	print("Boss loot:")
 	var owned: int = _gs.weapons.size()
 	_gs.add_boss_loot(3, [0, 30, 40, 24, 6])
