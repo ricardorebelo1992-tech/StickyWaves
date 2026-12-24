@@ -18,11 +18,11 @@ extends RefCounted
 ## whether the plain stick line is still drawn under that part. Widths are in head radii; "ink"
 ## strokes use the Doodle's own ink, so they follow the night page.
 ##
-## The Bookshop's outfit and ink (Store.equipped, see Outfits) are worn on top: `current()` is the
-## look the Doodle really has. An outfit's strokes join the Studio drawing's own ("parts" mode;
-## a "Draw anything" drawing replaces the whole figure, so it wears no outfit), or sit on the
-## classic Doodle, whose head and eyes are then drawn as strokes too ("classic_head": true) so
-## the hat goes over them. The equipped ink is the body colour unless the drawing sets its own.
+## The Bookshop's clothes (head, body and legs pieces, Store.worn(), see Outfits) and ink are worn
+## on top: `current()` is the look the Doodle really has. The clothes' strokes join the Studio
+## drawing's own ("parts" mode; a "Draw anything" drawing replaces the whole figure, so it wears
+## no outfit), or sit on the classic Doodle, whose head and eyes are then drawn as strokes too
+## ("classic_head": true) so the hat goes over them. The equipped ink is the body colour unless the drawing sets its own.
 
 const SPAN := 3.0 ## The drawing area reaches this many head radii out from the head's centre.
 const PARTS := ["head", "torso", "arm", "leg"]
@@ -68,62 +68,76 @@ static var _look_dirty := true
 static var _hooked := false
 
 
-## The look the Doodle has now: the Studio drawing (if on) with the Bookshop outfit and ink.
+## The look the Doodle has now: the Studio drawing (if on) with the Bookshop clothes and ink.
 static func current() -> Dictionary:
 	var studio := active()
-	var outfit_id := String(Store.equipped.get("outfit", ""))
+	var ids := _known(Store.worn())
 	var ink_hex := String(Store.ink(String(Store.equipped.get("ink", "black"))).get("color", ""))
-	if outfit_id != "" and Outfits.skin(outfit_id).is_empty():
-		outfit_id = ""
-	if outfit_id == "" and ink_hex == "":
+	if ids.is_empty() and ink_hex == "":
 		return Sketchbook.skin if studio else {}
 	if not _hooked:
 		_hooked = true
 		Store.equipped_changed.connect(func() -> void: _look_dirty = true)
 		Sketchbook.skin_changed.connect(func() -> void: _look_dirty = true)
-	var key := [outfit_id, ink_hex, studio, Ink.PLAYER]
+	var key := [ids, ink_hex, studio, Ink.PLAYER]
 	if _look_dirty or key != _look_key or not is_same(_look_src, Sketchbook.skin):
-		_look = _dress(Sketchbook.skin if studio else {}, outfit_id, ink_hex)
+		_look = _dress(Sketchbook.skin if studio else {}, ids, ink_hex)
 		_look_key = key
 		_look_src = Sketchbook.skin
 		_look_dirty = false
 	return _look
 
 
-## The Doodle's look as if it wore outfit `outfit_id` and ink `ink_id` (for previews and
-## thumbnails): the Studio drawing (if on) dressed like `current()` would dress it.
-static func look(outfit_id: String, ink_id: String) -> Dictionary:
+## The Doodle's look as if it wore `outfits` (one piece id, or a list of them: head, body and
+## legs, mixed from anywhere) and ink `ink_id`, for previews and thumbnails: the Studio drawing
+## (if on) dressed like `current()` would dress it.
+static func look(outfits: Variant, ink_id: String) -> Dictionary:
 	var ink_hex := String(Store.ink(ink_id).get("color", ""))
-	if outfit_id != "" and Outfits.skin(outfit_id).is_empty():
-		outfit_id = ""
+	var ids: Array[String] = []
+	if outfits is String:
+		ids.append(String(outfits))
+	elif outfits is Array:
+		for id: Variant in outfits:
+			ids.append(String(id))
+	ids = _known(ids)
 	var base: Dictionary = Sketchbook.skin if active() else {}
-	if outfit_id == "" and ink_hex == "":
+	if ids.is_empty() and ink_hex == "":
 		return base
-	return _dress(base, outfit_id, ink_hex)
+	return _dress(base, ids, ink_hex)
 
 
-## Drawing `s` ({} = the classic Doodle) wearing outfit `outfit_id` with body ink `ink_hex`.
-static func _dress(s: Dictionary, outfit_id: String, ink_hex: String) -> Dictionary:
+## The ids in `ids` that have a drawing.
+static func _known(ids: Array[String]) -> Array[String]:
+	var out: Array[String] = []
+	for id in ids:
+		if id != "" and not Outfits.skin(id).is_empty():
+			out.append(id)
+	return out
+
+
+## Drawing `s` ({} = the classic Doodle) wearing the clothes `ids` with body ink `ink_hex`.
+static func _dress(s: Dictionary, ids: Array[String], ink_hex: String) -> Dictionary:
 	var out := s.duplicate()
 	if s.is_empty():
 		out = {"on": true, "body": "", "mode": "parts", "keep": {"torso": true, "arm": true, "leg": true}}
 	if String(out.get("body", "")) == "":
 		out["body"] = ink_hex
-	if outfit_id == "" or String(out.get("mode", "parts")) == "free":
+	if ids.is_empty() or String(out.get("mode", "parts")) == "free":
 		return out
 	# Outfit lines drawn in "ink" stay pencil-coloured even on a coloured Doodle.
 	var pencil := "ink" if String(out["body"]) == "" else "#" + Ink.PLAYER.to_html(false)
-	var outfit := Outfits.skin(outfit_id)
-	for part: String in PARTS:
-		var extra: Array = outfit.get(part, [])
-		if extra.is_empty():
-			continue
-		var merged: Array = (out.get(part, []) as Array).duplicate()
-		for st: Dictionary in extra:
-			merged.append(st if String(st["c"]) != "ink" else {"c": pencil, "w": st["w"], "p": st["p"]})
-		out[part] = merged
-		if part == "head" and (s.get("head", []) as Array).is_empty():
-			out["classic_head"] = true
+	for id in ids:
+		var outfit := Outfits.skin(id)
+		for part: String in PARTS:
+			var extra: Array = outfit.get(part, [])
+			if extra.is_empty():
+				continue
+			var merged: Array = (out.get(part, []) as Array).duplicate()
+			for st: Dictionary in extra:
+				merged.append(st if String(st["c"]) != "ink" else {"c": pencil, "w": st["w"], "p": st["p"]})
+			out[part] = merged
+			if part == "head" and (s.get("head", []) as Array).is_empty():
+				out["classic_head"] = true
 	return out
 
 

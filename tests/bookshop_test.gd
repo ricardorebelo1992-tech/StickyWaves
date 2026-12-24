@@ -32,8 +32,7 @@ func _initialize() -> void:
 
 func _build() -> void:
 	_store = root.get_node("Store")
-	_store.owned.clear()
-	_store.equipped = {"outfit": "", "ink": "black"}
+	_store.reset_for_tests()
 	print("Bookshop:")
 	_shop = load("res://scripts/ui/bookshop_screen.gd").new()
 	_shop.size = Vector2(640, 1100)
@@ -54,6 +53,12 @@ func _labels(node: Node) -> String:
 	return out
 
 
+func _name_of(e: Dictionary) -> String:
+	if e["kind"] == "set":
+		return String(_store.product(String(_store.outfit_set(String(e["id"]))["product"]))["name"])
+	return String(_store.outfit(String(e["id"]))["name"])
+
+
 func _process(_delta: float) -> bool:
 	_frame += 1
 	if _frame == 1:
@@ -61,22 +66,31 @@ func _process(_delta: float) -> bool:
 	if _frame == 3:
 		var text := _labels(_shop)
 		_check(_shop.body.get_child_count() > 10, "builds with nothing owned")
-		for want in ["Outfits", "Inks", "Studio", "Doodle Studio", "Supporter Pack", "Shop", "Free", "Tip the author", "€0.99", "Beat The Compass"]:
+		for want in ["Wardrobe", "Today", "Head", "Body", "Legs", "Studio", "Doodle Studio", "Supporter Pack", "Shop", "Free", "Tip the author", "€1.99", "Beat The Compass", "New things in"]:
 			_check(want in text, "shows \"%s\"" % want)
 		_check(not "Coming soon" in text and not "Premium: free" in text, "the old placeholder is gone")
 		if _store.test_mode():
 			_check("Test build: everything here is free, no real money." in text, "test builds say nothing costs money")
 		_check(_errors.count == 0, "no errors building it empty")
+		var cards := 0
+		for e: Dictionary in _store.showcase():
+			cards += 1 if ("%s: €" % _name_of(e)) in text else 0
+		_check(cards == 10, "today's showcase shows 10 priced cards (%d)" % cards)
 		# Buy an outfit: it becomes owned and wearable, and goes straight on.
 		_check(not _store.owns("wizard_hat"), "the Wizard Hat starts unowned")
 		_store.equip("outfit", "wizard_hat")
-		_check(String(_store.equipped["outfit"]) == "", "an unowned outfit can't be worn")
+		_check(String(_store.equipped["head"]) == "", "an unowned outfit can't be worn")
 		_store.buy("outfit_wizard_hat")
 		_check(_store.owns("wizard_hat"), "buying the Wizard Hat makes it yours")
-		_check(String(_store.equipped["outfit"]) == "wizard_hat", "a bought outfit goes straight on")
+		_check(String(_store.equipped["head"]) == "wizard_hat", "a bought outfit goes straight on")
 		_store.equip("outfit", "")
 		_store.equip("outfit", "wizard_hat")
-		_check(String(_store.equipped["outfit"]) == "wizard_hat", "a bought outfit can be worn again")
+		_check(String(_store.equipped["head"]) == "wizard_hat", "a bought outfit can be worn again")
+		# Buy a set: all three pieces, worn at once.
+		_store.buy("set_police")
+		_check(_store.worn() == ["police_cap", "police_uniform", "police_shoes"], "a bought set goes straight on, all 3 pieces")
+		_store.toggle_wear("police_uniform")
+		_check(_store.worn() == ["police_cap", "police_shoes"], "tapping a worn piece takes it off")
 	if _frame == 6:
 		_check("Owned" in _labels(_shop), "the shop now says Owned")
 		# Own everything.
@@ -86,11 +100,13 @@ func _process(_delta: float) -> bool:
 			_store.grant(String(o["id"]))
 		_store.equip("ink", "gold")
 		_store.equip("outfit", "golden_crown")
+		_store.equip("outfit", "santa_coat")
+		_store.equip("outfit", "jeans")
 	if _frame == 9:
 		var text := _labels(_shop)
 		_check("Pro" in text, "Doodle Studio shows the Pro badge")
 		_check(not "Beat " in text, "nothing left locked once everything is owned")
-		_check(not "€0.99" in text, "every outfit says Owned")
+		_check(not "€0.99" in text and not "€1.99" in text.replace("Tip the author: buy them a coffee, €1.99", ""), "every outfit and set says Owned")
 		_check("Golden Crown" in text and "Gold Ink" in text, "supporter cosmetics are wearable")
 		_check(_errors.count == 0, "no errors building it with everything owned")
 		print("BOOKSHOP TEST ", "PASSED" if _failures == 0 else "FAILED")

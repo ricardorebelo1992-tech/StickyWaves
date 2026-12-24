@@ -705,6 +705,17 @@ miniboss = **Smudge**, boss = **Eraser Spawn**, ranged enemy = **Blotter**.
   `boss_for_line` picks an old boss: the list of every world's boss, index `(book × 5) % n`, which
   never gives the same one twice in a row. Book numbers carry on (Book 13, 14...). The Hall of
   Fame's best Line is the natural ranking.
+- **Wardrobe: head, body, legs (Dec 24):** clothes are 3 slots the player mixes freely
+  (`slot` on every outfit in cosmetics.json; Store.equipped = {head, body, legs, ink}; old saves'
+  single `outfit` goes into its own slot). A *set* (`sets`: Santa, Police, Robber, Knight, Chef,
+  Wizard) is one piece per slot: €1.99 for the 3, or €0.99 a piece, plus loose pieces (T-shirt,
+  Hoodie, Cape, Space Suit, Jeans, Sneakers, Rain/Moon Boots). Body pieces draw on the torso and
+  arms, legs pieces on the legs (`Outfits`, DoodleSkin "parts" bones), so Santa's head + the
+  Robber's stripes + Police trousers just work, on the classic Doodle and on Studio drawings.
+  Bookshop: mirror → Wardrobe (one row per slot, cards crop to that part of the Doodle; tap to
+  wear, tap again to take off) → "Today": a showcase of 3 sets + 7 pieces, deterministic per
+  local date (`Store.showcase(day)`, fixed shuffled order, everything back within 5 days), with a
+  small clock for the hours left. No FOMO pop-ups, no loot boxes; owned things always wearable.
 - **Difficulty round 7 (3 h, no changes):** Line 30 passed at 26–36 min; then **every boss from
   Line 40 was a ~1 h wall** (Pad: 48–67 min; Frozen Window: 14–68 min, two still stuck after 67+),
   while the 10 Lines between bosses take only 4–19 min. Best Line in 3 h: 50–58 (Book 12 would be

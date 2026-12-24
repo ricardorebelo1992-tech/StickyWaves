@@ -28,10 +28,11 @@ func _ready() -> void:
 	set_process(animated)
 
 
-## Dresses the figure: the Studio drawing (if any), then `ink_id`'s colour, then outfit `outfit_id`.
+## Dresses the figure: the Studio drawing (if any), then `ink_id`'s colour, then `outfits` (one
+## piece id or a list: head, body and legs pieces, see DoodleSkin.look).
 ## `pencil` is the plain pencil colour (dark ink on the Bookshop's cream picture cards).
-func wear(outfit_id: String, ink_id: String, pencil := Ink.PLAYER) -> void:
-	var look := DoodleSkin.look(outfit_id, ink_id)
+func wear(outfits: Variant, ink_id: String, pencil := Ink.PLAYER) -> void:
+	var look := DoodleSkin.look(outfits, ink_id)
 	if pencil != Ink.PLAYER:
 		look = _repencil(look, "#" + Ink.PLAYER.to_html(false), "#" + pencil.to_html(false))
 	DoodleSkin.wear(figure, look, pencil)
