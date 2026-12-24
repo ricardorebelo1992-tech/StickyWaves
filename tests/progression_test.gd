@@ -283,6 +283,23 @@ func _world_tests() -> void:
 	bf._line_cleared()
 	_check(bf.page_event == "" and bf.events.wind == Vector2.ZERO, "the event ends with the page")
 	_check(_gs.shavings - sh_before >= int(_gs.line_reward(13) * 1.4 * _gs.shavings_mult * float(root.get_node("Balance").section("economy").get("shavings_scale", 1.0))), "an event page pays extra shavings")
+	# Smudge bad-luck protection: even at 0% a Smudge comes after `miniboss_pity` empty pages.
+	var sp_loot: Dictionary = root.get_node("Balance").section("loot")
+	var sp_keep: float = sp_loot["miniboss_chance"]
+	sp_loot["miniboss_chance"] = 0.0
+	_gs.line = 6
+	bf.pages_since_smudge = 9999
+	bf._start_line()
+	_check("smudge" in bf._spawn_queue, "an Edition's first Smudge page always has a Smudge")
+	var sp_gap := 0
+	for i in 12:
+		bf._start_line()
+		sp_gap += 1
+		if "smudge" in bf._spawn_queue:
+			break
+	_check(sp_gap == int(sp_loot["miniboss_pity"]) + 1, "after %d pages without one, the next page has a Smudge" % int(sp_loot["miniboss_pity"]))
+	sp_loot["miniboss_chance"] = sp_keep
+	bf._spawn_queue.clear()
 	_gs.line = 20
 	var boss_event := false
 	for i in 30:
@@ -723,6 +740,25 @@ func _world_tests() -> void:
 	_check(st_e.keep_range == 0.0, "after 40 s with no Scribble gone, the stragglers charge in")
 	bf._watch_stall(36.0)
 	_check(bf.enemies.is_empty(), "after 75 s the page clears itself, so it can never get stuck")
+
+	print("Soggy Scribble:")
+	var sg: Node2D = enemy_script.new()
+	bf._place_enemy(sg, "soggy", bf.ring.position + Vector2(0, -600))
+	sg.reveal = 1.0
+	sg.take_hit(sg.max_hp * 0.5, Vector2.UP, 0.0)
+	var sg_hp: float = sg.hp
+	sg._process(1.0)
+	_check(sg.hp == sg_hp, "a Soggy Scribble doesn't heal while it keeps getting hit")
+	sg._process(1.5)
+	sg._process(1.0)
+	_check(sg.hp > sg_hp, "it soaks itself back up once left alone for 2 s")
+	bf.enemies.erase(sg)
+	sg.free()
+
+	print("Loot pacing:")
+	var lp_bal: Node = root.get_node("Balance")
+	_check(float(lp_bal.section("loot")["miniboss_chance_late"]) < float(lp_bal.section("loot")["miniboss_chance"]) and int(lp_bal.section("loot")["miniboss_late_line"]) == 11, "Smudges thin out after the first boss (Line 11 on)")
+	_check(String(lp_bal.enemy("spill").get("showcase", "")) == "epic" and String(lp_bal.enemy("pad").get("showcase", "")) == "legendary", "the Line 30 boss's first win gives an Epic; Legendaries start at Line 40")
 
 	print("World bosses:")
 	_check([10, 20, 30, 40, 50, 60, 70].map(func(l): return bf.boss_for_line(l)) == ["eraser", "compass", "spill", "pad", "frozen_window", "group_chat", "high_score"], "each world has its own boss (Lines 10 to 70)")

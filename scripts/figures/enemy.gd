@@ -30,6 +30,10 @@ var aim_at := Vector2.ZERO ## Where a Bow Scribble locked its aim when it starte
 var grid_walk := false ## Ruler Scribble: only moves straight across or straight down the grid.
 var _grid_axis := 0 ## 0 = moving across, 1 = moving up/down.
 var regen_pct := 0.0 ## Soggy Scribble: heals this share of its max HP per second.
+## Seconds since the last hit. A Soggy only heals once it has gone REGEN_DELAY seconds without
+## one, so steady damage always wins (unchecked regen once made a page impossible to finish).
+var since_hit := 99.0
+const REGEN_DELAY := 2.0
 var armor_hits := 0 ## Note-Shell: sticky notes left; each hit peels one off instead of hurting.
 var blink_interval := 0.0 ## Folded Note: seconds between folds.
 var blink_distance := 0.0
@@ -307,6 +311,7 @@ func is_targetable() -> bool:
 func take_hit(amount: float, from_dir: Vector2, knock := 120.0, element := "", bonus := {}) -> void:
 	if dying or phased:
 		return
+	since_hit = 0.0
 	if armor_hits > 0:
 		# Peel one sticky note off instead of taking damage.
 		armor_hits -= 1
@@ -518,7 +523,8 @@ func _process(delta: float) -> void:
 	_tick_statuses(delta)
 	if dying:
 		return
-	if regen_pct > 0.0 and hp < max_hp:
+	since_hit += delta
+	if regen_pct > 0.0 and hp < max_hp and since_hit >= REGEN_DELAY:
 		hp = minf(max_hp, hp + max_hp * regen_pct * delta)
 	if armor_regen > 0.0 and armor_hits < max_armor:
 		_armor_timer += delta

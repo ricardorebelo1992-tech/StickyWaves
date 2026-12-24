@@ -16,7 +16,7 @@
     "spawn_interval": 0.9,
     "spawn_interval_per_line": 0.03,
     "spawn_interval_min": 0.25,
-    "hp_growth": 1.085,
+    "hp_growth": 1.095,
     "damage_growth": 1.06,
     "pause_between_lines": 2.0,
     "death_setback": 5,
@@ -446,7 +446,7 @@
       "attack_range": 9999,
       "keep_range": 190,
       "shot_speed": 280,
-      "showcase": "legendary"
+      "showcase": "epic"
     },
     "pad": {
       "special": true,
@@ -1610,6 +1610,10 @@
   "loot": {
     "miniboss_first_line": 5,
     "miniboss_chance": 0.25,
+    "miniboss_late_line": 11,
+    "miniboss_chance_late": 0.11,
+    "miniboss_pity": 4,
+    "miniboss_pity_late": 8,
     "miniboss_weights": [
       45,
       35,

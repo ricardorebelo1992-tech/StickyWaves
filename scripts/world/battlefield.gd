@@ -111,6 +111,7 @@ func recenter() -> void:
 
 
 func _on_page_started() -> void:
+	pages_since_smudge = 9999
 	_spawn_queue.clear()
 	for e in enemies.duplicate():
 		enemies.erase(e)
@@ -236,9 +237,19 @@ func _start_line() -> void:
 		Audio.play("boss", 0.0)
 		Audio.play_music("boss")
 	else:
-		var smudge_chance := float(loot["miniboss_chance"]) + Sketchbook.bonus("smudge_rate") / 100.0
-		if GameState.line >= int(loot["miniboss_first_line"]) and randf() < smudge_chance:
-			_spawn_queue.insert(randi_range(1, _spawn_queue.size()), "smudge")
+		# Smudges thin out once the first boss is down, so weapons stay something to hunt for.
+		var late := GameState.line >= int(loot.get("miniboss_late_line", 9999))
+		var smudge_chance := float(loot["miniboss_chance_late" if late else "miniboss_chance"]) + Sketchbook.bonus("smudge_rate") / 100.0
+		# Bad-luck protection: the first Smudge of an Edition comes on its first Smudge page, and
+		# after that a page never goes more than `miniboss_pity` (`_late` past the first boss)
+		# pages without one. You still have to beat it to get the weapon.
+		var pity := int(loot.get("miniboss_pity_late" if late else "miniboss_pity", 9999))
+		if GameState.line >= int(loot["miniboss_first_line"]):
+			if randf() < smudge_chance or pages_since_smudge >= pity:
+				_spawn_queue.insert(randi_range(1, _spawn_queue.size()), "smudge")
+				pages_since_smudge = 0
+			else:
+				pages_since_smudge += 1
 		var challenge := GameState.path_value("event", 0.0) > 0.0
 		_set_event(forced_event if forced_event != "" else PageEvents.roll(GameState.line, challenge))
 		forced_event = ""
@@ -273,6 +284,9 @@ func _boss_name(id: String) -> String:
 
 ## Tests and screenshots can force the next page's event.
 var forced_event := ""
+## Pages since the last Smudge (bad-luck protection). Starts full, so an Edition's first
+## Smudge page always has one.
+var pages_since_smudge := 9999
 
 
 func _set_event(id: String) -> void:
