@@ -518,8 +518,11 @@ func _pick_enemy_type() -> String:
 		var def: Dictionary = defs[id]
 		if def.get("special", false) or not def.get("spawnable", true):
 			continue
-		if def.has("world") and String(def["world"]) != world_id and not endless:
-			continue # World Scribbles only show up on their own kind of paper.
+		if def.has("world") and not endless:
+			# World Scribbles only show up on their own kind of paper (one id, or a list of them).
+			var home: Variant = def["world"]
+			if (world_id not in home) if home is Array else String(home) != world_id:
+				continue
 		if int(def["first_line"]) <= GameState.line:
 			pool.append(id)
 			weights.append(float(defs[id]["weight"]))
@@ -781,7 +784,7 @@ func _on_enemy_died(e: Enemy, rewarded: bool) -> void:
 				var side := Vector2(cos(TAU * i / n + 0.6), sin(TAU * i / n + 0.6)) * 28.0
 				var half := Enemy.new()
 				_place_enemy(half, String(def["splits_into"]), e.position + side)
-				half.reveal = 0.6
+				half.reveal = float(def.get("split_reveal", 0.6)) # A Rider falls off whole; halves are drawn in.
 				half._knockback = side * 6.0
 	enemies_left_changed.emit(enemies.size() + _spawn_queue.size())
 
