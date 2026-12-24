@@ -1,6 +1,7 @@
 class_name FriendCard
 extends Button
-## A Doodle Friend in the Margin: its doodle (idling), name and level, or how to unlock it.
+## A Doodle Friend in the Margin: a tiny looping picture of what it does, its name and level,
+## or how to unlock it.
 
 var friend_id := ""
 
@@ -20,18 +21,17 @@ func _init(id: String) -> void:
 	box.add_theme_constant_override("separation", 0)
 	add_child(box)
 	var frame := Control.new()
-	frame.custom_minimum_size = Vector2(0, 70)
+	frame.custom_minimum_size = Vector2(0, FriendDemo.GROUND + 8)
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(frame)
-	var fig := DoodleFriend.new()
-	fig.friend_id = id
-	fig.portrait = true
-	fig.scale = Vector2.ONE * 1.5
-	fig.position = Vector2(80, 62)
+	# What it does, as a tiny looping picture (faded until it's unlocked).
+	var demo := FriendDemo.new(id)
 	if not unlocked:
-		fig.modulate = Color(1, 1, 1, 0.2)
-	frame.add_child(fig)
-	box.add_child(_label(def["name"] if unlocked else "???", 24))
+		demo.modulate = Color(1, 1, 1, 0.3)
+	frame.add_child(demo)
+	frame.resized.connect(func() -> void: demo.position.x = (frame.size.x - FriendDemo.W) * 0.5)
+	var title := String(def["name"]) if unlocked else "???"
+	box.add_child(_label(title, 24 if title.length() <= 16 else 20)) # Long names stay on one line.
 	if unlocked:
 		box.add_child(_label("Level %d" % int(Sketchbook.friends[id]) + (" · along" if Sketchbook.friend == id else ""), 19))
 	else:

@@ -21,6 +21,7 @@ var enemies: Array[Enemy] = []
 var player: Player
 var ring: WeaponRing
 var friend: DoodleFriend ## The Doodle Friend that came along, if any.
+var lifted := 0.0 ## Seconds the Origami Crane is still carrying the Doodle (no hits land).
 var _stains: Node2D
 var _actors: Node2D
 var _shots: Node2D
@@ -78,6 +79,7 @@ func _ready() -> void:
 	events = PageEvents.new(self, event_ground)
 	events.name = "PageEvents"
 	add_child(events)
+	add_child(joystick)
 	GameState.page_started.connect(_on_page_started)
 	Sketchbook.friends_changed.connect(_sync_friend)
 	_sync_friend.call_deferred()
@@ -106,7 +108,6 @@ func _sync_friend() -> void:
 	friend.battlefield = self
 	friend.position = player.position + Vector2(-70, 10)
 	_actors.add_child(friend)
-	add_child(joystick)
 
 
 ## Puts the Doodle back in the middle of the page (called while a page turn hides it).
@@ -172,7 +173,7 @@ func _to_local_pos(screen_pos: Vector2) -> Vector2:
 func _move_doodle(delta: float) -> void:
 	var dir := joystick.direction() if _state != State.ERASED else Vector2.ZERO
 	if dir != Vector2.ZERO:
-		var r := play_rect.grow_individual(-50, -110, -50, -30)
+		var r := walk_rect()
 		player.position = (player.position + dir * MOVE_SPEED * slow_at(player.position) * delta).clamp(r.position, r.end)
 		player.move_speed = MOVE_SPEED * dir.length()
 		player.gait = StickFigure.Gait.WALK
@@ -184,6 +185,11 @@ func _move_doodle(delta: float) -> void:
 			player.gait = StickFigure.Gait.IDLE
 	_pull_doodle(delta)
 	ring.position = player.position + Vector2(0, -player.height * 0.5)
+
+
+## Where the Doodle can walk: the page, minus a margin so it stays in view.
+func walk_rect() -> Rect2:
+	return play_rect.grow_individual(-50, -110, -50, -30)
 
 
 ## The Black Hole drags the Doodle toward its middle (harder the closer it is). Right at the
@@ -201,7 +207,7 @@ func _pull_doodle(delta: float) -> void:
 	var dist := to.length()
 	if dist > hole.pull_radius or dist < 1.0:
 		return
-	var r := play_rect.grow_individual(-50, -110, -50, -30)
+	var r := walk_rect()
 	var strength := hole.pull * (0.5 + 0.5 * (1.0 - dist / hole.pull_radius))
 	player.position = (player.position + to / dist * minf(strength * delta, dist)).clamp(r.position, r.end)
 	_horizon_timer -= delta
@@ -216,6 +222,7 @@ func _process(delta: float) -> void:
 	for e in enemies:
 		if e.dust_radius > 0.0 and not e.dying:
 			_dust.append(e)
+	lifted = maxf(0.0, lifted - delta)
 	_move_doodle(delta)
 	_shake = move_toward(_shake, 0.0, delta * 30.0)
 	position = base_position + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake
@@ -987,7 +994,7 @@ var _stall_count := -1
 
 ## Something reached the Doodle: an attack or an ink blot.
 func hurt_player(amount: float, source := "") -> void:
-	if _state == State.ERASED:
+	if _state == State.ERASED or lifted > 0.0:
 		return
 	if source != "":
 		damage_taken_by[source] = float(damage_taken_by.get(source, 0.0)) + amount
@@ -997,6 +1004,8 @@ func hurt_player(amount: float, source := "") -> void:
 	shake(4.0)
 	if GameState.hp <= 0.0:
 		_erase_doodle()
+	elif friend != null:
+		friend.on_hurt(amount)
 
 
 ## Pushes overlapping Scribbles apart so they crowd around instead of stacking.
