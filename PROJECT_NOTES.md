@@ -989,3 +989,13 @@ design them in `The_Last_Doodle_GDD.md` before building.
 - The pick cards show the same pictures. A small red heart with a minus marks a note with a downside.
 - SmoothScroll: dragging scrolls the page even when the finger starts on a button or card
   (the button lets go without pressing); taps still press.
+
+## The Margin, shown not told (Dec 24)
+- The ring is drawn (`RingView`): a big pencil circle, six round slots around a little Doodle.
+  The picked-up weapon glows and lifts; the other slots pulse, with a green up / red down arrow
+  when the picked-up one is stronger / weaker there. A finger taps "pick up, put down" until the
+  first real move (hint id `margin_ring`). Under the ring: just "Epic Bow · 42 dmg".
+- Margin Notes are little sticky notes (`NoteCard`, sharing `NoteCard.paint` with NotesPanel);
+  none yet = a dashed blank note with "?".
+- The friend along gets `FriendLevel`: one pip per level (filled = reached) and an Ink-drop
+  button with the price. FriendCard itself is unchanged.
