@@ -39,14 +39,14 @@ func open_intro() -> void:
 	_scene.name = "DailyScene"
 	add_child(_scene)
 	_layout()
-	Audio.play("panel_open")
+	Audio.play("daily_open")
 
 
 func open_result(r: Dictionary) -> void:
 	result = r
 	_page = Daily.run_page
 	_open("result")
-	Audio.play("stamp" if bool(r.get("new_best", false)) else "panel_open")
+	Audio.play("stopwatch")
 
 
 func _open(m: String) -> void:
@@ -111,7 +111,7 @@ func _gui_input(event: InputEvent) -> void:
 	var pos: Vector2 = event.position
 	if mode == "intro":
 		if main_button().grow(10).has_point(pos):
-			Audio.play("tap")
+			Audio.play("daily_go")
 			close()
 			play_requested.emit()
 		elif not card_rect().has_point(pos):
@@ -128,13 +128,24 @@ func _gui_input(event: InputEvent) -> void:
 		done.emit(false)
 
 
+## The result card's cues, in step with its pictures: ticks while the score counts up (0.8–1.6 s,
+## the tally sound's own gap spaces them), the Ink drop falling in, the crown on a new best.
+func _result_sounds(before: float) -> void:
+	if _t > 0.8 and before < 1.6 and int(result.get("score", 0)) > 0:
+		Audio.play("tally", 0.03)
+	if int(result.get("reward", 0)) > 0 and before < 1.6 and _t >= 1.6:
+		Audio.play("collect")
+	if bool(result.get("new_best", false)) and before < 1.7 and _t >= 1.7:
+		Audio.play("new_best", 0.0)
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		return
 	var before := _t
 	_t += delta
-	if mode == "result" and int(result.get("reward", 0)) > 0 and before < 1.6 and _t >= 1.6:
-		Audio.play("collect")
+	if mode == "result":
+		_result_sounds(before)
 	queue_redraw()
 
 

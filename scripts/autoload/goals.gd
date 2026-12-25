@@ -167,7 +167,7 @@ func collect(i: int, quiet := false) -> Dictionary:
 		got["gem"] = GameState.roll_gem()
 		GameState.add_gem(got["gem"], true)
 	if not quiet:
-		Audio.play("collect")
+		Audio.play("prize_all" if all else "collect", 0.0 if all else 0.08)
 	save()
 	changed.emit()
 	return got

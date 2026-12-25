@@ -33,7 +33,10 @@ func _waits_for() -> bool:
 
 
 func _take(id: String) -> void:
+	var rings := GameState.extra_rings()
 	GameState.take_note(id)
+	if GameState.extra_rings() > rings:
+		Audio.play("ring_grow", 0.0) # Second Circle: a new ring grows out (the zoom out follows)
 
 
 func _auto(choices: Array) -> String:

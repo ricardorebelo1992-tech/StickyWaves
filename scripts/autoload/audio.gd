@@ -7,7 +7,9 @@ const SFX := ["sword", "bow", "staff", "blast", "hit", "splat", "hurt", "blot", 
 	"panel", "glub", "creak", "click", "plink", "zoom", "stamp", "chest_wobble", "chest_open", "sparkle", "pour",
 	"register", "collect", "note_pop", "panel_open", "note_pick",
 	"sticker_lift", "sticker_slap", "sticker_tick", "crumple", "wear", "take_off", "set_bought", "coil", "roll", "shavings",
-	"wing", "squelch", "slime_split", "plane_dive", "neigh", "gallop", "fwump", "rumble", "poof", "plop", "page_turn", "pow", "scratch"]
+	"wing", "squelch", "slime_split", "plane_dive", "neigh", "gallop", "fwump", "rumble", "poof", "plop", "page_turn", "pow", "scratch",
+	"gear_drop", "gear_merge", "gear_on", "dodge", "tear_off", "daily_open", "daily_go", "stopwatch", "tally", "new_best",
+	"bucket", "template", "ring_grow", "zoom_out", "prize_all"]
 ## Per-sound volume (dB) and the shortest gap between two plays, so a crowd of
 ## hits doesn't stack into noise.
 const MIX := {
@@ -22,6 +24,10 @@ const MIX := {
 	"squelch": [-15.0, 0.3], "slime_split": [-8.0, 0.2], "plane_dive": [-9.0, 0.4], "neigh": [-9.0, 0.6], "gallop": [-8.0, 0.4],
 	"fwump": [-4.0, 0.2], "rumble": [-3.0, 0.5], "poof": [-4.0, 0.2], "plop": [-5.0, 0.2], "page_turn": [-6.0, 0.2],
 	"pow": [-9.0, 0.12], "scratch": [-17.0, 0.15],
+	"gear_drop": [-6.0, 0.3], "gear_merge": [-6.0, 0.4], "gear_on": [-6.0, 0.08], "dodge": [-8.0, 0.25],
+	"tear_off": [-6.0, 0.2], "daily_open": [-5.0, 0.3], "daily_go": [-8.0, 0.5], "stopwatch": [-4.0, 0.3],
+	"tally": [-10.0, 0.07], "new_best": [-4.0, 1.0], "bucket": [-6.0, 0.15], "template": [-6.0, 0.2],
+	"ring_grow": [-5.0, 0.8], "zoom_out": [-6.0, 1.0], "prize_all": [-5.0, 1.0],
 }
 const MUSIC_DB := -6.0
 const POOL_SIZE := 16

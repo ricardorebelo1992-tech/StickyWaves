@@ -94,7 +94,6 @@ func collect(i: int) -> void:
 	_pops.append({"p": from + Vector2(-10, 20), "t": 0.0, "value": int(got["shavings"]), "kind": "amount"})
 	if String(got.get("gem", "")) != "":
 		_pops.append({"p": card_rect().get_center(), "t": -0.3, "value": 0, "kind": "gem", "key": String(got["gem"])})
-		Audio.play("sparkle")
 
 
 func _process(delta: float) -> void:

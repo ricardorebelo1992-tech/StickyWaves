@@ -631,7 +631,7 @@ func fill_at(u: Vector2) -> bool:
 		kept.insert(at, f)
 		at += 1
 	_parts[current()] = kept
-	Audio.play("pour")
+	Audio.play("bucket")
 	_sync_previews()
 	return true
 
@@ -671,7 +671,7 @@ func load_template(id: String) -> bool:
 	if _drawer_open:
 		open_drawer(false)
 	hide_templates()
-	Audio.play("page")
+	Audio.play("template")
 	_changed_view()
 	return true
 

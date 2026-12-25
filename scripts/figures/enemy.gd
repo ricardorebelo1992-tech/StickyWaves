@@ -1163,6 +1163,7 @@ func _compass_strike() -> void:
 	if battlefield.ring.position.distance_to(aim_at) <= slam_radius:
 		battlefield.hurt_player(damage, type_id)
 	else:
+		Audio.play("dodge")
 		Sketchbook.bump("dodges")
 
 
@@ -1174,6 +1175,7 @@ func _strike(in_reach: bool) -> void:
 		battlefield.enemy_attacks(self)
 	else:
 		Audio.play("sword")
+		Audio.play("dodge")
 		Sketchbook.bump("dodges")
 
 

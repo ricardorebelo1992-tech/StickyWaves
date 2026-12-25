@@ -594,6 +594,157 @@ def make_sfx_extra2():
     sfx("scratch", sc * env(n, 0.005, 0.15, 1.6), 0.35)
 
 
+def make_sfx_extra3():
+    """Sounds for gear, dodges, the Daily Page, the fill bucket, templates, Second Circle and the
+    Daily Doodles prize. Own random seed, so nothing above changes when these are tweaked.
+    Run just this pass with: python3 tools/make_audio.py extra3"""
+    global rng
+    rng = np.random.default_rng(31)
+
+    def at(out, x, sec=0.0, gain=1.0):
+        s = int(sec * SR)
+        out[s:s + len(x)] += x[:len(out) - s] * gain
+
+    def burst(dd, lo, hi, curve=5):
+        return highpass(lowpass(noise(dd), hi), lo) * env(int(dd * SR), 0.001, dd, curve)
+
+    def ping(f, dd, curve=3.0, partials=((1.0, 1.0), (2.76, 0.35), (5.4, 0.15))):
+        """A small metal ping: a few inharmonic partials, the high ones fading first."""
+        n = int(dd * SR)
+        x = np.zeros(n)
+        for k, (m, g) in enumerate(partials):
+            x += tone(f * m, dd) * env(n, 0.001, dd, curve * (1 + k)) * g
+        return x
+
+    # Gear drops: a little metal piece landing on paper, a clank and a smaller bounce.
+    out = np.zeros(int(0.42 * SR))
+    at(out, ping(880, 0.3, 2.5), 0.0)
+    at(out, burst(0.02, 1500, 6000, 6), 0.0, 0.6)
+    at(out, ping(930, 0.18, 3.5), 0.13, 0.45)
+    at(out, burst(0.012, 1500, 6000, 6), 0.13, 0.3)
+    at(out, ping(960, 0.1, 4.0) * 0.2, 0.22)
+    at(out, tone(np.linspace(160, 80, int(0.06 * SR)), 0.06) * env(int(0.06 * SR), 0.001, 0.06, 4) * 0.5, 0.0)
+    sfx("gear_drop", out, 0.5)
+
+    # Gear merge: two anvil taps, then the piece rings up a bright rising chime.
+    out = np.zeros(int(0.85 * SR))
+    for k, s in enumerate([0.0, 0.14]):
+        at(out, ping(620 + 40 * k, 0.16, 4.0), s, 0.8)
+        at(out, burst(0.015, 1000, 5000, 6), s, 0.64)
+    for k, f in enumerate([783.99, 1046.5, 1318.5]):
+        at(out, ping(f, 0.45, 2.0, ((1.0, 1.0), (2.0, 0.25), (3.0, 0.1))), 0.3 + k * 0.08, 0.55)
+    sfx("gear_merge", out, 0.5)
+
+    # Gear on: a buckle snapping shut, a tight click with a little ring after it.
+    out = np.zeros(int(0.22 * SR))
+    at(out, burst(0.008, 2500, 9000, 6), 0.0, 0.7)
+    at(out, burst(0.012, 1200, 6000, 5), 0.045)
+    at(out, ping(1500, 0.14, 3.5), 0.045, 0.4)
+    at(out, lowpass(noise(0.04), 900) * env(int(0.04 * SR), 0.001, 0.04, 4) * 0.5, 0.045)
+    sfx("gear_on", out, 0.45)
+
+    # Dodge: a quick airy whoosh past the ear, swelling and falling in brightness.
+    d = 0.22
+    n = int(d * SR)
+    shape = np.sin(np.linspace(0, np.pi, n)) ** 2
+    wh = highpass(lowpass(noise(d), 600 + 5000 * shape), 400) * shape
+    sfx("dodge", wh, 0.45)
+
+    # Daily Page button: a calendar sheet torn off its pad, a quick rip.
+    d = 0.2
+    n = int(d * SR)
+    rip = highpass(lowpass(noise(d), np.linspace(2500, 6500, n)), 1200)
+    rip *= 0.5 + 0.5 * (np.sin(t_of(d) * 2 * np.pi * np.linspace(40, 90, n)) > 0)
+    sfx("tear_off", rip * env(n, 0.01, d, 1.6), 0.4)
+
+    # Daily Page card opens: a sheet flaps down, then a soft two-note "today!" chime.
+    out = np.zeros(int(0.6 * SR))
+    d = 0.18
+    n = int(d * SR)
+    at(out, highpass(lowpass(noise(d), 800 + 2500 * np.sin(np.linspace(0, np.pi, n))), 300) * np.sin(np.linspace(0, np.pi, n)), 0.0, 0.6)
+    for k, f in enumerate([659.25, 987.77]):
+        at(out, pluck(f, 0.4, 0.6, 0.994), 0.12 + k * 0.1, 0.7)
+    sfx("daily_open", out, 0.45)
+
+    # Daily Page start: a desk bell "ding" with a pencil tap before it, ready, go.
+    out = np.zeros(int(0.7 * SR))
+    at(out, burst(0.012, 1000, 5000, 6), 0.0, 0.6)
+    at(out, ping(1318.5, 0.6, 1.4, ((1.0, 1.0), (2.0, 0.3), (2.98, 0.15))), 0.06)
+    sfx("daily_go", out, 0.5)
+
+    # Daily Page result: a stopwatch clicking stop, two dry clicks.
+    out = np.zeros(int(0.2 * SR))
+    for k, s in enumerate([0.0, 0.07]):
+        at(out, burst(0.01, 2000, 9000, 7), s, 1.0 - 0.3 * k)
+        at(out, ping(2600 - 300 * k, 0.05, 6.0), s, 0.5 - 0.15 * k)
+    sfx("stopwatch", out, 0.45)
+
+    # The score counting up: a tiny bright tick (rate-limited, so it ticks while it climbs).
+    d = 0.035
+    tk = np.zeros(int(0.05 * SR))
+    at(tk, ping(1900, d, 6.0) * 0.6 + burst(d, 3000, 8000, 8) * 0.4, 0.008)
+    sfx("tally", tk, 0.3)
+
+    # New best: the crown lands, a quick little fanfare climbing to a held top note.
+    out = np.zeros(int(1.0 * SR))
+    for k, f in enumerate([523.25, 659.25, 783.99]):
+        at(out, pluck(f, 0.3, 0.8, 0.992), k * 0.08, 0.7)
+    at(out, pluck(1046.5, 0.75, 0.85, 0.997), 0.26, 0.9)
+    at(out, pluck(1318.5, 0.6, 0.85, 0.996), 0.26, 0.45)
+    at(out, ping(2093.0, 0.5, 2.0) * 0.2, 0.28)
+    sfx("new_best", out, 0.5)
+
+    # Fill bucket: paint glugging out and spreading, two gulps then a soft spread.
+    out = np.zeros(int(0.5 * SR))
+    for k, (f0, f1) in enumerate([(260, 520), (300, 640)]):
+        dd = 0.09
+        t = t_of(dd)
+        at(out, tone(np.linspace(f0, f1, len(t)), dd) * env(len(t), 0.004, dd, 2.5), k * 0.08, 0.8)
+    d = 0.32
+    n = int(d * SR)
+    at(out, lowpass(noise(d), np.linspace(1800, 400, n)) * np.sin(np.linspace(0, np.pi, n)) ** 1.5 * 0.6, 0.15)
+    sfx("bucket", lowpass(out, 3000), 0.5)
+
+    # Template picked: a sheet slides in and a quick pencil sketch scritches over it.
+    out = np.zeros(int(0.5 * SR))
+    d = 0.2
+    n = int(d * SR)
+    at(out, highpass(lowpass(noise(d), np.linspace(3000, 800, n)), 300) * np.sin(np.linspace(0, np.pi, n)), 0.0, 0.5)
+    for k in range(4):
+        dd = rng.uniform(0.04, 0.07)
+        at(out, highpass(lowpass(noise(dd), 5500), 2000) * np.sin(np.linspace(0, np.pi, int(dd * SR))), 0.17 + k * 0.07, 0.8)
+    sfx("template", out, 0.4)
+
+    # Second Circle: a new ring grows out, a rising shimmering swirl that rings at the top.
+    d = 0.8
+    n = int(d * SR)
+    t = t_of(d)
+    sweep = np.linspace(330, 990, n) ** 1.0
+    sw = tone(sweep, d, "tri") * 0.35 + tone(sweep * 1.5 * (1 + 0.004 * np.sin(t * 2 * np.pi * 6)), d) * 0.25
+    sw *= np.linspace(0.2, 1, n) * env(n, 0.05, d, 1.3)
+    out = np.zeros(int(1.1 * SR))
+    at(out, sw)
+    at(out, highpass(lowpass(noise(d), np.linspace(1000, 6000, n)), 800) * np.linspace(0, 1, n) * env(n, 0.3, d, 1.5) * 0.25)
+    at(out, ping(987.77, 0.45, 2.0, ((1.0, 1.0), (2.0, 0.3))) * 0.6, 0.62)
+    sfx("ring_grow", out, 0.45)
+
+    # The page zooms out: a long soft whoosh falling away, like a camera pulling back.
+    d = 0.9
+    n = int(d * SR)
+    zo = lowpass(highpass(noise(d), 150), np.linspace(3500, 400, n)) * env(n, 0.12, d, 1.4)
+    zo += tone(np.linspace(220, 110, n), d) * env(n, 0.1, d, 2.0) * 0.25
+    sfx("zoom_out", zo, 0.45)
+
+    # Daily Doodles all three done: a bright arpeggio over a glittery sparkle run.
+    out = np.zeros(int(1.2 * SR))
+    for k, f in enumerate([523.25, 659.25, 783.99, 1046.5, 1318.5]):
+        at(out, pluck(f, 0.6, 0.85, 0.995), k * 0.07, 0.75)
+    for k in range(10):
+        at(out, ping(rng.uniform(2200, 4200), 0.12, 4.0) * 0.25, 0.25 + k * 0.05)
+    at(out, pluck(1046.5, 0.8, 0.8, 0.997), 0.45, 0.5)
+    sfx("prize_all", out, 0.5)
+
+
 # --- music -------------------------------------------------------------------
 
 def music_loop(path, chords, bpm, bright, boss=False):
@@ -672,8 +823,14 @@ def make_music():
 
 
 if __name__ == "__main__":
+    import sys
+    if sys.argv[1:] == ["extra3"]:
+        make_sfx_extra3()
+        print("extra3 sfx written to", os.path.normpath(ROOT))
+        sys.exit(0)
     make_sfx()
     make_music()
     make_sfx_extra()
     make_sfx_extra2()
+    make_sfx_extra3()
     print("audio written to", os.path.normpath(ROOT))

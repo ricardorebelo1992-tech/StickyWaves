@@ -216,8 +216,21 @@ func target_zoom() -> float:
 	return clampf((GameState.ring_radius + margin) / (outer + margin), 0.5, 1.0)
 
 
+## The zoom it last aimed for (-1 before the first frame, so a loaded save zooms out quietly), and
+## a short wait before the "zoom_out" whoosh so it lands after Second Circle's ring_grow swirl.
+var _zoom_goal := -1.0
+var _zoom_sound_in := -1.0
+
+
 func _ease_zoom(delta: float) -> void:
 	var want := target_zoom()
+	if _zoom_goal >= 0.0 and want < _zoom_goal - 0.005:
+		_zoom_sound_in = 0.45
+	_zoom_goal = want
+	if _zoom_sound_in >= 0.0:
+		_zoom_sound_in -= delta
+		if _zoom_sound_in < 0.0:
+			Audio.play("zoom_out", 0.0)
 	if is_equal_approx(zoom, want):
 		return
 	zoom = lerpf(zoom, want, minf(1.0, delta * float(Balance.section("ring").get("zoom_speed", 1.5))))
@@ -1071,6 +1084,7 @@ func hurt_player(amount: float, source := "") -> void:
 	if randf() < Gear.dodge_chance():
 		# The charm's dodge: the hit misses completely.
 		spawn_combo_text(player.position + Vector2(0, -player.height * 1.1), "dodge!", Ink.PLAYER)
+		Audio.play("dodge")
 		return
 	if source != "":
 		damage_taken_by[source] = float(damage_taken_by.get(source, 0.0)) + amount

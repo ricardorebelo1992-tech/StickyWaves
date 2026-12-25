@@ -1308,3 +1308,34 @@ design them in `The_Last_Doodle_GDD.md` before building.
   from Line 1 (two outer rings by Line 11, far stronger than the real Line 41+ offer) best Line 29/30/29
   vs 21/28/30 without it; both stall at the Line 30 boss. A nice edge, not a must-have; spare weapons
   are what limit it.
+
+## Sounds round 3: cues for today's features (Dec 25)
+- 15 new procedural sounds in `tools/make_audio.py` → `make_sfx_extra3()` (own seed 31). Regenerate only
+  these with `python3 tools/make_audio.py extra3` (doesn't touch the older sounds or the music).
+  Listed in `Audio.SFX` with a `MIX` level (-4…-10 dB) and gap like the rest. No music changes.
+- Spam guard: `dodge` keeps a 0.25 s gap (a crowd of misses = one whoosh per gap), `tally` 0.07 s,
+  the fanfares 1 s. The zoom whoosh waits 0.45 s so it lands after the ring swirl, and a loaded save
+  that already has outer rings zooms out silently.
+
+| Cue | Trigger |
+|---|---|
+| `gear_drop` (metal clink + bounce) | `Gear.add` (not quiet): a gear piece drops (was `loot`) |
+| `gear_merge` (two anvil taps + rising chime) | `Gear.merge` (was `upgrade`) |
+| `gear_on` (buckle click) | `Gear.wear` (was the wardrobe's `wear` swish) |
+| `dodge` (airy whoosh) | `Battlefield.hurt_player` charm dodge (was silent); Compass / Duelist dodged in `enemy.gd` |
+| `tear_off` (calendar sheet rip) | `DailyButton` tapped (was `tap`) |
+| `daily_open` (sheet flap + two-note chime) | `DailyCard.open_intro` (was `panel_open`) |
+| `daily_go` (desk bell) | Daily card's Play button (was `tap`) |
+| `stopwatch` (two clicks) | `DailyCard.open_result` (was `panel_open` / `stamp`) |
+| `tally` (tiny tick) | result card, while the score counts up (0.8–1.6 s) |
+| `new_best` (fanfare) | result card at 1.7 s when the crown lands on a new best |
+| `bucket` (two glugs + spread) | `DoodleStudio.fill_at` succeeds (was `pour`) |
+| `template` (sheet slide + pencil scritch) | `DoodleStudio.load_template` (was `page`) |
+| `ring_grow` (rising swirl that rings) | `MarginNotesPicker._take` when Second Circle adds a ring |
+| `zoom_out` (long falling whoosh) | `Battlefield._ease_zoom` when the zoom target shrinks |
+| `prize_all` (arpeggio + sparkles) | `Goals.collect` of the third Daily Doodle (the card's `sparkle` removed) |
+
+- Tested in `tests/audio_test.gd` (`_new_cues`): every cue loads and is mixed, and fires from its trigger
+  (dodge spam waits its gap, the result card ticks only during the count-up, the crown fanfare plays
+  once and only on a new best, the zoom whoosh plays once). The test now loads main with its save,
+  shop, ads, goals and daily paths pointed at `user://audio_test_*.json`.

@@ -111,7 +111,7 @@ func add(p: Dictionary, quiet := false) -> void:
 	changed.emit()
 	if not quiet:
 		found.emit(p)
-		Audio.play("loot", 0.0)
+		Audio.play("gear_drop")
 		GameState.announce("New gear: %s %s!" % [Balance.rarity(p["rarity"])["name"], slot_name(p["slot"])],
 			{"kind": "gear", "piece": p})
 
@@ -164,7 +164,7 @@ func wear(p: Dictionary) -> void:
 	if p.is_empty() or not p in pieces:
 		return
 	worn[p["slot"]] = int(p["id"])
-	Audio.play("wear", 0.0)
+	Audio.play("gear_on")
 	changed.emit()
 
 
@@ -223,7 +223,7 @@ func merge(p: Dictionary) -> bool:
 		var st: Dictionary = p["stats"][i]
 		st["v"] = snappedf(float(st["v"]) * _side_base(String(st["s"]), tier) / maxf(0.01, _side_base(String(st["s"]), old)), 0.1)
 	_fill_sides(p)
-	Audio.play("upgrade", 0.0)
+	Audio.play("gear_merge", 0.0)
 	Sketchbook.bump("rarity_ups")
 	changed.emit()
 	return true
