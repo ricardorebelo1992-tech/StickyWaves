@@ -1,7 +1,7 @@
 class_name SketchCard
 extends Button
 ## One Sketchbook upgrade, told in pictures: a little animated icon of what it does (a heart
-## that grows for HP, a blot that spreads for staff blasts...), the number now → next, the
+## that grows for HP, a blot that spreads for staff blasts...), the number now ↑ next (StatChips), the
 ## price as an Ink drop and a number, and rank pips that fill in as ranks are bought.
 ## The written description lives in the tooltip.
 
@@ -76,19 +76,12 @@ func _draw() -> void:
 	if dim < 1.0:
 		Ink.disc(self, c, ICON_R * 1.3, Color(Ink.PAPER, 0.4))
 
-	# Now → next.
+	# Now ↑ next, as a StatChips change: the value now faded, a green arrow, the next one green.
 	var nums := numbers()
-	var x := 100.0
 	if nums.size() == 2:
-		var before := String(nums[0])
-		draw_string(font, Vector2(x, 96), before, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(ink, 0.45 * dim))
-		x += font.get_string_size(before, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 8
-		Ink.stroke(self, PackedVector2Array([Vector2(x, 88), Vector2(x + 22, 88)]), Color(ink, 0.6 * dim), 2.5, _seed + 3, 0.3)
-		Ink.stroke(self, PackedVector2Array([Vector2(x + 15, 81), Vector2(x + 23, 88), Vector2(x + 15, 95)]), Color(ink, 0.6 * dim), 2.5, _seed + 4, 0.3)
-		x += 30
-		draw_string(font, Vector2(x, 98), String(nums[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Color(ink, dim))
+		StatChips.draw_change(self, String(nums[0]), String(nums[1]), Vector2(100, 86), 42.0, _t, dim, ink, _seed + 3)
 	elif nums.size() == 1:
-		draw_string(font, Vector2(x, 98), String(nums[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 32, ink)
+		StatChips.draw_change(self, String(nums[0]), "", Vector2(100, 86), 42.0, _t, 1.0, ink, _seed + 3)
 
 	# Rank pips along the bottom.
 	var step := 24.0 if max_rank <= 6 else 15.0
