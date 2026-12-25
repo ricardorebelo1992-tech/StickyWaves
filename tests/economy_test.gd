@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless test for Phase 2: buying, upgrading, equipping, boss loot, and a
+## Headless test for Phase 2: the Sharpener, merging, equipping, boss loot, and a
 ## real boss fight on Line 10 that has to end with loot waiting.
 ## Run: godot --headless --fixed-fps 60 -s res://tests/economy_test.gd
 
@@ -23,22 +23,17 @@ func _initialize() -> void:
 	print("Economy:")
 	var start_n: int = root.get_node("Balance").data["starting_loadout"].size()
 	_check(_gs.weapons.size() == start_n, "starts with the starting loadout only (%d weapon)" % start_n)
-	_check(not _gs.has_method("buy_pack"), "weapons can't be bought: they only drop")
+	_check(not _gs.has_method("upgrade") and not _gs.has_method("upgrade_cost"), "shavings never raise a weapon's rarity (only merging does)")
 	_gs.page_best = 30
-	var common: Dictionary = _gs.weapons[0]
-	_check(not _gs.upgrade(common), "can't upgrade with 0 shavings")
+	_check(_gs.sharpen().is_empty() and _gs.weapons.size() == start_n, "the Sharpener needs shavings")
 	_gs.add_shavings(5000)
 	var w: Dictionary = _gs.make_weapon("bow", "common")
 	_gs.add_weapon(w)
 	_check(_gs.slot_of(w) == start_n, "a new weapon fills the first empty ring slot")
-	_check(_gs.upgrade(common) and common["rarity"] == "uncommon" and _gs.shavings == 4940, "upgrade common -> uncommon for 60")
-	var legend: Dictionary = _gs.make_weapon("sword", "legendary")
-	_check(_gs.upgrade_cost(legend) == -1, "legendary can't be upgraded")
 	_check(int(_gs.perk(_gs.make_weapon("bow", "epic")).get("pierce", 0)) == 2, "epic bow arrows hit up to 2 Scribbles")
 	_check(int(_gs.perk(_gs.make_weapon("bow", "legendary")).get("pierce", 0)) == 3, "legendary bow arrows hit up to 3 Scribbles")
 	_check(_gs.perk(_gs.make_weapon("bow", "rare")).is_empty(), "rare weapons have no perk")
 	_check(int(_gs.perk(_gs.make_weapon("bow", "mythic")).get("pierce", 0)) >= 3, "mythic weapons keep the Legendary perk")
-	_check(_gs.upgrade_cost(_gs.make_weapon("bow", "legendary")) == -1, "Mythic only comes from merging, not shavings")
 	var epic: Dictionary = _gs.make_weapon("staff", "epic")
 	_check(epic["traits"].size() == 2 and epic["traits"][0]["id"] != epic["traits"][1]["id"], "an Epic rolls 2 different traits")
 	_check(_gs.make_weapon("staff", "common")["traits"].is_empty(), "a Common has no traits")
@@ -71,7 +66,11 @@ func _initialize() -> void:
 	_gs.weapons.append(_gs.make_weapon("sword", "epic"))
 	_gs.weapons.append(_gs.make_weapon("sword", "epic"))
 	_check(not _gs.can_merge(e1) and _gs.next_rarity_lock(e1) == "Legendary from Book 3, Page 10", "3 Epics can't merge into a Legendary before Line 30")
-	_check(_gs.upgrade_cost(e1) == -1, "nor can shavings buy one")
+	var no_legend := true
+	for i in 300:
+		if float(_gs.sharpener_odds()[bal.rarity_index("legendary")]) > 0.0:
+			no_legend = false
+	_check(no_legend, "nor can the Sharpener roll one")
 	_gs.page_best = 30
 	_check(_gs.can_merge(e1), "from Line 30 they can")
 	var l1: Dictionary = _gs.make_weapon("bow", "legendary")

@@ -2001,13 +2001,16 @@
     "boss_ink_base": 3,
     "boss_ink_exponent": 1.6
   },
+  "sharpener": {
+    "_doc": "Shavings buy weapons here. Price of buy n this Edition = base * growth^n (Steady Hand takes a share off); it starts over at a New Edition. Rarity from weights (one per rarity), shifted rarer by book_luck per Book reached past the first (up to max_books), locked rarities never roll, and a rarity you hold 1 or 2 of gets x(1 + merge_nudge).",
+    "base": 80,
+    "growth": 1.1,
+    "weights": [60, 30, 10, 3, 0.5, 0],
+    "book_luck": 0.35,
+    "max_books": 12,
+    "merge_nudge": 0.5
+  },
   "shop": {
-    "upgrade_costs": [
-      60,
-      220,
-      900,
-      3200
-    ],
     "weapon_types": [
       "sword",
       "bow",
@@ -2186,7 +2189,7 @@
       "id": "upgrade_discount",
       "category": "Luck",
       "name": "Steady Hand",
-      "desc": "-{v}% rarity upgrade cost",
+      "desc": "-{v}% Sharpener price",
       "max": 3,
       "cost": 3,
       "growth": 1.8,

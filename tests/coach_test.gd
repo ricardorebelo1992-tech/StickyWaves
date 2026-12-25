@@ -76,7 +76,7 @@ func _run() -> void:
 
 	# 2. Raising a weapon: the Pencil Case tab glows, then its button.
 	_gs.shavings = 100000
-	_check(await _wait_for("coach_raise"), "rarity-up hint when shavings are enough")
+	_check(await _wait_for("coach_raise"), "Pencil Case hint when the Sharpener is affordable")
 	var tab_rect: Rect2 = _ui.tab_button("Pencil Case").get_global_rect()
 	_check(_coach._target.get("kind", "") == "tap" and (_coach._target["rect"] as Rect2).intersects(tab_rect), "points at the Pencil Case tab")
 	_ui._show_screen("Pencil Case")
@@ -84,10 +84,10 @@ func _run() -> void:
 	var btn: Control = _coach._raise_button()
 	_check(btn != null and _coach.current() == "coach_raise" and (_coach._target["rect"] as Rect2).intersects(btn.get_global_rect()),
 		"inside, it points at the button")
-	var row = _ui.screen("Pencil Case").rows()[0]
-	row.upgrade_pressed.emit(row.weapon)
+	_check(btn != null and btn.has_method("busy"), "with nothing to merge, it's the Sharpener")
+	btn.pressed.emit()
 	await _wait(5)
-	_check("coach_raise" in _sb.hints_seen and _coach.current() != "coach_raise", "a rarity-up ends it")
+	_check("coach_raise" in _sb.hints_seen and _coach.current() != "coach_raise", "a Sharpener buy ends it")
 	_ui._show_screen("Page")
 
 	# 3. The first Sketchbook upgrade.

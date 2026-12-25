@@ -1525,6 +1525,7 @@ design them in `The_Last_Doodle_GDD.md` before building.
   the Master Eraser's silhouette) plays before Book 13's opening; Book 13 has opening/boss/ending strips.
 - Tested in `tests/volume2_test.gd` (old saves, world lookup, choice and switching, bests, New Edition,
   Book 13 data and Scribbles, The Mirror, stamps); `bookshelf_story_test` covers the Volume 2 shelf.
+
 ## Stickers and gems by drag and drop (Dec 25)
 - Ricardo: "the sticker and gem system is not really intuitive". A new-player walkthrough found: the sheet
   sat ~700 px under the ring (never on screen together), a tapped sticker barely changed, every ring slot
@@ -1623,3 +1624,34 @@ and Diogo still lose tries to both bosses).
 Not repeatable run to run (`main.gd` calls `randomize()`) and the late-start ring is random, so the
 gear decides more than any of these numbers: blade-heavy rings are the slow ones. The machine was
 shared and slow (0.2–0.5× real time), so only a few runs each.
+
+## The Sharpener: shavings buy weapons (Dec 25, Ricardo's decision)
+- Ricardo: "Shavings buy weapons, and it gets more expensive with each purchase." Paying shavings to
+  raise a weapon's rarity is gone (`GameState.upgrade()`/`upgrade_cost()` and `shop.upgrade_costs`
+  removed, the Upgrade button left the Pencil Case rows). A weapon goes up a rarity **only by merging**
+  (it plus 2 spares of the same rarity; any type, as before).
+- `GameState.sharpen()` buys one weapon: price `sharpener.base × growth^n` (n = buys this Edition,
+  `GameState.sharpened`, saved in the page; Steady Hand `upgrade_discount` takes 8/16/24% off). It starts
+  over at a New Edition, like the shavings. Type: any from `weapon_types()` (the drop unlocks). Rarity
+  from `sharpener_odds()`: `weights` [60, 30, 10, 3, 0.5, 0] shifted rarer by `book_luck` 0.35 per Book
+  this Edition reached (and Lucky Loot), locked tiers never roll (`rarity_cap()`), and a rarity you hold
+  1 or 2 of gets ×1.5 (`merge_nudge`) so merges come together. Lifetime count in the `sharpened` stat.
+- `Sharpener` (`scripts/ui/sharpener.gd`) at the top of the Pencil Case, under the wallet: a drawn crank
+  sharpener with a pencil in its port, a price card (shaving + number, red while short; the crank wiggles
+  when affordable) and the odds as rarity-coloured bars (padlocks for tiers not open). Tap: the pencil
+  pushes in, the crank turns twice, shavings curl out (1 s); the weapon pops out over a burst in its colour
+  with its rarity pips, then flies into its row (the row's doodle stays empty until it lands, then pops).
+  Legendary / first Epic also get the full-screen RareReveal. The widget survives the page's rebuild
+  (`PencilCaseScreen._rebuild_now`). A tap while cranking is ignored; during the reveal it lands the last
+  one and buys the next.
+- Coach `coach_raise` now fires for an affordable Sharpener or a ready merge and points at Merge first,
+  else the Sharpener. The "pack" hint fires at the first Sharpener price, its cartoon is shavings into a
+  sharpener and a weapon popping out ("New weapon!"). Steady Hand's card shows a sharpener with a "-%" tag.
+  Note: the Sketchbook's start_shavings upgrade is still called "Pencil Sharpener" (rename if confusing).
+- Sims: `balance_sim` and `agent_sim` bots buy from the Sharpener until short, then merge (agent_sim also
+  takes `patch=<json>`, like balance_sim's 5th arg). Best Line at 30 min, seeds 1/2, before → after:
+  pro 30/34 → 30/30, active 29/26 → 26/20, Bruno (casual) 40/40 → 40/40, Carla 40/40 → 40/39. At 10 min
+  the new start is a bit quicker (pro 11/28 → 26/25, Bruno 25/20 → 30/25). Bots buy ~20 (active) to
+  ~33 (pro) weapons in 30 min; tried base 40 (faster start, same end) and base 60/growth 1.12 (slower).
+- Tests: `tests/sharpener_test.gd` (price grows, resets on New Edition, needs shavings, cap and unlocks,
+  odds lean rarer, nudge, merge, save/load, the Pencil Case widget); economy/coach tests updated.

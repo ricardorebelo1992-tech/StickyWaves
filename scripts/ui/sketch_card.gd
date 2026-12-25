@@ -144,14 +144,17 @@ func _icon(r: float, g: float, s: int, k := 1.0) -> void:
 				var a := TAU * i / 4.0 + PI * 0.25 + g * 0.3
 				Pics.heart(self, Vector2.from_angle(a) * r * 0.36, r * 0.75, Color("3fae5a"), s + i)
 			Ink.stroke(self, PackedVector2Array([Vector2.ZERO, Vector2(r * 0.3, r * 0.6), Vector2(r * 0.2, r * 0.95)]), Color("2f7d3f"), 3.0, s + 5, 0.3)
-		"upgrade_discount":
-			var tag := PackedVector2Array([Vector2(-r * 0.8, 0), Vector2(-r * 0.35, -r * 0.5), Vector2(r * 0.85, -r * 0.5),
-				Vector2(r * 0.85, r * 0.5), Vector2(-r * 0.35, r * 0.5)])
+		"upgrade_discount": # Steady Hand: the Sharpener's price comes down (a sharpener with a "-%" tag).
+			Pics.sharpener(self, Vector2(-r * 0.25, r * 0.15), r * 1.1, s)
+			var tag := PackedVector2Array([Vector2(r * 0.05, -r * 0.55), Vector2(r * 0.35, -r * 0.95), Vector2(r * 1.0, -r * 0.95),
+				Vector2(r * 1.0, -r * 0.15), Vector2(r * 0.35, -r * 0.15)])
+			for i in tag.size():
+				tag[i] += Vector2(0, (1.0 - g) * r * 0.1)
 			Ink.fill(self, tag, Pics.TAG)
 			var line := tag.duplicate()
 			line.append(tag[0])
-			Ink.stroke(self, line, ink, 2.5, s, 0.4)
-			Ink.text(self, Vector2(r * 0.22, r * 0.3), "-%", int(r * 0.85), Ink.HIT)
+			Ink.stroke(self, line, ink, 2.2, s + 1, 0.4)
+			Ink.text(self, Vector2(r * 0.66, -r * 0.35), "-%", int(r * 0.6), Ink.HIT)
 		"seventh_slot":
 			for i in 7:
 				var p := Vector2.from_angle(-PI * 0.5 + TAU * i / 7.0) * r * 0.75

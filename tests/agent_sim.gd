@@ -1,19 +1,19 @@
 extends SceneTree
 ## Plays The Last Doodle headless as one of five player "agents", from a fresh save, and writes
 ## a full JSON log: every weapon that dropped (when, where, what, from what), every decision the
-## agent made (merges, upgrades, ring changes, stickers, Sketchbook buys, New Editions) and every
+## agent made (Sharpener buys, merges, ring changes, stickers, Sketchbook buys, New Editions) and every
 ## announcement the game made (Margin Notes, paths, bosses, erasures...), plus a snapshot a minute.
 ##
-## Run: godot --headless --fixed-fps 60 -s res://tests/agent_sim.gd -- <agent> <minutes> <seed> <out.json> [start=<line>]
+## Run: godot --headless --fixed-fps 60 -s res://tests/agent_sim.gd -- <agent> <minutes> <seed> <out.json> [start=<line>] [patch=<json>]
 ## With start=<line> the run begins at that Line with the state of a player who got there (see
 ## _late_start), to measure the late Books that fresh-save runs never reach.
 ## Agents:
 ##   ana    AFK: never touches anything, never moves.
-##   bruno  Casual: opens the menus every 2 minutes (merge, best ring, one upgrade of the weakest),
+##   bruno  Casual: opens the menus every 2 minutes (Sharpener until short, merge, best ring),
 ##          spends Ink every 5 minutes, flips a New Edition after 5 erasures with no new best. Doesn't move.
-##   carla  Active: checks every half second, upgrades the weakest weapon, spends Ink on the core
+##   carla  Active: checks every half second, buys from the Sharpener and merges, spends Ink on the core
 ##          upgrades, flips after 3 stuck erasures, and dodges with the joystick.
-##   diogo  Focused: like Carla but pours shavings into his BEST weapon and Ink into damage first;
+##   diogo  Focused: like Carla but Ink into damage first;
 ##          flips early (2 stuck erasures). Dodges.
 ##   eva    Farmer: active and dodging, keeps a distance (kites), but stays and farms a wall
 ##          instead of flipping (only after 6 stuck erasures).
@@ -56,6 +56,14 @@ const SKETCH_REST := ["ink_mult", "shavings_bonus", "regen", "ring_size", "start
 	"upgrade_discount", "bow_speed", "sword_cone", "staff_aoe", "boss_extra_loot", "smudge_rate", "seventh_slot"]
 
 
+func _merge(into: Dictionary, patch: Dictionary) -> void:
+	for k in patch:
+		if patch[k] is Dictionary and into.get(k) is Dictionary:
+			_merge(into[k], patch[k])
+		else:
+			into[k] = patch[k]
+
+
 func _p() -> Dictionary:
 	return PROFILES[agent]
 
@@ -71,6 +79,11 @@ func _process(_delta: float) -> bool:
 		for a: String in args.slice(4):
 			if a.begins_with("start="):
 				start_line = int(a.substr(6))
+			elif a.begins_with("patch="):
+				# A JSON file whose sections are merged over data/balance.json (try a tuning without editing it).
+				var patch: Variant = JSON.parse_string(FileAccess.get_file_as_string(a.substr(6)))
+				if patch is Dictionary:
+					_merge(root.get_node("Balance").data, patch)
 		_gs = root.get_node("GameState")
 		_sb = root.get_node("Sketchbook")
 		_fresh_save()
@@ -240,6 +253,14 @@ func _ring() -> String:
 
 
 func _shop() -> void:
+	while _gs.can_sharpen():
+		var cost: int = _gs.sharpener_price()
+		var got: Dictionary = _gs.sharpen()
+		if got.is_empty():
+			break
+		_known_ids[got["id"]] = true
+		_add("sharpen", "Sharpened %s for %d shavings" % [_gs.weapon_name(got), cost],
+			{"weapon": _gs.weapon_name(got), "type": got["type"], "rarity": got["rarity"], "cost": cost})
 	var m: Dictionary = _gs.any_mergeable()
 	while not m.is_empty():
 		var before: String = _gs.weapon_name(m)
@@ -247,24 +268,6 @@ func _shop() -> void:
 			break
 		_add("merge", "Merged 3x %s into %s" % [before, _gs.weapon_name(m)], {"weapon": _gs.weapon_name(m), "rarity": m["rarity"]})
 		m = _gs.any_mergeable()
-	_gs.equip_best()
-	var pick: Dictionary = {}
-	for w: Dictionary in _gs.equipped:
-		if w.is_empty() or _gs.upgrade_cost(w) < 0:
-			continue
-		if pick.is_empty():
-			pick = w
-		elif _p()["focus"] == "best" and _gs.weapon_power(w) > _gs.weapon_power(pick):
-			pick = w
-		elif _p()["focus"] == "weakest" and _gs.weapon_power(w) < _gs.weapon_power(pick):
-			pick = w
-	if not pick.is_empty():
-		var cost: int = _gs.upgrade_cost(pick)
-		if cost <= _gs.shavings:
-			var before: String = _gs.weapon_name(pick)
-			if _gs.upgrade(pick):
-				_add("upgrade", "Upgraded %s to %s for %d shavings" % [before, _gs.weapon_name(pick), cost],
-					{"weapon": _gs.weapon_name(pick), "rarity": pick["rarity"], "cost": cost})
 	_gs.equip_best()
 	for kind in _gs.stickers.keys():
 		for w: Dictionary in _gs.equipped:

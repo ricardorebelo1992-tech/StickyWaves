@@ -22,7 +22,7 @@ const PICS := {
 	"windup": ["Step off!", 4.0],
 	"sticker": ["Stick it on", 3.4],
 	"gem": ["3 make 1", 3.8],
-	"pack": ["Rarity up!", 3.6],
+	"pack": ["New weapon!", 3.6],
 	"loot": ["Feed 2 spares", 3.8],
 	"erased": ["Back 5 pages", 4.2],
 	"new_page": ["New Edition", 4.2],
@@ -168,22 +168,29 @@ static func _gem(ci: CanvasItem, o: Vector2, k: float) -> void:
 		Ink.text(ci, o + Vector2(250, 22), "3", 26, Color(INK, 0.7))
 
 
-## Shavings fly into a grey weapon in the Pencil Case and it goes up a rarity.
+## Shavings fly from the pile into the Sharpener, its crank turns, and a weapon pops out.
 static func _pack(ci: CanvasItem, o: Vector2, k: float) -> void:
 	_tab(ci, o + Vector2(44, 58), Color("#c9f0d2"), "pencil")
-	Pics.pile(ci, o + Vector2(150, 100), 90.0, 6, Ink.boil_seed(51))
-	var sw := o + Vector2(340, 58)
+	Pics.pile(ci, o + Vector2(140, 100), 80.0, 6, Ink.boil_seed(51))
+	var sh := o + Vector2(270, 66)
 	for i in 3:
-		var f := smoothstep(0.4 + i * 0.25, 1.1 + i * 0.25, k)
+		var f := smoothstep(0.3 + i * 0.2, 0.9 + i * 0.2, k)
 		if f > 0.0 and f < 1.0:
-			var p := (o + Vector2(150, 80)).lerp(sw, f) + Vector2(0, -40.0 * sin(f * PI))
+			var p := (o + Vector2(140, 80)).lerp(sh + Vector2(0, -20), f) + Vector2(0, -40.0 * sin(f * PI))
 			Pics.shaving(ci, p, 22.0, f * 6.0, Ink.boil_seed(52 + i))
-	var up := k > 1.7
-	var pop := ComicArt.pop(k, 1.7, 0.3) if up else 1.0
-	_sword(ci, sw, -PI * 0.25, 1.6 * (0.6 + 0.4 * pop), GREEN if up else GREY)
-	if up:
-		ComicArt.focus_lines(ci, sw, 56.0, 30.0, k, Color(INK, 0.3 * clampf(2.4 - k, 0.0, 1.0)))
-		_up_arrow(ci, sw + Vector2(56, 0), 26.0, OK, clampf((k - 1.9) / 0.3, 0.0, 1.0))
+	Pics.sharpener(ci, sh, 64.0, Ink.boil_seed(55))
+	# The crank turns while it sharpens.
+	var turn := smoothstep(1.2, 1.9, k) * TAU * 2.0
+	var axle := sh + Vector2(40, -4)
+	var knob := axle + Vector2.from_angle(-PI * 0.5 + turn) * 22.0
+	Ink.stroke(ci, PackedVector2Array([axle, knob]), INK, 3.0, Ink.boil_seed(56), 0.3)
+	Ink.disc(ci, knob, 6.0, DANGER)
+	var out := k > 1.9
+	if out:
+		var pop := ComicArt.pop(k, 1.9, 0.3)
+		var sw := o + Vector2(400, 50)
+		ComicArt.focus_lines(ci, sw, 56.0, 30.0, k, Color(INK, 0.3 * clampf(2.8 - k, 0.0, 1.0)))
+		_sword(ci, sw, -PI * 0.25, 1.6 * pop, GREEN)
 
 
 ## Two spare weapons of the same rarity feed into a third, which goes up a rarity.

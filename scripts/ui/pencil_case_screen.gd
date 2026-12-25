@@ -1,14 +1,18 @@
 class_name PencilCaseScreen
 extends NotebookScreen
-## The Pencil Case: raise your weapons a rarity, either by spending shavings (Upgrade) or
-## by feeding a weapon two spare weapons of the same rarity (Merge). New weapons only come
-## from Smudges and bosses. Told in pictures: each weapon is a `PencilCaseRow`, and the
-## shavings you have sit at the top as a shaving and a number.
+## The Pencil Case: shavings buy weapons at the Sharpener (top: tap it, a random weapon pops
+## out), and a weapon goes up a rarity only by eating two spare weapons of its rarity (Merge).
+## Told in pictures: the shavings you have as a shaving and a number, the `Sharpener` with its
+## price and odds, then each weapon as a `PencilCaseRow`.
 
 var _rows: Array[PencilCaseRow] = []
-## The weapon that just went up and how ("upgrade"/"merge"), so its rebuilt row can show it.
+## The weapon that just went up and how ("merge"), so its rebuilt row can show it.
 var _fx_id := -1
 var _fx_kind := ""
+## The Sharpener lives across rebuilds (a buy rebuilds the page mid-animation).
+var sharpener: Sharpener
+## The weapon flying out of the Sharpener: its row stays empty until it lands.
+var _incoming_id := -1
 
 
 func _init() -> void:
@@ -18,11 +22,27 @@ func _init() -> void:
 	GameState.shavings_changed.connect(_update_prices)
 
 
+## Keeps the Sharpener (and its animation) through the rebuild.
+func _rebuild_now() -> void:
+	if _dirty and is_instance_valid(sharpener) and sharpener.get_parent() == body:
+		body.remove_child(sharpener)
+	super()
+
+
 func rebuild() -> void:
 	_rows.clear()
 	var wallet := Wallet.new()
 	wallet.name = "Wallet"
 	body.add_child(wallet)
+	if not is_instance_valid(sharpener):
+		sharpener = Sharpener.new()
+		sharpener.name = "Sharpener"
+		sharpener.fly_target = _row_spot
+		sharpener.landed.connect(_landed)
+		sharpener.bought.connect(func(w: Dictionary) -> void: _incoming_id = int(w.get("id", -1)))
+	if sharpener.get_parent() == null:
+		body.add_child(sharpener)
+	sharpener.refresh()
 	_weapon_rows("Ring", GameState.equipped.filter(func(w: Dictionary) -> bool: return not w.is_empty()))
 	var spares := GameState.spare_weapons()
 	if not spares.is_empty():
@@ -42,16 +62,30 @@ func _weapon_rows(title: String, list: Array) -> void:
 	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return GameState.weapon_power(a) > GameState.weapon_power(b))
 	for w: Dictionary in list:
 		var row := PencilCaseRow.new(w)
-		row.upgrade_pressed.connect(_upgrade)
 		row.merge_pressed.connect(_merge)
 		body.add_child(row)
 		_rows.append(row)
 		if int(w.get("id", -2)) == _fx_id:
 			row.play.call_deferred(_fx_kind)
+		if int(w.get("id", -2)) == _incoming_id:
+			row.hide_icon()
 
 
-func _upgrade(w: Dictionary) -> void:
-	_raise(w, "upgrade", GameState.upgrade)
+## Where the Sharpener's weapon flies: the middle of its row's doodle, in the Sharpener's
+## coordinates (null until the row is built).
+func _row_spot(w: Dictionary) -> Variant:
+	for row in _rows:
+		if is_instance_valid(row) and int(row.weapon.get("id", -2)) == int(w.get("id", -1)) and row.is_inside_tree():
+			var at := row.get_global_transform() * (PencilCaseRow.ICON * 0.5 + Vector2(0, 6))
+			return sharpener.get_global_transform().affine_inverse() * at
+	return null
+
+
+func _landed(w: Dictionary) -> void:
+	_incoming_id = -1
+	for row in _rows:
+		if is_instance_valid(row) and int(row.weapon.get("id", -2)) == int(w.get("id", -1)):
+			row.play("new")
 
 
 func _merge(w: Dictionary) -> void:

@@ -2,14 +2,13 @@ class_name PencilCaseRow
 extends Control
 ## One weapon in the Pencil Case, told in pictures: its doodle with a pip per rarity reached,
 ## its stats as tiny icons (sword = damage, bolt = speed, ring = range) with what the next
-## rarity makes them, and two buttons. Upgrade shows a shaving and a price; Merge shows three
-## cards becoming one in the next rarity's colour, with the two spares it eats drawn in (dashed
-## while missing). A locked raise shows a padlock and where it opens (a little book + page from
+## rarity makes them, and the Merge button: three cards becoming one in the next rarity's colour,
+## with the two spares it eats drawn in (dashed while missing). Shavings never raise a weapon
+## (they buy new ones at the Sharpener, see PencilCaseScreen). A locked raise shows a padlock and where it opens (a little book + page from
 ## LockPics); the top rarity a crown.
-## After a raise the new row `play()`s it: a pip fills with a sparkle (upgrade) or three cards
-## slide into one (merge), and the button that did it gets a pencil scribble.
+## After a merge the new row `play()`s it: three cards slide into one and the Merge button gets a
+## pencil scribble. A weapon fresh from the Sharpener plays "new": the doodle pops in with sparkles.
 
-signal upgrade_pressed(w: Dictionary)
 signal merge_pressed(w: Dictionary)
 
 const HEIGHT := 132.0
@@ -19,11 +18,9 @@ const UP_GREEN := Color("2f9e57")
 const FX_TIME := 1.4
 
 var weapon: Dictionary
-var upgrade_button: Button
 var merge_button: Button
 var _icon: WeaponIcon
 var _fx: Control ## Drawn over the children: the animations.
-var _cost := -1
 var _partners := 0
 var _anim := ""
 var _t := 0.0
@@ -45,11 +42,7 @@ func _init(w: Dictionary) -> void:
 	if state() == "locked":
 		tooltip_text = _lock_words()
 	if state() == "open":
-		_cost = GameState.upgrade_cost(w)
 		_partners = GameState.merge_partners(w).size()
-		if _cost >= 0:
-			upgrade_button = _button(_draw_upgrade, func() -> void: upgrade_pressed.emit(weapon))
-			upgrade_button.tooltip_text = "Upgrade"
 		merge_button = _button(_draw_merge, func() -> void: merge_pressed.emit(weapon))
 		merge_button.tooltip_text = "Merge"
 		merge_button.disabled = not GameState.can_merge(w)
@@ -67,24 +60,27 @@ func state() -> String:
 	return "locked" if GameState.next_rarity_lock(weapon) != "" else "open"
 
 
-## Greys the Upgrade button out while shavings are short (no rebuild needed).
+## Fades a disabled Merge button.
 func refresh_prices() -> void:
-	if upgrade_button:
-		upgrade_button.disabled = GameState.shavings < _cost
-	for b: Button in [upgrade_button, merge_button]:
-		if b:
-			b.modulate.a = 0.55 if b.disabled else 1.0
-			b.queue_redraw()
+	if merge_button:
+		merge_button.modulate.a = 0.55 if merge_button.disabled else 1.0
+		merge_button.queue_redraw()
 
 
-## Plays the "it just went up" animation: "upgrade" or "merge".
+## Plays the "it just went up" animation ("merge") or "it just arrived" ("new", from the Sharpener).
 func play(kind: String) -> void:
 	_anim = kind
 	_t = 0.0
 	if kind == "merge":
 		_icon.modulate.a = 0.0
 	else:
+		_icon.modulate.a = 1.0
 		_pop(_icon, 0.0)
+
+
+## Leaves the doodle out while the weapon is still flying in from the Sharpener.
+func hide_icon() -> void:
+	_icon.modulate.a = 0.0
 
 
 func _process(delta: float) -> void:
@@ -113,13 +109,11 @@ func _layout() -> void:
 	_icon.position = Vector2(0, 6)
 	_icon.size = ICON
 	var x := size.x
-	for b: Button in [merge_button, upgrade_button]:
-		if b:
-			x -= BTN.x
-			b.position = Vector2(x, (HEIGHT - BTN.y) * 0.5)
-			b.size = BTN
-			b.pivot_offset = BTN * 0.5
-			x -= 10.0
+	if merge_button:
+		x -= BTN.x
+		merge_button.position = Vector2(x, (HEIGHT - BTN.y) * 0.5)
+		merge_button.size = BTN
+		merge_button.pivot_offset = BTN * 0.5
 	_fx.position = Vector2.ZERO
 	_fx.size = size
 
@@ -158,23 +152,6 @@ static func _pop(c: Control, delay: float) -> void:
 	tw.tween_property(c, "scale", Vector2.ONE, 0.55).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 
-## Upgrade: an up arrow and the next rarity's pip, over a shaving and the price.
-func _draw_upgrade() -> void:
-	var b := upgrade_button
-	var s := Ink.boil_seed(_seed + 3)
-	var next := _next_color()
-	var top := Vector2(b.size.x * 0.5, b.size.y * 0.34)
-	_arrow_up(b, top + Vector2(-16, 0), 15.0, next, s)
-	_pip(b, top + Vector2(16, 0), 11.0, next, true, s + 5)
-	var label := Pics.group(_cost)
-	var fs := 26
-	var w := Ink.FONT.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var x0 := (b.size.x - w - 26.0) * 0.5
-	var y := b.size.y * 0.76
-	Pics.shaving(b, Vector2(x0 + 9, y - 2), 20.0, -PI * 0.5, s + 9)
-	b.draw_string(Ink.FONT, Vector2(x0 + 24, y + 9), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Ink.DARK_INK)
-
-
 ## Merge: this weapon's card plus the two spares it eats (dashed when missing), an arrow, and
 ## the one card they make in the next rarity's colour.
 func _draw_merge() -> void:
@@ -210,7 +187,7 @@ func _draw() -> void:
 		var c := Vector2(gap * (k + 0.5), ICON.y + 24)
 		var col := Color(String(Balance.rarity_at(k)["color"]))
 		var r := 7.5
-		if k == tier and _anim == "upgrade":
+		if k == tier and _anim == "new":
 			r *= _ease_pop(clampf((_t - 0.1) / 0.45, 0.0, 1.0))
 		if k == tier + 1 and state() == "locked":
 			Pics.padlock(self, c + Vector2(0, -3), 17.0, s + k)
@@ -317,10 +294,12 @@ func _draw_fx() -> void:
 			var p := mid + d * (24.0 + 44.0 * spark)
 			var r := 12.0 * (1.0 - spark) + 3.0
 			_sparkle(_fx, p, r, Color(col, 1.0 - spark * 0.7), s + k)
+	if _anim != "merge":
+		return # A new arrival: just the pop and the sparkles.
 	# The new pip rings out, and a "+1" floats up off it.
 	var gap := ICON.x / Balance.rarity_count()
 	var pip := Vector2(gap * (tier + 0.5), ICON.y + 24)
-	var start := 0.55 if _anim == "merge" else 0.1
+	var start := 0.55
 	var ring := clampf((_t - start) / 0.5, 0.0, 1.0)
 	if ring > 0.0 and ring < 1.0:
 		Ink.circle(_fx, pip, 8.0 + 22.0 * ring, Color(col, 1.0 - ring), 3.0, s + 3, 0.6)
@@ -328,9 +307,8 @@ func _draw_fx() -> void:
 	if rise > 0.0 and rise < 1.0:
 		var ink := Color(col.darkened(0.35) if not _dark_page() else col.lightened(0.3), 1.0 - rise * rise)
 		Ink.text(_fx, pip + Vector2(14, -14 - 40 * rise), "+1", 34, ink)
-	# The button that did it gets scribbled round in pencil, like ticking a box.
-	var slot := 0 if _anim == "merge" else 1 # Buttons count from the right: Merge, then Upgrade.
-	var where := Rect2(Vector2(size.x - BTN.x * (slot + 1) - 10.0 * slot, (HEIGHT - BTN.y) * 0.5), BTN)
+	# The Merge button gets scribbled round in pencil, like ticking a box.
+	var where := Rect2(Vector2(size.x - BTN.x, (HEIGHT - BTN.y) * 0.5), BTN)
 	var draw_in := clampf(_t / 0.35, 0.0, 1.0)
 	var fade := 1.0 - clampf((_t - 0.7) / 0.4, 0.0, 1.0)
 	_scribble(_fx, where.grow(6), Color(Ink.PLAYER, 0.85 * fade), s + 80, draw_in)

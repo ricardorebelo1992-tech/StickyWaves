@@ -27,9 +27,9 @@ const HINTS := {
 	"windup": "A red \"!\" means a big hit is coming. Walk away, or step off the dotted line!",
 	"sticker": "You found a sticker! Pick a weapon in the Margin and stick it on.",
 	"gem": "You found a gem! Gems go into Epic and better weapons, in the Margin. 3 of a kind merge into a better one, and they're kept forever.",
-	"pack": "You have 60 shavings: push a weapon up a rarity in the Pencil Case.",
+	"pack": "You have enough shavings for the Sharpener: a new weapon, in the Pencil Case.",
 	"loot": "The boss dropped weapons into your Margin. Feed 2 spares of the same rarity to a weapon to merge it up a rarity.",
-	"erased": "Erased! You go back 5 pages. Upgrade weapons, or spend Ink in the Sketchbook.",
+	"erased": "Erased! You go back 5 pages. Get weapons at the Sharpener, or spend Ink in the Sketchbook.",
 	"new_page": "Past Page 10, a New Edition (Sketchbook) pays Ink. The further you got, the more.",
 }
 
@@ -61,6 +61,7 @@ var erased_in_book := false ## Erased since this Book's Page 1 (no "clean" star 
 var paths_upto := 0 ## The furthest Line this Edition that already offered the path fork.
 var notes_upto := 0 ## The furthest Line this Edition that already offered Margin Notes.
 var _shavings_frac := 0.0 ## The part of a shaving earned but not yet paid out.
+var sharpened := 0 ## Weapons bought from the Sharpener this Edition (sets its price; see sharpener_price).
 
 var _next_weapon_id := 1
 
@@ -92,6 +93,7 @@ func start_page() -> void:
 	edition_from = line
 	parked = {} # A New Edition starts the other track over too.
 	shavings = int(Sketchbook.bonus("start_shavings"))
+	sharpened = 0
 	for w in weapons:
 		return_gems(w) # Gems outlive the Edition: back to the pouch.
 	weapons.clear()
@@ -185,7 +187,8 @@ func earn_shavings(base: float) -> int:
 
 
 func add_shavings(amount: int) -> void:
-	if shavings + amount >= 60 and shavings < 60:
+	var first := sharpener_price(0)
+	if shavings + amount >= first and shavings < first:
 		request_hint("pack")
 	shavings += amount
 	shavings_changed.emit(shavings)
@@ -702,28 +705,68 @@ func _empty_slot() -> int:
 	return -1
 
 
-# --- Pencil Case: upgrades and merging, boss loot ---------------------------
+# --- Pencil Case: the Sharpener, merging, boss loot --------------------------
+# Shavings buy weapons at the Sharpener: a random weapon from the types unlocked so far, its
+# rarity rolled from `sharpener.weights`, leaning rarer with each Book this Edition reached and
+# never above rarity_cap(). The price grows with every buy and starts over at a New Edition.
+# A weapon only goes up a rarity by merging (merge()); shavings never raise one.
 
-## Shavings needed to raise `w` one rarity tier, or -1 if it's already the top tier.
-func upgrade_cost(w: Dictionary) -> int:
-	var costs: Array = Balance.section("shop")["upgrade_costs"]
-	var tier := Balance.rarity_index(w["rarity"])
-	if tier >= costs.size() or tier >= Balance.rarity_count() - 1 or tier + 1 > rarity_cap():
-		return -1
-	return int(round(float(costs[tier]) * (1.0 - Sketchbook.bonus("upgrade_discount") / 100.0)))
+## The Sharpener's price for buy number `n` this Edition (default: the next one).
+func sharpener_price(n := -1) -> int:
+	var cfg := Balance.section("sharpener")
+	var k := mini(sharpened if n < 0 else n, 300) # Far past any real Edition; keeps the number finite.
+	var price := float(cfg["base"]) * pow(float(cfg["growth"]), k) * (1.0 - Sketchbook.bonus("upgrade_discount") / 100.0)
+	return maxi(1, int(round(price)))
 
 
-func upgrade(w: Dictionary) -> bool:
-	var cost := upgrade_cost(w)
-	if cost < 0 or not spend(cost):
-		return false
-	w["rarity"] = Balance.rarity_at(Balance.rarity_index(w["rarity"]) + 1)["id"]
-	fill_traits(w)
-	loadout_changed.emit()
-	Audio.play("upgrade", 0.0)
-	Sketchbook.bump("rarity_ups")
-	celebrate(w)
-	return true
+func can_sharpen() -> bool:
+	return shavings >= sharpener_price() and not weapon_types().is_empty()
+
+
+## The Sharpener's rarity odds right now, one share per rarity tier (they sum to 1). Each Book
+## this Edition reached past the first shifts them rarer (`book_luck`), locked tiers are 0, and
+## a rarity you hold 1 or 2 of (a merge on the way) gets a nudge (`merge_nudge`).
+func sharpener_odds() -> Array:
+	var cfg := Balance.section("sharpener")
+	var books := mini(book_of(page_best) - 1, int(cfg.get("max_books", 12)))
+	var weights := shift_weights(cfg["weights"], float(cfg.get("book_luck", 0.0)) * books + Sketchbook.bonus("loot_luck") / 100.0)
+	weights = gated_weights(weights)
+	var held := {}
+	for w in weapons:
+		held[w["rarity"]] = int(held.get(w["rarity"], 0)) + 1
+	var total := 0.0
+	for i in weights.size():
+		if int(held.get(Balance.rarity_at(i)["id"], 0)) % 3 != 0:
+			weights[i] = float(weights[i]) * (1.0 + float(cfg.get("merge_nudge", 0.0)))
+		total += float(weights[i])
+	var out := []
+	for i in Balance.rarity_count():
+		out.append(float(weights[i]) / total if i < weights.size() and total > 0.0 else 0.0)
+	return out
+
+
+## Buys one weapon from the Sharpener: spends the price, counts the buy and adds the weapon (to
+## an empty ring slot, else the Margin). Returns it, or {} if the shavings are short. The
+## Pencil Case passes `cheer` false and celebrates the find itself once its reveal is done.
+func sharpen(cheer := true) -> Dictionary:
+	if not can_sharpen() or not spend(sharpener_price()):
+		return {}
+	sharpened += 1
+	var odds := sharpener_odds()
+	var roll := randf()
+	var tier := 0
+	for i in odds.size():
+		roll -= float(odds[i])
+		if roll < 0.0 and float(odds[i]) > 0.0:
+			tier = i
+			break
+	var w := make_weapon(weapon_types().pick_random(), Balance.rarity_at(tier)["id"])
+	add_weapon(w)
+	loot_changed.emit()
+	Sketchbook.bump("sharpened")
+	if cheer:
+		celebrate(w)
+	return w
 
 
 # --- Stickers -----------------------------------------------------------------
@@ -1341,7 +1384,7 @@ func to_dict() -> Dictionary:
 	return {"line": line, "best_line": best_line, "page_best": page_best, "shavings": shavings, "hp": hp,
 		"weapons": weapons, "equipped": slots, "next_weapon_id": _next_weapon_id, "stickers": stickers,
 		"notes": notes, "notes_upto": notes_upto, "path": path, "paths_upto": paths_upto, "erased_in_book": erased_in_book,
-		"track": track, "parked": parked, "edition_from": edition_from}
+		"track": track, "parked": parked, "edition_from": edition_from, "sharpened": sharpened}
 
 
 ## Takes in a saved page. Wrong types read as defaults and broken weapons are dropped.
@@ -1356,6 +1399,7 @@ func from_dict(d: Dictionary) -> void:
 	best_line = maxi(line, SaveFile.num(d.get("best_line"), line))
 	page_best = maxi(1, SaveFile.num(d.get("page_best"), line))
 	shavings = maxi(0, SaveFile.num(d.get("shavings"), 0))
+	sharpened = clampi(SaveFile.num(d.get("sharpened"), 0), 0, 10000)
 	_next_weapon_id = maxi(1, SaveFile.num(d.get("next_weapon_id"), 1))
 	weapons.clear()
 	for w: Variant in SaveFile.arr(d.get("weapons")):

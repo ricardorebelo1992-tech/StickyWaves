@@ -4,7 +4,7 @@ extends SceneTree
 ##
 ## Run: godot --headless --fixed-fps 60 -s res://tests/balance_sim.gd -- <idle|active> <minutes> <seed>
 ##   idle:   never touches the menus (pure AFK)
-##   active: merges and upgrades weapons whenever it can
+##   active: buys from the Sharpener and merges weapons whenever it can
 ##   pro:    active, plus spends Ink in the Sketchbook and flips to a New Page when a
 ##           page stops making progress (3 erasures without a new best on that page)
 
@@ -23,6 +23,9 @@ var _page_best := 0
 var _page_erasures := 0
 var _new_pages: Array[int] = [] ## Seconds at which the bot flipped to a New Page.
 var _sb: Node
+var _sharpened := 0 ## Weapons bought from the Sharpener over the run.
+var _earned := 0 ## Shavings earned over the run.
+var _last_shavings := 0
 const SKETCH_PRIORITY := ["damage", "attack_speed", "max_hp", "armor", "ink_mult", "shavings_bonus",
 	"regen", "ring_size", "start_weapon", "start_shavings", "loot_luck", "upgrade_discount", "bow_speed",
 	"sword_cone", "staff_aoe", "boss_extra_loot", "smudge_rate", "seventh_slot"]
@@ -58,6 +61,10 @@ func _process(_delta: float) -> bool:
 		_gs = root.get_node("GameState")
 		_sb = root.get_node("Sketchbook")
 		_gs.announced.connect(_on_announced)
+		_gs.shavings_changed.connect(func(total: int) -> void:
+			if total > _last_shavings:
+				_earned += total - _last_shavings
+			_last_shavings = total)
 		root.add_child(load("res://scenes/main.tscn").instantiate())
 		if args.size() > 3:
 			_gs.start_page() # Re-deal the page with the override in place.
@@ -87,7 +94,7 @@ func _process(_delta: float) -> bool:
 		print("  RESULT best=%d erased=%d erased_at=%s bosses=%d first_boss=%ss boss_attempts=%d" % [_gs.best_line, _erased,
 			_erased_at, _bosses, _first_boss_s, _boss_attempts])
 		var marks: Array[String] = []
-		for l in [11, 15, 20, 21, 25, 30, 31, 35, 40, 41]:
+		for l in [11, 15, 20, 21, 25, 30, 31, 35, 40, 41, 50, 51, 60]:
 			if _reached.has(l):
 				marks.append("L%d@%dm" % [l, _reached[l] / 60])
 		print("  RESULT reached %s ink_left=%d pages_at=%s ranks=%s" % [" ".join(marks), _sb.ink,
@@ -97,6 +104,7 @@ func _process(_delta: float) -> bool:
 		for k: String in by:
 			parts.append("%s=%d" % [k, by[k]])
 		print("  RESULT damage_by " + " ".join(parts))
+		print("  RESULT sharpened=%d (this Edition %d, next price %d) shavings_earned=%d" % [_sharpened, _gs.sharpened, _gs.sharpener_price(), _earned])
 		var firsts: Array[String] = []
 		for r in ["rare", "epic", "legendary", "mythic"]:
 			firsts.append("%s@%s" % [r, ("%.1fm" % (_first_rarity[r] / 60.0)) if _first_rarity.has(r) else "-"])
@@ -145,17 +153,13 @@ func _ring() -> String:
 
 
 func _shop() -> void:
+	while _gs.can_sharpen():
+		_gs.sharpen()
+		_sharpened += 1
 	var m: Dictionary = _gs.any_mergeable()
 	while not m.is_empty():
 		_gs.merge(m)
 		m = _gs.any_mergeable()
-	_gs.equip_best()
-	var weakest: Dictionary = {}
-	for w: Dictionary in _gs.equipped:
-		if not w.is_empty() and _gs.upgrade_cost(w) >= 0 and (weakest.is_empty() or _gs.weapon_power(w) < _gs.weapon_power(weakest)):
-			weakest = w
-	if not weakest.is_empty() and _gs.upgrade_cost(weakest) <= _gs.shavings:
-		_gs.upgrade(weakest)
 	_gs.equip_best()
 	# Loose stickers go on the ring weapons that have room.
 	for kind in _gs.stickers.keys():

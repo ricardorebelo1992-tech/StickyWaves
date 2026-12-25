@@ -10,7 +10,7 @@ extends Control
 ## The steps, most urgent first:
 ##   move          ghost finger holds and slides a ghost stick under the Doodle (until it walks)
 ##   coach_boss    the first boss gets a red ring; the ghost finger slides away from it
-##   coach_raise   shavings or spares can raise a weapon: Pencil Case tab, then its button
+##   coach_raise   the Sharpener is affordable or spares can merge: Pencil Case tab, then the Sharpener or Merge
 ##   coach_sketch  Ink buys the first upgrade: Sketchbook tab, then an upgrade card
 ##   coach_weapon  a new weapon turned up: Margin tab (the ring has its own finger inside)
 ##   coach_guide   the Field Guide tab's red "!": tap it
@@ -162,7 +162,7 @@ func _done(id: String) -> bool:
 	match id:
 		"move": return _moved >= 0.6
 		"coach_boss": return _boss_moved >= 1.0 or Sketchbook.stat_value("bosses") > 0
-		"coach_raise": return false # Marked by the Pencil Case when a weapon goes up.
+		"coach_raise": return false # Marked by the Pencil Case on the first merge or Sharpener buy.
 		"coach_sketch": return not Sketchbook.ranks.is_empty()
 		"coach_weapon": return _screen_open("Margin")
 		"coach_guide": return _screen_open("Field Guide")
@@ -185,15 +185,9 @@ func _wanted(id: String) -> bool:
 	return false
 
 
-## Some weapon can go up a rarity right now (shavings, or two spares).
+## The Pencil Case has something to do: a weapon can merge up, or the Sharpener is affordable.
 static func _can_raise() -> bool:
-	if not GameState.any_mergeable().is_empty():
-		return true
-	for w: Dictionary in GameState.weapons:
-		var cost := GameState.upgrade_cost(w)
-		if cost >= 0 and cost <= GameState.shavings and GameState.next_rarity_lock(w) == "":
-			return true
-	return false
+	return not GameState.any_mergeable().is_empty() or GameState.can_sharpen()
 
 
 ## Some Sketchbook upgrade is affordable.
@@ -273,20 +267,17 @@ func _tap_on(c: Control) -> Dictionary:
 	return {"kind": "tap", "rect": Rect2(inv * r.position, r.size)}
 
 
-## The Pencil Case button to press: a merge if one is ready, else an affordable upgrade.
+## What to press in the Pencil Case: a merge if one is ready, else the Sharpener.
 func _raise_button() -> Control:
-	var screen := ui.screen("Pencil Case")
+	var screen := ui.screen("Pencil Case") as PencilCaseScreen
 	if screen == null:
 		return null
-	var upgrade: Control = null
-	for row: PencilCaseRow in (screen as PencilCaseScreen).rows():
-		if not is_instance_valid(row):
-			continue
-		if row.merge_button and not row.merge_button.disabled:
+	for row: PencilCaseRow in screen.rows():
+		if is_instance_valid(row) and row.merge_button and not row.merge_button.disabled:
 			return row.merge_button
-		if upgrade == null and row.upgrade_button and not row.upgrade_button.disabled:
-			upgrade = row.upgrade_button
-	return upgrade
+	if is_instance_valid(screen.sharpener) and not screen.sharpener.disabled:
+		return screen.sharpener
+	return null
 
 
 ## The first Sketchbook card the Ink can buy.
