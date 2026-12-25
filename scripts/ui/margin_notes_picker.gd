@@ -65,6 +65,11 @@ func _card_icon(id: String, at: Vector2, _a: float) -> bool:
 	return true
 
 
+## The picture a card shows in place of its sentence when it has no stat chips.
+func _card_picture(id: String, at: Vector2, _a: float) -> void:
+	NoteIcon.effect(self, NoteIcon.main_effect(id), at, 26.0, 47)
+
+
 ## A note told only by a moving picture (no words): Second Circle's ring growing out of the ring.
 ## Returns true if it drew the whole card.
 func _card_film(id: String, local: Rect2, a: float) -> bool:
@@ -190,7 +195,8 @@ func _draw() -> void:
 			Ink.text(self, Vector2(tx, -18), text[0], 40, Color(ink, a * drop))
 			var chips := _card_chips(id)
 			if chips.is_empty():
-				Ink.text(self, Vector2(tx, 34), text[1], 28 if text[1].length() < 30 or tx == 0.0 else 22, Color(ink, 0.8 * a * drop))
+				# No numbers to show: a bigger, bobbing picture of what it does, never its sentence.
+				_card_picture(id, Vector2(tx, 40.0 + sin(_t * 3.0 + i) * 4.0), a * drop)
 			else:
 				StatChips.draw_row(self, chips, Vector2(tx, 36), 50.0, _t + i, a, clampf((_t - 0.15 - i * 0.08) / 0.45, 0.0, 1.0), ink, 31 + i * 13)
 		if chosen:

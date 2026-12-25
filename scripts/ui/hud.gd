@@ -93,7 +93,7 @@ func _show(item: Dictionary) -> void:
 	_pic = null
 	_announce_time = 2.2
 	if AnnouncePic.handles(pic):
-		_announce_time = 2.4
+		_announce_time = AnnouncePic.duration(pic)
 		_pic = AnnouncePic.new(pic, Vector2(size.x * 0.5, HEIGHT + 135))
 		_pic.left = _announce_time
 		var tab := String(AnnouncePic.TABS.get(String(pic["kind"]), ""))

@@ -573,7 +573,7 @@ func enter_phase(def: Dictionary) -> void:
 	Audio.play("boss", 0.0)
 	battlefield.spawn_combo_text(body_center() + Vector2(0, -height * 0.9), "ANGRY!", Ink.HIT)
 	var nm := String(Balance.enemy(type_id).get("name", type_id))
-	GameState.announce("%s %s" % [nm, String(def.get("text", "gets angry!"))])
+	GameState.announce("%s %s" % [nm, String(def.get("text", "gets angry!"))], {"kind": "rage", "id": type_id})
 	queue_redraw()
 
 
@@ -1043,7 +1043,7 @@ func _build(delta: float) -> void:
 		_part = null
 		_build_slow *= 1.5
 		battlefield.spawn_combo_text(body_center() + Vector2(0, -height * 0.8), "BROKEN!", Ink.HIT)
-		GameState.announce("The Machine's %s broke! It starts again, slower." % kind)
+		GameState.announce("The Machine's %s broke! It starts again, slower." % kind, {"kind": "machine", "part": kind, "broke": true})
 		return
 	_build_left -= delta
 	_part.part_progress = 1.0 - _build_left / (build_time * _build_slow)
@@ -1062,7 +1062,7 @@ func _build(delta: float) -> void:
 				attack_interval *= 0.75
 		lunge = 1.0
 		battlefield.shake(6.0)
-		GameState.announce("The Machine attaches its %s!" % kind)
+		GameState.announce("The Machine attaches its %s!" % kind, {"kind": "machine", "part": kind})
 		battlefield.enemies_left_changed.emit(battlefield.enemies.size())
 		queue_redraw()
 
@@ -1083,14 +1083,14 @@ func _kraken(delta: float) -> void:
 			_attack_timer = 0.6
 			battlefield.shake(8.0)
 			battlefield.spawn_splat(body_center(), Color(ink_color, 0.5), height * 0.4)
-			GameState.announce("The Ink Kraken comes up! Hit it now!")
+			GameState.announce("The Ink Kraken comes up! Hit it now!", {"kind": "kraken", "up": true})
 			queue_redraw()
 	else:
 		_surface_left -= delta
 		if _surface_left <= 0.0:
 			phased = true
 			_windup_left = -1.0
-			GameState.announce("The Ink Kraken sinks back into the ink...")
+			GameState.announce("The Ink Kraken sinks back into the ink...", {"kind": "kraken", "up": false})
 			battlefield.raise_tentacles(self, tentacles)
 			queue_redraw()
 
@@ -1139,7 +1139,7 @@ func _flee(delta: float) -> void:
 	move_speed = speed
 	facing = signf(away.x) if absf(away.x) > 1.0 else facing
 	if not battlefield.play_rect.grow(60.0).has_point(position):
-		GameState.announce("The Parrot got away with %d shavings!" % stolen)
+		GameState.announce("The Parrot got away with %d shavings!" % stolen, {"kind": "parrot", "amount": stolen})
 		stolen = 0
 		die(false)
 

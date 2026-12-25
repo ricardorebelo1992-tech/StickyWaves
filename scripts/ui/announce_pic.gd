@@ -22,9 +22,22 @@ extends Control
 ##                                      off to the Sketchbook
 ##   {"kind": "friend", "id": id}       the new Doodle Friend acting out its trick; off to the Margin
 ##   {"kind": "gear", "piece": p}       a piece of gear (Gear) drops into its rarity circle; off to the Margin
+## In the fight (pictures in FightPics):
+##   {"kind": "last_page", "boss": id}  the Book's last page box, red and pulsing
+##   {"kind": "boss", "id": id}         the boss's own drawing slides in, its name big under it
+##   {"kind": "rage", "id": id}         the boss shaking red with "!!" (a new phase)
+##   {"kind": "smudge"}                 the Smudge itself with a red "!"
+##   {"kind": "page", "page": n, "pattern": p}   the page number and how they come
+##   {"kind": "event", "id": event}     the page event's icon and one word
+##   {"kind": "elite"} / {"kind": "elite_down"}   a crown pops on / tumbles off
+##   {"kind": "charge"}, {"kind": "machine", "part": p, "broke": b}, {"kind": "kraken", "up": b},
+##   {"kind": "parrot", "amount": n}
 
 const KINDS := ["scribble", "erased", "redrawn", "outfit", "drop", "shavings", "ink", "chest", "doodle", "edition",
-	"stuck", "friend", "gear"]
+	"stuck", "friend", "gear", "last_page", "boss", "rage", "smudge", "page", "event", "elite", "elite_down", "charge",
+	"machine", "kraken", "parrot"]
+## Kinds drawn by FightPics.
+const FIGHT := ["last_page", "page", "event", "elite", "elite_down", "charge", "machine", "kraken", "parrot"]
 const FLY_TIME := 0.6 ## The last part of its time: flying to its tab (or fading out).
 ## Where each kind flies off to (a bottom tab's name).
 const TABS := {"scribble": "Field Guide", "outfit": "Bookshop", "drop": "Pencil Case", "chest": "Pencil Case",
@@ -48,6 +61,16 @@ static func handles(pic: Dictionary) -> bool:
 	return String(pic.get("kind", "")) in KINDS
 
 
+## How long a card shows (a boss intro stays a little longer).
+static func duration(pic: Dictionary) -> float:
+	match String(pic.get("kind", "")):
+		"boss":
+			return 3.0
+		"last_page", "rage":
+			return 2.6
+	return 2.4
+
+
 func _init(pic: Dictionary, centre: Vector2) -> void:
 	kind = String(pic.get("kind", ""))
 	info = pic
@@ -56,19 +79,17 @@ func _init(pic: Dictionary, centre: Vector2) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size = _card_size()
 	pivot_offset = size * 0.5
-	position = centre - size * 0.5
+	# Tall cards sit a little lower, so they never cover the top bar.
+	_home.y = maxf(centre.y, Hud.HEIGHT + 36.0 + size.y * 0.5)
+	position = _home - size * 0.5
 	match kind:
-		"scribble":
-			var e := Enemy.new()
-			var id := String(info.get("id", "basic"))
-			e.setup(id, 1)
-			e.portrait = true
-			e.move_speed = e.speed * 0.6
-			var wide := float(GuideCard.WIDE.get(String(Balance.enemy(id).get("body", "")), 1.2))
-			e.scale = Vector2.ONE * clampf(minf(80.0 / maxf(e.height, 1.0), 120.0 / (maxf(e.height, 1.0) * wide)), 0.3, 1.6)
-			e.position = Vector2(size.x * 0.42, size.y - 14)
-			_fig = e
-			add_child(e)
+		"scribble", "smudge":
+			_fig = _figure(String(info.get("id", "smudge" if kind == "smudge" else "basic")), Vector2(120, 80), 0.6)
+			_fig.position = Vector2(size.x * 0.42, size.y - 14)
+		"boss", "rage":
+			clip_contents = true # the boss walks in from the card's edge
+			_fig = _figure(String(info.get("id", "eraser")), Vector2(320, 165), 0.0)
+			_fig.position = Vector2(size.x * 0.5, size.y - 80)
 		"friend":
 			var demo := FriendDemo.new(String(info.get("id", "")))
 			demo.position = Vector2(20, 22)
@@ -88,8 +109,25 @@ func _init(pic: Dictionary, centre: Vector2) -> void:
 				_doodle.figure.cheer = 1.0
 
 
+## The real Scribble (or boss), in portrait mode (walks in place, never fights), fitted into `box`.
+func _figure(id: String, box: Vector2, walk: float) -> Enemy:
+	var e := Enemy.new()
+	e.setup(id, 1)
+	e.portrait = true
+	e.move_speed = e.speed * walk
+	var wide := float(GuideCard.WIDE.get(String(Balance.enemy(id).get("body", "")), 1.2))
+	var h := maxf(e.height, 1.0)
+	e.scale = Vector2.ONE * clampf(minf(box.y / h, box.x / (h * wide)), 0.3, 1.6)
+	add_child(e)
+	return e
+
+
 func _card_size() -> Vector2:
+	if kind in FIGHT:
+		return FightPics.card_size(kind, info)
 	match kind:
+		"boss", "rage":
+			return FightPics.card_size(kind, info)
 		"drop":
 			return Vector2(40 + 74 * mini(5, (info.get("weapons", []) as Array).size()), 110)
 		"shavings", "ink":
@@ -121,6 +159,16 @@ func _process(delta: float) -> void:
 	scale = Vector2.ONE * maxf(0.01, s)
 	position = at - size * 0.5
 	match kind:
+		"boss":
+			# The boss slides in from the right with a little skid, then stands there.
+			var k := clampf((_age - 0.1) / 0.5, 0.0, 1.0)
+			var skid := sin(clampf((_age - 0.6) / 0.25, 0.0, 1.0) * PI) * 10.0
+			_fig.position.x = lerpf(size.x + 160.0, size.x * 0.5, ease(k, 0.3)) - skid
+			_fig.rotation = (1.0 - k) * 0.15 - skid * 0.01
+		"rage":
+			var shake := maxf(0.0, 1.0 - _age / 1.6)
+			_fig.position.x = size.x * 0.5 + sin(_age * 60.0) * 7.0 * shake
+			_fig.modulate = Color.WHITE.lerp(Color(1.0, 0.45, 0.4), (0.5 + 0.5 * sin(_age * 14.0)) * shake)
 		"erased":
 			# The eraser rubs the Doodle out from the head down.
 			var rub := clampf((_age - 0.3) / 1.0, 0.0, 1.0)
@@ -143,7 +191,17 @@ func _draw() -> void:
 	var s := Ink.boil_seed(_seed)
 	var r := Rect2(Vector2.ZERO, size)
 	Pics.paper(self, r, Ink.PAPER.lerp(Ink.PLAYER, 0.05), Color(Ink.PLAYER, 0.8), s, 2.5)
+	if kind in FIGHT:
+		FightPics.draw(self, kind, info, size, _age, s)
+		return
 	match kind:
+		"boss", "rage":
+			_draw_boss_name(s)
+		"smudge":
+			FightPics.dark_halo(self, _fig.position + Vector2(0, -_fig.height * _fig.scale.y * 0.5), 70.0)
+			var k := clampf((_age - 0.25) / 0.15, 0.0, 1.0)
+			if k > 0.0:
+				HintPics._bang(self, Vector2(size.x * 0.78, 40), lerpf(40.0, 22.0, k))
 		"scribble":
 			# The "NEW!" stamp slams down a beat after the card.
 			var k := clampf((_age - 0.3) / 0.15, 0.0, 1.0)
@@ -313,3 +371,26 @@ func _draw_book(c: Vector2, ed: String, s: int) -> void:
 	for i in 7:
 		Ink.circle(self, Vector2(r.position.x, r.position.y + 10 + i * 14), 3.5, Ink.DARK_INK, 1.6, s + 11 + i, 0.3)
 	Ink.text(self, cover.get_center() + Vector2(0, 12), ed, 34, Ink.DARK_INK)
+
+
+## The boss's name, big, written under it as it arrives, underlined in red; a rage adds "!!".
+func _draw_boss_name(s: int) -> void:
+	var id := String(info.get("id", "eraser"))
+	var name_text := String(Balance.enemy(id).get("name", id))
+	var k := clampf((_age - (0.45 if kind == "boss" else 0.1)) / 0.25, 0.0, 1.0)
+	if k <= 0.0:
+		return
+	var fs := 54
+	while fs > 30 and Ink.FONT.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > size.x - 40:
+		fs -= 2
+	var y := size.y - 24.0 + (1.0 - k) * 14.0
+	Ink.text(self, Vector2(size.x * 0.5, y), name_text, fs, Color(Ink.PLAYER, k))
+	var w := Ink.FONT.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var u := clampf((_age - 0.6) / 0.3, 0.0, 1.0) if kind == "boss" else 1.0
+	Ink.stroke(self, PackedVector2Array([Vector2((size.x - w) * 0.5 - 6, y + 10), Vector2((size.x + w) * 0.5 + 6, y + 7)]),
+		Ink.HIT, 4.0, s + 3, 1.5, u)
+	if kind == "rage":
+		Pics.stamp(self, Vector2(size.x - 60, 52), "!!", int(lerpf(80.0, 54.0, k)), Ink.HIT, 0.18, s + 5)
+	else:
+		# A red danger mark up in the corner, pulsing.
+		FightPics.angry_face(self, Vector2(42, 42), 22.0 + 2.0 * sin(_age * 9.0), Ink.HIT, s + 7)

@@ -327,9 +327,10 @@ func _start_line() -> void:
 		var boss_id := boss_for_line(GameState.line)
 		_spawn_queue.insert(mini(2, _spawn_queue.size()), boss_id)
 		if bool(GameState.world().get("endless", false)):
-			GameState.announce("The Last Page: %s is back!" % _boss_name(boss_id))
+			GameState.announce("The Last Page: %s is back!" % _boss_name(boss_id), {"kind": "last_page", "boss": boss_id})
 		else:
-			GameState.announce("Last page of Book %d! %s is coming!" % [GameState.book_of(GameState.line), _boss_name(boss_id)])
+			GameState.announce("Last page of Book %d! %s is coming!" % [GameState.book_of(GameState.line), _boss_name(boss_id)],
+				{"kind": "last_page", "boss": boss_id})
 		# The first time ever a boss shows up, it bursts onto its page in a one-panel strip.
 		GameState.show_strip_once("boss_" + boss_id, {"kind": "boss", "world": String(GameState.world().get("id", "")), "boss": boss_id})
 		Audio.play("boss", 0.0)
@@ -363,11 +364,12 @@ func _start_line() -> void:
 		_pick_wave_pattern()
 		var how := {"trickle": "", "swarm": ": swarms from every side!",
 			"rows": ": here come lines of them!", "ring": ": they're closing in from every side!"}
-		GameState.announce("Page %d%s" % [GameState.page_of(GameState.line), how[wave_pattern]])
+		GameState.announce("Page %d%s" % [GameState.page_of(GameState.line), how[wave_pattern]],
+			{"kind": "page", "page": GameState.page_of(GameState.line), "pattern": wave_pattern})
 		if page_event != "":
-			GameState.announce("%s! %s" % [events.def.get("name", page_event), events.def.get("desc", "")])
+			GameState.announce("%s! %s" % [events.def.get("name", page_event), events.def.get("desc", "")], {"kind": "event", "id": page_event})
 		elif elite:
-			GameState.announce("An Elite is leading this page!")
+			GameState.announce("An Elite is leading this page!", {"kind": "elite"})
 	_spawn_timer = 0.0
 	_state = State.SPAWNING
 	enemies_left_changed.emit(_spawn_queue.size())
@@ -450,7 +452,7 @@ func _watch_stall(delta: float) -> void:
 			e.keep_range = 0.0
 			e.phased = false
 			e.flicker_on = 0.0 # Stays lit from now on.
-		GameState.announce("The last Scribbles charge in!")
+		GameState.announce("The last Scribbles charge in!", {"kind": "charge"})
 	if before < STALL_CLEAR and _stall_time >= STALL_CLEAR:
 		for e in enemies.duplicate():
 			enemies.erase(e)
@@ -811,10 +813,10 @@ func _place_enemy(e: Enemy, type_id: String, pos: Vector2) -> void:
 	_actors.add_child(e)
 	var first_time := Sketchbook.meet(type_id)
 	if type_id == "smudge":
-		GameState.announce("A Smudge appeared!")
+		GameState.announce("A Smudge appeared!", {"kind": "smudge"})
 		shake(5.0)
 	elif Balance.enemy(type_id).get("boss", false):
-		GameState.announce(String(Balance.enemy(type_id).get("name", type_id)).to_upper() + "!")
+		GameState.announce(String(Balance.enemy(type_id).get("name", type_id)).to_upper() + "!", {"kind": "boss", "id": type_id})
 		shake(12.0)
 	elif first_time and type_id != "basic":
 		Audio.play("discover")
@@ -898,7 +900,7 @@ func _drop_loot(e: Enemy) -> void:
 		if gem != "":
 			spawn_combo_text(e.body_center() + Vector2(0, -e.height * 0.9), "GEM!", GameState.gem_color(gem))
 	if e.elite:
-		GameState.announce("Elite beaten!")
+		GameState.announce("Elite beaten!", {"kind": "elite_down"})
 		if randf() < float(Balance.section("waves").get("elite_drop_chance", 0.0)):
 			var w := GameState.roll_weapon(GameState.smudge_loot_weights())
 			GameState.add_weapon(w)
