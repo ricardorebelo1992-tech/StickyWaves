@@ -1197,6 +1197,15 @@ func _world_tests() -> void:
 	_check(cb_qs.size() == 3 and cb_shielded < 75.0 and fx_ex1 - fx_ex.hp > 90.0, "The Final Exam writes 3 questions and is shielded until they're answered")
 	fx_ex.take_hit(fx_ex.max_hp * 0.36, Vector2.UP, 0.0, "", {"crit": -1.0})
 	_check(bf.enemies.filter(func(x): return x.type_id == "exam_question" and not x.dying).size() == 3 and fx_ex.shot_count == 3, "when hurt it hands out 3 more")
+	# The questions float in toward the Doodle and hover just outside its ring, so a player who
+	# never moves still breaks them.
+	var ex_q: Node2D = bf.enemies.filter(func(x): return x.type_id == "exam_question" and not x.dying)[0]
+	ex_q.reveal = 1.0
+	var ex_q0: float = ex_q.body_center().distance_to(bf.ring.position)
+	for i in 900:
+		ex_q._process(1.0 / 60.0)
+	var ex_q1: float = ex_q.body_center().distance_to(bf.ring.position)
+	_check(ex_q0 > 250.0 and ex_q1 < 200.0 and ex_q1 > 118.0, "Exam Questions drift in toward the Doodle and hover just outside its ring (%.0f -> %.0f px)" % [ex_q0, ex_q1])
 	for x in bf.enemies.duplicate():
 		x.die(false)
 	_check("board_duster" in _gs.weapon_types() and "abacus" in _gs.weapon_types(), "new weapons: Board Duster and Abacus")

@@ -925,6 +925,8 @@ func _on_enemy_died(e: Enemy, rewarded: bool) -> void:
 			again.hp = again.max_hp
 			again.reveal = -1.0
 			spawn_combo_text(e.body_center() + Vector2(0, -e.height * 0.5), "REBUILDS!", e.ink_color)
+		if e.type_id == "exam_question":
+			_question_answered(e)
 		if def.get("boss", false):
 			# A boss takes its helpers with it (parts, questions, tentacles).
 			for x in enemies.duplicate():
@@ -1046,6 +1048,26 @@ func write_questions(from: Enemy, count: int) -> void:
 	spawn_combo_text(from.body_center() + Vector2(0, -from.height * 0.7), "Q1 Q2 Q3", from.ink_color)
 	shake(5.0)
 	enemies_left_changed.emit(enemies.size() + _spawn_queue.size())
+
+
+## A broken question cracks the Exam's chalk shield: a chalk zap flies back to the Exam and one
+## arc of its shield ring goes (see Enemy._draw_exam); the last one shatters it.
+func _question_answered(q: Enemy) -> void:
+	for x in enemies:
+		if x.questions <= 0 or x.dying:
+			continue
+		var fx := _effect(InkEffect.Kind.ZAP, q.body_center(), 0.35)
+		fx.direction = x.body_center() - q.body_center()
+		fx.color = Color(1, 1, 1)
+		x.hit_flash = 0.4
+		var last := questions_left(x) == 0
+		var pulse := _effect(InkEffect.Kind.PULSE, x.body_center(), 0.5 if last else 0.3)
+		pulse.size = x.height * (0.9 if last else 0.6)
+		pulse.color = Color(1, 1, 1)
+		if last:
+			shake(6.0)
+			Audio.play("blast")
+		x.queue_redraw()
 
 
 func questions_left(from: Enemy) -> int:
