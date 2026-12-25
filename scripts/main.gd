@@ -35,6 +35,9 @@ func _ready() -> void:
 	var story := StoryPage.new()
 	story.name = "StoryPage"
 	reveal_layer.add_child(story)
+	var found := FoundColourFx.new() # Volume 2: a boss's colour drips onto the palette
+	found.name = "FoundColourFx"
+	reveal_layer.add_child(found)
 	var strip := StoryStrip.new()
 	strip.name = "StoryStrip"
 	reveal_layer.add_child(strip)
