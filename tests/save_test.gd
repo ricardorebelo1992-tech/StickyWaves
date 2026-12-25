@@ -96,7 +96,8 @@ func _rich_sketchbook() -> Dictionary:
 		"ink": 1234, "pages": 3, "best_line_ever": 57,
 		"ranks": {"damage": 2, "attack_speed": 1},
 		"met": {"basic": 40, "popup": 3, "spill": 1},
-		"stats": {"kills": 500, "bosses": 4},
+		"stats": {"kills": 500, "bosses": 4, "gear_worn": 4, "gear_legendary": 1, "gear_epic_slots": 2, "daily_runs": 5,
+			"daily_best_days": 3, "extra_rings": 2, "bucket_fills": 9, "template_doodles": 1, "goal_days": 4},
 		"achieved": ["kills_10"],
 		"friends": {"cat": 3, "plane": 1}, "friend": "cat",
 		"hints_seen": ["story_" + world, "boss_spill", "outro_" + world, "studio_stickers", "margin_ring", "volume_1_end"],
@@ -161,6 +162,8 @@ func _round_trip() -> void:
 	_check(_state() != before, "a fresh notebook differs from the saved one")
 	_sg.load_game()
 	_check(_state() == before, "Sketchbook and page come back exactly after save -> load")
+	_check(int(_sb.stats["daily_best_days"]) == 3 and int(_sb.stats["goal_days"]) == 4 and int(_sb.stats["bucket_fills"]) == 9
+		and int(_sb.stats["extra_rings"]) == 2 and int(_sb.stats["gear_epic_slots"]) == 2, "the newer achievement counters (gear, Daily, rings, Studio) come back")
 	_check("outro_napkin" in _sb.hints_seen and "boss_spill" in _sb.hints_seen and "story_napkin" in _sb.hints_seen,
 		"comic strips seen (story_, boss_, outro_) are remembered")
 	_check(not _gs.show_strip_once("story_napkin", {}), "a strip already seen doesn't show again after loading")
@@ -330,7 +333,9 @@ func _damaged() -> void:
 	_check(not _sb.friends.has("dragon") and _sb.friends.has("cat") and int(_sb.friends["plane"]) == 2,
 		"unknown friends are dropped, known ones kept")
 	_check(_sb.friend == "", "a friend that doesn't exist doesn't come along")
-	_check(not "a" in _sb.hints_seen and _sb.achieved == [] and _sb.achieved == [] and _sb.stats == {}, "wrong-shaped lists read as empty")
+	_check(not "a" in _sb.hints_seen and _sb.achieved == [] and _sb.achieved == []
+		and _sb.stats.keys().all(func(k: String) -> bool: return k in ["gear_worn", "gear_epic_slots"]),
+		"wrong-shaped lists read as empty (only the gear that did load is counted)")
 	_check(_sb.stars.get("1", []) == [] and _sb.stars.get("2", []) == ["boss"], "stars keep only their names")
 	_check(not _sb.gems.has("glass:1") and not _sb.gems.has("ruby:99") and not _sb.gems.has("ruby:1"), "unknown or broken gems are dropped")
 	var skin: Dictionary = _sb.skin

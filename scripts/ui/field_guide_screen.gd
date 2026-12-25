@@ -169,5 +169,93 @@ class AchievementRow extends Control:
 			"erased":
 				HintPics._doodle(self, c + Vector2(-8, 24), 44.0, 0.0, Color(Ink.DARK_INK, 0.5))
 				HintPics._eraser(self, c + Vector2(10, -8), 0.6)
+			"gear_worn":
+				# All four slots filled, each piece its own rarity.
+				var cols := ["uncommon", "rare", "common", "epic"]
+				for i in 4:
+					var at := c + Vector2(-15 + 30 * (i % 2), -15 + 30 * (i / 2))
+					GearPics.piece(self, String(Gear.slots()[i]), at, 30.0, Balance.rarity_color(cols[i]), 30 + i)
+			"gear_epic_slots":
+				# The same four slots, every piece Epic, glowing.
+				Ink.glow_dot(self, c, 34.0, Balance.rarity_color("epic"), 0.6)
+				for i in 4:
+					var at := c + Vector2(-15 + 30 * (i % 2), -15 + 30 * (i / 2))
+					GearPics.piece(self, String(Gear.slots()[i]), at, 30.0, Balance.rarity_color("epic"), 34 + i)
+			"gear_legendary":
+				# Three Epic helmets go into one glowing Legendary helmet.
+				Ink.glow_dot(self, c + Vector2(0, -14), 28.0, Balance.rarity_color("legendary"), 1.0)
+				GearPics.piece(self, "helmet", c + Vector2(0, -14), 38.0, Balance.rarity_color("legendary"), 41)
+				for i in 3:
+					GearPics.piece(self, "helmet", c + Vector2(-24 + 24 * i, 24), 22.0, Balance.rarity_color("epic"), 38 + i)
+				for x: float in [-14.0, 14.0]:
+					HintPics._up_arrow(self, c + Vector2(x, 8), 6.0, Pics.GREEN, 1.0)
+			"daily_runs":
+				_calendar(c, 50)
+				HintPics._scribble(self, c + Vector2(0, 6), 12.0, 51, 0.0)
+			"daily_best_days":
+				_calendar(c, 52)
+				HintPics._star_sticker(self, c + Vector2(0, 6), 15.0, 0.0)
+			"goal_days":
+				# The Daily Doodles sticky note, all three boxes ticked.
+				var r := Rect2(c - Vector2(27, 27), Vector2(54, 54))
+				draw_rect(r, Color("#fff3a6"))
+				draw_colored_polygon(PackedVector2Array([r.end - Vector2(12, 0), r.end, r.end - Vector2(0, 12)]), Color("#e6d77f"))
+				for i in 3:
+					var box := Rect2(c + Vector2(-17, -20 + i * 15), Vector2(10, 10))
+					Ink.stroke(self, PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end,
+						Vector2(box.position.x, box.end.y), box.position]), Ink.DARK_INK, 1.6, 53 + i, 0.3)
+					Ink.line(self, PackedVector2Array([box.position + Vector2(14, 5), box.position + Vector2(34, 5)]), Color("#2f9e57"), 4.0)
+					Pics.tick(self, box.get_center() + Vector2(2, -2), 16.0, Ink.HIT, 56 + i)
+			"extra_rings":
+				# The Doodle's ring of six and a gold ring of three around it.
+				Ink.circle(self, c, 16.0, Color(Ink.DARK_INK, 0.6), 2.0, 60, 0.4)
+				Ink.circle(self, c, 31.0, Color("e8b52e"), 3.0, 61, 0.4)
+				for i in 6:
+					Ink.disc(self, c + Vector2.from_angle(TAU * i / 6.0) * 16.0, 4.0, Ink.DARK_INK)
+				for i in 3:
+					var at := c + Vector2.from_angle(TAU * i / 3.0 + 0.5) * 31.0
+					Ink.disc(self, at, 6.0, Color("e8b52e"))
+					Ink.circle(self, at, 6.0, Ink.DARK_INK, 1.6, 62 + i, 0.2)
+				HintPics._doodle(self, c + Vector2(0, 8), 16.0, 0.0)
+			"bucket_fills":
+				# A tipped paint pail pouring into a Doodle's head.
+				var paint := Color("#e0574f")
+				Ink.disc(self, c + Vector2(10, 16), 15.0, paint)
+				Ink.circle(self, c + Vector2(10, 16), 15.0, Ink.DARK_INK, 2.5, 65, 0.4)
+				Ink.disc(self, c + Vector2(6, 12), 1.8, Ink.DARK_INK)
+				Ink.disc(self, c + Vector2(14, 12), 1.8, Ink.DARK_INK)
+				var tilt := Transform2D(-0.6, c + Vector2(-12, -14))
+				var body := tilt * PackedVector2Array([Vector2(-12, -10), Vector2(10, -10), Vector2(7, 12), Vector2(-9, 12)])
+				Ink.fill(self, PackedVector2Array([body[0], body[1], body[1].lerp(body[2], 0.35), body[0].lerp(body[3], 0.35)]), paint)
+				Ink.stroke(self, PackedVector2Array([body[0], body[1], body[2], body[3], body[0]]), Ink.DARK_INK, 2.5, 66, 0.4)
+				Ink.disc(self, c + Vector2(2, -6), 3.5, paint)
+				Ink.disc(self, c + Vector2(6, 0), 2.5, paint)
+			"template_doodles":
+				# A starter card (a cat face) traced over in pencil.
+				var r := Rect2(c - Vector2(24, 28), Vector2(48, 54))
+				draw_rect(r, DoodleStudio.card())
+				Ink.stroke(self, PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position]),
+					Ink.DARK_INK, 2.0, 67, 0.3)
+				var f := c + Vector2(0, 2)
+				var face := PackedVector2Array()
+				for v: Vector2 in [Vector2(-14, -4), Vector2(-12, -18), Vector2(-4, -10), Vector2(4, -10), Vector2(12, -18), Vector2(14, -4),
+						Vector2(8, 12), Vector2(-8, 12), Vector2(-14, -4)]:
+					face.append(f + v)
+				HintPics._dashes(self, face[0], face[3], Color(Ink.DARK_INK, 0.35), 2.0, 4.0)
+				Ink.stroke(self, face, Ink.PLAYER, 2.4, 68, 0.3)
+				Ink.disc(self, f + Vector2(-5, -1), 2.0, Ink.DARK_INK)
+				Ink.disc(self, f + Vector2(5, -1), 2.0, Ink.DARK_INK)
+				Pics.pencil(self, c + Vector2(30, -26), c + Vector2(12, 0), 69, Ink.DARK_INK, 8.0)
 			_:
 				Ink.circle(self, c, 20.0, Ink.DARK_INK, 3.0, 28, 0.6)
+
+	## A tear-off calendar sheet (the Daily Page), the red band on top.
+	func _calendar(c: Vector2, seed_v: int) -> void:
+		var r := Rect2(c - Vector2(27, 26), Vector2(54, 54))
+		draw_rect(r, Pics.CREAM)
+		draw_rect(Rect2(r.position, Vector2(r.size.x, 14)), Color("#e0574f"))
+		Ink.stroke(self, PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position]),
+			Ink.DARK_INK, 2.0, seed_v, 0.4)
+		for x: float in [-13.0, 13.0]:
+			Ink.disc(self, c + Vector2(x, -25), 4.0, Color.WHITE)
+			Ink.circle(self, c + Vector2(x, -25), 4.0, Ink.DARK_INK, 1.6, seed_v + 2, 0.2)

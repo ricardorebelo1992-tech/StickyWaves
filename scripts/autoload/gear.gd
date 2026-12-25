@@ -225,6 +225,8 @@ func merge(p: Dictionary) -> bool:
 	_fill_sides(p)
 	Audio.play("upgrade", 0.0)
 	Sketchbook.bump("rarity_ups")
+	if tier == Balance.rarity_index("legendary"):
+		Sketchbook.bump("gear_legendary")
 	changed.emit()
 	return true
 
