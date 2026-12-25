@@ -21,6 +21,7 @@ var puddle_life := 0.0
 var puddle_damage := 0.0
 var big := 1.0 ## Drawing scale (The Big One is huge).
 var pull := 0.0 ## Black Hole Bomb: while its fuse burns it drags Scribbles in this fast.
+var stamp := false ## A stamp-family weapon: drops straight down, slams at once and leaves its mark.
 var _t := 0.0
 var _seed := 0
 
@@ -58,6 +59,12 @@ func _explode() -> void:
 	battlefield.shake(3.0 + 4.0 * (big - 1.0) + radius * 0.02)
 	if element != "":
 		battlefield.spawn_splat(position, Color(String(Balance.element(element).get("color", "#888888")), 0.5), radius * 0.45)
+	if stamp:
+		var mark := battlefield.spawn_trap("mark", weapon_type, position, puddle_damage, element, bonus, puddle_radius, puddle_life, color, glow)
+		mark.slows = false
+		Audio.play("stamp", 0.05)
+		queue_free()
+		return
 	if puddle_radius > 0.0:
 		battlefield.spawn_trap("puddle", weapon_type, position, puddle_damage, element, bonus, puddle_radius, puddle_life, color, glow)
 	queue_free()
@@ -67,6 +74,9 @@ func _explode() -> void:
 func _lift() -> float:
 	if _t >= flight:
 		return 0.0
+	if stamp:
+		var f := _t / flight
+		return 260.0 * (1.0 - f * f) # falls straight, faster and faster
 	var k := _t / flight
 	return sin(k * PI) * (90.0 + from.distance_to(to) * 0.25)
 
@@ -92,6 +102,14 @@ func _draw() -> void:
 				var q := float(i) / 9.0
 				pts.append(Vector2.from_angle(arm * TAU / 5.0 + _t * 4.0 + q * 2.2) * radius * 2.0 * (1.0 - 0.85 * q))
 			Ink.line(self, pts, Color("8a6bff", 0.5), 2.0)
+	if stamp:
+		# Pad down, coming down on its shadow, which grows darker as it nears.
+		var f := clampf(_t / flight, 0.0, 1.0)
+		Ink.disc(self, Vector2.ZERO, radius * (0.4 + 0.5 * f), Color(0, 0, 0, 0.06 + 0.12 * f))
+		draw_set_transform(Vector2(0, -_lift() - 14.0), PI * 0.5, Vector2.ONE * 1.5)
+		WeaponArt.draw(self, weapon_type, color, glow, 1.0, 0.0, Ink.boil_seed(_seed))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
 	var spin := 0.0 if landed else _t * 9.0
 	draw_set_transform(Vector2(0, -_lift() - 8.0 * big), spin, Vector2.ONE * big)
 	WeaponArt.draw(self, weapon_type, color, glow, 1.0, 0.0, Ink.boil_seed(_seed))

@@ -27,6 +27,10 @@ var unread_guide := false ## A new Field Guide entry you haven't opened yet.
 var stars: Dictionary = {} ## Book stars earned, kept forever: {"2": ["boss", "clean"]}.
 var gems: Dictionary = {} ## The gem pouch, kept forever: "ruby:2" -> how many (see GameState gems).
 var skin: Dictionary = {} ## The Doodle Studio drawing (see DoodleSkin). Kept forever, like Ink.
+## Best Line on each track (GameState.TRACK_V1: Volume 1 and The Last Page; TRACK_V2: Volume 2),
+## kept forever. 0 = never been there. For the Hall of Fame to post per track later.
+var bests: Dictionary = {}
+var colors: Array = [] ## Volume 2: the lost colours found again ("grey" from Book 13's Mirror).
 
 
 func _ready() -> void:
@@ -115,18 +119,53 @@ func boss_ink(line: int) -> int:
 	return maxi(1, int(round(float(loot["boss_ink_base"]) * pow(tier, float(loot["boss_ink_exponent"])) * mult("ink_mult"))))
 
 
+# --- Volumes ------------------------------------------------------------------
+
+## The best Line ever reached on a track (0 if never there).
+func track_best(track: String) -> int:
+	return int(bests.get(track, 0))
+
+
+func note_best(track: String, at_line: int) -> void:
+	bests[track] = maxi(track_best(track), at_line)
+	best_line_ever = maxi(best_line_ever, at_line)
+
+
+## Best Line on The Last Page (0 if it was never reached): Volume 1's track past Book 12.
+func last_page_best() -> int:
+	var b := track_best(GameState.TRACK_V1)
+	return b if b > GameState.VOLUME_2_LINE - 1 else 0
+
+
+## Best Line on Volume 2 (0 if never opened).
+func volume_2_best() -> int:
+	return track_best(GameState.TRACK_V2)
+
+
+func find_color(id: String) -> bool:
+	if id == "" or id in colors:
+		return false
+	colors.append(id)
+	return true
+
+
 # --- Book stars --------------------------------------------------------------
 
 static func star_defs() -> Array:
 	return Balance.section("book_stars").get("stars", [])
 
 
-func has_star(book: int, id: String) -> bool:
-	return Array(stars.get(str(book), [])).has(id)
+## Where a Book's stars are kept: "13" for Volume 1's tracks (The Last Page), "v2:13" for Volume 2.
+static func star_key(book: int, track := "") -> String:
+	return ("v2:%d" % book) if track == "v2" else str(book)
 
 
-func book_star_count(book: int) -> int:
-	return Array(stars.get(str(book), [])).size()
+func has_star(book: int, id: String, track := "") -> bool:
+	return Array(stars.get(star_key(book, track), [])).has(id)
+
+
+func book_star_count(book: int, track := "") -> int:
+	return Array(stars.get(star_key(book, track), [])).size()
 
 
 func total_stars() -> int:
@@ -137,12 +176,12 @@ func total_stars() -> int:
 
 
 ## Gives a star (once ever) and its Ink. True if it's new.
-func award_star(book: int, id: String) -> bool:
-	if has_star(book, id):
+func award_star(book: int, id: String, track := "") -> bool:
+	if has_star(book, id, track):
 		return false
-	var got: Array = stars.get(str(book), [])
+	var got: Array = stars.get(star_key(book, track), [])
 	got.append(id)
-	stars[str(book)] = got
+	stars[star_key(book, track)] = got
 	var ink_gain := maxi(1, int(round(boss_ink(book * GameState.PAGES_PER_BOOK) * float(Balance.section("book_stars").get("ink_share", 0.5)))))
 	add_ink(ink_gain)
 	var nm := id
@@ -282,7 +321,8 @@ func check_achievements() -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"skin": skin, "ink": ink, "pages": pages, "best_line_ever": best_line_ever, "ranks": ranks, "met": met, "hints_seen": hints_seen, "stats": stats, "achieved": achieved, "friends": friends, "friend": friend, "stars": stars, "gems": gems}
+	return {"skin": skin, "ink": ink, "pages": pages, "best_line_ever": best_line_ever, "ranks": ranks, "met": met, "hints_seen": hints_seen, "stats": stats, "achieved": achieved, "friends": friends, "friend": friend, "stars": stars, "gems": gems,
+		"bests": bests, "colors": colors}
 
 
 ## Takes in a saved Sketchbook. Wrong types read as defaults and ids this build doesn't know
@@ -291,6 +331,12 @@ func from_dict(d: Dictionary) -> void:
 	ink = maxi(0, SaveFile.num(d.get("ink"), 0))
 	pages = maxi(1, SaveFile.num(d.get("pages"), 1))
 	best_line_ever = maxi(1, SaveFile.num(d.get("best_line_ever"), 1))
+	# Saves from before Volume 2: every Line so far was on Volume 1.
+	var saved_bests := SaveFile.dict(d.get("bests"))
+	bests = {"v1_endless": maxi(SaveFile.num(saved_bests.get("v1_endless"), best_line_ever if saved_bests.is_empty() else 0), 1)}
+	if SaveFile.num(saved_bests.get("v2"), 0) > 0:
+		bests["v2"] = SaveFile.num(saved_bests.get("v2"), 0)
+	colors = SaveFile.strings(d.get("colors"))
 	skin = DoodleSkin.sanitize(d.get("skin", {}))
 	skin_changed.emit()
 	hints_seen = SaveFile.strings(d.get("hints_seen"))

@@ -67,6 +67,7 @@ func _ready() -> void:
 	var loading := LoadingScreen.new()
 	loading.name = "LoadingScreen"
 	top.add_child(loading)
+	GameState.offer_volume_choice.call_deferred() # beaten the Kraken before Volume 2 existed
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 
@@ -118,4 +119,7 @@ func _on_line_changed(at_line: int) -> void:
 		GameState.announce("Book %d: %s" % [GameState.book_of(GameState.line), w["name"]])
 	else:
 		_set_theme(String(w.get("theme", "notebook")))
+	if int(w.get("volume", 1)) == 2:
+		# Volume 2 opens with its own strip first: ink soaks through, the Doodle wakes on the back.
+		GameState.show_strip_once("story_volume_2", {"kind": "volume", "world": String(w["id"])})
 	GameState.show_strip_once("story_" + String(w["id"]), {"kind": "open", "world": String(w["id"])})

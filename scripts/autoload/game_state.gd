@@ -64,6 +64,19 @@ var _shavings_frac := 0.0 ## The part of a shaving earned but not yet paid out.
 
 var _next_weapon_id := 1
 
+## Volumes. Beating the Ink Kraken (Book 12) opens a choice: stay on Volume 1 and carry on into
+## the endless Last Page ("v1_endless"), or open Volume 2, a new story ("v2"). Both count Lines
+## from 121 after Book 12: on Volume 2, Books 13-24 are Lines 121-240; on The Last Page, Line
+## 121+ is the endless page. `world()` looks a Line up on the track you're on. The track you're
+## not on keeps its place in `parked`, so switching back (from the Bookshelf) carries on there.
+const TRACK_V1 := "v1_endless"
+const TRACK_V2 := "v2"
+const VOLUME_2_LINE := 121 ## Volume 2's first Line (Book 13, Page 1).
+signal track_changed(track: String)
+var track := TRACK_V1
+var parked: Dictionary = {} ## The other track's place: line, best_line, notes_upto, paths_upto, path, erased_in_book.
+var edition_from := 1 ## The Line this Edition started on (121 for an Edition started on Volume 2).
+
 
 func _ready() -> void:
 	Sketchbook.ranks_changed.connect(recalculate)
@@ -73,8 +86,11 @@ func _ready() -> void:
 
 ## Starts a fresh page: Line 1, starting weapons, and any head starts from the Sketchbook.
 func start_page() -> void:
-	line = 1
-	page_best = 1
+	line = first_line()
+	page_best = line
+	best_line = maxi(best_line, line)
+	edition_from = line
+	parked = {} # A New Edition starts the other track over too.
 	shavings = int(Sketchbook.bonus("start_shavings"))
 	for w in weapons:
 		return_gems(w) # Gems outlive the Edition: back to the pouch.
@@ -200,6 +216,7 @@ func complete_line() -> void:
 		erased_in_book = false # A fresh Book: a clean run can start again.
 	best_line = maxi(best_line, line)
 	page_best = maxi(page_best, line)
+	Sketchbook.note_best(track, line)
 	if page_best == int(Balance.section("new_page")["min_line"]) + 2:
 		request_hint("new_page")
 	Sketchbook.best_line_ever = maxi(Sketchbook.best_line_ever, line)
@@ -225,7 +242,7 @@ func apply_setback() -> void:
 		if ink > 0:
 			announce("Stuck here? A New Edition (Sketchbook) pays +%d Ink now, and Ink makes you stronger for good." % ink,
 				{"kind": "stuck", "amount": ink})
-	line = maxi(1, line - int(Balance.section("lines")["death_setback"]))
+	line = maxi(first_line(), line - int(Balance.section("lines")["death_setback"]))
 	hp = 0.0 # The battlefield refills it while the Doodle is redrawn.
 	line_changed.emit(line)
 	hp_changed.emit(hp, max_hp)
@@ -410,7 +427,7 @@ func boss_beaten_stars() -> Array[String]:
 	if hp >= max_hp * float(cfg.get("healthy_hp", 0.5)):
 		earned.append("healthy")
 	for id: String in earned:
-		if Sketchbook.award_star(book, id):
+		if Sketchbook.award_star(book, id, track):
 			got.append(id)
 	return got
 
@@ -496,10 +513,13 @@ func gated_weights(weights: Array) -> Array:
 
 
 ## Weapon types that can drop: a new family joins from its `first_line` (reached in any Edition).
+## Volume 2's weapons ("volume": 2) count only Lines reached on Volume 2.
 func weapon_types() -> Array:
 	var reached := maxi(Sketchbook.best_line_ever, line)
+	var reached_v2 := maxi(Sketchbook.track_best(TRACK_V2), line if track == TRACK_V2 else 0)
 	return Balance.section("shop")["weapon_types"].filter(func(t: String) -> bool:
-		return int(Balance.weapon(t).get("first_line", 1)) <= reached)
+		var def := Balance.weapon(t)
+		return int(def.get("first_line", 1)) <= (reached_v2 if int(def.get("volume", 1)) == 2 else reached))
 
 
 ## The first time a page unlocks a weapon family, say so (once ever).
@@ -508,6 +528,8 @@ func announce_new_weapons() -> void:
 	for t: String in Balance.section("shop")["weapon_types"]:
 		var def := Balance.weapon(t)
 		var fam := String(def.get("family", ""))
+		if int(def.get("volume", 1)) == 2 and track != TRACK_V2:
+			continue
 		if int(def.get("first_line", 1)) <= line and int(def.get("first_line", 1)) > 1 and not fam in fams \
 				and Sketchbook.stat_value("family_" + fam) == 0:
 			fams.append(fam)
@@ -1043,10 +1065,12 @@ func smudge_loot_weights() -> Array:
 ## with how far this page got, so pushing further before flipping pays more.
 func new_page_ink() -> int:
 	var np := Balance.section("new_page")
-	var past := page_best - int(np["min_line"]) + 1
-	if past <= 0:
-		return 0
-	return int(round(float(np["ink_base"]) * pow(past, float(np["ink_exponent"])) * Sketchbook.mult("ink_mult")))
+	var curve := func(at: int) -> float:
+		var past := at - int(np["min_line"]) + 1
+		return 0.0 if past <= 0 else float(np["ink_base"]) * pow(past, float(np["ink_exponent"]))
+	# An Edition that started at Volume 2 (Line 121) is paid what its climb adds to the curve,
+	# so flipping right away pays nothing.
+	return int(round((curve.call(page_best) - curve.call(edition_from)) * Sketchbook.mult("ink_mult")))
 
 
 ## Shows a tutorial hint the first time it applies.
@@ -1058,9 +1082,21 @@ func request_hint(id: String) -> void:
 const VOLUME_1_END := {
 	"title": "The End of Volume 1",
 	"panels": [{"art": "inkwell_found"}, {"art": "unfinished"}, {"art": "lid"}, {"art": "soak"}],
-	"footer": "Volume 2: coming soon",
-	"button": "Turn to The Last Page",
+	"footer": "",
+	"button": "Carry on",
 }
+## The same page the first time, ending on the choice of two books (see VolumeChoice).
+const VOLUME_1_CHOICE := {
+	"title": "The End of Volume 1",
+	"panels": [{"art": "inkwell_found"}, {"art": "unfinished"}, {"art": "lid"}, {"art": "soak"}],
+	"choice": true,
+}
+
+
+## Players who beat the Ink Kraken before Volume 2 existed get the choice once (just the books).
+func offer_volume_choice() -> void:
+	if volume_2_open() and not "volume_choice" in Sketchbook.hints_seen and not Daily.active:
+		story_page_requested.emit({"title": "", "panels": [], "choice": true})
 
 
 ## A world's boss was just beaten: the first time ever, its Book's closing strip (and after
@@ -1073,10 +1109,12 @@ func boss_story(boss_id: String) -> void:
 	for w: Dictionary in Balance.data.get("worlds", []):
 		if String(w.get("boss", "")) != boss_id or bool(w.get("endless", false)):
 			continue
+		if w.has("color") and track == TRACK_V2:
+			Sketchbook.find_color(String(w["color"])) # Volume 2: the Book's lost colour comes back.
 		var page := {}
 		if boss_id == "ink_kraken" and not "volume_1_end" in Sketchbook.hints_seen:
 			Sketchbook.hints_seen.append("volume_1_end")
-			page = VOLUME_1_END
+			page = VOLUME_1_CHOICE
 		if not show_strip_once("outro_" + String(w["id"]), {"kind": "outro", "world": String(w["id"]), "then": page}) and not page.is_empty():
 			story_page_requested.emit(page)
 		return
@@ -1100,15 +1138,93 @@ func show_note_once(id: String, text: String) -> void:
 
 
 ## The notebook world a Line belongs to: lined paper, then graph paper, a napkin, sticky notes.
-func world_index(at_line: int) -> int:
+## On a track (default: the one you're on): Volume 1 then The Last Page, or Volume 1's Books
+## then Volume 2's (worlds with "volume": 2). Returns an index into `worlds`.
+func world_index(at_line: int, on_track := "") -> int:
 	if Daily.active:
 		return Daily.world_index() # The Daily Page stays on its Book's paper.
+	var t := track if on_track == "" else on_track
 	var worlds: Array = Balance.data.get("worlds", [])
 	var idx := 0
 	for i in worlds.size():
-		if at_line >= int(worlds[i]["from_line"]):
+		if on_track_world(worlds[i], t) and at_line >= int(worlds[i]["from_line"]):
 			idx = i
 	return idx
+
+
+## Whether world `w` is part of track `t`: Volume 2's Books only on Volume 2, the endless page
+## only on Volume 1.
+static func on_track_world(w: Dictionary, t: String) -> bool:
+	if int(w.get("volume", 1)) == 2:
+		return t == TRACK_V2
+	return t != TRACK_V2 or not bool(w.get("endless", false))
+
+
+## Which Volume a world id belongs to (1 unless its world says "volume": 2).
+static func world_volume(world_id: Variant) -> int:
+	if not world_id is String:
+		return 1
+	for w: Dictionary in Balance.data.get("worlds", []):
+		if String(w.get("id", "")) == world_id:
+			return int(w.get("volume", 1))
+	return 1
+
+
+## The Line a fresh Edition (and the floor of a setback) starts on: 1, or 121 on Volume 2.
+func first_line() -> int:
+	return VOLUME_2_LINE if track == TRACK_V2 else 1
+
+
+static func other_track(t: String) -> String:
+	return TRACK_V1 if t == TRACK_V2 else TRACK_V2
+
+
+## Volume 2 opens once the Ink Kraken has fallen (in any Edition).
+func volume_2_open() -> bool:
+	return Sketchbook.track_best(TRACK_V1) >= VOLUME_2_LINE or Sketchbook.track_best(TRACK_V2) >= VOLUME_2_LINE
+
+
+## The track's place, to park it while on the other one.
+func _place() -> Dictionary:
+	return {"line": line, "best_line": best_line, "notes_upto": notes_upto, "paths_upto": paths_upto,
+		"path": path, "erased_in_book": erased_in_book}
+
+
+## Moves to track `t` (from the choice after Book 12, or the Bookshelf's switch). This track's
+## place is parked and the other's comes back (Volume 2's first time: Book 13, Page 1). The
+## Edition itself (weapons, shavings, Margin Notes) comes along. False if nothing changed.
+func switch_track(t: String) -> bool:
+	if t == track or t not in [TRACK_V1, TRACK_V2] or not volume_2_open() or Daily.active:
+		return false
+	var there := parked
+	parked = _place()
+	track = t
+	if there.is_empty():
+		there = {"line": VOLUME_2_LINE} # Book 13's first page, or the start of The Last Page.
+	line = maxi(first_line(), SaveFile.num(there.get("line"), first_line()))
+	best_line = maxi(line, SaveFile.num(there.get("best_line"), line))
+	page_best = maxi(page_best, line)
+	notes_upto = SaveFile.num(there.get("notes_upto"), 0)
+	paths_upto = SaveFile.num(there.get("paths_upto"), 0)
+	erased_in_book = SaveFile.flag(there.get("erased_in_book"))
+	path = SaveFile.text(there.get("path"))
+	if path_def(path).is_empty():
+		path = ""
+	hp = max_hp
+	Sketchbook.note_best(track, line)
+	track_changed.emit(track)
+	line_changed.emit(line)
+	hp_changed.emit(hp, max_hp)
+	page_started.emit()
+	return true
+
+
+## The choice after the Ink Kraken: keep going on The Last Page or open Volume 2.
+func choose_track(t: String) -> void:
+	if not "volume_choice" in Sketchbook.hints_seen:
+		Sketchbook.hints_seen.append("volume_choice")
+	if not switch_track(t):
+		page_started.emit() # Saves the choice; the page carries on.
 
 
 ## Books and Pages: the code counts Lines (1, 2, 3...), the player sees Books of 10 Pages.
@@ -1141,9 +1257,9 @@ static func edition_name(n: int) -> String:
 	return "%d%s Edition" % [n, suffix]
 
 
-func world(at_line := -1) -> Dictionary:
+func world(at_line := -1, on_track := "") -> Dictionary:
 	var worlds: Array = Balance.data.get("worlds", [])
-	return {} if worlds.is_empty() else worlds[world_index(line if at_line < 0 else at_line)]
+	return {} if worlds.is_empty() else worlds[world_index(line if at_line < 0 else at_line, on_track)]
 
 
 func to_dict() -> Dictionary:
@@ -1152,12 +1268,19 @@ func to_dict() -> Dictionary:
 		slots.append(-1 if w.is_empty() else int(w["id"]))
 	return {"line": line, "best_line": best_line, "page_best": page_best, "shavings": shavings, "hp": hp,
 		"weapons": weapons, "equipped": slots, "next_weapon_id": _next_weapon_id, "stickers": stickers,
-		"notes": notes, "notes_upto": notes_upto, "path": path, "paths_upto": paths_upto, "erased_in_book": erased_in_book}
+		"notes": notes, "notes_upto": notes_upto, "path": path, "paths_upto": paths_upto, "erased_in_book": erased_in_book,
+		"track": track, "parked": parked, "edition_from": edition_from}
 
 
 ## Takes in a saved page. Wrong types read as defaults and broken weapons are dropped.
 func from_dict(d: Dictionary) -> void:
-	line = maxi(1, SaveFile.num(d.get("line"), 1))
+	# Saves from before Volume 2 are on Volume 1 (The Last Page past Line 120), as they were.
+	track = SaveFile.text(d.get("track"), TRACK_V1)
+	if track not in [TRACK_V1, TRACK_V2]:
+		track = TRACK_V1
+	parked = SaveFile.dict(d.get("parked"))
+	edition_from = clampi(SaveFile.num(d.get("edition_from"), 1), 1, VOLUME_2_LINE)
+	line = maxi(first_line(), SaveFile.num(d.get("line"), 1))
 	best_line = maxi(line, SaveFile.num(d.get("best_line"), line))
 	page_best = maxi(1, SaveFile.num(d.get("page_best"), line))
 	shavings = maxi(0, SaveFile.num(d.get("shavings"), 0))

@@ -1486,3 +1486,42 @@ design them in `The_Last_Doodle_GDD.md` before building.
   - `friends_test` covers unlocks, each mechanic, the locked picture and a 20 s level-1 damage sim:
     Duck ~0.8× and Compass ~0.6× the Cat/Plane average (Compass also bunches Scribbles for the ring),
     Ghost ~0.7× the Hedgehog (both are mostly utility).
+## Volume 2, Phase 1: the choice, two tracks, Book 13 "The Other Side" (Dec 25)
+- After the Ink Kraken's ending the End of Volume 1 page ends with a choice (`GameState.VOLUME_1_CHOICE`,
+  `StoryPage` builds a `VolumeChoice`): a white book with an endless loop (The Last Page, as before) and the
+  Volume 2 cover with an ink stain soaking through. Tap one, no words. Picked once (`"volume_choice"` in
+  `hints_seen`); players who beat the Kraken before this get the same choice on their next start
+  (`offer_volume_choice`, called from main). Replays from the Bookshelf show the old page with "Carry on".
+- Tracks: `GameState.track` is `"v1_endless"` (Books 1–12 then The Last Page, Lines 121+) or `"v2"`
+  (Books 1–12 then Volume 2, Books 13–24 = Lines 121–240). `switch_track` parks this track's place in
+  `GameState.parked` and comes back to the other one's (first time: Line 121); the Edition (weapons,
+  shavings, Sketchbook) comes along. No switching inside the Daily Page. Saves without `track` load as
+  `v1_endless`, so nothing changes for old saves.
+- World lookup per track: worlds have an optional `volume` (2 for Volume 2). `GameState.world(line, track)`
+  and `BookTheme.of_line(line, track)` skip Volume 2 worlds off the v2 track and The Last Page on it. The
+  Last Page never gets Volume 2 Scribbles, bosses or weapons (`volume: 2` on weapons); the Daily Page uses
+  Volume 1 Books only.
+- New Edition on Volume 2 restarts at Book 13 (`first_line()` = 121), setbacks never go back past it, and
+  New Edition Ink only counts climbing past where the Edition started (`edition_from`). A New Edition also
+  forgets the parked place of the other track (it restarts at Line 121 too).
+- Bests per track: `Sketchbook.bests` (`track_best`, `last_page_best()`, `volume_2_best()`). Old saves get
+  `v1_endless = best_line_ever`. Stars for Volume 2 Books are keyed `"v2:13"` (`Sketchbook.star_key`).
+  **Hall of Fame**: unchanged on purpose; it still posts `best_line_ever` (best over both tracks). A later
+  change can post `last_page_best()` and `volume_2_best()` as two boards.
+- Bookshelf: Volume 1 shelf, a picture switch (both books, the current one glowing with a bookmark; only
+  once Volume 2 is open, not in the Daily Page), then the Volume 2 shelf (12 spines, unbuilt ones blank,
+  padlock before it opens). The open Book sits under the shelf it came from; `BookSpread.new(book, track)`.
+- Book 13 "The Other Side" (`verso`, Line 121, paper `papers/verso.gd`: the back of a page, mirrored margin,
+  holes and writing showing through, smudges). Scribbles: Smudge Blot (leaves grey smears that slow the
+  Doodle, `smear*`, `Battlefield.add_smear/smear_slow`), Echo (walks the Doodle's own path `echo_delay` s
+  late, `Battlefield.trail/echo_point`, see-through), Backwards Letter (stays across the page, mirrored,
+  throws mirrored letters). Boss The Mirror (`copies_ring`): a standing mirror with the Doodle's reflection
+  and a copy of your weapon ring; throws grey copies of your own weapons (`enemy_shot` kind `copy`), calls
+  Echoes, cracks at 66% and 33%. Beating it brings back grey (`Sketchbook.colors`, nothing shown yet).
+- Stamp weapons (family `stamp`, Volume 2 only): Rubber Stamp (Line 121), Wax Seal (fire, Line 124). A stamp
+  drops on the densest crowd (`Bomb.stamp`), slams and leaves an inky `mark` trap that keeps hurting. Skill
+  Stamp Rain stamps several Scribbles at once.
+- Strips: `story_volume_2` (kind `volume`: ink soaks through the last page, the Doodle wakes on the back,
+  the Master Eraser's silhouette) plays before Book 13's opening; Book 13 has opening/boss/ending strips.
+- Tested in `tests/volume2_test.gd` (old saves, world lookup, choice and switching, bests, New Edition,
+  Book 13 data and Scribbles, The Mirror, stamps); `bookshelf_story_test` covers the Volume 2 shelf.

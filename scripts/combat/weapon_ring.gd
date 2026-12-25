@@ -487,6 +487,15 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 				b.puddle_damage = dmg * float(def.get("puddle_damage", 0.25))
 			Audio.play("tap")
 			return true
+		"stamp":
+			# Slams down from above onto the thickest crowd in range and leaves an inky mark.
+			var r := float(def.get("blast_radius", 60.0)) * float(GameState.perk(s.weapon).get("aoe_mult", 1.0))
+			var target := battlefield.densest_near(position, reach, r)
+			if target == null:
+				return false
+			s.aim_offset = dir.angle_to((target.body_center() - origin).normalized())
+			_stamp(s, type_id, target.position, dmg, r)
+			return true
 		"trap":
 			# Sets a trap down in the path of the nearest Scribble ahead.
 			var target := battlefield.nearest_in_cone(origin, dir, reach, PI * 0.6)
@@ -519,6 +528,19 @@ func _charge_skill(s: Slot, origin: Vector2, dir: Vector2) -> void:
 	if s.skill >= 1.0 and fire_skill(s, origin, dir):
 		s.skill = 0.0
 		s.skill_flash = 1.0
+
+
+## One stamp of a stamp weapon at `at` (see Bomb.stamp): it drops, slams and leaves its mark.
+func _stamp(s: Slot, type_id: String, at: Vector2, dmg: float, r: float) -> void:
+	var def := Balance.weapon(type_id)
+	var glow := float(Balance.rarity(s.weapon["rarity"])["glow"])
+	var b := battlefield.spawn_bomb(type_id, at, at, dmg, r, GameState.weapon_element(s.weapon),
+		GameState.hit_bonus(s.weapon), Balance.rarity_color(s.weapon["rarity"]), glow, 0.0)
+	b.stamp = true
+	b.flight = 0.24
+	b.puddle_radius = float(def.get("mark_radius", 40.0)) * r / maxf(float(def.get("blast_radius", 60.0)), 1.0)
+	b.puddle_life = float(def.get("mark_life", 3.0))
+	b.puddle_damage = dmg * float(def.get("mark_damage", 0.2))
 
 
 static func skill_def(w: Dictionary) -> Dictionary:
@@ -595,6 +617,16 @@ func fire_skill(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 				return false
 			battlefield.pulse(position, r, dmg * float(def["damage_mult"]), element, bonus, _beam_color(wdef, color), bool(wdef.get("blocks_shots", false)))
 			battlefield.shake(4.0)
+		"stamp":
+			# Stamp Rain: a stamp slams down on each of the biggest crowds at once.
+			var near := battlefield.enemies_near(position, reach * 1.4)
+			if near.is_empty():
+				return false
+			near.shuffle()
+			var r := float(wdef.get("blast_radius", 60.0))
+			for e in near.slice(0, int(def.get("stamps", 5))):
+				_stamp(s, type_id, e.position, dmg * float(def.get("damage_mult", 1.5)), r)
+			battlefield.shake(5.0)
 		"click":
 			# Select All: a box over the whole page, then every Scribble on it takes a hit.
 			var all: Array[Enemy] = []

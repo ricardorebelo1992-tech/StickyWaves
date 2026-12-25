@@ -23,6 +23,7 @@ const DRAWERS := {
 	"blueprint": preload("res://scripts/world/papers/blueprint.gd"),
 	"treasure": preload("res://scripts/world/papers/treasure.gd"),
 	"last_page": preload("res://scripts/world/papers/last_page.gd"),
+	"verso": preload("res://scripts/world/papers/verso.gd"),
 	# Cosmetic papers (Bookshop → Paper, data in cosmetics.json "papers").
 	"dotgrid": preload("res://scripts/world/papers/dotgrid.gd"),
 	"kraft": preload("res://scripts/world/papers/kraft.gd"),
@@ -37,8 +38,8 @@ static func get_theme(id: String) -> Dictionary:
 
 
 ## The theme of the Book that `at_line` is in.
-static func of_line(at_line: int) -> Dictionary:
-	var w := GameState.world(at_line)
+static func of_line(at_line: int, on_track := "") -> Dictionary:
+	var w := GameState.world(at_line, on_track)
 	return get_theme(String(w.get("theme", "notebook")))
 
 

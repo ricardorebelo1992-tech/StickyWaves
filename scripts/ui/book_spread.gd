@@ -12,6 +12,7 @@ const NAMES := {"open": "Opening", "boss": "Boss", "outro": "Ending"}
 const ARTS := {"open": "arrive", "boss": "roar", "outro": "beaten"} ## The panel each thumbnail loops.
 
 var book := 1
+var track := "" ## Which shelf it came from (GameState.TRACK_V1 / TRACK_V2).
 var world: Dictionary = {}
 var paper: Dictionary = {}
 var open := false
@@ -19,12 +20,13 @@ var thumbs: Array[StripThumb] = []
 var _boss: Enemy
 
 
-func _init(b: int) -> void:
+func _init(b: int, on_track := "") -> void:
 	book = b
+	track = GameState.TRACK_V1 if on_track == "" else on_track
 	var first := (book - 1) * GameState.PAGES_PER_BOOK + 1
-	world = GameState.world(first)
-	paper = BookTheme.of_line(first)
-	open = BookshelfScreen.unlocked(book)
+	world = GameState.world(first, track)
+	paper = BookTheme.of_line(first, track)
+	open = BookshelfScreen.unlocked(book, track)
 	custom_minimum_size = Vector2(0, H)
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	if open:
@@ -114,7 +116,8 @@ func _draw() -> void:
 
 
 func _draw_pages(ink: Color) -> void:
-	var now := GameState.line
+	# The place on this spread's track: where you are, or where that track was left.
+	var now := GameState.line if track == GameState.track else SaveFile.num(GameState.parked.get("line"), GameState.VOLUME_2_LINE)
 	for i in GameState.PAGES_PER_BOOK:
 		var line := (book - 1) * GameState.PAGES_PER_BOOK + i + 1
 		var r := page_rect(i)
@@ -139,7 +142,7 @@ func _draw_stars(ink: Color, lp: Rect2) -> void:
 	for k in defs.size():
 		var id := String(defs[k]["id"])
 		var c := Vector2(lp.position.x + lp.size.x * (k + 0.5) / defs.size(), y)
-		var got := Sketchbook.has_star(book, id)
+		var got := Sketchbook.has_star(book, id, track)
 		if got:
 			Ink.glow_dot(self, c, 18.0, Color("ffe27a"), 0.6)
 		BookshelfScreen.draw_star(self, c, 28.0, got, ink)

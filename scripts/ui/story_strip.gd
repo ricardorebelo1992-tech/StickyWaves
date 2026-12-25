@@ -10,6 +10,7 @@ extends Control
 ##   open  - the Doodle arrives on the Book's paper; the boss's silhouette looms.
 ##   boss  - the boss bursts onto its page (the first time it is met) and roars.
 ##   outro - the boss goes POOF, the Doodle cheers and gets its outfit; the page turns on.
+##   volume - Volume 2 begins: ink soaks through, the Doodle wakes on the back, the Master Eraser.
 
 const DELAY := 0.6 ## Seconds before it slides in (lets a page turn finish).
 const SLIDE := 0.35
@@ -59,6 +60,8 @@ static func panels_for(strip: Dictionary) -> Array[String]:
 			return ["arrive", "look", "loom"]
 		"boss":
 			return ["roar"]
+		"volume":
+			return ["seep", "wake", "master"]
 		"outro":
 			var arts: Array[String] = ["beaten", "dressed"]
 			if not StripScene.next_world_of(w).is_empty():
@@ -238,6 +241,8 @@ func _caption() -> String:
 	if String(_strip.get("kind", "")) == "boss":
 		var boss := String(_strip.get("boss", _world.get("boss", "")))
 		return String(Balance.enemy(boss).get("name", ""))
+	if String(_strip.get("kind", "")) == "volume":
+		return "Volume 2"
 	if bool(_world.get("endless", false)):
 		return String(_world.get("name", ""))
 	return "Book %d: %s" % [book, String(_world.get("name", ""))]
