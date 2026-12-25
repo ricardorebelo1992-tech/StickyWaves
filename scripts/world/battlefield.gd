@@ -344,7 +344,7 @@ func _process(delta: float) -> void:
 				_start_line() # (the Boss Rush's next boss waits for its boon to be picked)
 		State.SPAWNING:
 			_spawn_timer -= delta
-			var max_alive := int(Balance.section("waves").get("max_alive", 70))
+			var max_alive := _max_alive()
 			if _spawn_timer <= 0.0 and not _spawn_queue.is_empty() and enemies.size() < max_alive:
 				var burst := _spawn_burst()
 				_spawn_timer = _spawn_interval() * burst / float(Balance.section("waves").get("count_mult", 1.0))
@@ -375,8 +375,10 @@ func _start_line() -> void:
 	var count := mini(int(cfg["enemies_base"]) + int(cfg["enemies_per_line"]) * (GameState.line - 1), int(cfg["enemies_max"]))
 	count = int(round(count * float(waves.get("count_mult", 1.0))))
 	var boss_line := is_boss_line(GameState.line)
+	var vcfg := {} if Daily.active else volume_cfg(GameState.world())
+	count = int(round(count * float(vcfg.get("count_mult", 1.0)))) # Volume 2's Scribbles are tougher: fewer of them
 	if boss_line:
-		count = int(count * float(loot["boss_line_enemy_factor"]))
+		count = int(count * float(vcfg.get("boss_line_enemy_factor", loot["boss_line_enemy_factor"])))
 	count = maxi(3, int(round(count * GameState.path_value("count_mult", 1.0))))
 	if GameState.path_value("heal", 0.0) > 0.0:
 		GameState.heal(GameState.max_hp * GameState.path_value("heal", 0.0))
@@ -487,6 +489,15 @@ func weapon_drain() -> float:
 				and e.body_center().distance_to(ring.position) <= e.drain_radius:
 			mult = minf(mult, e.drain_mult)
 	return mult
+
+
+## How many Scribbles can be on the page at once. A Volume 2 boss page keeps it thin
+## (`volume_pools.<v>.boss_max_alive`) so the boss reads.
+func _max_alive() -> int:
+	var n := int(Balance.section("waves").get("max_alive", 70))
+	if not Daily.active and is_boss_line(GameState.line):
+		n = mini(n, int(volume_cfg(GameState.world()).get("boss_max_alive", n)))
+	return n
 
 
 func is_boss_line(line: int) -> bool:
@@ -651,6 +662,9 @@ func _process_erase(delta: float) -> void:
 # --- Spawning ---------------------------------------------------------------
 
 func _pick_enemy_type() -> String:
+	var vpool := {} if Daily.active else volume_pool(GameState.line, GameState.world())
+	if not vpool.is_empty():
+		return _roll_weighted(vpool)
 	var pool: Array[String] = []
 	var weights: Array[float] = []
 	var total := 0.0
@@ -685,6 +699,101 @@ func _pick_enemy_type() -> String:
 		if roll <= 0.0:
 			return pool[i]
 	return pool[0]
+
+
+static func _roll_weighted(weights: Dictionary) -> String:
+	var total := 0.0
+	for id: String in weights:
+		total += float(weights[id])
+	var roll := randf() * total
+	for id: String in weights:
+		roll -= float(weights[id])
+		if roll <= 0.0:
+			return id
+	return String(weights.keys()[0])
+
+
+## The `volume_pools` settings for world `w` (a Volume 2+ Book), or {} for Volume 1, The Last Page
+## and anything else that keeps the old every-Scribble-so-far pool.
+static func volume_cfg(w: Dictionary) -> Dictionary:
+	if bool(w.get("endless", false)):
+		return {}
+	var vol := int(w.get("volume", 1))
+	if vol < 2:
+		return {}
+	return Balance.data.get("volume_pools", {}).get(str(vol), {})
+
+
+## Who can walk a Volume 2+ Book's page on `line`, as {type_id: weight} (weights add up to 1):
+## the Book's own Scribbles (`"world"` is its id) make up most of it; Scribbles of earlier Books
+## of the same Volume share `earlier_share`; the curated Volume 1 guests (`guests`, or the
+## world's own `guests`) share `guest_share` and come inked through in grey (see is_guest).
+## Empty when `w` is not such a Book (Volume 1 and The Last Page keep their pool as it was).
+static func volume_pool(line: int, w: Dictionary) -> Dictionary:
+	var cfg := volume_cfg(w)
+	if cfg.is_empty():
+		return {}
+	var vol := int(w.get("volume", 1))
+	var wid := String(w.get("id", ""))
+	var from := int(w.get("from_line", 0))
+	var defs: Dictionary = Balance.data["enemies"]
+	var own := {}
+	var earlier := {}
+	var guests := {}
+	for id: String in defs:
+		var def: Dictionary = defs[id]
+		if def.get("special", false) or not def.get("spawnable", true) or int(def.get("first_line", 9999)) > line:
+			continue
+		var home: Variant = def.get("world")
+		if home == null:
+			continue
+		var homes: Array = home if home is Array else [home]
+		if wid in homes:
+			own[id] = float(def.get("weight", 1.0))
+			continue
+		for x: Dictionary in Balance.data.get("worlds", []):
+			if String(x.get("id", "")) in homes and int(x.get("volume", 1)) == vol and int(x.get("from_line", 0)) < from:
+				earlier[id] = float(def.get("weight", 1.0))
+				break
+	var guest_cfg: Dictionary = w.get("guests", cfg.get("guests", {}))
+	for id: String in guest_cfg:
+		if defs.has(id) and int(defs[id].get("first_line", 9999)) <= line and float(guest_cfg[id]) > 0.0:
+			guests[id] = float(guest_cfg[id])
+	var share := {"own": 1.0, "earlier": float(cfg.get("earlier_share", 0.0)), "guests": float(cfg.get("guest_share", 0.0))}
+	if earlier.is_empty():
+		share["earlier"] = 0.0
+	if guests.is_empty():
+		share["guests"] = 0.0
+	share["own"] = maxf(0.0, 1.0 - share["earlier"] - share["guests"]) if not own.is_empty() else 0.0
+	var out := {}
+	for group: Array in [[own, share["own"]], [earlier, share["earlier"]], [guests, share["guests"]]]:
+		var g: Dictionary = group[0]
+		var sum := 0.0
+		for id: String in g:
+			sum += float(g[id])
+		if sum <= 0.0 or float(group[1]) <= 0.0:
+			continue
+		for id: String in g:
+			out[id] = float(out.get(id, 0.0)) + float(g[id]) / sum * float(group[1])
+	var total := 0.0
+	for id: String in out:
+		total += float(out[id])
+	if total <= 0.0:
+		return {}
+	for id: String in out:
+		out[id] = float(out[id]) / total
+	return out
+
+
+## True if `type_id` walks Volume 2+ Book `w` as a guest from Volume 1: it comes inked through,
+## in grey. Bosses, Smudges and other specials never do.
+static func is_guest(type_id: String, w: Dictionary) -> bool:
+	if volume_cfg(w).is_empty():
+		return false
+	var def: Dictionary = Balance.data["enemies"].get(type_id, {})
+	if def.is_empty() or def.get("special", false) or def.get("boss", false):
+		return false
+	return GameState.world_volume(def.get("world")) < int(w.get("volume", 1))
 
 
 ## Picks how this Line's Scribbles arrive (weights and first Lines in `waves.patterns`).
@@ -885,6 +994,8 @@ func _place_enemy(e: Enemy, type_id: String, pos: Vector2) -> void:
 	e.setup(type_id, GameState.line)
 	if Daily.active:
 		Daily.tweak(e)
+	elif is_guest(type_id, GameState.world()):
+		e.ink_through(Color(String(volume_cfg(GameState.world()).get("guest_ink", "#7a7a86"))))
 	e.position = pos
 	e.died.connect(_on_enemy_died)
 	enemies.append(e)

@@ -3185,6 +3185,18 @@
     "_doc": "shavings_scale multiplies every shavings reward (kills, Lines, time away).",
     "shavings_scale": 0.65
   },
+  "volume_pools": {
+    "_doc": "Who walks a Volume 2+ Book's pages (keyed by world volume). The Book's own Scribbles (\"world\": its id) fill most of the pool; earlier Books of the same Volume share earlier_share of it; a few Volume 1 guests (a world may override with its own \"guests\") share guest_share and come inked through in grey (guest_ink). count_mult scales every page's count, boss_line_enemy_factor replaces loot's on boss pages and boss_max_alive caps the page while the boss is out. The Last Page and the Daily Page never use this.",
+    "2": {
+      "guest_share": 0.22,
+      "earlier_share": 0.2,
+      "guests": {"basic": 4, "fast": 2, "tanky": 2, "ranged": 2, "shield": 1, "paper": 1},
+      "guest_ink": "#7a7a86",
+      "count_mult": 0.75,
+      "boss_line_enemy_factor": 0.3,
+      "boss_max_alive": 18
+    }
+  },
   "waves": {
 		"spawn_radius": 560,
     "_doc": "Bigger waves: count_mult more Scribbles per Line, each with hp_mult HP, damage_mult damage and shavings_mult shavings. Patterns: how a Line's Scribbles arrive (weights, first Line, burst size). Elites: a golden, tougher Scribble with escorts that drops loot.",

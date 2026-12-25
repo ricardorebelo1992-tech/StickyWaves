@@ -4,7 +4,8 @@ extends SceneTree
 ## agent made (Sharpener buys, merges, ring changes, stickers, Sketchbook buys, New Editions) and every
 ## announcement the game made (Margin Notes, paths, bosses, erasures...), plus a snapshot a minute.
 ##
-## Run: godot --headless --fixed-fps 60 -s res://tests/agent_sim.gd -- <agent> <minutes> <seed> <out.json> [start=<line>] [patch=<json>]
+## Run: godot --headless --fixed-fps 60 -s res://tests/agent_sim.gd -- <agent> <minutes> <seed> <out.json> [start=<line>] [patch=<json>] [track=v2]
+## track=v2 plays Lines 121+ as Volume 2 (Book 13 on) instead of The Last Page.
 ## With start=<line> the run begins at that Line with the state of a player who got there (see
 ## _late_start), to measure the late Books that fresh-save runs never reach.
 ## Agents:
@@ -39,6 +40,7 @@ var _dmg_at_erase := {} ## damage_taken_by at the last erasure, to tell what did
 var _erase_frame := 0
 var _boss_seen := -1.0 ## HP fraction of the boss last seen on the page (the field clears before "Erased!").
 var start_line := 0 ## 0 = fresh save; otherwise the Line the run starts on (see _late_start).
+var start_track := "" ## "v2": the late start is on Volume 2's track.
 
 const PROFILES := {
 	"ana": {"name": "Ana (AFK)", "shop_every": 0, "sketch_every": 0, "flip_after": 0, "dodge": false, "focus": "weakest", "kite": false, "sketch_order": []},
@@ -79,6 +81,8 @@ func _process(_delta: float) -> bool:
 		for a: String in args.slice(4):
 			if a.begins_with("start="):
 				start_line = int(a.substr(6))
+			elif a.begins_with("track="):
+				start_track = a.substr(6)
 			elif a.begins_with("patch="):
 				# A JSON file whose sections are merged over data/balance.json (try a tuning without editing it).
 				var patch: Variant = JSON.parse_string(FileAccess.get_file_as_string(a.substr(6)))
@@ -393,6 +397,9 @@ func _late_start(at_line: int) -> void:
 	_sb.stats["bosses"] = bosses
 	_sb.stats["pages"] = _sb.pages - 1
 	# The page itself.
+	if start_track != "":
+		_gs.track = start_track
+		_gs.edition_from = mini(at_line, 121)
 	_gs.line = at_line
 	_gs.page_best = at_line
 	_gs.best_line = at_line

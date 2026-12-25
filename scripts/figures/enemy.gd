@@ -134,6 +134,7 @@ var phase := 0 ## Phases passed so far.
 var shot_count := 1 ## Shots per throw, in a fan.
 var _rage := 0.0 ## The red flash when a phase starts.
 var elite := false ## A bigger, tougher, golden version that drops extra loot.
+var inked := false ## A Volume 1 Scribble on a Volume 2 page: soaked through from the front, all grey.
 
 # Element statuses (see balance.json → elements).
 var burn_time := 0.0 ## Fire: seconds of burning left.
@@ -232,6 +233,7 @@ func setup(id: String, line: int) -> void:
 	echo_delay = float(def.get("echo_delay", 0.0))
 	mirror_walk = bool(def.get("mirror_walk", false))
 	copies_ring = bool(def.get("copies_ring", false))
+	inked = false
 	self_modulate = Color(1, 1, 1, 0.62 if echo_delay > 0.0 else 1.0) # an Echo is only a faded copy
 	pull_radius = float(def.get("pull_radius", 0.0))
 	flicker_on = float(def.get("flicker_on", 0.0))
@@ -267,6 +269,14 @@ func setup(id: String, line: int) -> void:
 		damage *= float(waves.get("damage_mult", 1.0))
 	hit_radius = height * 0.26
 	reveal = 0.0
+
+
+## A Volume 1 Scribble that soaked through onto a Volume 2 page: drawn in grey `col`, a little
+## see-through, with a grey ink stain under it (see Battlefield.is_guest).
+func ink_through(col: Color) -> void:
+	inked = true
+	ink_color = col
+	self_modulate = Color(1, 1, 1, 0.88)
 
 
 ## Makes this Scribble an Elite: bigger, much tougher, golden, and it drops loot.
@@ -1291,6 +1301,12 @@ func _strike(in_reach: bool) -> void:
 func _draw() -> void:
 	if _rage > 0.0 and not dying:
 		Ink.glow_dot(self, body_center() - position, height * (0.6 + 0.3 * (1.0 - _rage)), Ink.HIT, _rage)
+	if inked and not dying and reveal > 0.0:
+		# The stain it soaked through in.
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.45))
+		Ink.disc(self, Vector2.ZERO, height * 0.42, Color(0.3, 0.3, 0.38, 0.1 * minf(reveal, 1.0)))
+		Ink.disc(self, Vector2(height * 0.12, height * 0.05), height * 0.24, Color(0.3, 0.3, 0.38, 0.1 * minf(reveal, 1.0)))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if elite and not dying and reveal > 0.0:
 		# A golden halo marks an Elite.
 		var pulse := 0.6 + 0.2 * sin(_time * 4.0)
@@ -2570,7 +2586,7 @@ func _fill_poly(points: PackedVector2Array, color: Color) -> void:
 	var area := 0.0
 	for i in pts.size():
 		area += pts[i].cross(pts[(i + 1) % pts.size()])
-	if absf(area) < 0.01:
+	if absf(area) < 0.01 or not is_finite(area):
 		return
 	var tris := Geometry2D.triangulate_polygon(pts)
 	if tris.is_empty():
@@ -2582,6 +2598,14 @@ func _fill_poly(points: PackedVector2Array, color: Color) -> void:
 		if tris.is_empty():
 			return
 	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), tris, pts, PackedColorArray([color]))
+
+## A closed outline drawn straight with draw_polyline, skipped when the shape has shrunk to fewer
+## than two distinct points (see Ink.safe_points).
+func _outline(points: PackedVector2Array, color: Color, width: float) -> void:
+	var pts := Ink.safe_points(points)
+	if pts.size() >= 2 and color.a > 0.0:
+		draw_polyline(pts, color, width)
+
 
 func _cog_points(c: Vector2, r: float, teeth: int, spin: float) -> PackedVector2Array:
 	var pts := PackedVector2Array()
@@ -2906,6 +2930,8 @@ func _draw_echo_path() -> void:
 	if portrait or battlefield == null or dying or reveal < 1.0:
 		return
 	var n := battlefield.trail.size()
+	if n < 2:
+		return
 	var back := clampi(int(round(echo_delay / Battlefield.TRAIL_STEP)), 0, n - 1)
 	var feet := position - body_center()
 	for i in range(n - 1 - back, n, 3):
@@ -2920,17 +2946,17 @@ func _draw_blot(col: Color, w: float, t: float, grow: float) -> void:
 	var h := height
 	var squash := 1.0 + 0.08 * sin(_walk_phase * 2.0)
 	var c := Vector2(0, -h * 0.3)
-	draw_colored_polygon(PackedVector2Array([Vector2(-h * 0.55, -h * 0.02), Vector2(-h * 0.1, -h * 0.12), Vector2(-h * 0.05, h * 0.02), Vector2(-h * 0.5, h * 0.04)]), Color(col, 0.25 * col.a))
+	if h < 4.0 or not is_finite(h):
+		return # shrunk to nothing: no shape to fill (see Ink.safe_polygon)
+	_fill_poly(PackedVector2Array([Vector2(-h * 0.55, -h * 0.02), Vector2(-h * 0.1, -h * 0.12), Vector2(-h * 0.05, h * 0.02), Vector2(-h * 0.5, h * 0.04)]), Color(col, 0.25 * col.a))
 	var pts := PackedVector2Array()
-	if h < 4.0:
-		return
 	for i in 22:
 		var a := TAU * i / 22.0
 		var rr := h * 0.3 * (1.0 + 0.16 * sin(a * 5.0 + figure_seed) + 0.06 * sin(a * 9.0 + t * 3.0))
 		pts.append(c + Vector2(cos(a) * rr * squash, sin(a) * rr / squash))
-	draw_colored_polygon(pts, col)
+	_fill_poly(pts, col)
 	pts.append(pts[0])
-	draw_polyline(pts, Color(col.darkened(0.4), col.a), 1.6)
+	_outline(pts, Color(col.darkened(0.4), col.a), 1.6)
 	for k in 3:
 		var x := (k - 1) * h * 0.14
 		var drip := h * (0.05 + 0.05 * absf(sin(t * 1.5 + k * 2.0)))
@@ -2956,8 +2982,11 @@ func _draw_backwards(col: Color, w: float, t: float, grow: float) -> void:
 		draw_line(hip + Vector2(side * h * 0.06, 0), foot, col, w)
 		draw_line(foot, foot + Vector2(-h * 0.08, 0), col, w) # the toes point back too
 	draw_set_transform(Vector2(0, -h * 0.28), sin(t * 2.0 + figure_seed) * 0.08 - lunge * 0.2, Vector2(-grow, grow))
-	var ch: String = BACKWARDS[figure_seed % BACKWARDS.size()]
-	var fs := int(h * 0.78)
+	var ch: String = BACKWARDS[posmod(figure_seed, BACKWARDS.size())]
+	var fs := int(h * 0.78) if is_finite(h) else 0
+	if fs < 2 or not is_finite(grow) or absf(grow) < 0.01:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing * grow, grow))
+		return # too small to write a letter
 	var tw := Ink.FONT.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	draw_string_outline(Ink.FONT, Vector2(-tw * 0.5, 0), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color(1, 1, 1, 0.5 * col.a))
 	draw_string(Ink.FONT, Vector2(-tw * 0.5, 0), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
@@ -2979,18 +3008,18 @@ func _draw_mirror(col: Color, w: float, t: float, grow: float) -> void:
 	var ry := h * 0.36
 	var frame := PackedVector2Array()
 	var glass := PackedVector2Array()
-	if rx < 2.0 or ry < 2.0:
+	if rx < 2.0 or ry < 2.0 or not is_finite(c.y):
 		return
 	for i in 32:
 		var a := TAU * i / 32.0
 		frame.append(c + Vector2(cos(a) * (rx + h * 0.05), sin(a) * (ry + h * 0.05)))
 		glass.append(c + Vector2(cos(a) * rx, sin(a) * ry))
-	draw_colored_polygon(frame, Color(0.62, 0.63, 0.68, col.a))
-	draw_colored_polygon(glass, Color(0.86, 0.9, 0.95, col.a))
+	_fill_poly(frame, Color(0.62, 0.63, 0.68, col.a))
+	_fill_poly(glass, Color(0.86, 0.9, 0.95, col.a))
 	frame.append(frame[0])
 	glass.append(glass[0])
-	draw_polyline(frame, Color(0.2, 0.2, 0.25, col.a), 2.5)
-	draw_polyline(glass, Color(0.35, 0.36, 0.42, col.a), 1.6)
+	_outline(frame, Color(0.2, 0.2, 0.25, col.a), 2.5)
+	_outline(glass, Color(0.35, 0.36, 0.42, col.a), 1.6)
 	# A shine across the glass.
 	draw_line(c + Vector2(-rx * 0.6, -ry * 0.3), c + Vector2(-rx * 0.1, -ry * 0.75), Color(1, 1, 1, 0.8 * col.a), h * 0.03)
 	draw_line(c + Vector2(-rx * 0.55, -ry * 0.02), c + Vector2(-rx * 0.3, -ry * 0.3), Color(1, 1, 1, 0.6 * col.a), h * 0.015)
@@ -3017,6 +3046,8 @@ func _draw_mirror(col: Color, w: float, t: float, grow: float) -> void:
 	var copies := copied_ring()
 	var n := copies.size()
 	var ring_r := h * 0.46
+	if absf(grow) < 0.01:
+		n = 0 # a squashed-flat transform: nothing to show round the frame
 	for i in n:
 		var a := -t * 0.9 + TAU * i / n
 		var p := c + Vector2(cos(a) * ring_r, sin(a) * ring_r * 0.92)

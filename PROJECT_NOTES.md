@@ -1695,3 +1695,30 @@ Result: Bruno beats the Final Exam in 7 of 8 seeds within 3 tries / ~8 min (was 
 Lines 94–99. Active and focused players were already beating the Exam first try or nearly, and still do;
 they lose the 2 extra question-blot damage but the fight is otherwise the same. Rows for seeds 1, 5–7
 are with the final values; 2–4 and 8 are from the variant with Exam speed 45 (same question changes).
+
+## Volume 2 pages feel like Volume 2: the Volume pool (Dec 25)
+- Before, every Scribble with `first_line <= line` could spawn, so Book 13 (Lines 121–130) was ~83% ordinary
+  Volume 1 Scribbles (horses, cars, riders...) and The Mirror's page had ~65 of them on screen at once.
+- `volume_pools` in balance.json (keyed by world `volume`, only "2" so far) and
+  `Battlefield.volume_pool(line, world)` (static, returns {type_id: weight} summing to 1). On a Volume 2+
+  Book: the Book's own Scribbles (`"world"` = its id, still gated by `first_line`) fill the rest of the
+  pool; Scribbles of *earlier* Books of the same Volume share `earlier_share` (0.2); a curated set of
+  Volume 1 **guests** (`guests`: basic, fast, tanky, ranged, shield, paper; a world can override with its own
+  `"guests"`) share `guest_share` (0.22). Book 14+ plug in by data alone: give their Scribbles
+  `"world": "<book id>"` and the world `"volume": 2`.
+- Guests are **inked through**: `Battlefield.is_guest` → `Enemy.ink_through(guest_ink)`: grey ink, a
+  little see-through, a faint grey stain under them. Specials, bosses and Smudges never are.
+- Volume 2 pages have `count_mult` 0.75 Scribbles (they are tougher than the Volume 1 fodder they replace);
+  boss pages use `boss_line_enemy_factor` 0.3 instead of 0.5, and `Battlefield._max_alive()` caps the page at
+  `boss_max_alive` 18 while it is a boss page, so The Mirror reads.
+- Untouched: Volume 1 Books, The Last Page (`volume_cfg` is {} for `endless` and volume 1) and the Daily Page
+  (skips the Volume pool). `tests/volume_pool_test.gd` checks those, the shares, a fake later Book, inking,
+  counts and the boss cap.
+- `agent_sim.gd` takes `track=v2` (with `start=121`) to simulate Volume 2 instead of The Last Page.
+- Crash hunt ("FATAL: Index p_index = 1 is out of bounds" once on Book 13): not reproduced. Book 13's new
+  drawings broke the rule that enemy fills go through `_fill_poly`: Smudge Blot and The Mirror called
+  `draw_colored_polygon`/`draw_polyline` directly. They now use `_fill_poly` (also skips non-finite shapes)
+  and `_outline` (`Ink.safe_points`: drops repeated points, skips < 2 distinct or non-finite points); the
+  Smudge Blot skips its smear wedge when shrunk; the Backwards Letter skips a letter under 2 px font size
+  (and uses `posmod` for its letter); the Echo's footprints need 2+ trail points; The Mirror skips its copied
+  ring under a flat transform. `Ink.safe_polygon` is there for other direct polygon fills.
