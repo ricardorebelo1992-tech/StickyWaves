@@ -2138,7 +2138,7 @@
     {
       "id": "start_shavings",
       "category": "Economy",
-      "name": "Pencil Sharpener",
+      "name": "Piggy Bank",
       "desc": "Start each Edition with {v} shavings",
       "max": 3,
       "cost": 2,

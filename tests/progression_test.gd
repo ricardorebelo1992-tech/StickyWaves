@@ -86,7 +86,7 @@ func _unit_tests() -> void:
 	_check(payout == int(round(pow(18 - 9, 1.5))), "New Page after Line 18 pays 27 Ink")
 	_gs.new_page()
 	_check(_gs.line == 1 and _sb.pages == pages + 1, "back to Line 1 on the next page")
-	_check(_gs.shavings == 50, "Pencil Sharpener starts the page with 50 shavings")
+	_check(_gs.shavings == 50, "Piggy Bank starts the page with 50 shavings")
 	_check(_gs.weapons.size() == root.get_node("Balance").data["starting_loadout"].size() + 1, "starting weapons plus the head-start weapon")
 	# + the payout, + 2 for the "Fresh Start" achievement.
 	_check(_sb.ink == ink + payout + 2 and _sb.rank("damage") == 1 and _gs.equipped.size() == 7, "Ink and upgrades survive")
