@@ -1579,3 +1579,47 @@ design them in `The_Last_Doodle_GDD.md` before building.
   (`VolumeTransitionLayer`, layer 9), pauses the fight (not headless) and calls `GameState.switch_track` at
   the end; a second tap while it plays is ignored.
 - Tested in `tests/volume_transition_test.gd`.
+## Casual balance, Books 10–11 (Dec 25)
+Goal: a casual player (agent Bruno: never moves, shops every 2 min) gets past The Machine (Line 110)
+in ~10–20 min without making Books 10–11 trivial for active agents. Runs: `agent_sim ... start=91`,
+`start=96` or `start=101`, 12–25 min each; logs and the baseline copy in the session scratchpad (`bal/`).
+- **Sim artefact fixed first:** after `start=<line>` Bruno fought with bare weapons until his first
+  shop at 2:00 (his ~30 stickers weren't stuck, merges not done), so 2 of 3 runs were erased in the
+  first 15–80 s and slid back a whole Book. `_late_start` now shops once.
+- **What held casual players:** (1) the slide back: from Lines 91–93, three erasures in a row put
+  Bruno (and once Carla) on Line 80, where The Broken Sign held them 15–24 min; (2) the Final Exam:
+  a standing player doesn't break the questions, so the Exam is shielded almost all the time (attempts
+  ended with 50–97% of its HP left); (3) The Machine: rings of blades can't reach a boss that keeps
+  250 px away (ring radius 118), and nobody stops its parts, so it fights fully built.
+- **Changes:** `lines.setback_floor_from` 51: from Book 6 on an erasure never sends the Doodle behind
+  the first page of its Book (`GameState.setback_line`). Final Exam damage 8 → 6, HP 260 → 230,
+  `question_shield` 0.3 → 0.5, `keep_range` 240 → 200, Exam Question HP 30 → 15. The Machine `keep_range` 250 → 200 (HP 270 and
+  damage 9 kept: tried 250/8, no clear gain).
+
+Times are from the start Line; "x%" = boss HP left when that attempt ended. One row per run.
+
+| Run (agent, start) | Before: Final Exam (100) | Before: The Machine (110) | After: Final Exam | After: The Machine |
+|---|---|---|---|---|
+| Bruno 91/96, run 1 | 1st try, 4:27 | 1st try, 8:54 | 1st try, 2:12 | 1st try, 5:48 |
+| Bruno 91/96, run 2 | 6th try, 18:55 (93/96/46/32/97%) | 1st try, 23:59 | 1st try, 2:36 | 1st try, 7:08 |
+| Bruno 91/96, run 3 | — | — | 4 tries in 10 min (56/75/30/50%) | — |
+| Bruno 91/96, run 4 | — | — | 2 tries in 6 min (89/86%) | — |
+| Bruno 101, run 1 | | 2nd try, 8:01 (5%) | | 1st try, 3:48 |
+| Bruno 101, run 2 | | 3rd try, 12:28 (16/41%) | | 1st try, 6:18 |
+| Bruno 101, run 3 | | | | 1 try by 12 min (34%), weak ring |
+| Carla 91/96 (active) | slid 93 → 80 by 5:23, never reached 100 in 20 min | — | 1st try, 1:58 | 1 try (8%) by 8 min |
+| Diogo 101 (focused) | | 1st try, 5:01 | | 3 tries by 12 min (39/30/43%) |
+| Bruno 91, before the sim fix (3 runs) | 2 of 3 erased in the first 2 min, slid to 75–81, one stuck 24 min at Line 80 | | | |
+
+"After" Final Exam rows are with the final values except runs 1–2 (Exam damage 7, HP 260, questions
+30 HP). In-between tries (damage 7 + shield 0.5: 1 of 4 Bruno runs passed; 250 HP/8 damage Machine:
+5 tries in 15 min) are in the scratchpad logs. Result: **The Machine now falls in 4–8 min for most
+casual runs (was 8–24)**; the slide back is gone. **Still open: the Final Exam is a wall for about half
+of the casual runs** (it still had 30–97% left per try), because a player who never moves can't answer
+the questions. Next candidates: questions placed nearer the Doodle (`Battlefield.write_questions`
+uses 230 px from the Exam) or `question_shield` 0.5 → 0.7. Active agents are not trivialised (Carla
+and Diogo still lose tries to both bosses).
+
+Not repeatable run to run (`main.gd` calls `randomize()`) and the late-start ring is random, so the
+gear decides more than any of these numbers: blade-heavy rings are the slow ones. The machine was
+shared and slow (0.2–0.5× real time), so only a few runs each.

@@ -169,6 +169,11 @@ func _initialize() -> void:
 	_check(is_equal_approx(bal.line_growth("hp", int(lines_cfg["late_from"])), at_cut)
 		and is_equal_approx(bal.line_growth("hp", int(lines_cfg["late_from"]) + 10), at_cut * pow(float(lines_cfg["hp_growth_late"]), 10))
 		and is_equal_approx(bal.line_growth("damage", 1), 1.0), "Scribbles grow the gentler late rate after lines.late_from")
+	var floor_from := int(lines_cfg["setback_floor_from"])
+	var back := int(lines_cfg["death_setback"])
+	_check(_gs.setback_line(14) == 14 - back and _gs.setback_line(floor_from - 1) == floor_from - 1 - back
+		and _gs.setback_line(92) == 91 and _gs.setback_line(91) == 91 and _gs.setback_line(100) == 100 - back,
+		"late Books: an erasure never sends the Doodle behind the first page of its Book")
 	_check(_gs.auto_note(["glass_pen", "overcharge", "sharpened"]) == "sharpened" and _gs.auto_note(["glass_pen", "overcharge"]) != "", "the auto-pick skips notes that cost HP when it can")
 	_gs.offer_notes(15)
 	_check(_gs.notes.size() == 3 and not _gs.notes_due(15) and not _gs.notes_due(5), "headless runs pick a note at once, and a page only offers once")

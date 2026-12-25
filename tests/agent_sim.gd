@@ -393,6 +393,9 @@ func _late_start(at_line: int) -> void:
 	_gs.line_changed.emit(at_line)
 	_gs.shavings_changed.emit(0)
 	_gs.loadout_changed.emit()
+	# A player who got here has merged, equipped and stuck those stickers long ago: shop once now,
+	# or a casual agent (first shop at 2 min) fights the first pages with bare weapons and slides back.
+	_shop()
 	_ring_sig = _ring()
 	_add("late_start", "Starts at Line %d: Edition %d, %d Ink spent, %d Margin Notes, ring %s" % [at_line, _sb.pages,
 		_spent_ink(), _gs.notes.size(), _ring()], {"ink_left": _sb.ink, "ranks": _sb.ranks.duplicate()})
