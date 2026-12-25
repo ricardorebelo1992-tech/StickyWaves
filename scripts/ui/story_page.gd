@@ -8,6 +8,8 @@ extends Control
 ## in straight away. Shown by `GameState.story_page_requested`.
 ##
 ## Page: {"title", "panels": [{"art", "text" (optional, a few words)}], "footer", "button"}.
+## With "choice": true there is no button: once THE END lands, the two books of the Volume
+## choice (VolumeChoice) come up instead, and tapping one picks the track and closes the page.
 
 const PANEL_TIME := 3.2 ## Seconds between panels.
 const SLIDE := 0.5 ## Seconds a panel takes to slide in.
@@ -25,6 +27,7 @@ var _scenes: Array[ComicScene] = []
 var _overlay: Control
 var _button: Button
 var _footer_label: Label
+var _choice: VolumeChoice
 
 
 func _ready() -> void:
@@ -105,6 +108,15 @@ func _build() -> void:
 	_button.visible = false
 	_button.pressed.connect(_close)
 	add_child(_button)
+	_choice = null
+	if bool(_page.get("choice", false)):
+		_choice = VolumeChoice.new()
+		_choice.name = "VolumeChoice"
+		_choice.visible = false
+		_choice.picked.connect(func(track: String) -> void:
+			_close()
+			GameState.choose_track(track))
+		add_child(_choice)
 
 
 func _close() -> void:
@@ -141,6 +153,8 @@ func _arrive(i: int) -> void:
 
 
 func _all_in_time() -> float:
+	if _panels().is_empty():
+		return 0.0
 	var last := -1.0
 	for a in _arrived:
 		if a < 0.0:
@@ -178,7 +192,9 @@ func _process(delta: float) -> void:
 	var done := _all_in_time()
 	if _t - delta < done + 0.05 and _t >= done + 0.05: Audio.play("stamp", 0.03) # THE END lands
 	_footer_label.modulate.a = clampf((_t - done - 0.6) / 0.5, 0.0, 1.0)
-	_button.visible = _t >= done + 1.0
+	_button.visible = _t >= done + 1.0 and _choice == null
+	if _choice != null:
+		_choice.visible = _panels().is_empty() or _t >= done + 1.6
 	queue_redraw()
 	_overlay.queue_redraw()
 

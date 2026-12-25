@@ -88,6 +88,13 @@ var tentacles := 0 ## The Ink Kraken: tentacles it raises each time it goes unde
 var surface_time := 0.0
 var _surface_left := 0.0
 var _kraken_started := false
+var smear := 0.0 ## Smudge Blot: drops a wet smear this often while it moves (seconds).
+var smear_life := 4.0
+var smear_slow := 0.6
+var _smear_t := 0.0
+var echo_delay := 0.0 ## Echo: walks where the Doodle was this many seconds ago.
+var mirror_walk := false ## Backwards Letter: stands where the Doodle's mirror image is.
+var copies_ring := false ## The Mirror: throws copies of the Doodle's own weapon ring.
 var flicker_on := 0.0 ## Flicker: seconds lit (hittable), then `flicker_off` seconds dark (can't be hit).
 var flicker_off := 0.0
 var _flicker_t := 0.0
@@ -216,6 +223,14 @@ func setup(id: String, line: int) -> void:
 	tentacles = int(def.get("tentacles", 0))
 	surface_time = float(def.get("surface_time", 0.0))
 	_kraken_started = false
+	smear = float(def.get("smear", 0.0))
+	smear_life = float(def.get("smear_life", 4.0))
+	smear_slow = float(def.get("smear_slow", 0.6))
+	_smear_t = 0.0
+	echo_delay = float(def.get("echo_delay", 0.0))
+	mirror_walk = bool(def.get("mirror_walk", false))
+	copies_ring = bool(def.get("copies_ring", false))
+	self_modulate = Color(1, 1, 1, 0.62 if echo_delay > 0.0 else 1.0) # an Echo is only a faded copy
 	pull_radius = float(def.get("pull_radius", 0.0))
 	flicker_on = float(def.get("flicker_on", 0.0))
 	flicker_off = float(def.get("flicker_off", 0.0))
@@ -273,7 +288,7 @@ func body_segment() -> PackedVector2Array:
 	match body:
 		"car", "horse", "rider":
 			return PackedVector2Array([position + Vector2(-height * 0.45, -height * 0.42), position + Vector2(height * 0.45, -height * 0.42)])
-		"blob", "ink_slime", "plane", "paper", "spinner", "bug", "badge", "bouncer", "pixel_slime", "invader", "star", "comet", "satellite", "blackhole", "dust", "question", "gear", "part", "serpent", "parrot", "tentacle":
+		"blob", "ink_slime", "plane", "paper", "spinner", "bug", "badge", "bouncer", "pixel_slime", "invader", "star", "comet", "satellite", "blackhole", "dust", "question", "gear", "part", "serpent", "parrot", "tentacle", "blot", "backwards":
 			var c := body_center()
 			return PackedVector2Array([c + Vector2(-1, 0), c + Vector2(1, 0)])
 		"snake", "tape":
@@ -282,7 +297,7 @@ func body_segment() -> PackedVector2Array:
 		"sign":
 			var c := body_center()
 			return PackedVector2Array([c + Vector2(-height * 0.4, 0), c + Vector2(height * 0.4, 0)])
-		"notification", "chat", "score", "exam", "machine", "kraken":
+		"notification", "chat", "score", "exam", "machine", "kraken", "mirror":
 			var c := body_center()
 			return PackedVector2Array([c + Vector2(-height * 0.28, 0), c + Vector2(height * 0.28, 0)])
 		"typing":
@@ -375,6 +390,12 @@ func body_width() -> float:
 			return height * 0.26
 		"kraken":
 			return height * 0.34
+		"blot":
+			return height * 0.3
+		"backwards":
+			return height * 0.28
+		"mirror":
+			return height * 0.24
 		"machine":
 			return height * 0.3
 	return height * 0.17
@@ -434,6 +455,12 @@ func body_center() -> Vector2:
 			return position + Vector2(0, -height * 0.5)
 		"kraken":
 			return position + Vector2(0, -height * 0.36)
+		"blot":
+			return position + Vector2(0, -height * 0.3)
+		"backwards":
+			return position + Vector2(0, -height * 0.55)
+		"mirror":
+			return position + Vector2(0, -height * 0.62)
 		"machine":
 			return position + Vector2(0, -height * 0.62)
 	return position + Vector2(0, -height * 0.5)
@@ -731,6 +758,19 @@ func _process(delta: float) -> void:
 		animate(delta)
 		return
 
+	if smear > 0.0 and reveal >= 1.0 and move_speed > 5.0:
+		_smear_t += delta
+		if _smear_t >= smear:
+			_smear_t = 0.0
+			battlefield.add_smear(position + Vector2(0, -height * 0.05), smear_life, smear_slow, height * 0.42)
+	if echo_delay > 0.0:
+		_echo_move(delta)
+		animate(delta)
+		return
+	if mirror_walk:
+		_mirror_move(delta)
+		animate(delta)
+		return
 	if tentacles > 0 and reveal >= 1.0:
 		_kraken(delta)
 		if phased:
@@ -1095,6 +1135,71 @@ func _kraken(delta: float) -> void:
 			queue_redraw()
 
 
+## Echo: walks the Doodle's own path, `echo_delay` seconds behind it, and hits it if it catches
+## up (it only does when the Doodle stands still or doubles back).
+func _echo_move(delta: float) -> void:
+	var goal := battlefield.echo_point(echo_delay) + (position - body_center())
+	var to_goal := goal - position
+	var step := speed * _speed_mult() * battlefield.slow_at(position) * (0.3 if reveal < 1.0 else 1.0) * delta
+	_knockback = _knockback.move_toward(Vector2.ZERO, 700.0 * delta)
+	position += to_goal.limit_length(step * 1.4) + _knockback * delta
+	move_speed = minf(to_goal.length() / maxf(delta, 0.001), speed * 1.4)
+	if absf(to_goal.x) > 1.5:
+		facing = signf(to_goal.x)
+	var dist := body_center().distance_to(battlefield.ring.position)
+	if dist <= battlefield.player_body_radius() + hit_radius + 8.0 and reveal >= 1.0:
+		_attack_timer -= delta
+		if _attack_timer <= 0.0:
+			_attack_timer = attack_interval
+			lunge = 1.0
+			battlefield.enemy_attacks(self)
+
+
+## Backwards Letter: walks to the Doodle's mirror image across the middle of the page (at least
+## `keep_range` away from it) and throws letters from there.
+func _mirror_move(delta: float) -> void:
+	var r := battlefield.play_rect.grow(-50.0)
+	var me := battlefield.ring.position
+	var spot := Vector2(2.0 * r.get_center().x - me.x, me.y)
+	if absf(spot.x - me.x) < keep_range:
+		var side := signf(spot.x - me.x) if absf(spot.x - me.x) > 1.0 else (1.0 if figure_seed % 2 == 0 else -1.0)
+		spot.x = me.x + side * keep_range
+		if not r.has_point(spot):
+			spot.x = me.x - side * keep_range
+	spot = spot.clamp(r.position, r.end) + (position - body_center())
+	var to_spot := spot - position
+	var step := speed * _speed_mult() * battlefield.slow_at(position) * (0.3 if reveal < 1.0 else 1.0) * delta
+	_knockback = _knockback.move_toward(Vector2.ZERO, 700.0 * delta)
+	position += to_spot.limit_length(step) + battlefield.separation(self) * delta + _knockback * delta
+	move_speed = speed if to_spot.length() > 6.0 else move_toward(move_speed, 0.0, 300.0 * delta)
+	var look := me - body_center()
+	if absf(look.x) > 2.0:
+		facing = -signf(look.x) # It faces the wrong way, of course.
+	if to_spot.length() < 70.0 and reveal >= 1.0:
+		_attack_timer -= delta
+		if _attack_timer <= 0.0:
+			_attack_timer = attack_interval
+			lunge = 1.0
+			battlefield.enemy_attacks(self)
+
+
+## The Mirror: the weapon types in the Doodle's ring right now (at least 3, at most 8), plus one
+## more for each phase it has passed.
+func copied_ring() -> Array[String]:
+	var out: Array[String] = []
+	for w: Dictionary in GameState.equipped:
+		if not w.is_empty() and out.size() < 8:
+			out.append(String(w["type"]))
+	if out.is_empty():
+		out.append_array(["sword", "bow", "staff"])
+	var n := out.size()
+	while out.size() < 3:
+		out.append(out[out.size() % n])
+	for k in phase:
+		out.append(out[k % n])
+	return out
+
+
 ## Sea Serpent: swims under the paper (can't be hit) toward the Doodle, then comes up beside it for
 ## a couple of seconds and fights normally. Returns true while it's under.
 func _serpent(delta: float) -> bool:
@@ -1184,7 +1289,10 @@ func _draw() -> void:
 		# A golden halo marks an Elite.
 		var pulse := 0.6 + 0.2 * sin(_time * 4.0)
 		Ink.glow_dot(self, body_center() - position, height * 0.55, Color("f2c230"), pulse * reveal)
-	if body == "":
+	if body == "echo":
+		_draw_echo_path()
+		super()
+	elif body == "":
 		super()
 	else:
 		_draw_body()
@@ -1476,6 +1584,12 @@ func _draw_body() -> void:
 			_draw_tentacle(col, w, t, grow)
 		"kraken":
 			_draw_kraken(col, w, t, grow)
+		"blot":
+			_draw_blot(col, w, t, grow)
+		"backwards":
+			_draw_backwards(col, w, t, grow)
+		"mirror":
+			_draw_mirror(col, w, t, grow)
 		"triangle":
 			_draw_triangle(col, w, t)
 		"tape":
@@ -2768,3 +2882,128 @@ func _draw_kraken(col: Color, w: float, t: float, grow: float) -> void:
 	for k in 4:
 		Ink.disc(self, Vector2((k - 1.5) * h * 0.12, top_y - h * 0.02 + absf(k - 1.5) * h * 0.04), h * 0.025, Color(0.6, 0.45, 0.75, col.a))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Echo: its stick figure is drawn faded (see setup), and the footsteps it is about to walk in,
+## the Doodle's own path, show as grey dots in front of it.
+func _draw_echo_path() -> void:
+	if portrait or battlefield == null or dying or reveal < 1.0:
+		return
+	var n := battlefield.trail.size()
+	var back := clampi(int(round(echo_delay / Battlefield.TRAIL_STEP)), 0, n - 1)
+	var feet := position - body_center()
+	for i in range(n - 1 - back, n, 3):
+		if i < 0:
+			continue
+		var p := battlefield.trail[i] + feet - position + Vector2(0, -height * 0.02)
+		Ink.disc(self, p, 3.0, Color(ink_color, 0.35))
+
+
+## Smudge Blot: a grey blot of ink with dribbling edges and a wet streak behind it, two pale eyes.
+func _draw_blot(col: Color, w: float, t: float, grow: float) -> void:
+	var h := height
+	var squash := 1.0 + 0.08 * sin(_walk_phase * 2.0)
+	var c := Vector2(0, -h * 0.3)
+	draw_colored_polygon(PackedVector2Array([Vector2(-h * 0.55, -h * 0.02), Vector2(-h * 0.1, -h * 0.12), Vector2(-h * 0.05, h * 0.02), Vector2(-h * 0.5, h * 0.04)]), Color(col, 0.25 * col.a))
+	var pts := PackedVector2Array()
+	if h < 4.0:
+		return
+	for i in 22:
+		var a := TAU * i / 22.0
+		var rr := h * 0.3 * (1.0 + 0.16 * sin(a * 5.0 + figure_seed) + 0.06 * sin(a * 9.0 + t * 3.0))
+		pts.append(c + Vector2(cos(a) * rr * squash, sin(a) * rr / squash))
+	draw_colored_polygon(pts, col)
+	pts.append(pts[0])
+	draw_polyline(pts, Color(col.darkened(0.4), col.a), 1.6)
+	for k in 3:
+		var x := (k - 1) * h * 0.14
+		var drip := h * (0.05 + 0.05 * absf(sin(t * 1.5 + k * 2.0)))
+		Ink.disc(self, c + Vector2(x, h * 0.26 + drip), h * 0.04, col)
+		draw_line(c + Vector2(x, h * 0.2), c + Vector2(x, h * 0.26 + drip), col, h * 0.05)
+	for j in 2:
+		var e := c + Vector2((j - 0.5) * h * 0.2 + h * 0.04, -h * 0.06)
+		Ink.disc(self, e, h * 0.06, Color(0.95, 0.95, 0.95, col.a))
+		Ink.disc(self, e + Vector2(h * 0.015, h * 0.01), h * 0.028, Color(0.15, 0.15, 0.18, col.a))
+	Ink.circle(self, c + Vector2(-h * 0.12, -h * 0.14), h * 0.05, Color(1, 1, 1, 0.35 * col.a), 1.4, figure_seed, 0.4)
+
+
+## Backwards Letter: a big letter written the wrong way round (Я, ꓘ, Ǝ...), on two little legs.
+const BACKWARDS := ["R", "K", "E", "N", "S", "J", "Z"]
+
+func _draw_backwards(col: Color, w: float, t: float, grow: float) -> void:
+	var h := height
+	var step := sin(_walk_phase)
+	var hip := Vector2(0, -h * 0.28)
+	for j in 2:
+		var side := 1.0 if j == 0 else -1.0
+		var foot := Vector2(side * h * 0.12 + step * side * h * 0.1, 0)
+		draw_line(hip + Vector2(side * h * 0.06, 0), foot, col, w)
+		draw_line(foot, foot + Vector2(-h * 0.08, 0), col, w) # the toes point back too
+	draw_set_transform(Vector2(0, -h * 0.28), sin(t * 2.0 + figure_seed) * 0.08 - lunge * 0.2, Vector2(-grow, grow))
+	var ch: String = BACKWARDS[figure_seed % BACKWARDS.size()]
+	var fs := int(h * 0.78)
+	var tw := Ink.FONT.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	draw_string_outline(Ink.FONT, Vector2(-tw * 0.5, 0), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color(1, 1, 1, 0.5 * col.a))
+	draw_string(Ink.FONT, Vector2(-tw * 0.5, 0), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	draw_set_transform(Vector2(0, -h * 0.28), 0.0, Vector2(facing * grow, grow))
+	for j in 2:
+		var e := Vector2((j - 0.5) * h * 0.16, -h * 0.4)
+		Ink.disc(self, e, h * 0.05, Color(1, 1, 1, col.a))
+		Ink.disc(self, e + Vector2(-h * 0.015, 0), h * 0.024, Color(0.1, 0.1, 0.12, col.a))
+
+
+## The Mirror: a tall silver-framed mirror floating over the page. In the glass the Doodle's
+## reflection; round the frame, ghostly copies of the weapons in the Doodle's ring, turning the
+## other way. Cracks spread across the glass with each phase.
+func _draw_mirror(col: Color, w: float, t: float, grow: float) -> void:
+	var h := height
+	var bob := sin(t * 1.6 + figure_seed) * h * 0.03
+	var c := Vector2(0, -h * 0.62 + bob)
+	var rx := h * 0.24
+	var ry := h * 0.36
+	var frame := PackedVector2Array()
+	var glass := PackedVector2Array()
+	if rx < 2.0 or ry < 2.0:
+		return
+	for i in 32:
+		var a := TAU * i / 32.0
+		frame.append(c + Vector2(cos(a) * (rx + h * 0.05), sin(a) * (ry + h * 0.05)))
+		glass.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	draw_colored_polygon(frame, Color(0.62, 0.63, 0.68, col.a))
+	draw_colored_polygon(glass, Color(0.86, 0.9, 0.95, col.a))
+	frame.append(frame[0])
+	glass.append(glass[0])
+	draw_polyline(frame, Color(0.2, 0.2, 0.25, col.a), 2.5)
+	draw_polyline(glass, Color(0.35, 0.36, 0.42, col.a), 1.6)
+	# A shine across the glass.
+	draw_line(c + Vector2(-rx * 0.6, -ry * 0.3), c + Vector2(-rx * 0.1, -ry * 0.75), Color(1, 1, 1, 0.8 * col.a), h * 0.03)
+	draw_line(c + Vector2(-rx * 0.55, -ry * 0.02), c + Vector2(-rx * 0.3, -ry * 0.3), Color(1, 1, 1, 0.6 * col.a), h * 0.015)
+	# The reflection: a grey stick Doodle, waving back the wrong way.
+	var ref := Color(0.35, 0.36, 0.42, 0.85 * col.a)
+	var head := c + Vector2(0, -ry * 0.42)
+	Ink.circle(self, head, h * 0.06, ref, 2.0, figure_seed, 0.4)
+	draw_line(head + Vector2(0, h * 0.06), c + Vector2(0, ry * 0.35), ref, 2.0)
+	draw_line(c + Vector2(0, ry * 0.35), c + Vector2(-h * 0.07, ry * 0.75), ref, 2.0)
+	draw_line(c + Vector2(0, ry * 0.35), c + Vector2(h * 0.07, ry * 0.75), ref, 2.0)
+	var wave := sin(t * 5.0) * 0.5 + lunge
+	draw_line(c + Vector2(0, -ry * 0.12), c + Vector2(-h * 0.1, -ry * 0.12) + Vector2.from_angle(-PI * 0.5 - wave) * h * 0.06, ref, 2.0)
+	draw_line(c + Vector2(0, -ry * 0.12), c + Vector2(h * 0.1, ry * 0.05), ref, 2.0)
+	# Cracks, one more web of them per phase.
+	for k in phase:
+		var o := c + Vector2((k * 2 - 1) * rx * 0.35, ry * (0.1 - k * 0.25))
+		for q in 5:
+			var d := Vector2.from_angle(q * TAU / 5.0 + k)
+			draw_line(o, o + d * h * (0.1 + 0.04 * (q % 2)), Color(0.15, 0.15, 0.2, col.a), 1.4)
+	# A little stand under it.
+	draw_line(c + Vector2(0, ry + h * 0.05), c + Vector2(0, ry + h * 0.14), Color(0.3, 0.3, 0.35, col.a), 3.0)
+	draw_line(c + Vector2(-h * 0.1, ry + h * 0.15), c + Vector2(h * 0.1, ry + h * 0.15), Color(0.3, 0.3, 0.35, col.a), 3.0)
+	# The copied ring, turning the other way round the frame.
+	var copies := copied_ring()
+	var n := copies.size()
+	var ring_r := h * 0.46
+	for i in n:
+		var a := -t * 0.9 + TAU * i / n
+		var p := c + Vector2(cos(a) * ring_r, sin(a) * ring_r * 0.92)
+		draw_set_transform(Vector2(p.x * facing, p.y) * grow, a * facing, Vector2(-0.9 * grow, 0.9 * grow))
+		WeaponArt.draw(self, copies[i], Color(0.75, 0.78, 0.85), 0.35, 0.0, 0.0, figure_seed + i, Color(0.38, 0.39, 0.45, 0.85 * col.a))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing * grow, grow))

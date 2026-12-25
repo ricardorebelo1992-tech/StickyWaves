@@ -49,7 +49,7 @@ func _process(delta: float) -> void:
 					shot.element = element
 					shot.bonus = bonus
 					Audio.play("tap")
-		"puddle":
+		"puddle", "mark":
 			if _timer <= 0.0:
 				_timer = 0.5
 				for e in battlefield.enemies:
@@ -65,6 +65,20 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var fade := clampf(life / 0.6, 0.0, 1.0) * clampf(_age / 0.15, 0.0, 1.0)
 	var s := Ink.boil_seed(_seed)
+	if kind == "mark":
+		# The stamp's print: a square inky seal with a star in the middle, fading out.
+		var ink := Color(String(Balance.weapon(weapon_type).get("ink", "#2e2e33"))) if Balance.data["weapons"].has(weapon_type) else Color("2e2e33")
+		var r := radius
+		var box := PackedVector2Array([Vector2(-r, -r * 0.8), Vector2(r, -r * 0.8), Vector2(r, r * 0.8), Vector2(-r, r * 0.8), Vector2(-r, -r * 0.8)])
+		Ink.fill(self, box, Color(ink, 0.22 * fade))
+		Ink.stroke(self, box, Color(ink, 0.7 * fade), 3.0, s, 1.2)
+		var inner := PackedVector2Array()
+		for k in 10:
+			inner.append(Vector2.from_angle(-PI * 0.5 + k * PI / 5.0) * (r * 0.5 if k % 2 == 0 else r * 0.22))
+		Ink.fill(self, inner, Color(ink, 0.55 * fade))
+		for k in 5: # speckles where the ink didn't take
+			Ink.disc(self, Vector2(Ink.rand_signed(_seed, k) * r * 0.8, Ink.rand_signed(_seed, k + 9) * r * 0.6), 2.0, Color(1, 1, 1, 0.35 * fade))
+		return
 	if kind == "puddle":
 		var col := Color("e8f0d0") if element == "" else Color(String(Balance.element(element).get("color", "#e8f0d0")))
 		Ink.disc(self, Vector2.ZERO, radius, Color(col, 0.35 * fade))

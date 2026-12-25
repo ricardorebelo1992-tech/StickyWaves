@@ -3,10 +3,13 @@ extends NotebookScreen
 ## The Bookshelf: the map of the game, drawn, not listed. A wooden shelf holds Volume 1: one
 ## spine per Book in its own colours, with its number, its boss standing on a patch of its paper
 ## and its 3 stars. Locked Books are dusty grey with a padlock; the Book you're on is pulled out
-## and glows. Tap a spine to open that Book (a BookSpread). Below, Volume 2's blank spines wait
-## under a "coming soon" stamp.
+## and glows. Tap a spine to open that Book (a BookSpread). Below, the Volume 2 shelf: Books 13-24,
+## padlocked until the Ink Kraken falls, then its built Books open like Volume 1's and the rest
+## wait as blank spines. Once both are open, a picture button between them switches track
+## (The Last Page <-> Volume 2); each track keeps its own place.
 
 var _selected := -1 ## The Book being looked at (-1 = the one you're on).
+var _selected_track := "" ## The shelf it's on (GameState.TRACK_V1 / TRACK_V2; "" = the one you're on).
 
 
 func _init() -> void:
@@ -14,21 +17,40 @@ func _init() -> void:
 	GameState.line_changed.connect(func(_l: int) -> void: mark_dirty())
 	GameState.page_started.connect(mark_dirty)
 	Sketchbook.stars_changed.connect(mark_dirty)
+	GameState.track_changed.connect(func(_t: String) -> void: mark_dirty())
 	visibility_changed.connect(func() -> void:
 		if visible:
-			_selected = -1)
+			_selected = -1
+			_selected_track = "")
 
 
-static func best_line() -> int:
-	return maxi(Sketchbook.best_line_ever, GameState.best_line)
+## The furthest Line on a track (Volume 1's by default).
+static func best_line(on_track := "") -> int:
+	var t := GameState.TRACK_V1 if on_track == "" else on_track
+	var here := GameState.best_line if GameState.track == t else 0
+	if t == GameState.TRACK_V1:
+		return maxi(maxi(Sketchbook.track_best(t), here), 1)
+	return maxi(Sketchbook.track_best(t), here)
 
 
-## Spines on the Volume 1 shelf: one per built world (the 12 Books and The Last Page).
+## Spines on the Volume 1 shelf: one per built Volume 1 world (the 12 Books and The Last Page).
 static func shelf_size() -> int:
-	return maxi(Balance.data.get("worlds", []).size(), 1)
+	var n := 0
+	for w: Dictionary in Balance.data.get("worlds", []):
+		if int(w.get("volume", 1)) == 1:
+			n += 1
+	return maxi(n, 1)
 
 
-static func unlocked(book: int) -> bool:
+## Volume 2's built Books, in order (Book 13 first).
+static func volume_2_worlds() -> Array:
+	return Balance.data.get("worlds", []).filter(func(w: Dictionary) -> bool: return int(w.get("volume", 1)) == 2)
+
+
+static func unlocked(book: int, on_track := "") -> bool:
+	if on_track == GameState.TRACK_V2:
+		return GameState.volume_2_open() and book >= 13 and book <= maxi(13, GameState.book_of(best_line(on_track))) \
+			and book - 13 < volume_2_worlds().size()
 	return book <= GameState.book_of(best_line())
 
 
@@ -46,23 +68,89 @@ static func spine_of(book: int) -> int:
 
 
 func rebuild() -> void:
+	var track := _selected_track if _selected_track != "" else GameState.track
 	var book := _selected if _selected > 0 else GameState.book_of(GameState.line)
+	if _selected <= 0 and track != GameState.track:
+		book = 13
 	var shelf := Shelf.new()
-	shelf.selected = book
-	shelf.picked.connect(func(b: int) -> void:
-		Audio.play("page")
-		_selected = b
-		mark_dirty())
+	shelf.selected = book if track == GameState.TRACK_V1 else -1
+	shelf.picked.connect(_pick.bind(GameState.TRACK_V1))
 	body.add_child(shelf)
-	var spread := BookSpread.new(book)
-	body.add_child(spread)
+	# The open Book sits under the shelf it came from.
+	var spread := BookSpread.new(book, track)
+	if track == GameState.TRACK_V1:
+		body.add_child(spread)
+	if GameState.volume_2_open() and not Daily.active:
+		var sw := PicButton.new(Vector2(0, 150), _paint_switch, "Switch")
+		sw.name = "SwitchTrack"
+		sw.pressed.connect(_switch)
+		body.add_child(sw)
 	var next := Shelf.new()
 	next.volume = 2
+	next.selected = book if track == GameState.TRACK_V2 else -1
+	next.picked.connect(_pick.bind(GameState.TRACK_V2))
 	body.add_child(next)
+	if track == GameState.TRACK_V2:
+		body.add_child(spread)
+
+
+func _pick(b: int, track: String) -> void:
+	Audio.play("page")
+	_selected = b
+	_selected_track = track
+	mark_dirty()
+
+
+## Over to the other track: this one keeps its place for when you come back.
+func _switch() -> void:
+	if GameState.switch_track(GameState.other_track(GameState.track)):
+		Audio.play("page", 0.0)
+		_selected = -1
+		_selected_track = ""
+		close_requested.emit()
+
+
+## The switch button: the two books (The Last Page and Volume 2), the one you're on lifted and
+## glowing with a bookmark, a curved arrow from it to the other.
+func _paint_switch(b: Button, t: float) -> void:
+	var on_v2 := GameState.track == GameState.TRACK_V2
+	var bw := 74.0
+	var bh := 102.0
+	var mid := b.size.x * 0.5
+	for i in 2:
+		var here := (i == 1) == on_v2
+		var c := Vector2(mid + (i - 0.5) * 200.0, b.size.y * 0.5 + (0.0 if here else 8.0))
+		if here:
+			Ink.glow_dot(b, c, 70.0, Color("ffd84a"), 0.5 + 0.15 * sin(t * 3.0))
+		var r := Rect2(c - Vector2(bw, bh) * 0.5, Vector2(bw, bh))
+		if i == 0:
+			VolumeChoice.draw_last_page_book(b, r, t)
+		else:
+			VolumeChoice.draw_volume_2_book(b, r, t)
+		if here:
+			# A red bookmark: you are here.
+			var bx := r.end.x - 20.0
+			Ink.fill(b, PackedVector2Array([Vector2(bx, r.position.y - 10), Vector2(bx + 12, r.position.y - 10),
+				Vector2(bx + 12, r.position.y + 24), Vector2(bx + 6, r.position.y + 18), Vector2(bx, r.position.y + 24)]), Ink.HIT)
+	# The arrow, from the book you're on over to the other one, drawing itself again and again.
+	var from := Vector2(mid + (0.5 if on_v2 else -0.5) * 200.0 * 0.55, b.size.y * 0.5 - 40.0)
+	var to := Vector2(mid - (0.5 if on_v2 else -0.5) * 200.0 * 0.55, b.size.y * 0.5 - 40.0)
+	var f := clampf(fmod(t * 0.7, 1.3), 0.0, 1.0)
+	var arc := PackedVector2Array()
+	for q in 13:
+		var k := q / 12.0 * f
+		arc.append(from.lerp(to, k) + Vector2(0, -sin(k * PI) * 34.0))
+	Ink.stroke(b, arc, Ink.PLAYER, 4.0, 960, 0.5)
+	if f >= 1.0:
+		var d := (to - arc[arc.size() - 2]).normalized()
+		Ink.fill(b, PackedVector2Array([to + d * 10.0, to + d.orthogonal() * 9.0 - d * 6.0, to - d.orthogonal() * 9.0 - d * 6.0]), Ink.PLAYER)
 
 
 ## Whether the player has reached this world's first page (only then is its story readable).
+## Volume 2's Books count only Lines reached on Volume 2.
 static func story_reached(w: Dictionary) -> bool:
+	if int(w.get("volume", 1)) == 2:
+		return best_line(GameState.TRACK_V2) >= int(w.get("from_line", 1))
 	return Sketchbook.best_line_ever >= int(w.get("from_line", 1))
 
 
@@ -137,14 +225,36 @@ class Shelf extends Control:
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		resized.connect(_place_bosses)
 
+	## This shelf's track (Volume 1 and The Last Page, or Volume 2).
+	func track() -> String:
+		return GameState.TRACK_V2 if volume == 2 else GameState.TRACK_V1
+
+	## The Book spine `i` stands for (Volume 2's shelf starts at Book 13).
+	func book_at(i: int) -> int:
+		return i + 13 if volume == 2 else i + 1
+
+	## The world spine `i` shows ({} for Volume 2's spines not built yet).
+	func world_at(i: int) -> Dictionary:
+		var list: Array = BookshelfScreen.volume_2_worlds() if volume == 2 else \
+			Balance.data.get("worlds", []).filter(func(w: Dictionary) -> bool: return int(w.get("volume", 1)) == 1)
+		return list[i] if i < list.size() else {}
+
+	func is_open(i: int) -> bool:
+		return not world_at(i).is_empty() and BookshelfScreen.unlocked(book_at(i), track())
+
+	## The spine of the Book you're on, if you're on this shelf's track (else -1).
+	func current() -> int:
+		if GameState.track != track():
+			return -1
+		if volume == 2:
+			return clampi(GameState.book_of(GameState.line) - 13, 0, count() - 1)
+		return BookshelfScreen.spine_of(GameState.book_of(GameState.line))
+
 	func _ready() -> void:
-		if volume != 1:
-			return
 		# Each Book's boss, tiny, on its spine (a grey shape until met; none on locked Books).
-		var worlds: Array = Balance.data.get("worlds", [])
-		for i in BookshelfScreen.shelf_size():
-			var boss_id := String(worlds[i].get("boss", "")) if i < worlds.size() else ""
-			if boss_id == "" or not BookshelfScreen.unlocked(i + 1):
+		for i in count():
+			var boss_id := String(world_at(i).get("boss", ""))
+			if boss_id == "" or not is_open(i):
 				_bosses.append(null)
 				continue
 			var e := Enemy.new()
@@ -161,7 +271,7 @@ class Shelf extends Control:
 		_place_bosses()
 
 	func _process(delta: float) -> void:
-		if volume != 1 or not is_visible_in_tree():
+		if current() < 0 or not is_visible_in_tree():
 			return
 		# The glow pulses at a pencil-boil pace: no need to redraw every frame.
 		var step := int(_t * Ink.BOIL_FPS)
@@ -182,9 +292,9 @@ class Shelf extends Control:
 		var w := spine_w()
 		var total := n * w + (n - 1) * GAP + SEP
 		var x := (size.x - total) * 0.5 + i * (w + GAP) + (SEP if volume == 1 and i == n - 1 else 0.0)
-		var h := 200.0 + float((i * 37 + 11) % 4) * 9.0
+		var h := 200.0 + float((i * 37 + 11 + volume * 2) % 4) * 9.0
 		var r := Rect2(x, BOARD - h, w, h)
-		if volume == 1 and i == BookshelfScreen.spine_of(GameState.book_of(GameState.line)):
+		if i == current():
 			r = r.grow_individual(5.0, 10.0, 5.0, 0.0)
 			r.position.y += 16.0
 		return r
@@ -204,30 +314,31 @@ class Shelf extends Control:
 			e.position = Vector2(lr.get_center().x, lr.end.y - 4.0)
 
 	func _gui_input(event: InputEvent) -> void:
-		if volume != 1:
-			return
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 			for i in count():
 				if spine_rect(i).grow(GAP * 0.5).has_point(event.position):
-					picked.emit(BookshelfScreen.book_for_spine(i))
+					if volume == 2 and world_at(i).is_empty():
+						return # a blank spine: nothing written there yet
+					picked.emit(BookshelfScreen.book_for_spine(i) if volume == 1 else book_at(i))
 					accept_event()
 					return
 
 	func _draw() -> void:
 		_draw_case()
-		var now := BookshelfScreen.spine_of(GameState.book_of(GameState.line))
-		if volume == 1:
+		var now := current()
+		if now >= 0:
 			# The Book you're on glows softly behind the others.
 			Ink.glow(self, _box(spine_rect(now).grow(4.0)), Color("ffd84a"), 16.0, 2.0 + 0.8 * (0.5 + 0.5 * sin(_t * 3.0)))
 		for i in count():
-			if volume == 1 and i == now:
+			if i == now:
 				continue
 			_draw_spine(i)
-		if volume == 1:
+		if now >= 0:
 			_draw_spine(now) # pulled out, in front of its neighbours
 		_draw_board()
-		if volume == 2:
-			Pics.stamp(self, Vector2(size.x * 0.5, BOARD - 105.0), "COMING SOON", 40, Ink.HIT, -0.12, 77)
+		if volume == 2 and not GameState.volume_2_open():
+			# Shut until the Ink Kraken falls.
+			Pics.padlock(self, Vector2(size.x * 0.5, BOARD - 110.0), 90.0, 77)
 
 	## The back of the shelf and its two sides.
 	func _draw_case() -> void:
@@ -256,17 +367,17 @@ class Shelf extends Control:
 	func _draw_spine(i: int) -> void:
 		var r := spine_rect(i)
 		var s := 600 + i * 7 + volume * 100
-		if volume == 2:
+		if world_at(i).is_empty() or (volume == 2 and not GameState.volume_2_open()):
 			# A blank spine still to be written.
 			draw_rect(r, Color(Ink.PAPER, 0.55))
 			_dashed(r, Color(Ink.PLAYER, 0.45), s)
 			Ink.text(self, Vector2(r.get_center().x, r.position.y + 42.0), "?", 26, Color(Ink.PLAYER, 0.3))
 			return
-		var book := i + 1
-		var open := BookshelfScreen.unlocked(book)
-		var theme := BookTheme.of_line((book - 1) * GameState.PAGES_PER_BOOK + 1)
+		var book := book_at(i)
+		var open := is_open(i)
+		var theme := BookTheme.get_theme(String(world_at(i).get("theme", "notebook")))
 		var col := BookTheme.spine(theme) if open else DUSTY
-		var current := i == BookshelfScreen.spine_of(GameState.book_of(GameState.line))
+		var current := i == current()
 		if current:
 			# Pulled out: a shadow behind it.
 			draw_rect(Rect2(r.position + Vector2(7, -4), r.size), Color(0, 0, 0, 0.3))
@@ -284,8 +395,8 @@ class Shelf extends Control:
 			var defs := Sketchbook.star_defs()
 			for k in defs.size():
 				BookshelfScreen.draw_star(self, Vector2(r.get_center().x, lr.end.y + 18.0 + k * 21.0), 8.5,
-					Sketchbook.has_star(book, String(defs[k]["id"])), ink)
-			if GameState.book_of(BookshelfScreen.best_line()) > book:
+					Sketchbook.has_star(book, String(defs[k]["id"]), track()), ink)
+			if GameState.book_of(BookshelfScreen.best_line(track())) > book:
 				# Finished: a gold bookmark ribbon hanging out of the top.
 				var rx := r.end.x - 13.0
 				Ink.fill(self, PackedVector2Array([Vector2(rx, r.position.y - 4), Vector2(rx + 9, r.position.y - 4),
@@ -303,7 +414,7 @@ class Shelf extends Control:
 				Ink.arc(self, c, 14.0, PI * 0.5, PI, 6, Color(1, 1, 1, 0.45), 1.0)
 			Pics.padlock(self, Vector2(r.get_center().x, lr.get_center().y + 30.0), minf(r.size.x * 0.75, 34.0), s + 3)
 		Ink.stroke(self, _box(r), Color(Ink.DARK_INK, 0.85), 2.0, s, 0.7)
-		if volume == 1 and BookshelfScreen.book_for_spine(i) == selected and not current:
+		if (BookshelfScreen.book_for_spine(i) if volume == 1 else book_at(i)) == selected and not current:
 			# A little red arrow pointing down at the open Book.
 			var tip := Vector2(r.get_center().x, r.position.y - 6.0)
 			Ink.fill(self, PackedVector2Array([tip + Vector2(-10, -14), tip + Vector2(10, -14), tip]), Ink.HIT)

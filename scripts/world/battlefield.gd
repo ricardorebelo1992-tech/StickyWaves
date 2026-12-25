@@ -71,6 +71,13 @@ var drift := 0.0
 var hole: Enemy = null
 var _horizon_timer := 0.0
 var _dust: Array[Enemy] = [] ## Chalk Dust clouds on the page (refreshed every frame).
+## Book 13: where the Doodle has walked (the ring's spot every TRAIL_STEP s, newest last), for the
+## Echo, and the Smudge Blots' wet smears ([position, seconds left, slow]) that slow the Doodle.
+const TRAIL_STEP := 0.1
+const TRAIL_KEEP := 40
+var trail: Array[Vector2] = []
+var _trail_t := 0.0
+var smears: Array = []
 
 
 func _ready() -> void:
@@ -133,6 +140,8 @@ func recenter() -> void:
 
 func _on_page_started() -> void:
 	pages_since_smudge = 9999
+	trail.clear()
+	smears.clear()
 	_spawn_queue.clear()
 	for e in enemies.duplicate():
 		enemies.erase(e)
@@ -148,6 +157,45 @@ func _on_page_started() -> void:
 	player.redraw()
 	_redrawn = true
 	_pause(1.8)
+
+
+## Records the Doodle's path (for the Echo) and dries up old smears.
+func _tick_trail(delta: float) -> void:
+	_trail_t += delta
+	if _trail_t >= TRAIL_STEP:
+		_trail_t = 0.0
+		trail.append(ring.position)
+		if trail.size() > TRAIL_KEEP:
+			trail.pop_front()
+	for i in range(smears.size() - 1, -1, -1):
+		smears[i][1] -= delta
+		if smears[i][1] <= 0.0:
+			smears.remove_at(i)
+
+
+## Where the Doodle was `delay` seconds ago (where it is now if the path is shorter).
+func echo_point(delay: float) -> Vector2:
+	if trail.is_empty():
+		return ring.position
+	var back := clampi(int(round(delay / TRAIL_STEP)), 0, trail.size() - 1)
+	return trail[trail.size() - 1 - back]
+
+
+## A Smudge Blot leaves a wet grey smear: the Doodle walks through it at `slow` of its speed.
+func add_smear(pos: Vector2, life: float, slow: float, radius := 30.0) -> void:
+	smears.append([pos, life, slow, radius])
+	if smears.size() > 40:
+		smears.pop_front()
+	spawn_splat(pos, Color(0.42, 0.42, 0.46, 0.35), radius * 0.8)
+
+
+## How fast the Doodle can wade at `pos` (1 = no smear there).
+func smear_slow(pos: Vector2) -> float:
+	var mult := 1.0
+	for sm: Array in smears:
+		if pos.distance_squared_to(sm[0]) < float(sm[3]) * float(sm[3]):
+			mult = minf(mult, float(sm[2]))
+	return mult
 
 
 func _layer(layer_name: String) -> Node2D:
@@ -188,7 +236,7 @@ func _move_doodle(delta: float) -> void:
 	var dir := joystick.direction() if _state != State.ERASED else Vector2.ZERO
 	if dir != Vector2.ZERO:
 		var r := walk_rect()
-		var speed := MOVE_SPEED * Gear.move_mult()
+		var speed := MOVE_SPEED * Gear.move_mult() * smear_slow(player.position)
 		player.position = (player.position + dir * speed * slow_at(player.position) * delta).clamp(r.position, r.end)
 		player.move_speed = speed * dir.length()
 		player.gait = StickFigure.Gait.WALK
@@ -272,6 +320,7 @@ func _process(delta: float) -> void:
 			_dust.append(e)
 	lifted = maxf(0.0, lifted - delta)
 	_move_doodle(delta)
+	_tick_trail(delta)
 	_shake = move_toward(_shake, 0.0, delta * 30.0)
 	_ease_zoom(delta)
 	position = base_position + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _shake
@@ -381,7 +430,7 @@ static func boss_for_line(line: int) -> String:
 		# that never repeats two in a row.
 		var bosses: Array[String] = []
 		for x: Dictionary in Balance.data.get("worlds", []):
-			if not bool(x.get("endless", false)) and String(x.get("boss", "")) not in bosses:
+			if not bool(x.get("endless", false)) and int(x.get("volume", 1)) == 1 and String(x.get("boss", "")) not in bosses:
 				bosses.append(String(x["boss"]))
 		return bosses[(GameState.book_of(line) * 5) % bosses.size()]
 	return String(w.get("boss", "eraser"))
@@ -583,6 +632,8 @@ func _pick_enemy_type() -> String:
 		var def: Dictionary = defs[id]
 		if def.get("special", false) or not def.get("spawnable", true):
 			continue
+		if endless and GameState.world_volume(def.get("world")) == 2:
+			continue # The Last Page is Volume 1's: Volume 2's Scribbles stay in their own Books.
 		if def.has("world") and not endless:
 			# World Scribbles only show up on their own kind of paper (one id, or a list of them).
 			var home: Variant = def["world"]
@@ -922,16 +973,22 @@ func enemy_attacks(e: Enemy) -> void:
 		# Bows and Typing Bubbles lock their aim when they start winding up.
 		var target := e.aim_at if (e.gear == "bow" or e.windup > 0.0) else ring.position
 		var aim := (target - e.body_center()).normalized()
-		for i in e.shot_count:
+		var copies: Array[String] = []
+		if e.copies_ring:
+			copies = e.copied_ring()
+		var count := copies.size() if not copies.is_empty() else e.shot_count
+		for i in count:
 			# An angry boss throws a fan of shots (`shot_count`); the middle one aims at you.
 			var shot := EnemyShot.new()
 			shot.battlefield = self
 			shot.position = e.body_center()
-			shot.velocity = aim.rotated((i - (e.shot_count - 1) * 0.5) * 0.28) * e.shot_speed
+			shot.velocity = aim.rotated((i - (count - 1) * 0.5) * 0.28) * e.shot_speed
 			shot.damage = e.damage
 			shot.source = e.type_id
 			shot.kind = "arrow" if e.gear == "bow" else String(Balance.enemy(e.type_id).get("shot", "blot"))
 			shot.color = e.ink_color
+			if not copies.is_empty():
+				shot.weapon_type = copies[i] # The Mirror throws your own weapons back at you.
 			_shots.add_child(shot)
 		Audio.play("bow" if e.gear == "bow" else "blot")
 		return

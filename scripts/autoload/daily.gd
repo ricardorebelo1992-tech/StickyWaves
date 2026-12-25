@@ -77,7 +77,7 @@ static func books() -> Array:
 	var out: Array = []
 	var worlds: Array = Balance.data.get("worlds", [])
 	for i in worlds.size():
-		if not bool(worlds[i].get("endless", false)):
+		if not bool(worlds[i].get("endless", false)) and int(worlds[i].get("volume", 1)) == 1:
 			out.append(i)
 	return out
 

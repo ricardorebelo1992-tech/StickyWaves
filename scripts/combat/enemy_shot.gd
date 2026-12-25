@@ -7,6 +7,9 @@ var source := "" ## Which Scribble type threw it.
 var kind := "blot" ## "blot" (ink ball), "arrow" (a Bow Scribble's arrow), "error" (a pop-up's error message)
 ## "bubble" (a Typing Bubble's nasty message), "pixel" (an arcade block shot) or "spark" (a
 ## neon spark from The Broken Sign).
+## "copy" (The Mirror: a grey copy of one of your own weapons, `weapon_type`) or "letter" (a
+## Backwards Letter's letter, the wrong way round).
+var weapon_type := ""
 var battlefield: Battlefield
 var velocity := Vector2.ZERO
 var damage := 1.0
@@ -70,6 +73,23 @@ func _draw() -> void:
 			var d := Vector2.from_angle(spin + k * PI * 0.5)
 			draw_line(-d * 2.0, d * 11.0, Color(1, 1, 1, 0.9), 2.0)
 		Ink.disc(self, Vector2.ZERO, 3.5, color)
+		return
+	if kind == "copy" and weapon_type != "":
+		# A reflection of your own weapon, spinning at you, with a glint.
+		var spin := _life * 9.0
+		Ink.glow_dot(self, Vector2.ZERO, 20.0, Color(0.85, 0.9, 1.0), 0.5)
+		draw_set_transform(Vector2.ZERO, spin, Vector2(-1, 1))
+		WeaponArt.draw(self, weapon_type, Color(0.8, 0.85, 0.95), 0.4, 0.0, 0.0, _seed, Color(0.35, 0.36, 0.44))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
+	if kind == "letter":
+		# A little letter written backwards, tumbling.
+		draw_set_transform(Vector2.ZERO, sin(_life * 8.0 + _seed) * 0.5, Vector2(-1, 1))
+		var ch := String(["R", "K", "E", "S", "N"][_seed % 5])
+		var tw := Ink.FONT.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+		draw_string_outline(Ink.FONT, Vector2(-tw * 0.5, 9), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, 5, Color(1, 1, 1, 0.7))
+		draw_string(Ink.FONT, Vector2(-tw * 0.5, 9), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, color)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	if kind == "pixel":
 		# A chunky plus-shaped block of pixels that flickers between two colors.

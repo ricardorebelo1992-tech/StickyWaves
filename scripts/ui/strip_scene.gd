@@ -12,6 +12,10 @@ extends ComicScene
 ##   beaten  - the Doodle lands the last hits: POW! a white flash and the boss goes POOF
 ##   dressed - the Doodle cheers and the outfit it earned drops onto its head: PLOP!
 ##   next    - the page turns to the next Book's paper and the Doodle runs on into it
+## Volume 2's opening strip ("volume"):
+##   seep    - ink soaks through the white Last Page from the other side: SEEP
+##   wake    - the Doodle wakes up lying on the back of the page, sits up: "?!"
+##   master  - in the dark, the Master Eraser's silhouette rises, eyes glowing: SKRRRK
 
 ## The Doodle, wearing its look (or `look`, a preview of a new outfit) in `ink`.
 class StripDoodle extends ComicScene.Doodle:
@@ -83,6 +87,17 @@ func _init(art_id: String, w: Dictionary, boss: String, panel_size: Vector2) -> 
 			_doodle_at(Vector2(vsize().x * 0.5, FOOT + 30.0), 3.0)
 			_layer(stage, _paint_drop)
 			_layer(self, _fx_dressed)
+		"seep":
+			_paper_layer({}, BookTheme.get_theme("last_page"), 0.0, 0.0)
+			_layer(stage, _paint_seep)
+			_layer(self, _fx_seep)
+		"wake":
+			_paper_layer({}, paper, 0.0, 0.0)
+			_doodle_at(Vector2(vsize().x * 0.52, FOOT + 20.0), 2.4)
+			_layer(self, _fx_wake)
+		"master":
+			_layer(stage, _paint_master)
+			_layer(self, _fx_master)
 		"next":
 			var to := BookTheme.get_theme(String(next_world.get("theme", "notebook")))
 			_paper_layer(paper, to, 0.25, 1.1)
@@ -126,7 +141,7 @@ func _prev_theme() -> Dictionary:
 ## The strips' sound words heard on cue (see ComicScene._cue); the page turn and PLOP only when shown.
 func _cues() -> Array:
 	var cues := [["arrive", LAND, "fwump", 0.0], ["loom", 0.1, "rumble", 0.0], ["roar", 0.4, "rumble", 0.0],
-		["beaten", 0.15, "pow", 0.0], ["beaten", KO, "poof", 0.0]]
+		["beaten", 0.15, "pow", 0.0], ["beaten", KO, "poof", 0.0], ["seep", 0.4, "glub", 0.0], ["master", 0.6, "rumble", 0.0]]
 	if _turn != Vector2.ZERO:
 		cues.append([art, _turn.x, "page_turn", 0.0])
 	if outfit_id != "":
@@ -145,6 +160,7 @@ func play(local_t: float) -> void:
 		"beaten": _pose_beaten()
 		"dressed": _pose_dressed()
 		"next": _pose_next()
+		"wake": _pose_wake()
 
 
 # --- Building blocks ---------------------------------------------------------------------------
@@ -496,3 +512,102 @@ func _fx_next(ci: CanvasItem) -> void:
 		var a := clampf((t - 1.1) / 0.3, 0.0, 1.0)
 		var col := ink_on(BookTheme.get_theme(String(next_world.get("theme", "notebook"))))
 		Ink.text(ci, Vector2(size.x * 0.5, size.y * 0.24), "Book %d" % GameState.book_of(int(next_world.get("from_line", 1))), 30, Color(col, a))
+
+
+# --- Volume 2: seep, wake, master -----------------------------------------------------------------
+
+## Ink soaking through the white page from behind, with the back's writing showing through mirrored.
+func _paint_seep(ci: CanvasItem) -> void:
+	var w := vsize().x
+	var h := vsize().y
+	var soak := smoothstep(0.1, 2.2, t)
+	var c := Vector2(w * 0.5, h * 0.5)
+	var ink := Color(0.16, 0.16, 0.22)
+	# Lines of writing from the other side, back to front and faint, coming through as it wets.
+	ci.draw_set_transform(Vector2(w, 0), 0.0, Vector2(-1, 1))
+	for i in 5:
+		var y := h * 0.18 + i * h * 0.15
+		var line_w := w * (0.5 + 0.08 * (i % 3))
+		var x0 := w * 0.2
+		for q in 7:
+			var seg := Vector2(x0 + q * line_w / 7.0, y)
+			ci.draw_line(seg, seg + Vector2(line_w / 9.0, Ink.rand_signed(70 + i, q) * 4.0), Color(ink, 0.12 * soak), 3.0, true)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if soak <= 0.02:
+		return
+	var wet := PackedVector2Array()
+	var blot := PackedVector2Array()
+	for q in 40:
+		var a := TAU * q / 40.0
+		var wob := 1.0 + 0.2 * sin(a * 3.0 + 2.0) + 0.12 * sin(a * 7.0 + t) + 0.08 * Ink.rand_signed(91, q)
+		wet.append(c + Vector2(cos(a) * 260.0, sin(a) * 150.0) * wob * soak * 1.15)
+		blot.append(c + Vector2(cos(a) * 260.0, sin(a) * 150.0) * wob * soak)
+	ci.draw_colored_polygon(wet, Color(ink, 0.18))
+	ci.draw_colored_polygon(blot, Color(ink, 0.55 + 0.3 * soak))
+	# Feathery tendrils creeping out along the paper fibres.
+	for q in 9:
+		var a := q * 0.7 + 0.4
+		var d := Vector2.from_angle(a) * Vector2(280.0, 165.0) * soak
+		var path := PackedVector2Array([c + d * 0.8, c + d * 1.0 + Vector2(sin(q) * 12.0, 0), c + d * 1.18])
+		Ink.stroke(ci, path, Color(ink, 0.5), 3.0, 120 + q, 1.0)
+
+
+func _fx_seep(ci: CanvasItem) -> void:
+	ComicArt.burst(ci, Vector2(size.x * 0.8, size.y * 0.2), "SEEP...", 24, Color(0.8, 0.82, 0.9), Ink.DARK_INK, 0.12, ComicArt.window(t, 0.6, 9.0))
+
+
+const SIT_UP := 1.1
+
+## The Doodle lies on its back on the reverse side of the page, then sits up and looks round.
+func _pose_wake() -> void:
+	var d := _doodle
+	var f := smoothstep(SIT_UP, SIT_UP + 0.5, t)
+	d.rotation = lerpf(-PI * 0.5, 0.0, f)
+	d.move_speed = 0.0
+	d.gait = StickFigure.Gait.WALK
+	d.facing = 1.0 if t < SIT_UP + 0.9 or fmod(t, 0.9) < 0.45 else -1.0
+	d.hit_flash = clampf(1.0 - (t - SIT_UP - 0.5) * 4.0, 0.0, 1.0) * 0.4 if t > SIT_UP + 0.5 else 0.0
+
+
+func _fx_wake(ci: CanvasItem) -> void:
+	var head := _doodle_head() * k
+	if t < SIT_UP:
+		# Asleep: little z's float up.
+		for q in 3:
+			var f := fmod(t * 0.8 + q * 0.33, 1.0)
+			Ink.text(ci, head + Vector2(20 + f * 30.0, -20 - f * 60.0), "z", int(16 + q * 4), Color(ink, 1.0 - f))
+	ComicArt.bubble(ci, head + Vector2(-30, -80), "?!", 30, head + Vector2(-6, -28), ComicArt.pop(t, SIT_UP + 0.6))
+
+
+## The Master Eraser: a huge eraser's shape rising in the dark, eyes lighting up, crumbs falling.
+func _paint_master(ci: CanvasItem) -> void:
+	var w := vsize().x
+	var h := vsize().y
+	ci.draw_rect(Rect2(-20, -20, w + 40, h + 40), Color(0.11, 0.1, 0.14))
+	Ink.glow_dot(ci, Vector2(w * 0.5, h * 0.45), w * 0.5, Color(0.55, 0.4, 0.6), 0.35)
+	var rise := 1.0 - smoothstep(0.0, 1.3, t)
+	var c := Vector2(w * 0.5, h * 0.48 + rise * h * 0.6)
+	ci.draw_set_transform(c, -0.18 + 0.03 * sin(t * 2.0), Vector2.ONE)
+	var body := Rect2(Vector2(-w * 0.36, -h * 0.28), Vector2(w * 0.72, h * 0.56))
+	var dark := Color(0.05, 0.04, 0.07)
+	ci.draw_rect(body.grow(4.0), Color(0.3, 0.25, 0.32, 0.5))
+	ci.draw_rect(body, dark)
+	# Its paper sleeve, a little lighter, and a worn, rubbed-down corner.
+	ci.draw_rect(Rect2(Vector2(body.position.x + body.size.x * 0.5, body.position.y), Vector2(body.size.x * 0.32, body.size.y)), Color(0.12, 0.11, 0.16))
+	ci.draw_colored_polygon(PackedVector2Array([body.position, body.position + Vector2(body.size.x * 0.16, 0), body.position + Vector2(0, body.size.y * 0.2)]), Color(0.11, 0.1, 0.14))
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# Crumbs falling off it.
+	for q in 10:
+		var f := fmod(t * 0.7 + q * 0.1, 1.0)
+		var p := Vector2(w * (0.22 + 0.06 * q), c.y + h * 0.25 + f * h * 0.5)
+		Ink.disc(ci, p, 4.0 + 2.0 * Ink.rand01(140, q), Color(0.85, 0.55, 0.65, 0.6 * (1.0 - f)))
+
+
+func _fx_master(ci: CanvasItem) -> void:
+	var rise := 1.0 - smoothstep(0.0, 1.3, t)
+	var c := Vector2(size.x * 0.5, (vsize().y * 0.42 + rise * vsize().y * 0.6) * k)
+	var open := clampf((t - 0.9) / 0.25, 0.0, 1.0)
+	ComicArt.eyes(ci, c, size.x * 0.16, size.x * 0.035, open, Color(1.0, 0.35, 0.45))
+	if t > 0.9:
+		ComicArt.focus_lines(ci, c, size.x * 0.8, size.x * 0.4, t, Color(0.9, 0.8, 0.95, 0.25))
+	ComicArt.burst(ci, Vector2(size.x * 0.5, size.y * 0.14), "SKRRRK", 22, Color(0.95, 0.6, 0.7), Ink.DARK_INK, -0.1, ComicArt.window(t, 1.1, 9.0))

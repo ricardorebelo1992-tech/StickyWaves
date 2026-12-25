@@ -242,6 +242,23 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 				PackedVector2Array([Vector2(13, 0), Vector2(18, 0)]),
 			]
 			widths = [2.2, 1.8, 1.6]
+		"stamp":
+			# A rubber stamp: a round knob, a neck and a block with the rubber pad at the front.
+			shapes = [
+				Ink.circle_points(Vector2(-15, 0), 5.0, 3, 0.2, 10),
+				PackedVector2Array([Vector2(-10, 0), Vector2(1, 0)]),
+				PackedVector2Array([Vector2(1, -10), Vector2(10, -10), Vector2(10, 10), Vector2(1, 10), Vector2(1, -10)]),
+				PackedVector2Array([Vector2(13, -9), Vector2(13, 9)]),
+			]
+			widths = [2.0, 3.4, 2.2, 3.0]
+		"seal":
+			# A wax-seal stamp: a turned wooden handle and a round brass seal at the front.
+			shapes = [
+				PackedVector2Array([Vector2(-18, -3), Vector2(-6, -4), Vector2(-2, -2), Vector2(-2, 2), Vector2(-6, 4), Vector2(-18, 3), Vector2(-18, -3)]),
+				PackedVector2Array([Vector2(-2, 0), Vector2(6, 0)]),
+				PackedVector2Array([Vector2(6, -9), Vector2(11, -9), Vector2(11, 9), Vector2(6, 9), Vector2(6, -9)]),
+			]
+			widths = [2.0, 2.6, 2.2]
 		"anchor":
 			# An anchor: a ring at the top, the shank, a cross bar and two curved flukes.
 			shapes = [
@@ -481,6 +498,14 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 			Ink.disc(ci, Vector2(17, 0), 2.0 + 2.0 * charge, Color("fff2b0"))
 		"anchor":
 			Ink.disc(ci, Vector2(0, -18), 2.0, Color("6b6f78"))
+		"stamp":
+			Ink.disc(ci, Vector2(-15, 0), 4.5, Color("b8875a", 0.9))
+			Ink.fill(ci, PackedVector2Array([Vector2(1, -10), Vector2(10, -10), Vector2(10, 10), Vector2(1, 10)]), Color("8a6a4a", 0.8))
+			Ink.fill(ci, PackedVector2Array([Vector2(10, -9), Vector2(14, -9), Vector2(14, 9), Vector2(10, 9)]), Color(ink, 0.7 + 0.3 * anim))
+		"seal":
+			Ink.fill(ci, PackedVector2Array([Vector2(-18, -3), Vector2(-6, -4), Vector2(-2, -2), Vector2(-2, 2), Vector2(-6, 4), Vector2(-18, 3)]), Color("7a4a2a", 0.85))
+			Ink.fill(ci, PackedVector2Array([Vector2(6, -9), Vector2(11, -9), Vector2(11, 9), Vector2(6, 9)]), Color("d9b25a", 0.9))
+			Ink.disc(ci, Vector2(13, 0), 3.0 + 2.0 * anim, Color(ink, 0.85))
 		"setsquare":
 			Ink.fill(ci, PackedVector2Array([Vector2(-13, 11), Vector2(15, 11), Vector2(-13, -15)]), Color("8fc4ff", 0.45))
 		"level":

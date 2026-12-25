@@ -66,7 +66,8 @@ func _rebuild() -> void:
 
 func _process(_delta: float) -> bool:
 	_frame += 1
-	var worlds: Array = root.get_node("Balance").data["worlds"]
+	var all_worlds: Array = root.get_node("Balance").data["worlds"]
+	var worlds: Array = all_worlds.filter(func(w: Dictionary) -> bool: return int(w.get("volume", 1)) == 1)
 	var sb := root.get_node("Sketchbook")
 	var shelf_gd: GDScript = load("res://scripts/ui/bookshelf_screen.gd")
 	if _frame == 2:
@@ -75,6 +76,7 @@ func _process(_delta: float) -> bool:
 		_check(_press("Opening") == 0, "no story before any Book is reached")
 		# Reach Book 1 only: its opening, nothing of Book 2.
 		sb.best_line_ever = 1
+		sb.bests = {"v1_endless": 1}
 		_open(1)
 		_check(_press("Opening") == 1, "Book 1 opening to watch")
 		_check(_strips.size() == 1 and _strips[0]["kind"] == "open" and _strips[0]["world"] == "notebook", "Opening replays Book 1's opening strip")
@@ -86,6 +88,7 @@ func _process(_delta: float) -> bool:
 		_check(shelf_gd.shelf_size() == worlds.size(), "one spine per Book")
 	if _frame == 4:
 		sb.best_line_ever = 200
+		sb.bests = {"v1_endless": 200}
 		for w: Dictionary in worlds:
 			sb.hints_seen.append("story_" + String(w["id"]))
 			sb.hints_seen.append("boss_" + String(w["boss"]))
@@ -109,8 +112,30 @@ func _process(_delta: float) -> bool:
 		root.get_node("GameState").line = 135
 		_check(shelf_gd.book_for_spine(worlds.size() - 1) == 14 and shelf_gd.spine_of(14) == worlds.size() - 1, "The Last Page's spine is every Book past Volume 1")
 		root.get_node("GameState").line = 1
+		# Volume 2's shelf: Book 13 opens once the Kraken has fallen and Volume 2 was reached.
+		_check(not _thumbs().is_empty(), "still a Book open")
+		_screen._selected = 13
+		_screen._selected_track = "v2"
+		sb.bests = {"v1_endless": 200}
+		_rebuild()
+		_check(_press("Opening") == 0 and _press("Boss") == 0, "Book 13's strips padlocked before Volume 2 is reached")
+		_strips.clear()
+		_check(_screen.body.find_child("SwitchTrack", true, false) != null, "the switch shows once the Kraken has fallen")
+		sb.bests["v2"] = 125
+		sb.hints_seen.append_array(["story_verso", "boss_the_mirror"])
+		_strips.clear()
+		_rebuild()
+		_check(_press("Opening") == 1 and _press("Boss") == 1 and _press("Ending") == 0, "Book 13: opening and boss to watch, ending padlocked")
+		_check(_strips.size() == 2 and _strips[0]["world"] == "verso", "Book 13's strips are The Other Side's")
+		sb.bests = {}
 	if _frame == 6:
-		_play_all_strips(worlds)
+		_play_all_strips(all_worlds)
+		for art in _strip_gd.panels_for({"kind": "volume", "world": "verso"}):
+			var vsc: Node = _scene_gd.new(art, _strip_gd.world_by_id("verso"), "the_mirror", Vector2(330, 300))
+			root.add_child(vsc)
+			for i in 16:
+				vsc.play(i * 0.25)
+			vsc.free()
 		_strips.clear()
 		_strip = _strip_gd.new()
 		root.add_child(_strip)
@@ -146,5 +171,7 @@ func _play_all_strips(worlds: Array) -> void:
 				sc.free()
 		if not w.get("endless", false):
 			var has_next: bool = "next" in _strip_gd.panels_for({"kind": "outro", "world": w["id"]})
-			_check(has_next == (String(w["boss"]) != "ink_kraken"), "page turns on after " + String(w["id"]))
-			_check(_scene_gd.boss_outfit(String(w["boss"])) != "", "an outfit drops after " + String(w["id"]))
+			var last_of_volume: bool = String(w["boss"]) == "ink_kraken" or (int(w.get("volume", 1)) == 2 and _scene_gd.next_world_of(w).is_empty())
+			_check(has_next == not last_of_volume, "page turns on after " + String(w["id"]))
+			if int(w.get("volume", 1)) == 1:
+				_check(_scene_gd.boss_outfit(String(w["boss"])) != "", "an outfit drops after " + String(w["id"]))
