@@ -1308,3 +1308,17 @@ design them in `The_Last_Doodle_GDD.md` before building.
   from Line 1 (two outer rings by Line 11, far stronger than the real Line 41+ offer) best Line 29/30/29
   vs 21/28/30 without it; both stall at the Line 30 boss. A nice edge, not a must-have; spare weapons
   are what limit it.
+## Sketchbook, Pencil Case and weapon cards: chips and pictures (Dec 25)
+- `StatChips.draw_change(now, next)`: the value now (faded), a bobbing green up arrow and the next
+  value in green. Sketchbook cards and Pencil Case stat lines use it for "now → next".
+  `StatChips.draw_row(..., backing = true)` puts a cream sticker under each icon so it reads on dark pages.
+- `LockPics` (`scripts/ui/lock_pics.gd`): "where it opens" as a picture, a closed book with its
+  number on a per-Book coloured cover and a dog-eared page with the page number (`book_page`), or
+  the next edition's book with a turning green arrow (`new_edition`). `weapon_target(w)` /
+  `line_target(line)` give the data. Pencil Case padlocks and the New Edition button's "reach this
+  page first" use it instead of "Book 3, Page 10" (the words stay in the row's tooltip).
+- `WeaponCard`: stats are StatChips rows (pencil damage, bolt speed, ring range, then green trait
+  chips), a star + the perk's name, a dot or sticker per sticker slot. `words()` gives the old text
+  for the tooltip; `SpareCard` uses it.
+- Test: `tests/case_pics_test.gd` (lock targets, chips, and the screens build with no visible label
+  over 30 characters).

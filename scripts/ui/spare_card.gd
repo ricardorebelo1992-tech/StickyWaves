@@ -14,12 +14,9 @@ var _top: Control
 func _init(w: Dictionary) -> void:
 	super(w)
 	custom_minimum_size = Vector2(176, 190)
-	var lines := PackedStringArray()
-	for l: Label in [_name, _kind, _stats]:
-		if l.text != "":
-			lines.append(l.text)
-		l.visible = false
-	tooltip_text = "\n".join(lines)
+	for c: Control in [_name, _kind, _stats]:
+		c.visible = false
+	tooltip_text = words()
 	# The doodle takes the top; the pips and numbers are drawn under it.
 	var box: Control = get_child(0)
 	box.offset_bottom = -78

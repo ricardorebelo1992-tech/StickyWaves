@@ -4,7 +4,8 @@ extends Control
 ## its stats as tiny icons (sword = damage, bolt = speed, ring = range) with what the next
 ## rarity makes them, and two buttons. Upgrade shows a shaving and a price; Merge shows three
 ## cards becoming one in the next rarity's colour, with the two spares it eats drawn in (dashed
-## while missing). A locked raise shows a padlock and where it opens; the top rarity a crown.
+## while missing). A locked raise shows a padlock and where it opens (a little book + page from
+## LockPics); the top rarity a crown.
 ## After a raise the new row `play()`s it: a pip fills with a sparkle (upgrade) or three cards
 ## slide into one (merge), and the button that did it gets a pencil scribble.
 
@@ -28,6 +29,7 @@ var _anim := ""
 var _t := 0.0
 var _seed := 0
 var _boil := -1 ## The boil step the row was last drawn at.
+var _t_idle := 0.0 ## Clock for the little looping bits (arrows bob, the New Edition arrow turns).
 
 
 func _init(w: Dictionary) -> void:
@@ -40,6 +42,8 @@ func _init(w: Dictionary) -> void:
 	_icon.custom_minimum_size = ICON
 	_icon.weapon = w
 	add_child(_icon)
+	if state() == "locked":
+		tooltip_text = _lock_words()
 	if state() == "open":
 		_cost = GameState.upgrade_cost(w)
 		_partners = GameState.merge_partners(w).size()
@@ -92,6 +96,7 @@ func _process(delta: float) -> void:
 		if _t > FX_TIME:
 			_anim = ""
 		_fx.queue_redraw()
+	_t_idle += delta
 	# The lines only boil: redraw when the boil steps, and only while the row is on screen.
 	var b := OnScreen.boil_step()
 	if b != _boil and OnScreen.seen(self):
@@ -220,23 +225,18 @@ func _draw() -> void:
 	var y := 58.0
 	for stat: Array in _stats(after):
 		_stat_icon(String(stat[0]), Vector2(x + 11, y - 7), 10.0, s + int(y))
-		var a := String(stat[1])
-		draw_string(Ink.FONT, Vector2(x + 28, y), a, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Ink.PLAYER)
-		if stat.size() > 2:
-			var ax := x + 32 + Ink.FONT.get_string_size(a, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
-			Ink.stroke(self, PackedVector2Array([Vector2(ax, y - 7), Vector2(ax + 14, y - 7)]), Color(Ink.PLAYER, 0.7), 2.0, s + 50 + int(y), 0.3)
-			Ink.stroke(self, PackedVector2Array([Vector2(ax + 9, y - 11), Vector2(ax + 14, y - 7), Vector2(ax + 9, y - 3)]), Color(Ink.PLAYER, 0.7), 2.0, s + 51 + int(y), 0.2)
-			var green := UP_GREEN.lightened(0.35) if _dark_page() else UP_GREEN
-			draw_string(Ink.FONT, Vector2(ax + 19, y), String(stat[2]), HORIZONTAL_ALIGNMENT_LEFT, -1, 21, green)
+		StatChips.draw_change(self, String(stat[1]), String(stat[2]) if stat.size() > 2 else "", Vector2(x + 28, y - 7),
+			30.0, _t_idle, 1.0, Ink.PLAYER, s + 50 + int(y))
 		y += 27.0
 	match state():
 		"top":
 			Pics.crown(self, Vector2(size.x - 64, HEIGHT * 0.45), 64.0, s + 70)
 		"locked":
-			var c := Vector2(size.x - 70, HEIGHT * 0.38)
+			var c := Vector2(size.x - 98, HEIGHT * 0.42)
 			Pics.padlock(self, c, 46.0, s + 70)
 			_pip(self, c + Vector2(30, 16), 8.0, _next_color(), true, s + 71)
-			Ink.text(self, Vector2(size.x - 70, HEIGHT * 0.38 + 52), _lock_words(), 18, Color(Ink.PLAYER, 0.75))
+			# Where it opens, as a little book + page (or the next edition's book), not words.
+			LockPics.target(self, LockPics.weapon_target(weapon), c + Vector2(70, 0), 48.0, s + 72, _t_idle)
 	# A faint pencil line between rows.
 	Ink.stroke(self, PackedVector2Array([Vector2(0, HEIGHT - 2), Vector2(size.x, HEIGHT - 2)]), Ink.PENCIL, 1.5, s + 90, 0.8)
 
@@ -269,7 +269,8 @@ func _after() -> Dictionary:
 	return w
 
 
-## Where the next rarity opens, in a few words ("Book 3, Page 10", "New Edition").
+## Where the next rarity opens, in a few words ("Book 3, Page 10", "New Edition"): the padlock's
+## tooltip. The row draws it as a LockPics picture.
 func _lock_words() -> String:
 	var why := GameState.next_rarity_lock(weapon)
 	if why.contains("New Edition"):

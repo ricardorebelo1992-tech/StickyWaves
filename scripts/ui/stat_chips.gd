@@ -103,7 +103,7 @@ static func _font(h: float) -> int:
 ## over `appear` (0..1) and the arrows bob with `t`. `ink` is the number colour when it's neither
 ## good nor bad (on a dark backdrop pass white).
 static func draw_row(ci: CanvasItem, chips: Array, center: Vector2, h: float, t: float, alpha := 1.0,
-		appear := 1.0, ink := Ink.DARK_INK, seed_v := 11) -> void:
+		appear := 1.0, ink := Ink.DARK_INK, seed_v := 11, backing := false) -> void:
 	var x := center.x - row_width(chips, h) * 0.5
 	for i in chips.size():
 		var c: Dictionary = chips[i]
@@ -112,6 +112,9 @@ static func draw_row(ci: CanvasItem, chips: Array, center: Vector2, h: float, t:
 		if pop > 0.0:
 			# Each chip drops in a little, then sits.
 			var drop := (1.0 - pop) * -h * 0.4
+			if backing:
+				# A cream sticker under the icon, so its pencil lines read on any page.
+				Ink.disc(ci, Vector2(x + h * 0.45, center.y + drop), h * 0.5, Color(Pics.CREAM, 0.95 * alpha * pop))
 			_draw_chip(ci, c, Vector2(x, center.y + drop), h, t + i * 0.4, alpha * pop, ink, seed_v + i * 7)
 		x += w + h * 0.45
 
@@ -159,3 +162,31 @@ static func icon(ci: CanvasItem, kind: String, c: Vector2, r: float, s: int, t :
 			NoteIcon._heart(ci, c, r * (0.9 + 0.08 * sin(t * 6.0)), NoteIcon.HEART, s)
 		_:
 			NoteIcon.effect(ci, kind, c, r, s)
+
+
+## "now ↑ next": the value now (faded), a bobbing green up arrow and the next value in green, the
+## numbers `h` tall, starting at `left` (vertically centred on it). `next` "" draws just the value
+## now, full strength. Returns the width drawn. Used by the Sketchbook cards and Pencil Case rows.
+static func draw_change(ci: CanvasItem, now: String, next: String, left: Vector2, h: float, t: float,
+		alpha := 1.0, ink := Ink.DARK_INK, seed_v := 11) -> float:
+	var fs := _font(h)
+	var x := left.x
+	var base := left.y + fs * 0.36
+	if next == "":
+		ci.draw_string(Ink.FONT, Vector2(x, base), now, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(ink, alpha))
+		return Ink.FONT.get_string_size(now, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var small := roundi(fs * 0.8)
+	ci.draw_string(Ink.FONT, Vector2(x, base), now, HORIZONTAL_ALIGNMENT_LEFT, -1, small, Color(ink, 0.5 * alpha))
+	x += Ink.FONT.get_string_size(now, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x + h * 0.12
+	var col := Pics.GREEN.lightened(0.35) if ink.get_luminance() > 0.5 else Pics.GREEN
+	var bob := sin(t * 4.0) * h * 0.05
+	var a := Vector2(x + h * 0.2, left.y + bob)
+	var sz := h * 0.28
+	var wd := maxf(2.5, h * 0.08)
+	Ink.stroke(ci, PackedVector2Array([a + Vector2(0, sz), a + Vector2(0, -sz)]), Color(col, alpha), wd, seed_v + 1, 0.2)
+	Ink.stroke(ci, PackedVector2Array([a + Vector2(-sz * 0.6, -sz * 0.4), a + Vector2(0, -sz), a + Vector2(sz * 0.6, -sz * 0.4)]),
+		Color(col, alpha), wd, seed_v + 2, 0.2)
+	x += h * 0.48
+	ci.draw_string(Ink.FONT, Vector2(x, base), next, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col, alpha))
+	x += Ink.FONT.get_string_size(next, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	return x - left.x

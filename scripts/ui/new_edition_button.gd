@@ -63,11 +63,10 @@ func _draw() -> void:
 	var drop_at := Vector2(right - nw - 26, 114)
 	Pics.ink_drop(self, drop_at, 44.0, _seed, Color(Pics.ink_blue(), 1.0 if payout > 0 else 0.35))
 	if payout <= 0:
-		# No Ink yet: show the page this Edition has to reach first.
-		var goal := GameState.page_words(int(Balance.section("new_page")["min_line"]))
-		var gw := font.get_string_size(goal, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-		draw_string(font, Vector2(right - gw, 168), goal, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(ink, 0.6))
-		_flag(Vector2(right - gw - 22, 162))
+		# No Ink yet: a flag on the page this Edition has to reach first (a little book + page).
+		var goal := LockPics.line_target(int(Balance.section("new_page")["min_line"]))
+		LockPics.target(self, goal, Vector2(right - 28, 170), 48.0, _seed + 80)
+		_flag(Vector2(right - 80, 182))
 	elif t > 2.6 and t < 3.3:
 		# The drop arcs from the open book onto the number.
 		var k := (t - 2.6) / 0.7
