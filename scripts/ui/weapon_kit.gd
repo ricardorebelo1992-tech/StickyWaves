@@ -3,10 +3,12 @@ extends HFlowContainer
 ## What's on the picked-up weapon, in pictures: its skill (a charging battery and the skill's
 ## name), its sticker slots (round; tap a sticker to peel it off) and its gem sockets
 ## (diamond settings; tap a gem to take it out). Empty slots are dashed and pulse while you have
-## something that would fit.
+## something that would fit. Press and hold a sticker or gem on it to carry it off: onto another
+## weapon, or anywhere else to put it back on the sheet / in the box.
 
 signal peel(index: int)
 signal unsocket(index: int)
+signal held_down(item: Dictionary, button: Control) ## A press began on a filled slot (KitDrag may lift it).
 
 var weapon: Dictionary = {}
 
@@ -30,6 +32,7 @@ func _init(w: Dictionary, invite_sticker := false, invite_gem := false) -> void:
 		b.name = "StickerSlot%d" % k
 		if kind != "":
 			b.pressed.connect(func() -> void: peel.emit(k))
+			b.button_down.connect(func() -> void: held_down.emit({"sticker": kind, "from": w, "index": k}, b))
 		add_child(b)
 	var gems: Array = w.get("gems", [])
 	var top := String(Balance.section("gems")["tiers"][maxi(0, GameState.gem_max_tier(w) - 1)])
@@ -40,6 +43,7 @@ func _init(w: Dictionary, invite_sticker := false, invite_gem := false) -> void:
 		b.name = "GemSocket%d" % k
 		if key != "":
 			b.pressed.connect(func() -> void: unsocket.emit(k))
+			b.button_down.connect(func() -> void: held_down.emit({"gem": key, "from": w, "index": k}, b))
 		add_child(b)
 
 

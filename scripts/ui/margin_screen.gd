@@ -2,10 +2,18 @@ class_name MarginScreen
 extends NotebookScreen
 ## The Margin: your Doodle Friend, the six ring slots, the Doodle's gear and every spare weapon.
 ## Tap a weapon to pick it up (it glows), then tap a pulsing ring slot to put it there.
-## Stickers and gems work the same way: tap one, then tap the weapon it goes on.
+## Stickers and gems sit right under the ring: press and hold one to carry it onto a weapon
+## (KitDrag; the weapons that can take it light up their empty slots), or tap one, then tap the
+## weapon. "Auto" (the wand) fills every empty slot on the ring with the best ones.
 
 var _selected: Dictionary = {}
 var _held: Dictionary = {} ## A sticker or gem picked up with no weapon: {"sticker": kind} or {"gem": key}.
+var _drag: KitDrag
+var _ring: RingView
+var _kit: WeaponKit
+var _sheet: StickerSheet
+var _pouch: GemPouch
+var _cards: Array[SpareCard] = []
 
 
 func _init() -> void:
@@ -18,6 +26,16 @@ func _init() -> void:
 	GameState.notes_changed.connect(mark_dirty)
 	GameState.page_started.connect(mark_dirty)
 	Sketchbook.ink_changed.connect(func(_i: int) -> void: mark_dirty())
+	_drag = KitDrag.new()
+	_drag.name = "KitDrag"
+	_drag.screen = self
+	add_child(_drag)
+	visibility_changed.connect(func() -> void: if not visible: _drag.cancel())
+
+
+## The scrolling page (KitDrag scrolls it while something is carried near its edges).
+func kit_scroll() -> SmoothScroll:
+	return body.get_parent().get_parent() as SmoothScroll
 
 
 func _on_loadout_changed() -> void:
@@ -27,23 +45,29 @@ func _on_loadout_changed() -> void:
 
 
 func rebuild() -> void:
+	_cards.clear()
+	_kit = null
 	_friends()
 	_notes()
 	add_section("Your ring")
 	var ring := RingView.new()
 	ring.selected = _selected
 	ring.show_merge = _selected.is_empty() and _held.is_empty()
-	for i in GameState.equipped.size():
-		if not _held.is_empty() and can_take(GameState.equipped[i]):
-			ring.takers.append(i)
+	ring.drag_item = _held
 	ring.slot_pressed.connect(_on_slot_pressed)
 	body.add_child(ring)
+	_ring = ring
 	if not _selected.is_empty():
 		add_note(_selected_caption(_selected), 1.0).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var kit := WeaponKit.new(_selected, not GameState.stickers.is_empty(), _pouch_fits())
 		kit.peel.connect(_on_peel)
 		kit.unsocket.connect(_on_unsocket)
+		kit.held_down.connect(func(it: Dictionary, _b: Control) -> void: _drag.press(it))
 		body.add_child(kit)
+		_kit = kit
+	# The stickers and gems right under the ring, so they carry straight up onto a weapon.
+	_stickers()
+	_gems()
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -51,11 +75,14 @@ func rebuild() -> void:
 		GameState.slot_of(_selected) >= 0 if not _selected.is_empty() else false)
 	row.add_child(unequip)
 	row.add_child(_pic_button(_paint_best, _on_equip_best, "Equip best: put your strongest weapons on the ring"))
+	if not GameState.stickers.is_empty() or not Sketchbook.gems.is_empty():
+		var auto := _pic_button(func(b: Button, ink: Color) -> void: KitPics.auto_icon(b, b.size * 0.5 + Vector2(-8, -4), ink, 0.6),
+			_on_auto, "Auto: put your best stickers and gems on the ring", GameState.auto_kit_ready())
+		auto.name = "AutoKit"
+		row.add_child(auto)
 	body.add_child(row)
 	_merge_button()
 	_gear()
-	_stickers()
-	_gems()
 
 	var spares := GameState.spare_weapons()
 	if spares.is_empty():
@@ -67,9 +94,11 @@ func rebuild() -> void:
 		var card := SpareCard.new(w)
 		card.button_pressed = _is_selected(w)
 		card.glow = not _held.is_empty() and can_take(w)
+		card.drag_item = _held
 		card.mergeable = _selected.is_empty() and _held.is_empty() and GameState.can_merge(w)
 		card.pressed.connect(_on_spare_pressed.bind(w))
 		grid.add_child(card)
+		_cards.append(card)
 
 
 ## Merging, pictured: the picked-up weapon and its 2 spare partners slide into one weapon a
@@ -111,13 +140,15 @@ func _paint_merge(b: Button, t: float, items: Array[Dictionary], next: Dictionar
 
 ## The loose stickers as a sticker sheet (see StickerSheet). Nothing shows until the first drops.
 func _stickers() -> void:
+	_sheet = null
 	if GameState.stickers.is_empty():
 		return
-	add_section("Stickers")
 	var room: bool = _selected.is_empty() or _selected.get("stickers", []).size() < GameState.sticker_slots(_selected)
 	var sheet := StickerSheet.new(GameState.stickers, String(_held.get("sticker", "")), room, _selected.is_empty())
 	sheet.picked.connect(_on_sticker_tapped)
+	sheet.held_down.connect(func(kind: String, _b: Control) -> void: _drag.press({"sticker": kind}))
 	body.add_child(sheet)
+	_sheet = sheet
 
 
 ## The Doodle's gear: four pictured slots, the totals, the picked piece's stats and the spares (see GearRack).
@@ -131,14 +162,16 @@ func _gear() -> void:
 
 ## The gem pouch (see GemPouch). Nothing shows until the first gem drops.
 func _gems() -> void:
+	_pouch = null
 	if Sketchbook.gems.is_empty():
 		return
-	add_section("Gems")
 	var pouch := GemPouch.new(Sketchbook.gems, String(_held.get("gem", "")), func(key: String) -> bool:
 		return _selected.is_empty() or GameState.socket_block(_selected, key) == "")
 	pouch.picked.connect(_on_gem_tapped)
 	pouch.merge.connect(_on_merge_gems)
+	pouch.held_down.connect(func(key: String, _b: Control) -> void: _drag.press({"gem": key}))
 	body.add_child(pouch)
+	_pouch = pouch
 
 
 ## True if some gem in the pouch would fit the picked-up weapon now.
@@ -151,16 +184,14 @@ func _pouch_fits() -> bool:
 
 ## Can weapon `w` take the held sticker or gem?
 func can_take(w: Dictionary) -> bool:
-	if w.is_empty() or _held.is_empty():
-		return false
-	if _held.has("sticker"):
-		return w.get("stickers", []).size() < GameState.sticker_slots(w)
-	return GameState.socket_block(w, String(_held["gem"])) == ""
+	return KitDrag.fits(w, _held)
 
 
-## Puts the held sticker or gem on `w`. True if it went on (then nothing is held).
+## Puts the held sticker or gem on `w`. True if it went on (then nothing is held): a slap and the
+## weapon shows the burst.
 func _apply_held(w: Dictionary) -> bool:
 	var done := false
+	var it := _held
 	if _held.has("sticker"):
 		done = GameState.stick(w, String(_held["sticker"]))
 		if done:
@@ -169,15 +200,174 @@ func _apply_held(w: Dictionary) -> bool:
 		done = GameState.socket(w, String(_held["gem"]))
 	if done:
 		_held = {}
+		KitDrag.flash(w, it)
+		Audio.play("sticker_slap")
 	mark_dirty()
 	return done
+
+
+# --- Carrying (KitDrag) --------------------------------------------------------------------
+
+## Something was lifted by press-and-hold: light up the weapons that can take it (no rebuild,
+## the finger is still down).
+func on_lift(it: Dictionary) -> void:
+	_held = {}
+	if is_instance_valid(_ring):
+		_ring.drag_item = it
+		_ring.takers.clear()
+	for card in _cards:
+		if is_instance_valid(card):
+			card.drag_item = it
+			card.glow = KitDrag.fits(card.weapon, it)
+	if is_instance_valid(_sheet) and it.has("sticker") and not it.has("from"):
+		_sheet.lifted = String(it["sticker"])
+	if is_instance_valid(_pouch) and it.has("gem") and not it.has("from"):
+		_pouch.lifted = String(it["gem"])
+
+
+## Let go at `p` (canvas pixels): onto a weapon that takes it, onto its twins to merge (gems),
+## else it flies back. Carried off a weapon and dropped anywhere else, it goes back to the sheet.
+func on_drop(it: Dictionary, p: Vector2) -> void:
+	var hit := target_at(p, it)
+	var w: Dictionary = hit.get("weapon", {})
+	if it.has("from"):
+		var from: Dictionary = it["from"]
+		var index := int(it["index"])
+		if not w.is_empty() and KitDrag.fits(w, it):
+			# Moved straight from one weapon to another.
+			if it.has("sticker"):
+				GameState.peel(from, index)
+				_held = {"sticker": it["sticker"]}
+			else:
+				GameState.unsocket(from, index)
+				_held = {"gem": it["gem"]}
+			_apply_held(w)
+		elif not w.is_empty() and int(w.get("id", -1)) == int(from.get("id", -2)):
+			mark_dirty() # Back where it was.
+		else:
+			_drag.fly(it, p, _home_of(it))
+			if it.has("sticker"):
+				GameState.peel(from, index)
+			else:
+				GameState.unsocket(from, index)
+			mark_dirty()
+		return
+	if not w.is_empty():
+		if KitDrag.fits(w, it):
+			_held = it
+			_apply_held(w)
+			return
+		Audio.play("block")
+		_drag.fly(it, p, _home_of(it))
+	elif hit.has("merge"):
+		GameState.merge_gems(String(hit["merge"]))
+	elif hit.has("home"):
+		_drag.fly(it, p, _home_of(it))
+	else:
+		# Let go on nothing in particular: it stays picked up, so a tap on a weapon finishes the job.
+		_drag.fly(it, p, _home_of(it))
+		_held = it
+	mark_dirty()
+
+
+## What's under `p` (canvas pixels): {"weapon": w}, {"merge": gem key} (a gem dropped on its
+## twins, 3 or more), {"home": true} (over the sheet or the box), or {}.
+func target_at(p: Vector2, it: Dictionary = {}) -> Dictionary:
+	var sc := kit_scroll()
+	if sc == null or not sc.get_global_rect().has_point(p):
+		return {}
+	if is_instance_valid(_kit) and _kit.get_global_rect().has_point(p) and not _selected.is_empty():
+		return {"weapon": _selected}
+	if is_instance_valid(_ring):
+		var local: Vector2 = _ring.get_global_transform().affine_inverse() * p
+		var i := _ring.slot_at(local)
+		if i >= 0 and not GameState.equipped[i].is_empty():
+			return {"weapon": GameState.equipped[i]}
+	for card in _cards:
+		if is_instance_valid(card) and card.get_global_rect().has_point(p):
+			return {"weapon": card.weapon}
+	if is_instance_valid(_pouch):
+		for key: String in Sketchbook.gems:
+			var tile := _pouch.find_child("Gem_" + key.replace(":", "_"), true, false) as Control
+			if tile and tile.get_global_rect().grow(6).has_point(p):
+				var twin := String(it.get("gem", "")) == key and not it.has("from")
+				return {"merge": key} if twin and GemPouch.can_merge(key, int(Sketchbook.gems[key])) else {"home": true}
+		if _pouch.get_global_rect().has_point(p):
+			return {"home": true}
+	if is_instance_valid(_sheet) and _sheet.get_global_rect().has_point(p):
+		return {"home": true}
+	return {}
+
+
+## Where a sticker or gem flies back to (canvas pixels): its spot on the sheet or in the box.
+func _home_of(it: Dictionary) -> Vector2:
+	if it.has("gem") and is_instance_valid(_pouch):
+		var tile := _pouch.find_child("Gem_" + String(it["gem"]).replace(":", "_"), true, false) as Control
+		return (tile if tile else _pouch as Control).get_global_rect().get_center()
+	if it.has("sticker") and is_instance_valid(_sheet):
+		var b := _sheet.find_child("Sticker_" + String(it["sticker"]), true, false) as Control
+		return (b if b else _sheet as Control).get_global_rect().get_center()
+	return kit_scroll().get_global_rect().get_center() + Vector2(0, 300)
+
+
+## "Auto": the best stickers and gems onto the ring's empty slots, each weapon slapping.
+func _on_auto() -> void:
+	var before := {}
+	for w: Dictionary in GameState.equipped:
+		if not w.is_empty():
+			before[int(w["id"])] = [w.get("stickers", []).size(), w.get("gems", []).size()]
+	if GameState.auto_kit() <= 0:
+		return
+	for w: Dictionary in GameState.equipped:
+		if w.is_empty() or not before.has(int(w["id"])):
+			continue
+		var was: Array = before[int(w["id"])]
+		if w.get("gems", []).size() > int(was[1]):
+			KitDrag.flash(w, {"gem": w["gems"][-1]})
+		elif w.get("stickers", []).size() > int(was[0]):
+			KitDrag.flash(w, {"sticker": w["stickers"][-1]})
+	StickerSheet.mark_used()
+	_held = {}
+	Audio.play("sticker_slap")
+	mark_dirty()
+
+
+## The Coach's first-sticker ghost: from the first sticker on the sheet to an empty sticker pip on
+## a ring weapon (canvas pixels), while the Margin shows both. {} when it can't be shown.
+func coach_carry() -> Dictionary:
+	if not is_visible_in_tree() or not is_instance_valid(_sheet) or _drag.lifted or not _held.is_empty():
+		return {}
+	var b := _sheet.first_button()
+	var sc := kit_scroll()
+	if b == null or sc == null:
+		return {}
+	var clip := sc.get_global_rect().grow(-20)
+	var from := b.get_global_rect().get_center()
+	if not clip.has_point(from):
+		return {}
+	var kind := String(b.name).trim_prefix("Sticker_")
+	var to := from + Vector2(0, -300)
+	if is_instance_valid(_ring):
+		for i in GameState.equipped.size():
+			var w := GameState.equipped[i]
+			if not KitDrag.fits(w, {"sticker": kind}):
+				continue
+			var slot := _ring.get_global_transform() * _ring.slot_pos(i)
+			for spot: Array in KitPics.pip_spots(w, slot, _ring.slot_radius()):
+				if spot[0] == "s" and int(spot[1]) >= w.get("stickers", []).size():
+					to = spot[2]
+					break
+			break
+	to.y = maxf(to.y, clip.position.y + 30.0)
+	return {"from": from, "to": to, "kind": kind}
 
 
 ## A tap on a sheet sticker: straight onto the picked-up weapon, or peel it up to carry.
 func _on_sticker_tapped(kind: String) -> void:
 	if not _selected.is_empty():
-		if GameState.stick(_selected, kind):
-			StickerSheet.mark_used()
+		_held = {"sticker": kind}
+		if not _apply_held(_selected):
+			_held = {}
 		return
 	_held = {} if _held.get("sticker", "") == kind else {"sticker": kind}
 	Audio.play("page")
@@ -187,7 +377,9 @@ func _on_sticker_tapped(kind: String) -> void:
 ## A tap on a pouch gem: into the picked-up weapon, or hold it to tap a weapon next.
 func _on_gem_tapped(key: String) -> void:
 	if not _selected.is_empty():
-		GameState.socket(_selected, key)
+		_held = {"gem": key}
+		if not _apply_held(_selected):
+			_held = {}
 		return
 	_held = {} if _held.get("gem", "") == key else {"gem": key}
 	Audio.play("page")
@@ -195,8 +387,17 @@ func _on_gem_tapped(key: String) -> void:
 
 
 func _on_unsocket(index: int) -> void:
-	GameState.unsocket(_selected, index)
+	var key := String(_selected.get("gems", [])[index]) if index < _selected.get("gems", []).size() else ""
+	var from := _kit_slot_center("GemSocket%d" % index)
+	if GameState.unsocket(_selected, index) and key != "":
+		_drag.fly({"gem": key}, from, _home_of({"gem": key}))
 	mark_dirty()
+
+
+## A slot on the picked-up weapon's kit, in canvas pixels (for the sticker flying back).
+func _kit_slot_center(slot_name: String) -> Vector2:
+	var b := _kit.find_child(slot_name, true, false) as Control if is_instance_valid(_kit) else null
+	return b.get_global_rect().get_center() if b else kit_scroll().get_global_rect().get_center()
 
 
 func _on_merge_gems(key: String) -> void:
@@ -205,7 +406,10 @@ func _on_merge_gems(key: String) -> void:
 
 
 func _on_peel(index: int) -> void:
-	GameState.peel(_selected, index)
+	var kind := String(_selected.get("stickers", [])[index]) if index < _selected.get("stickers", []).size() else ""
+	var from := _kit_slot_center("StickerSlot%d" % index)
+	if GameState.peel(_selected, index) and kind != "":
+		_drag.fly({"sticker": kind}, from, _home_of({"sticker": kind}) if is_instance_valid(_sheet) else from + Vector2(0, 260))
 	mark_dirty()
 
 
