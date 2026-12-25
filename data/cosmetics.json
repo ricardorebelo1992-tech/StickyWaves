@@ -1,5 +1,5 @@
 {
- "_doc": "Cosmetics: looks only, never power. Clothes sit in 3 slots the player mixes freely: 'head', 'body' (torso and arms) and 'legs'. A 'set' is one piece per slot (bought together for less, or piece by piece). 'earn' ones come free the first time a boss is beaten; 'shop' ones are bought in the Bookshop (a daily showcase of 10, deterministic by date, every shop item comes back in rotation); 'supporter' ones come with the Supporter Pack. Prices in euros are placeholders until the store is live. 'rings' (how the orbit around the Doodle is drawn) and 'trails' (a fading trail behind the orbiting weapons) are looks only too: one of each is worn at a time (Store slots 'ring' and 'trail'); 'earn' ones come free with the named achievement, 'free' ones are always owned.",
+ "_doc": "Cosmetics: looks only, never power. Clothes sit in 3 slots the player mixes freely: 'head', 'body' (torso and arms) and 'legs'. A 'set' is one piece per slot (bought together for less, or piece by piece). 'earn' ones come free the first time a boss is beaten; 'shop' ones are bought in the Bookshop (a daily showcase of 10, deterministic by date, every shop item comes back in rotation); 'supporter' ones come with the Supporter Pack. Prices in euros are placeholders until the store is live. 'rings' (how the orbit around the Doodle is drawn) and 'trails' (a fading trail behind the orbiting weapons) are looks only too: one of each is worn at a time (Store slots 'ring' and 'trail'); 'earn' ones come free with the named achievement, 'free' ones are always owned. 'papers' (Store slot 'paper', '' = the plain page): the paper behind every notebook screen. Every Book's own paper ('paper_<theme>') is earned by beating that Book; the ones listed here are extra papers earned with the named achievement and carry their own theme block (same shape as balance.json themes). Never sold.",
  "outfits": [
   {
    "id": "party_hat",
@@ -978,6 +978,59 @@
    "body": "wizard_robe",
    "legs": "wizard_slippers",
    "product": "set_wizard"
+  }
+ ],
+ "papers": [
+  {
+   "id": "paper_dotgrid",
+   "name": "Dot-grid journal",
+   "source": "earn",
+   "achievement": "page_1",
+   "theme": {
+    "name": "Dot-grid journal",
+    "spine": "#e58fa0",
+    "paper": {
+     "drawer": "dotgrid",
+     "base": "#fbf7ea",
+     "base_night": "#2b2c33",
+     "rule": "#8a8fa866",
+     "rule_night": "#c8ccdd55",
+     "margin": "#f2909a80"
+    },
+    "decor": []
+   }
+  },
+  {
+   "id": "paper_kraft",
+   "name": "Kraft paper",
+   "source": "earn",
+   "achievement": "kills_5000",
+   "theme": {
+    "name": "Kraft paper",
+    "spine": "#a5784a",
+    "paper": {
+     "drawer": "kraft",
+     "base": "#d2ae7a",
+     "base_night": "#6e5536"
+    },
+    "decor": []
+   }
+  },
+  {
+   "id": "paper_watercolor",
+   "name": "Watercolour paper",
+   "source": "earn",
+   "achievement": "boss_10",
+   "theme": {
+    "name": "Watercolour paper",
+    "spine": "#6fa8dc",
+    "paper": {
+     "drawer": "watercolor",
+     "base": "#f8f5ee",
+     "base_night": "#33343a"
+    },
+    "decor": []
+   }
   }
  ]
 }

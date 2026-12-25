@@ -1368,3 +1368,19 @@ design them in `The_Last_Doodle_GDD.md` before building.
 - Each kind has its own picture in `AchievementRow._picture` (four gear pieces, Epic set glowing, 3 helmets →
   a Legendary one, calendar sheet with a Scribble / gold star, two rings, paint pail, traced cat card,
   ticked sticky note). Test: `tests/achievements_test.gd` (also checks every stat has a picture).
+## Favourite paper (Dec 25)
+- A fourth looks-only Bookshop slot, `Store.equipped["paper"]` ("" = the plain page): the paper drawn
+  behind every notebook screen (Margin, Pencil Case, Bookshop, ... all `NotebookScreen`s). Earned only,
+  never sold: each Book's own paper (`paper_<theme>`, built from `worlds` by `Store.papers()`) once that
+  Book is beaten (`best_line_ever >= from_line + 10`), plus 3 extra papers in cosmetics.json `papers`
+  that carry their own theme block: Dot-grid journal (`page_1`, first New Edition), Kraft paper
+  (`kills_5000`), Watercolour paper (`boss_10`). Drawers `papers/dotgrid.gd`, `kraft.gd`, `watercolor.gd`.
+- `PaperBackdrop` (first child of every NotebookScreen, spread back over the 28 px content margin):
+  `BookTheme.draw_page` of the chosen paper, clipped (`clip_children`) to the page inside its 3 px edges
+  and cut along the dog-ear's fold centre line, which PageCloser's antialiased fold line covers. A wash of
+  `Ink.PAPER` (0.3, or 0.72 when paper and ink palette are of opposite lightness) keeps text readable;
+  DogEarBox's fill takes the same washed tone. Restyles on `Store.equipped_changed` and `Settings.changed`.
+- Bookshop → "Paper": swatch cards (no text; tooltip in words), plain page first; locked ones are faded
+  with a padlock and the Book to beat (its spine colour + number) or the goal picture.
+- Saved with the till (`store.json` equipped.paper); a paper no longer earned loads as plain.
+  Tests: `tests/papers_test.gd` (+ bookshop/save tests updated for the new slot).

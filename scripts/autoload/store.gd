@@ -10,7 +10,7 @@ extends Node
 ##   grant(id)             gives a cosmetic or unlock for free (earned by playing)
 ##   earn_for_boss(boss)   grants the outfits whose "boss" is `boss`; returns the ids newly granted
 ##   equipped           {"head": "" or id, "body": "" or id, "legs": "" or id, "ink": "black" or id,
-##                       "ring": "dashes" or id, "trail": "" (none) or id}
+##                       "ring": "dashes" or id, "trail": "" (none) or id, "paper": "" (plain) or id}
 ##   equip(slot, id)    wears an owned cosmetic in `slot` ("" = nothing there); emits `equipped_changed`.
 ##                      Slot "outfit" puts clothing `id` in its own slot (an "outfit" of "" takes
 ##                      every piece off), so the old single-outfit callers keep working.
@@ -21,6 +21,10 @@ extends Node
 ##   outfit(id) / ink(id) / ring(id) / trail(id) / product(id) / outfit_set(id)
 ##                      the data entries ({} if unknown)
 ##   ring_style() / trail_style()   the ring style and weapon trail worn now ("" = no trail)
+##   papers()           every favourite paper: each Book's own ("paper_<theme>", earned by beating
+##                      that Book), then the extra ones in cosmetics.json "papers" (earned by an achievement)
+##   paper(id) / paper_theme(id)   a paper entry, and the theme it draws with ({} = the plain page)
+##   paper_style()      the favourite paper chosen now ("" = plain), drawn behind the notebook screens
 ##   set_owned(set_id)  every piece of the set is owned
 ##   showcase(day)      the daily showcase: 10 entries {"kind": "set" or "piece", "id": ...},
 ##                      deterministic for `day` (days since 1970, local date; -1 = today)
@@ -67,7 +71,7 @@ func test_mode() -> bool:
 
 
 func owns(id: String) -> bool:
-	return id == DEFAULT_INK or id == DEFAULT_RING or id in owned or _earned_by_achievement(id)
+	return id == DEFAULT_INK or id == DEFAULT_RING or id in owned or _earned_by_achievement(id) or _earned_paper(id)
 
 
 ## Rings and trails earned by playing: owned once their achievement is.
@@ -78,6 +82,55 @@ func _earned_by_achievement(id: String) -> bool:
 			var ach := String(e.get("achievement", ""))
 			return ach != "" and ach in Sketchbook.achieved
 	return false
+
+## Favourite papers are earned only: a Book's paper once that Book is beaten, the extra ones
+## with their achievement.
+func _earned_paper(id: String) -> bool:
+	var e := paper(id)
+	if e.is_empty():
+		return false
+	if e.has("from_line"):
+		return Sketchbook.best_line_ever >= int(e["from_line"]) + GameState.PAGES_PER_BOOK
+	var ach := String(e.get("achievement", ""))
+	return ach != "" and ach in Sketchbook.achieved
+
+
+func papers() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var seen := {}
+	for w: Dictionary in Balance.data.get("worlds", []):
+		var theme_id := String(w.get("theme", "notebook"))
+		if seen.has(theme_id):
+			continue
+		seen[theme_id] = true
+		out.append({"id": "paper_" + theme_id, "name": String(w.get("name", theme_id)), "source": "book",
+			"theme_id": theme_id, "from_line": int(w.get("from_line", 1))})
+	for e: Variant in data.get("papers", []):
+		if e is Dictionary:
+			out.append(e)
+	return out
+
+
+func paper(id: String) -> Dictionary:
+	if id == "":
+		return {}
+	for e in papers():
+		if String(e.get("id", "")) == id:
+			return e
+	return {}
+
+
+func paper_theme(id: String) -> Dictionary:
+	var e := paper(id)
+	if e.has("theme_id"):
+		return BookTheme.get_theme(String(e["theme_id"]))
+	var t: Variant = e.get("theme", {})
+	return t if t is Dictionary else {}
+
+
+func paper_style() -> String:
+	return String(equipped.get("paper", ""))
+
 
 func studio_pro() -> bool:
 	return owns("studio_pro")
@@ -228,6 +281,7 @@ func _fits(slot: String, id: String) -> bool:
 		"ink": return not ink(id).is_empty()
 		"ring": return not ring(id).is_empty()
 		"trail": return not trail(id).is_empty()
+		"paper": return not paper(id).is_empty()
 	return slot_of(id) == slot
 
 
@@ -348,9 +402,9 @@ func apply_save(d: Dictionary) -> void:
 		var iid: Variant = e.get("ink", DEFAULT_INK)
 		if iid is String and not ink(String(iid)).is_empty() and owns(String(iid)):
 			equipped["ink"] = iid
-		for slot: String in ["ring", "trail"]:
+		for slot: String in ["ring", "trail", "paper"]:
 			var cid: Variant = e.get(slot, null)
-			if cid is String and (cid == "" and slot == "trail" or owns(String(cid)) and _fits(slot, String(cid))):
+			if cid is String and (cid == "" and slot != "ring" or owns(String(cid)) and _fits(slot, String(cid))):
 				equipped[slot] = cid
 
 
@@ -361,4 +415,4 @@ func reset_for_tests() -> void:
 
 
 static func _fresh_equipped() -> Dictionary:
-	return {"head": "", "body": "", "legs": "", "ink": DEFAULT_INK, "ring": DEFAULT_RING, "trail": ""}
+	return {"head": "", "body": "", "legs": "", "ink": DEFAULT_INK, "ring": DEFAULT_RING, "trail": "", "paper": ""}
