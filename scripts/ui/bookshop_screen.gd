@@ -179,7 +179,7 @@ func _crop_thumb(card: Control, ids: Variant, slot: String, box_h: float, zoom :
 	# The figure's feet sit at tall - max(8, 0.08 h) in the preview; put the part mid-card.
 	thumb.offset_top = box_h * 0.5 + above - (tall - maxf(8.0, h * 0.08))
 	thumb.offset_bottom = thumb.offset_top + tall
-	thumb.wear(ids, "black", Ink.DARK_INK)
+	thumb.wear(ids, "black", Ink.DARK_INK, false)
 	clip.add_child(thumb)
 	return thumb
 
@@ -727,7 +727,7 @@ func _thumb(card: Control, outfits: Variant, box_h: float, h: float) -> DoodlePr
 	var thumb := DoodlePreview.new(Vector2(0, box_h), h, 4.0, false)
 	thumb.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	thumb.offset_bottom = box_h
-	thumb.wear(outfits, "black", Ink.DARK_INK)
+	thumb.wear(outfits, "black", Ink.DARK_INK, false)
 	card.add_child(thumb)
 	return thumb
 
