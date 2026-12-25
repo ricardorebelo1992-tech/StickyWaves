@@ -278,8 +278,8 @@ func _process(delta: float) -> void:
 	match _state:
 		State.PAUSED:
 			_state_timer -= delta
-			if _state_timer <= 0.0:
-				_start_line()
+			if _state_timer <= 0.0 and not (BossRush.picking and BossRush.active):
+				_start_line() # (the Boss Rush's next boss waits for its boon to be picked)
 		State.SPAWNING:
 			_spawn_timer -= delta
 			var max_alive := int(Balance.section("waves").get("max_alive", 70))
@@ -459,6 +459,9 @@ func _watch_stall(delta: float) -> void:
 
 
 func _line_cleared() -> void:
+	if BossRush.active:
+		_rush_breather()
+		return
 	var cfg := Balance.section("lines")
 	var reward := GameState.line_reward(GameState.line)
 	if page_event != "":
@@ -486,6 +489,17 @@ func _line_cleared() -> void:
 		GameState.offer_notes(GameState.line)
 	if GameState.paths_due(GameState.line):
 		GameState.offer_paths(GameState.line)
+
+
+## The Boss Rush: a boss is down. A short breather (BossRush heals and offers a boon), then the
+## next Book's boss on its own paper; after the last one, the results.
+func _rush_breather() -> void:
+	_set_event("")
+	Audio.play("boss_beaten", 0.0)
+	Audio.play_music("calm")
+	player.celebrate()
+	_pause(BossRush.BREATHER)
+	BossRush.boss_down()
 
 
 func _erase_doodle() -> void:

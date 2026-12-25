@@ -26,6 +26,7 @@ Store="*res://scripts/autoload/store.gd"
 Ads="*res://scripts/autoload/ads.gd"
 Goals="*res://scripts/autoload/goals.gd"
 Daily="*res://scripts/autoload/daily.gd"
+BossRush="*res://scripts/autoload/boss_rush.gd"
 
 [display]
 

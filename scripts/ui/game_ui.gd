@@ -27,6 +27,7 @@ var _hint: HintNote
 var notes_strip: NotesStrip
 var notes_panel: NotesPanel
 var daily_card: DailyCard
+var rush_card: RushCard
 
 
 func _ready() -> void:
@@ -109,6 +110,23 @@ func _ready() -> void:
 			if again:
 				Daily.start()))
 	Daily.run_ended.connect(daily_card.open_result)
+	# The Boss Rush (after the last Book's boss): a skull-and-crown book under the calendar.
+	rush_card = RushCard.new()
+	var rush_button := RushButton.new()
+	rush_button.position = DailyBar.FLAG.position + Vector2(0, DailyBar.FLAG.size.y + 4)
+	rush_button.size = DailyBar.FLAG.size
+	rush_button.tapped.connect(rush_card.open_intro)
+	add_child(rush_button)
+	add_child(rush_card)
+	rush_card.play_requested.connect(func() -> void:
+		_show_screen("Page")
+		turn_page(BossRush.start))
+	rush_card.done.connect(func(again: bool) -> void:
+		turn_page(func() -> void:
+			Daily.restore()
+			if again:
+				BossRush.start()))
+	BossRush.run_ended.connect(rush_card.open_result)
 	GameState.hint_requested.connect(func(id: String, text: String) -> void: _hint.show_hint(text, id))
 	# The first tip, once the launch card has faded.
 	get_tree().create_timer(4.5).timeout.connect(GameState.request_hint.bind("move"))
@@ -233,7 +251,7 @@ func _show_screen(tab: String) -> void:
 
 func _flip_page() -> void:
 	if Daily.active:
-		return # No New Edition from inside the Daily Page.
+		return # No New Edition from inside the Daily Page or a Boss Rush.
 	_turn_only = Callable()
 	_page_flip.play()
 

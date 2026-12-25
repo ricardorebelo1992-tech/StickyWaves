@@ -375,7 +375,10 @@ func _style_card(e: Dictionary, slot: String) -> Button:
 		else:
 			# Earned by playing: a padlock and a picture of the goal.
 			Pics.padlock(ci, Vector2(s.x * 0.5 - 36, s.y - 30), 30.0, seed_v + 7)
-			_goal_pic(ci, Vector2(s.x * 0.5 + 18, s.y - 30), ach, seed_v + 8))
+			if bool(e.get("rush", false)):
+				RushCard.medal(ci, Vector2(s.x * 0.5 + 18, s.y - 30), 30.0, _t, seed_v + 8) # the Boss Rush's skull
+			else:
+				_goal_pic(ci, Vector2(s.x * 0.5 + 18, s.y - 30), ach, seed_v + 8))
 	return b
 
 

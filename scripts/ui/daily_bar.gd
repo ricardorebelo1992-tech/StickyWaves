@@ -1,6 +1,6 @@
 class_name DailyBar
 extends Control
-## During a Daily Page run, under the top bar: a calendar tag with today's twist, a ticking
+## During a Daily Page run (or a Boss Rush: its medal and bosses beaten instead), under the top bar: a calendar tag with today's twist, a ticking
 ## stopwatch with the time survived and a Scribble with how many were erased. In the margin, a
 ## little white flag to give up (the run is scored as it stands). Hidden otherwise.
 
@@ -48,15 +48,24 @@ func _draw() -> void:
 		Color(Ink.DARK_INK, 0.7), 2.0, seed_v, 0.4)
 	# The calendar tag with today's twist.
 	var tag := Rect2(Vector2(cx - 200, y - 24), Vector2(52, 48))
-	draw_rect(tag, Color.WHITE)
-	draw_rect(Rect2(tag.position, Vector2(tag.size.x, 10)), Color("#e0574f"))
-	DailyCard.draw_twist_icon(self, Daily.twist(), tag.get_center() + Vector2(0, 5), 32.0, _t)
+	if BossRush.active:
+		# The Boss Rush: its medal on the tag.
+		RushCard.medal(self, tag.get_center(), 40.0, _t, seed_v + 5)
+	else:
+		draw_rect(tag, Color.WHITE)
+		draw_rect(Rect2(tag.position, Vector2(tag.size.x, 10)), Color("#e0574f"))
+		DailyCard.draw_twist_icon(self, Daily.twist(), tag.get_center() + Vector2(0, 5), 32.0, _t)
 	# Time and Scribbles.
 	var secs := int(Daily.run_time)
 	DailyCard.stopwatch(self, Vector2(cx - 100, y + 2), 20.0, Daily.run_time if not Daily.ended else 0.0, seed_v + 1)
 	draw_string(Ink.FONT, Vector2(cx - 72, y + 14), "%d:%02d" % [secs / 60, secs % 60], HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Ink.DARK_INK)
-	HintPics._scribble(self, Vector2(cx + 70, y), 17.0, 5, sin(_t * 6.0) * 2.0)
-	draw_string(Ink.FONT, Vector2(cx + 96, y + 14), str(Daily.run_kills), HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Ink.DARK_INK)
+	if BossRush.active:
+		# Bosses beaten so far, out of all of them.
+		RushCard.skull(self, Vector2(cx + 70, y), 34.0, seed_v + 6)
+		draw_string(Ink.FONT, Vector2(cx + 96, y + 14), "%d/%d" % [BossRush.beaten, BossRush.total()], HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Ink.DARK_INK)
+	else:
+		HintPics._scribble(self, Vector2(cx + 70, y), 17.0, 5, sin(_t * 6.0) * 2.0)
+		draw_string(Ink.FONT, Vector2(cx + 96, y + 14), str(Daily.run_kills), HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Ink.DARK_INK)
 	if Daily.ended:
 		return
 	# The white flag: give up.

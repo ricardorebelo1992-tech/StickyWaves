@@ -1,5 +1,5 @@
 {
- "_doc": "Cosmetics: looks only, never power. Clothes sit in 3 slots the player mixes freely: 'head', 'body' (torso and arms) and 'legs'. A 'set' is one piece per slot (bought together for less, or piece by piece). 'earn' ones come free the first time a boss is beaten; 'shop' ones are bought in the Bookshop (a daily showcase of 10, deterministic by date, every shop item comes back in rotation); 'supporter' ones come with the Supporter Pack. Prices in euros are placeholders until the store is live. 'rings' (how the orbit around the Doodle is drawn) and 'trails' (a fading trail behind the orbiting weapons) are looks only too: one of each is worn at a time (Store slots 'ring' and 'trail'); 'earn' ones come free with the named achievement, 'free' ones are always owned.",
+ "_doc": "Cosmetics: looks only, never power. Clothes sit in 3 slots the player mixes freely: 'head', 'body' (torso and arms) and 'legs'. A 'set' is one piece per slot (bought together for less, or piece by piece). 'earn' ones come free the first time a boss is beaten; 'shop' ones are bought in the Bookshop (a daily showcase of 10, deterministic by date, every shop item comes back in rotation); 'supporter' ones come with the Supporter Pack. Prices in euros are placeholders until the store is live. 'rings' (how the orbit around the Doodle is drawn) and 'trails' (a fading trail behind the orbiting weapons) are looks only too: one of each is worn at a time (Store slots 'ring' and 'trail'); 'earn' ones come free with the named achievement ('rush': the first full Boss Rush clear), 'free' ones are always owned.",
  "outfits": [
   {
    "id": "party_hat",
@@ -386,6 +386,12 @@
    "name": "Chalk",
    "source": "shop",
    "product": "ring_chalk"
+  },
+  {
+   "id": "crown_ring",
+   "name": "Crown Ring",
+   "source": "earn",
+   "rush": true
   }
  ],
  "trails": [
