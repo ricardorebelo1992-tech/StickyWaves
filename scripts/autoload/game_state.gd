@@ -201,10 +201,22 @@ func apply_setback() -> void:
 		if ink > 0:
 			announce("Stuck here? A New Edition (Sketchbook) pays +%d Ink now, and Ink makes you stronger for good." % ink,
 				{"kind": "stuck", "amount": ink})
-	line = maxi(1, line - int(Balance.section("lines")["death_setback"]))
+	line = setback_line(line)
 	hp = 0.0 # The battlefield refills it while the Doodle is redrawn.
 	line_changed.emit(line)
 	hp_changed.emit(hp, max_hp)
+
+
+## Where an erasure on `at_line` sends the Doodle: `death_setback` Lines back, but from
+## `lines.setback_floor_from` on never behind the first page of the Book it's in. Playtests:
+## one bad page late in the game slid casual players back into the previous Book's boss
+## (e.g. The Broken Sign on Line 80 from Line 91), and they stayed stuck there.
+func setback_line(at_line: int) -> int:
+	var cfg := Balance.section("lines")
+	var to := maxi(1, at_line - int(cfg["death_setback"]))
+	if at_line >= int(cfg.get("setback_floor_from", 1000000)):
+		to = maxi(to, int(world(at_line).get("from_line", 1)))
+	return to
 
 
 func set_hp(value: float) -> void:

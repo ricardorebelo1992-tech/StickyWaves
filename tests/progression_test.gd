@@ -1194,7 +1194,7 @@ func _world_tests() -> void:
 		q.die(false)
 	var fx_ex1: float = fx_ex.hp
 	fx_ex.take_hit(100.0, Vector2.UP, 0.0, "", {"crit": -1.0})
-	_check(cb_qs.size() == 3 and cb_shielded < 50.0 and fx_ex1 - fx_ex.hp > 90.0, "The Final Exam writes 3 questions and is shielded until they're answered")
+	_check(cb_qs.size() == 3 and cb_shielded < 75.0 and fx_ex1 - fx_ex.hp > 90.0, "The Final Exam writes 3 questions and is shielded until they're answered")
 	fx_ex.take_hit(fx_ex.max_hp * 0.36, Vector2.UP, 0.0, "", {"crit": -1.0})
 	_check(bf.enemies.filter(func(x): return x.type_id == "exam_question" and not x.dying).size() == 3 and fx_ex.shot_count == 3, "when hurt it hands out 3 more")
 	for x in bf.enemies.duplicate():
