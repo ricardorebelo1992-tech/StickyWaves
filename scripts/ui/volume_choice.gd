@@ -12,6 +12,7 @@ var _t := 0.0
 var _hover := -1
 var _chosen := -1
 var _chosen_t := 0.0
+var _through: VolumeTransition ## The way into Volume 2, once its book is tapped.
 
 
 func _ready() -> void:
@@ -34,10 +35,9 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	_t += delta
-	if _chosen >= 0 and _t - _chosen_t > 0.45:
-		var track := GameState.TRACK_V1 if _chosen == 0 else GameState.TRACK_V2
+	if _chosen == 0 and _t - _chosen_t > 0.45:
 		_chosen = -1
-		picked.emit(track)
+		picked.emit(GameState.TRACK_V1)
 	queue_redraw()
 
 
@@ -55,7 +55,22 @@ func _gui_input(event: InputEvent) -> void:
 				_chosen_t = _t
 				Audio.play("page", 0.0)
 				accept_event()
+				if i == 1:
+					_go_through()
 				return
+
+
+## Volume 2's book was tapped: the transition plays (see VolumeTransition), then the pick.
+func _go_through() -> void:
+	_through = VolumeTransition.new(VolumeTransition.mode_for(GameState.TRACK_V2))
+	_through.name = "VolumeTransition"
+	_through.from_rect = book_rect(1)
+	_through.other_rect = book_rect(0)
+	_through.finished.connect(func() -> void:
+		_chosen = -1
+		picked.emit(GameState.TRACK_V2))
+	_through.done.connect(_through.queue_free)
+	add_child(_through)
 
 
 func _draw() -> void:

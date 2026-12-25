@@ -101,13 +101,17 @@ func _pick(b: int, track: String) -> void:
 	mark_dirty()
 
 
-## Over to the other track: this one keeps its place for when you come back.
+## Over to the other track: this one keeps its place for when you come back. The page flips
+## to its back (or front) first (VolumeTransition) and the switch happens at its end.
 func _switch() -> void:
-	if GameState.switch_track(GameState.other_track(GameState.track)):
-		Audio.play("page", 0.0)
-		_selected = -1
-		_selected_track = ""
-		close_requested.emit()
+	var to := GameState.other_track(GameState.track)
+	if to == GameState.track or not GameState.volume_2_open() or Daily.active or get_tree().root.has_node("VolumeTransitionLayer"):
+		return
+	Audio.play("page", 0.0)
+	_selected = -1
+	_selected_track = ""
+	close_requested.emit()
+	VolumeTransition.play_switch(self, to)
 
 
 ## The switch button: the two books (The Last Page and Volume 2), the one you're on lifted and
