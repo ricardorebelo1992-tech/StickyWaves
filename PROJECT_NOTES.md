@@ -1695,3 +1695,38 @@ Result: Bruno beats the Final Exam in 7 of 8 seeds within 3 tries / ~8 min (was 
 Lines 94–99. Active and focused players were already beating the Exam first try or nearly, and still do;
 they lose the 2 extra question-blot damage but the fight is otherwise the same. Rows for seeds 1, 5–7
 are with the final values; 2–4 and 8 are from the variant with Exam speed 45 (same question changes).
+
+## Sounds round 4: Volume 2, stamps, new friends, Boss Rush, Sharpener, gems, Coach (Dec 25)
+- 21 new procedural sounds in `tools/make_audio.py` → `make_sfx_extra4()` (own seed 41). Regenerate only
+  these with `python3 tools/make_audio.py extra4`. Listed in `Audio.SFX` with a `MIX` level (-4…-14 dB)
+  and gap. The repeating ones (footsteps, smears, squeaks, the compass scratch) are the quietest and every
+  call passes a pitch spread, so a crowd doesn't drone. No music changes.
+
+| Cue | Trigger (was) |
+|---|---|
+| `ink_beat` (soft low thump) | `VolumeTransition` LONG: the stain's heartbeat, 4 cues (`blot`) |
+| `ink_seep` (wet swell + bubbles) | `VolumeTransition` LONG/SHORT: ink soaks through (`pour`) |
+| `ink_drain` (reverse seep + gulp) | `VolumeTransition` BACK: ink drains away (`glub`) |
+| `mirror_crack` (snap + icy pings) | `Enemy.enter_phase` when `copies_ring` (The Mirror), on top of `boss` |
+| `mirror_shatter` (crash + falling glass) | `Enemy.die(true)` when `copies_ring` |
+| `echo_step` (breathy tap + faint echo) | Echo walking, once per stride (`_process` echo branch) |
+| `smear` (wet squish) | Smudge Blot dropping a smear |
+| `letter_throw` (reversed paper flick) | `Battlefield.enemy_attacks` for `mirror_walk` (`blot`) |
+| `stamp_thunk` (heavy rubber thud) | `Bomb._explode` stamp, Rubber Stamp (`stamp`) |
+| `wax_sizzle` (press + hiss) | `Bomb._explode` stamp, Wax Seal (`stamp`) |
+| `duck_squeak` | Rubber Duck bonk (`note_pop`) |
+| `chalk_whoosh` | Chalk Ghost sets off drifting (`poof`) |
+| `compass_scratch` / `compass_stab` | Little Compass starts its circle (`scratch`) / stabs (`pow`) |
+| `rush_breather` (two soft bells) | `BossRush.boss_down` breather (the boon cards no longer add `discover`) |
+| `boon_pick` (note slap + up-pluck) | `BoonPicker` pick (`note_pick`) |
+| `crown_win` (short fanfare) | `RushCard` result at 2.0 s when the Crown Ring pops out (first clear only) |
+| `crank` (ratchet ticks, ~1 s) | `Sharpener._on_pressed` (`shavings`) |
+| `pencil_pop` (pop + pluck) | Sharpener at `GRIND`, the weapon pops out (`loot`; `sparkle` for Epic+ kept) |
+| `gem_clink` | Margin: a gem goes in its socket (`KitDrag.drop_sound(it)`; stickers still `sticker_slap`) |
+| `coach_pop` (soft bubble) | `Coach` when a hint starts showing |
+
+- `MarginNotesPicker._open_sound()` / `_pick_sound()` are overridable; `BoonPicker` returns "" / `boon_pick`.
+- Tested in `tests/audio_test.gd`: `_play_ids` scans every script's `Audio.play(...)` lines (plus the
+  ComicScene / VolumeTransition cue tables, `KitDrag.drop_sound` and the picker sounds) and checks each id is
+  a listed sound; `_round4_cues` checks each new cue loads, is mixed, and fires from its trigger (and that the
+  crack/shatter/letter/crown ones don't fire elsewhere).
