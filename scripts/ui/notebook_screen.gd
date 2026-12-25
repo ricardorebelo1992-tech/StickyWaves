@@ -6,10 +6,20 @@ signal close_requested
 
 var body: VBoxContainer
 var _dirty := true
+var _paper: PaperBackdrop
+var _closer: PageCloser
 
 
 func _init(title: String) -> void:
-	add_theme_stylebox_override("panel", DogEarBox.make())
+	# The favourite paper (Bookshop → Paper) lies first, under everything; the panel fits this
+	# holder to its content rect and the backdrop spreads back out over the whole page.
+	var holder := Control.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(holder)
+	_paper = PaperBackdrop.new()
+	_paper.spread()
+	holder.add_child(_paper)
+	Store.equipped_changed.connect(_restyle)
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 12)
 	add_child(outer)
@@ -36,6 +46,8 @@ func _init(title: String) -> void:
 	closer.offset_top = -28
 	closer.offset_bottom = PageCloser.SIZE - 28
 	closer.tapped.connect(func() -> void: close_requested.emit())
+	_closer = closer
+	_restyle()
 	overlay.add_child(closer)
 	# Smooth scrolling, with the content fading softly at the edges instead of being cut off.
 	var page := SmoothScroll.new()
@@ -48,8 +60,20 @@ func _init(title: String) -> void:
 	visibility_changed.connect(func() -> void: if visible: _rebuild_now())
 	# Follow the page theme: fresh paper box and rebuilt contents.
 	Settings.changed.connect(func() -> void:
-		add_theme_stylebox_override("panel", DogEarBox.make())
+		_restyle()
 		mark_dirty())
+
+
+## A fresh paper box in today's palette, toned to the favourite paper if there is one.
+func _restyle() -> void:
+	var box := DogEarBox.make()
+	_paper.refresh()
+	if _paper.visible:
+		box.bg = PaperBackdrop.tone_of(_paper.theme_dict)
+	add_theme_stylebox_override("panel", box)
+	if _closer:
+		_closer.tone = box.bg if _paper.visible else Color(0, 0, 0, 0)
+		_closer.queue_redraw()
 
 
 ## A closed screen stops processing, so its cards and pictures cost nothing behind the fight.

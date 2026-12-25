@@ -71,6 +71,7 @@ func rebuild() -> void:
 	_wardrobe()
 	_showcase()
 	_rings_and_trails()
+	_papers()
 	_studio()
 	_supporter_pack()
 	_shop()
@@ -376,6 +377,69 @@ func _style_card(e: Dictionary, slot: String) -> Button:
 			# Earned by playing: a padlock and a picture of the goal.
 			Pics.padlock(ci, Vector2(s.x * 0.5 - 36, s.y - 30), 30.0, seed_v + 7)
 			_goal_pic(ci, Vector2(s.x * 0.5 + 18, s.y - 30), ach, seed_v + 8))
+	return b
+
+
+## Favourite papers for the notebook screens: a swatch of each (the plain page first). Every Book's
+## paper is earned by beating that Book, the extra ones by a goal; never sold. Tap to use it.
+func _papers() -> void:
+	add_section("Paper")
+	var grid := add_grid()
+	grid.add_child(_paper_card({"id": "", "name": "Plain page"}))
+	for e: Dictionary in Store.papers():
+		grid.add_child(_paper_card(e))
+
+
+func _paper_card(e: Dictionary) -> Button:
+	var id := String(e.get("id", ""))
+	var owned := id == "" or Store.owns(id)
+	var worn := Store.paper_style() == id
+	var from_line := int(e.get("from_line", 0))
+	var ach := _achievement(String(e.get("achievement", "")))
+	var how := "Owned" if owned else ("Beat Book %d" % GameState.book_of(from_line) if from_line > 0 else String(ach.get("desc", "Earn it by playing")))
+	var on_press := (func() -> void: Store.equip("paper", id)) if owned else Callable()
+	var b := _card(190, on_press, owned, worn, "%s: %s" % [String(e.get("name", id)), how])
+	b.add_to_group("paper_card")
+	b.set_meta("paper", id)
+	# The swatch: a little page of that paper, clipped so busy papers stay inside it.
+	var sw := Control.new()
+	sw.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sw.clip_contents = true
+	sw.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	sw.offset_left = 18
+	sw.offset_top = 16
+	sw.offset_right = -18
+	sw.offset_bottom = -16
+	var pt := Store.paper_theme(id)
+	sw.draw.connect(func() -> void:
+		var r := Rect2(Vector2.ZERO, sw.size)
+		if pt.is_empty():
+			sw.draw_rect(r, Ink.PAPER)
+		else:
+			BookTheme.draw_page(sw, r, pt, 0.35)
+		if not owned:
+			sw.draw_rect(r, Color(Pics.CREAM, 0.55)))
+	b.add_child(sw)
+	var seed_v := 300 + id.length() * 11
+	_overlay(b, func(ci: Control) -> void:
+		var s := ci.size
+		var r := Rect2(Vector2(18, 16), s - Vector2(36, 32))
+		Ink.stroke(ci, PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position]),
+			Color(Ink.DARK_INK, 0.6), 2.0, seed_v, 0.4)
+		if worn:
+			Pics.tick_stamp(ci, Vector2(s.x - 26, s.y - 28), 17.0, seed_v + 5)
+		elif not owned:
+			Pics.padlock(ci, Vector2(s.x * 0.5 - 22, s.y * 0.5), 30.0, seed_v + 7)
+			if from_line > 0:
+				# The Book to beat: its spine colour with its number.
+				var br := Rect2(Vector2(s.x * 0.5 + 12, s.y * 0.5 - 18), Vector2(28, 36))
+				var pts := PackedVector2Array([br.position, Vector2(br.end.x, br.position.y), br.end, Vector2(br.position.x, br.end.y)])
+				Ink.fill(ci, pts, BookTheme.spine(pt))
+				pts.append(br.position)
+				Ink.stroke(ci, pts, Ink.DARK_INK, 2.0, seed_v, 0.4)
+				Ink.text(ci, br.get_center() + Vector2(0, 8), str(GameState.book_of(from_line)), 22, Color.WHITE)
+			else:
+				_goal_pic(ci, Vector2(s.x * 0.5 + 26, s.y * 0.5), ach, seed_v + 8))
 	return b
 
 

@@ -8,6 +8,8 @@ signal tapped
 const SIZE := 84.0
 
 var _pressed := false
+## The page's own colour for the flap's back (a favourite paper's tone); clear = `Ink.PAPER`.
+var tone := Color(0, 0, 0, 0)
 
 
 func _init() -> void:
@@ -48,7 +50,7 @@ func _draw() -> void:
 		var o := 2.0 + k * 2.0
 		draw_colored_polygon(PackedVector2Array([Vector2(ax, t), Vector2(corner.x - t, by),
 			Vector2(corner.x - t - o * 0.4, by + o), tip + Vector2(-o, o), Vector2(ax - o, t + o * 0.4)]), Color(0, 0, 0, 0.05))
-	var back := Ink.PAPER.darkened(0.12 if _pressed else 0.06).lerp(Ink.PLAYER, 0.06)
+	var back := (tone if tone.a > 0.0 else Ink.PAPER).darkened(0.12 if _pressed else 0.06).lerp(Ink.PLAYER, 0.06)
 	draw_colored_polygon(PackedVector2Array([Vector2(ax, t), Vector2(ends[0].x + t * 0.5, t),
 		Vector2(corner.x - t, ends[1].y - t * 0.5), Vector2(corner.x - t, by), tip]), back)
 	# The flap's edges: just a faint crease, not a pencil line.

@@ -105,6 +105,8 @@ func _process(_delta: float) -> bool:
 		for list: String in ["outfits", "rings", "trails"]:
 			for o: Dictionary in _store.data[list]:
 				_store.grant(String(o["id"]))
+		for o: Dictionary in _store.papers():
+			_store.grant(String(o["id"]))
 		_store.equip("ink", "gold")
 		_store.equip("outfit", "golden_crown")
 		_store.equip("outfit", "santa_coat")

@@ -369,7 +369,7 @@ func _damaged() -> void:
 		"equipped": {"head": 5, "body": "pirate_hat", "legs": "never_made", "ink": "rainbow"}}))
 	_store._load()
 	_check(_store.owned == ["pirate_hat", "never_made"], "only text ids are kept (unknown ones too: a newer build may sell them)")
-	_check(_store.equipped == {"head": "", "body": "", "legs": "", "ink": "black", "ring": "dashes", "trail": ""}, "pieces in the wrong slot or unknown aren't worn")
+	_check(_store.equipped == {"head": "", "body": "", "legs": "", "ink": "black", "ring": "dashes", "trail": "", "paper": ""}, "pieces in the wrong slot or unknown aren't worn")
 	_store.reset_for_tests()
 
 	_write(_ads.path, JSON.stringify({"day": 5, "counts": {"_all": "many", "daily_chest": 2.0, "x": -3}}))
