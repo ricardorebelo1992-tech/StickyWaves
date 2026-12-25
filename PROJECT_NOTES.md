@@ -1398,3 +1398,6 @@ design them in `The_Last_Doodle_GDD.md` before building.
   for the tooltip; `SpareCard` uses it.
 - Test: `tests/case_pics_test.gd` (lock targets, chips, and the screens build with no visible label
   over 30 characters).
+
+## Phone scroll fix (Dec 25)
+- Real cause of "can't scroll when starting on a button" on phones: SmoothScroll's fake mouse events (sent to cancel the button's tap when a drag starts) are parsed in window pixels and Godot scales them into the 720×1280 view, so on any phone screen they missed the exact `CANCEL_AT` check. The fake move was then taken for the finger and threw the page to its end, and the fake release ended the drag. Now anything beyond -9999 on both axes counts as ours (`SmoothScroll._is_cancel`). Tests only ever ran at a 720×1280 window, which is why they passed; the touch check now also runs at 540×960. `tests/scroll_test.gd`.

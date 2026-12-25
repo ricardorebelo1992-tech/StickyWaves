@@ -70,8 +70,7 @@ func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
 	# Our own fake release (sent to cancel a button's tap once a drag starts): let it through.
-	if (event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventMouseMotion) \
-			and event.position == CANCEL_AT:
+	if _is_cancel(event):
 		return
 	# Watch fingers (and a held mouse) on the page. Dragging scrolls the page even when the
 	# finger started on a button or a card, and a flick keeps going after it lets go.
@@ -107,6 +106,15 @@ func _input(event: InputEvent) -> void:
 		if _dragging:
 			_bar().value = clampf(_press_value - dy, 0.0, _max_value())
 			get_viewport().set_input_as_handled()
+
+
+## Our own fake mouse event. It's sent in window pixels and Godot scales it into the game's
+## 720×1280 view, so on a phone it no longer lands exactly on CANCEL_AT: anything that far
+## off-screen is ours. (Matching it exactly broke scrolling on every screen but 720×1280: the
+## fake move was taken for the finger and threw the page to its end.)
+static func _is_cancel(event: InputEvent) -> bool:
+	return (event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventMouseMotion) \
+			and event.position.x < -9999.0 and event.position.y < -9999.0
 
 
 ## A drag started on a button: move the "mouse" far away (so the button sees it leave: a
