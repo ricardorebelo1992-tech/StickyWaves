@@ -84,9 +84,10 @@ func delete_save() -> void:
 ## The whole notebook as one dictionary: what's written to the device, to a save code and to the cloud.
 func snapshot() -> Dictionary:
 	if Daily.active:
-		# A Daily Page run is on: save the notebook it put aside, never the daily page.
+		# A Daily Page or Boss Rush run is on: save the notebook it put aside, never the daily page.
 		var real := Daily.real_snapshot()
-		return {"version": VERSION, "saved_at": Time.get_unix_time_from_system(), "sketchbook": real["sketchbook"], "page": real["page"]}
+		return {"version": VERSION, "saved_at": Time.get_unix_time_from_system(), "sketchbook": real["sketchbook"], "page": real["page"],
+			"gear": Gear.to_dict()} # gear isn't swapped out for a run
 	return {
 		"version": VERSION,
 		"saved_at": Time.get_unix_time_from_system(),

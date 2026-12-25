@@ -11,8 +11,13 @@ extends Node
 ## erased (or the player gives up) `end_run()` scores it; `restore()` puts the notebook back.
 ## While a run is on, SaveGame saves the notebook that was put aside, never the daily page.
 ##
+## The Boss Rush (`BossRush`) plays on the same machinery: `put_aside("rush")` / `restore()`,
+## with `kind` telling the hooks which special run is on (`active` is true for both).
+##
 ## CONTRACT (other code relies on these):
-##   active                  a daily run is being played (GameState / Battlefield hooks check it)
+##   active                  a special run (daily page or boss rush) is being played; the real
+##                           notebook is put aside (GameState / Battlefield / Goals hooks check it)
+##   kind                    "daily" or "rush" while active
 ##   swapping                the notebook is being swapped in or out (no page-turn / Book news)
 ##   today() -> int          days since 1970 by the UTC calendar
 ##   page_for(day) -> Dict   {"world": index, "twist": id, "seed": int}, the same for everyone
@@ -44,6 +49,7 @@ var best: Dictionary = {} ## "day" -> {"score", "time", "kills", "tries"}
 var paid: Array = [] ## Days whose reward was paid.
 
 var active := false
+var kind := "" ## Which special run is on: "daily" or "rush" (BossRush).
 var swapping := false
 var ended := false
 var run_day := -1
@@ -145,10 +151,17 @@ static func loadout(page: Dictionary) -> Array:
 # --- Hooks the fight asks while a run is on -------------------------------------------------------
 
 func twist() -> String:
-	return String(run_page.get("twist", "")) if active else ""
+	return String(run_page.get("twist", "")) if daily_on() else ""
+
+
+## A Daily Page run (not a Boss Rush) is on.
+func daily_on() -> bool:
+	return active and kind != "rush"
 
 
 func world_index() -> int:
+	if active and kind == "rush":
+		return BossRush.world_index()
 	return int(run_page.get("world", 0))
 
 
@@ -159,6 +172,8 @@ func book() -> int:
 
 ## Bosses every 10 pages, every 5 on a giant day.
 func boss_every() -> int:
+	if active and kind == "rush":
+		return int(Balance.section("loot")["boss_every"])
 	return 5 if twist() == "giant" else 10
 
 
@@ -170,17 +185,19 @@ func forced_event() -> String:
 ## When a Book's own Scribble can first come on the daily page: as many pages in as it is in its Book.
 func pool_line(def: Dictionary) -> int:
 	var first := int(def["first_line"])
-	if def.has("world"):
+	if def.has("world") and not (active and kind == "rush"):
 		first = maxi(1, first - int(world_def(run_page).get("from_line", 1)) + 1)
 	return first
 
 
 func pool_weight(def: Dictionary) -> float:
-	return float(def["weight"]) * (WORLD_WEIGHT if def.has("world") else 1.0)
+	return float(def["weight"]) * (WORLD_WEIGHT if def.has("world") and not (active and kind == "rush") else 1.0)
 
 
 ## A Scribble just put on the daily page: the day's twist changes it.
 func tweak(e: Enemy) -> void:
+	if active and kind == "rush":
+		return # The Boss Rush plays every boss as it is on its own page.
 	var def := Balance.enemy(e.type_id)
 	if def.has("world") or (def.get("boss", false) and world_index() > 0) or not def.get("spawnable", true):
 		e.max_hp *= WORLD_SOFTEN
@@ -206,13 +223,8 @@ func start() -> void:
 		return
 	run_day = today()
 	run_page = page_for(run_day)
-	_saved = {"sketchbook": Sketchbook.to_dict().duplicate(true), "page": GameState.to_dict().duplicate(true)}
-	run_time = 0.0
-	run_kills = 0
-	ended = false
+	put_aside("daily")
 	seed(int(run_page["seed"])) # the same spawns and traits for everyone, as far as play allows
-	swapping = true
-	active = true
 	# No upgrades, no Friend, no Ink to spend; every Scribble counts as met (no news pop-ups).
 	var sb: Dictionary = _saved["sketchbook"].duplicate(true)
 	sb["ranks"] = {}
@@ -244,17 +256,34 @@ func start() -> void:
 	changed.emit()
 
 
+## Puts the real notebook aside (a deep copy) and starts the clock for a special run of `k`
+## ("daily" or "rush"). Leaves `swapping` on: the caller loads its run, then turns it off.
+func put_aside(k: String) -> void:
+	_saved = {"sketchbook": Sketchbook.to_dict().duplicate(true), "page": GameState.to_dict().duplicate(true)}
+	run_time = 0.0
+	run_kills = 0
+	ended = false
+	kind = k
+	swapping = true
+	active = true
+
+
 ## Scores the run (once): the best of the day is kept and the day's reward paid into the notebook
-## that was put aside. The daily page stays on screen until `restore()`.
+## that was put aside. The daily page stays on screen until `restore()`. A Boss Rush is scored by
+## BossRush (and its own `run_ended` signal fires instead).
 func end_run() -> Dictionary:
 	if not active or ended:
 		return {}
 	ended = true
-	var result := record(run_day, run_time, run_kills)
-	if int(result["reward"]) > 0 and _saved.has("sketchbook"):
+	var rush := kind == "rush"
+	var result := BossRush.score_run() if rush else record(run_day, run_time, run_kills)
+	if int(result.get("reward", 0)) > 0 and _saved.has("sketchbook"):
 		_saved["sketchbook"]["ink"] = SaveFile.num(_saved["sketchbook"].get("ink"), 0) + int(result["reward"])
 	SaveGame.save_game()
-	run_ended.emit(result)
+	if rush:
+		BossRush.run_ended.emit(result)
+	else:
+		run_ended.emit(result)
 	return result
 
 
@@ -268,6 +297,7 @@ func restore() -> void:
 	Sketchbook.from_dict(_saved.get("sketchbook", {}))
 	GameState.from_dict(_saved.get("page", {}))
 	active = false
+	kind = ""
 	swapping = false
 	ended = false
 	_saved = {}
@@ -304,6 +334,7 @@ func drop() -> void:
 	if not active:
 		return
 	active = false
+	kind = ""
 	ended = false
 	_saved = {}
 	changed.emit()

@@ -1431,3 +1431,24 @@ design them in `The_Last_Doodle_GDD.md` before building.
 - Checked with a 10-minute fresh-notebook run (a bot that walks now and then and taps where the Coach
   points): ghost stick at 3 s, Field Guide at 42 s, Pencil Case at 2.5 min (after the "Rarity up!" note),
   Sketchbook (2 Ink) and Margin right after, the first boss at ~3 min; each once, none came back.
+## Boss Rush (Dec 25)
+- Endgame mode, `BossRush` autoload (`scripts/autoload/boss_rush.gd`, `user://boss_rush.json`, off headless).
+  Unlocked once `best_line_ever` > the last Book's boss page (121). Every Volume 1 Book's boss in order
+  (`order()`: Book 1 → 12, each on its own boss page 10, 20 … 120, so HP and paper are that Book's), with the
+  real loadout (weapons, Sketchbook, Friend, gear, this Edition's notes). No loot, Ink, outfits or stars inside.
+- Reuses the Daily Page machinery: `Daily.put_aside(kind)` (shared by `Daily.start`) sets `Daily.active` and
+  `Daily.kind = "rush"`; Daily's hooks (`world_index`, `boss_every`, `pool_line`, `tweak`, `twist`) answer for
+  the rush; `Daily.end_run()` scores through `BossRush.score_run()` and fires `BossRush.run_ended`;
+  `Daily.restore()` brings the notebook back. SaveGame keeps saving the notebook put aside (the run-time
+  snapshot now also carries `gear`, which was missing for the Daily Page too).
+- Breather: `Battlefield._line_cleared` → `_rush_breather()` → `BossRush.boss_down()`: heal 50% and three
+  boons (plain one-effect Margin Notes, rush-only) on `BoonPicker` (MarginNotesPicker subclass, pictures and
+  chips only); the next boss waits (`BossRush.picking`) until one is taken, then the page turns to the next Book.
+- Kept: fastest full clear, most bosses in one run. +5 Ink per new best (paid into the put-aside notebook).
+  First full clear grants the **Crown Ring** ring style (`cosmetics.json` rings, `"rush": true`, earned only;
+  drawn in `RingStyle`, the Bookshop shows the skull medal as its goal).
+- UI: `RushButton` (dark book with a crowned skull, under the Daily calendar, sparkles until the crown is won),
+  `RushCard` (extends DailyCard): intro = 12 boss portraits on sheets of their paper (ticked up to the best run),
+  stopwatch + best time, Ink +5, Crown Ring with padlock, Play; result = time, skull n/12, bosses crossed out in
+  red, the one that erased you ringed, the rest faded, crown / Ink / Crown Ring, again / done. `DailyBar` shows
+  the medal and bosses beaten during a rush. Tested in `tests/boss_rush_test.gd`.

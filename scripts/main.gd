@@ -41,6 +41,9 @@ func _ready() -> void:
 	var notes_picker := MarginNotesPicker.new()
 	notes_picker.name = "MarginNotesPicker"
 	reveal_layer.add_child(notes_picker)
+	var boon_picker := BoonPicker.new() # the Boss Rush's breather
+	boon_picker.name = "BoonPicker"
+	reveal_layer.add_child(boon_picker)
 	var path_picker := PathPicker.new()
 	path_picker.name = "PathPicker"
 	reveal_layer.add_child(path_picker)

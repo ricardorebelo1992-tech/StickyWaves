@@ -231,7 +231,7 @@ func _run() -> void:
 				shop_styles += 1
 				var p: Dictionary = store.product(String(e.get("product", "")))
 				_check(not p.is_empty() and float(p["price_eur"]) == 0.99 and String(e["id"]) in p["grants"], "%s is sold for €0.99" % e["name"])
-	_check(styles == 11 and shop_styles == 8, "6 ring styles and 5 trails, 8 of them in the shop (%d, %d)" % [styles, shop_styles])
+	_check(styles == 12 and shop_styles == 8, "7 ring styles (Crown Ring from the Boss Rush) and 5 trails, 8 of them in the shop (%d, %d)" % [styles, shop_styles])
 	var showcased := false
 	for e: Dictionary in store.showcase():
 		showcased = showcased or not store.ring(String(e["id"])).is_empty() or not store.trail(String(e["id"])).is_empty()

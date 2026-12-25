@@ -70,6 +70,15 @@ static func draw_ring(ci: CanvasItem, id: String, radius: float, ink: Color, spi
 			for k in 16:
 				var a := TAU * Ink.rand01(boil, k + 90)
 				Ink.disc(ci, Vector2.from_angle(a) * (radius + Ink.rand_signed(boil, k + 120) * 6.0), 1.2, Color(chalk, 0.5))
+		"crown_ring":
+			# The Boss Rush's prize: a gold band with little crowns riding it.
+			var gold := Color(Ink.HIT, 0.9) if warn else GOLD
+			Ink.arc(ci, Vector2.ZERO, radius, 0.0, TAU, 48, Color(gold, 0.55), clampf(radius * 0.06, 3.0, 7.0))
+			_dash_circle(ci, radius, Color(main, main.a * 0.5), 32, boil, 1.0, spin)
+			for k in 8:
+				var a := spin + TAU * k / 8.0
+				var s := clampf(radius * 0.16, 9.0, 18.0)
+				Pics.crown(ci, Vector2.from_angle(a) * radius, s, boil + k) # upright, so they read as crowns
 		_:
 			_dash_circle(ci, radius, main, 28, boil, 1.5, 0.0)
 
