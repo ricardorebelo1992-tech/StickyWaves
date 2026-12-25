@@ -1700,3 +1700,37 @@ are with the final values; 2–4 and 8 are from the variant with Exam speed 45 (
 - Settings → "Start over" (two taps): `SaveGame.start_over()` wipes the notebook to a brand-new game (save, Daily, Boss Rush, goals files; Sketchbook/Gear/GameState from `{}` + `start_page()`), saves, overwrites the cloud copy if cloud save is READY (so it can't restore the old one on next start), then reloads the main scene from the title. Kept: settings, store.json (bought things), the cloud account. `tests/start_over_test.gd`.
 - Bookshop → "Bought before?" → "Restore purchases": calls `Store.restore_purchases()`, which now emits `restore_finished(found)` (-1 in test mode). The real Google Play Billing backend isn't in yet: when it is, it must call `_complete` per owned product and then `restore_finished(count)`.
 - Capture scripts: besides removing CloudSave from the tree, also set `cs.config = {}` in `_initialize`, or its deferred `start()` still signs in and can pull a cloud save.
+## Sounds round 4: Volume 2, stamps, new friends, Boss Rush, Sharpener, gems, Coach (Dec 25)
+- 21 new procedural sounds in `tools/make_audio.py` → `make_sfx_extra4()` (own seed 41). Regenerate only
+  these with `python3 tools/make_audio.py extra4`. Listed in `Audio.SFX` with a `MIX` level (-4…-14 dB)
+  and gap. The repeating ones (footsteps, smears, squeaks, the compass scratch) are the quietest and every
+  call passes a pitch spread, so a crowd doesn't drone. No music changes.
+
+| Cue | Trigger (was) |
+|---|---|
+| `ink_beat` (soft low thump) | `VolumeTransition` LONG: the stain's heartbeat, 4 cues (`blot`) |
+| `ink_seep` (wet swell + bubbles) | `VolumeTransition` LONG/SHORT: ink soaks through (`pour`) |
+| `ink_drain` (reverse seep + gulp) | `VolumeTransition` BACK: ink drains away (`glub`) |
+| `mirror_crack` (snap + icy pings) | `Enemy.enter_phase` when `copies_ring` (The Mirror), on top of `boss` |
+| `mirror_shatter` (crash + falling glass) | `Enemy.die(true)` when `copies_ring` |
+| `echo_step` (breathy tap + faint echo) | Echo walking, once per stride (`_process` echo branch) |
+| `smear` (wet squish) | Smudge Blot dropping a smear |
+| `letter_throw` (reversed paper flick) | `Battlefield.enemy_attacks` for `mirror_walk` (`blot`) |
+| `stamp_thunk` (heavy rubber thud) | `Bomb._explode` stamp, Rubber Stamp (`stamp`) |
+| `wax_sizzle` (press + hiss) | `Bomb._explode` stamp, Wax Seal (`stamp`) |
+| `duck_squeak` | Rubber Duck bonk (`note_pop`) |
+| `chalk_whoosh` | Chalk Ghost sets off drifting (`poof`) |
+| `compass_scratch` / `compass_stab` | Little Compass starts its circle (`scratch`) / stabs (`pow`) |
+| `rush_breather` (two soft bells) | `BossRush.boss_down` breather (the boon cards no longer add `discover`) |
+| `boon_pick` (note slap + up-pluck) | `BoonPicker` pick (`note_pick`) |
+| `crown_win` (short fanfare) | `RushCard` result at 2.0 s when the Crown Ring pops out (first clear only) |
+| `crank` (ratchet ticks, ~1 s) | `Sharpener._on_pressed` (`shavings`) |
+| `pencil_pop` (pop + pluck) | Sharpener at `GRIND`, the weapon pops out (`loot`; `sparkle` for Epic+ kept) |
+| `gem_clink` | Margin: a gem goes in its socket (`KitDrag.drop_sound(it)`; stickers still `sticker_slap`) |
+| `coach_pop` (soft bubble) | `Coach` when a hint starts showing |
+
+- `MarginNotesPicker._open_sound()` / `_pick_sound()` are overridable; `BoonPicker` returns "" / `boon_pick`.
+- Tested in `tests/audio_test.gd`: `_play_ids` scans every script's `Audio.play(...)` lines (plus the
+  ComicScene / VolumeTransition cue tables, `KitDrag.drop_sound` and the picker sounds) and checks each id is
+  a listed sound; `_round4_cues` checks each new cue loads, is mixed, and fires from its trigger (and that the
+  crack/shatter/letter/crown ones don't fire elsewhere).

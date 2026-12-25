@@ -1021,7 +1021,7 @@ func enemy_attacks(e: Enemy) -> void:
 			if not copies.is_empty():
 				shot.weapon_type = copies[i] # The Mirror throws your own weapons back at you.
 			_shots.add_child(shot)
-		Audio.play("bow" if e.gear == "bow" else "blot")
+		Audio.play("bow" if e.gear == "bow" else ("letter_throw" if e.mirror_walk else "blot"))
 		return
 	hurt_player(e.damage, e.type_id)
 
