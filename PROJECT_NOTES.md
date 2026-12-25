@@ -1452,3 +1452,21 @@ design them in `The_Last_Doodle_GDD.md` before building.
   stopwatch + best time, Ink +5, Crown Ring with padlock, Play; result = time, skull n/12, bosses crossed out in
   red, the one that erased you ringed, the rest faded, crown / Ink / Crown Ring, again / done. `DailyBar` shows
   the medal and bosses beaten during a rush. Tested in `tests/boss_rush_test.gd`.
+## Fight announcements as pictures (Dec 25)
+- Every `GameState.announce()` in the fight (`Battlefield`, `Enemy`) now passes a picture kind; the text is
+  still announced (the sims read it) but the Hud shows only the card. New `AnnouncePic` kinds, drawn in
+  `scripts/ui/fight_pics.gd` (`FightPics`) unless they need a real figure:
+  `last_page` (ticked pages, then the last page box red and pulsing with an angry face and warning rings),
+  `boss` (the boss's own drawing slides in from the card edge with a skid, its name big under it, underlined
+  in red; shows 3 s), `rage` (a boss phase: the boss shakes and flashes red, "!!"), `smudge` (the Smudge with a
+  red "!"), `page` (the page number on a sheet + arrows in from every side / rows marching for the wave
+  pattern), `event` (ink rain cloud, wind curls, coffee cup and puddle, lights out with blinking eyes, two
+  crowns; one word at most: `FightPics.EVENT_TAGS`), `elite` (a crown drops onto a Scribble, sparkles),
+  `elite_down` (it poofs, the crown tumbles off, a tick), `charge`, `machine` (part bolts on / breaks off),
+  `kraken` (head rises in a red target / sinks), `parrot` (a winged shaving flies off, "-n").
+- `AnnouncePic.duration(pic)` per kind; tall cards sit lower so they never cover the top bar. On dark
+  pages (`Ink.PAPER` dark) dark figures get a pale halo (`FightPics.dark_halo`).
+- Pick cards: a Margin Note with no stat chips now shows a bigger picture of its effect, never its sentence;
+  the path fork cards got pictures (chest, "!" under a crown, heart with an up arrow).
+- `tests/fight_announce_test.gd`: scans every fight announce call for a drawable kind, every page event and
+  wave pattern, an intro card for every boss (fits under the top bar), the Hud shows it as a card.

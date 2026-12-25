@@ -45,5 +45,21 @@ func _card_chips(id: String) -> Array:
 	return StatChips.for_path(id)
 
 
-func _card_icon(_id: String, _at: Vector2, _a: float) -> bool:
-	return false
+## Each path as a picture: a chest spilling open, a red "!" under a crown, a beating heart.
+func _card_icon(id: String, at: Vector2, _a: float) -> bool:
+	path_picture(self, id, at, 44.0, _t)
+	return true
+
+
+static func path_picture(ci: CanvasItem, id: String, at: Vector2, r: float, t: float) -> void:
+	match id:
+		"treasure":
+			Pics.chest(ci, at + Vector2(0, r * 0.2), r * 1.1, 0.5 + 0.5 * sin(t * 3.0), 61)
+		"challenge":
+			HintPics._bang(ci, at + Vector2(0, r * 0.25), r * (0.62 + 0.05 * sin(t * 6.0)))
+			Pics.crown(ci, at + Vector2(0, -r * 0.6), r * 0.9, 62)
+		"rest":
+			NoteIcon._heart(ci, at, r * (0.75 + 0.06 * sin(t * 6.0)), NoteIcon.HEART, 63)
+			HintPics._up_arrow(ci, at + Vector2(r * 0.7, -r * 0.5), r * 0.45, Pics.GREEN, 1.0)
+		_:
+			HintPics._bang(ci, at, r * 0.6)
