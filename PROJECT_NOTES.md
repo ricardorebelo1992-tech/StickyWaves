@@ -1525,3 +1525,24 @@ design them in `The_Last_Doodle_GDD.md` before building.
   the Master Eraser's silhouette) plays before Book 13's opening; Book 13 has opening/boss/ending strips.
 - Tested in `tests/volume2_test.gd` (old saves, world lookup, choice and switching, bests, New Edition,
   Book 13 data and Scribbles, The Mirror, stamps); `bookshelf_story_test` covers the Volume 2 shelf.
+
+## The way into Volume 2 (VolumeTransition)
+- `scripts/ui/volume_transition.gd`: a wordless cinematic between the tracks, drawn in code, tap to skip.
+  Modes: **LONG** (~6 s, first time only; `Sketchbook.hints_seen` gets `volume_2_transition`): The Last
+  Page's book slides off, Volume 2's book comes to the middle and its stain beats like a heart, the cover
+  swings open (a skewed quad, outside then endpaper) on Volume 1's last page (lined, the crossed-out Kraken,
+  "~ the end ~"), zooms in, the page flips (card flip with shading) to the verso (`verso` theme + the Kraken
+  ghost mirrored), grey ink blooms with drips, the Doodle (`StripScene.StripDoodle`) tumbles in, lands in a
+  puff, "?!", and a red "2" stamp slams down. **SHORT** (~2 s): flip, soak, stamp. **BACK** (~2 s, to The
+  Last Page): ink drains, page flips to its front, the endless loop draws itself. Timings in `TIMES`, sounds
+  (existing sfx only) in `CUES`. The shake respects `Settings.screen_shake`; there is no flash/motion
+  setting in the project, and the transition has no flashes.
+- `finished` fires at the end (or on the skip), then it fades out (`done`). `VolumeTransition.mode_for(track)`
+  picks the mode.
+- `VolumeChoice`: tapping Volume 2 plays it (LONG/SHORT) and only then emits `picked`, so the story page
+  closes, `choose_track` moves to Book 13 and the `story_volume_2` strip follows. The Last Page's book is
+  unchanged (quick lift).
+- Bookshelf switch: `VolumeTransition.play_switch(node, track)` puts it on its own CanvasLayer
+  (`VolumeTransitionLayer`, layer 9), pauses the fight (not headless) and calls `GameState.switch_track` at
+  the end; a second tap while it plays is ignored.
+- Tested in `tests/volume_transition_test.gd`.
