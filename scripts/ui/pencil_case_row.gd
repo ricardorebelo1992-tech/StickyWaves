@@ -2,8 +2,8 @@ class_name PencilCaseRow
 extends Control
 ## One weapon in the Pencil Case, told in pictures: its doodle with a pip per rarity reached,
 ## its stats as tiny icons (sword = damage, bolt = speed, ring = range) with what the next
-## rarity makes them, and the Merge button: three cards becoming one in the next rarity's colour,
-## with the two spares it eats drawn in (dashed while missing). Shavings never raise a weapon
+## rarity makes them, and the Merge button: three copies of the weapon (same type and rarity)
+## becoming one in the next rarity's colour, the missing copies as faint outlines ("2/3"). Shavings never raise a weapon
 ## (they buy new ones at the Sharpener, see PencilCaseScreen). A locked raise shows a padlock and where it opens (a little book + page from
 ## LockPics); the top rarity a crown.
 ## After a merge the new row `play()`s it: three cards slide into one and the Merge button gets a
@@ -63,7 +63,7 @@ func state() -> String:
 ## Fades a disabled Merge button.
 func refresh_prices() -> void:
 	if merge_button:
-		merge_button.modulate.a = 0.55 if merge_button.disabled else 1.0
+		merge_button.modulate.a = 0.7 if merge_button.disabled else 1.0 # Still readable: it shows what's missing.
 		merge_button.queue_redraw()
 
 
@@ -152,27 +152,42 @@ static func _pop(c: Control, delay: float) -> void:
 	tw.tween_property(c, "scale", Vector2.ONE, 0.55).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 
-## Merge: this weapon's card plus the two spares it eats (dashed when missing), an arrow, and
-## the one card they make in the next rarity's colour.
+## Merge: three copies of this weapon (the same type and rarity): the ones you have drawn in
+## ink, the missing ones as faint pencil outlines, with a dot each under them ("2/3"); then an
+## arrow and the one they make in the next rarity's colour.
 func _draw_merge() -> void:
 	var b := merge_button
 	var s := Ink.boil_seed(_seed + 17)
 	var col := Balance.rarity_color(weapon["rarity"])
-	var cy := b.size.y * 0.5
+	var glow := float(Balance.rarity(weapon["rarity"])["glow"]) + 0.2
+	var cy := b.size.y * 0.5 - 6.0
+	var have := 1 + _partners
 	for k in 3:
-		var at := Vector2(12.0 + k * 13.0, cy - 22.0 + k * 4.0)
-		_card(b, Rect2(at, Vector2(22, 30)), col, s + k * 3, k == 0 or k <= _partners)
-	var ax := 66.0
-	Ink.stroke(b, PackedVector2Array([Vector2(ax, cy), Vector2(ax + 16, cy)]), Ink.DARK_INK, 3.0, s + 20, 0.4)
-	Ink.stroke(b, PackedVector2Array([Vector2(ax + 9, cy - 6), Vector2(ax + 16, cy), Vector2(ax + 9, cy + 6)]), Ink.DARK_INK, 3.0, s + 21, 0.3)
-	_card(b, Rect2(Vector2(b.size.x - 34, cy - 20), Vector2(26, 38)), _next_color(), s + 30, true)
-	# How many spares there are, as dots under the little cards.
-	for k in 2:
-		var d := Vector2(30.0 + k * 14.0, cy + 30.0)
-		if k < _partners:
-			Ink.disc(b, d, 4.0, Ink.DARK_INK)
+		var at := Vector2(19.0 + k * 19.0, cy - 17.0 + k * 17.0)
+		_mini_weapon(b, at, 0.66, col, glow if k < have else 0.0, s + k * 3, k < have)
+	var ax := 68.0
+	Ink.stroke(b, PackedVector2Array([Vector2(ax, cy), Vector2(ax + 14, cy)]), Ink.DARK_INK, 3.0, s + 20, 0.4)
+	Ink.stroke(b, PackedVector2Array([Vector2(ax + 8, cy - 6), Vector2(ax + 14, cy), Vector2(ax + 8, cy + 6)]), Ink.DARK_INK, 3.0, s + 21, 0.3)
+	var nxt := _next_color()
+	_mini_weapon(b, Vector2(b.size.x - 26, cy + 2), 0.72, nxt, 1.0, s + 30, true)
+	# The count as three dots: filled for each copy you have.
+	for k in 3:
+		var d := Vector2(b.size.x * 0.5 - 18.0 + k * 18.0, b.size.y - 13.0)
+		if k < have:
+			Ink.disc(b, d, 5.0, col.darkened(0.2))
+			Ink.circle(b, d, 5.0, Ink.DARK_INK, 1.5, s + 40 + k, 0.3)
 		else:
-			Ink.circle(b, d, 4.0, Color(Ink.DARK_INK, 0.6), 1.5, s + 40 + k, 0.3)
+			Ink.circle(b, d, 5.0, Color(Ink.DARK_INK, 0.55), 1.5, s + 40 + k, 0.3)
+
+
+## A small doodle of this row's weapon at `c`: in ink with its glow, or (missing) a faint pencil outline.
+func _mini_weapon(ci: CanvasItem, c: Vector2, sc: float, col: Color, glow: float, s: int, solid: bool) -> void:
+	ci.draw_set_transform(c, -PI / 4.0, Vector2.ONE * sc)
+	if solid:
+		WeaponArt.draw(ci, String(weapon["type"]), col, glow, 1.0, 0.0, s)
+	else:
+		WeaponArt.draw(ci, String(weapon["type"]), Color(Ink.PENCIL, 0.2), 0.0, 1.0, 0.0, s, Color(Ink.PENCIL, 0.6))
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 # --- The row --------------------------------------------------------------------
@@ -275,14 +290,13 @@ func _draw_fx() -> void:
 	var col := Balance.rarity_color(weapon["rarity"])
 	var tier := Balance.rarity_index(weapon["rarity"])
 	if _anim == "merge" and _t < 0.7:
-		# Three cards of the old rarity slide together, flash, and become one of the new.
+		# Three copies of the weapon in the old rarity slide together, flash, and become one of the new.
 		var old := Color(String(Balance.rarity_at(maxi(tier - 1, 0))["color"]))
 		var slide := clampf(_t / 0.42, 0.0, 1.0)
 		slide = 1.0 - pow(1.0 - slide, 3.0)
 		for k in [-1, 1, 0]:
 			var off := Vector2(k * 46.0 * (1.0 - slide), absf(k) * 6.0 * (1.0 - slide))
-			var card := Rect2(mid + off - Vector2(19, 26), Vector2(38, 52))
-			_card(_fx, card, col if _t > 0.45 else old, s + k * 7, true)
+			_mini_weapon(_fx, mid + off, 1.3, col if _t > 0.45 else old, 1.0, s + k * 7, true)
 		if _t > 0.38:
 			var f := clampf((_t - 0.38) / 0.3, 0.0, 1.0)
 			Ink.disc(_fx, mid, 20.0 + 50.0 * f, Color(col, 0.55 * (1.0 - f)))
@@ -331,21 +345,6 @@ static func _pip(ci: CanvasItem, c: Vector2, r: float, col: Color, filled: bool,
 		Ink.circle(ci, c, r, Ink.DARK_INK, 1.8, s, 0.4)
 	else:
 		Ink.circle(ci, c, r * 0.8, Ink.PENCIL, 1.8, s, 0.4)
-
-
-## A little weapon card: paper with a rarity-coloured band, or a dashed outline if `solid` is false.
-static func _card(ci: CanvasItem, r: Rect2, col: Color, s: int, solid: bool) -> void:
-	if not solid:
-		var pts := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position])
-		for i in 4:
-			var a := pts[i]
-			var b := pts[i + 1]
-			for k in 3:
-				Ink.stroke(ci, PackedVector2Array([a.lerp(b, k / 3.0 + 0.04), a.lerp(b, k / 3.0 + 0.22)]), Color(Ink.DARK_INK, 0.5), 1.5, s + i * 3 + k, 0.2)
-		return
-	Pics.paper(ci, r, Pics.CREAM, Ink.DARK_INK, s, 2.0)
-	var band := Rect2(r.position + Vector2(3, 3), Vector2(r.size.x - 6, r.size.y * 0.55))
-	Ink.fill(ci, PackedVector2Array([band.position, Vector2(band.end.x, band.position.y), band.end, Vector2(band.position.x, band.end.y)]), col)
 
 
 static func _arrow_up(ci: CanvasItem, c: Vector2, h: float, col: Color, s: int) -> void:

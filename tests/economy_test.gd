@@ -85,7 +85,7 @@ func _initialize() -> void:
 	top_row.free()
 	var e2: Dictionary = _gs.make_weapon("bow", "epic")
 	for k in 3:
-		_gs.weapons.append(e2 if k == 0 else _gs.make_weapon("staff", "epic"))
+		_gs.weapons.append(e2 if k == 0 else _gs.make_weapon("bow", "epic"))
 	var case_screen: Control = load("res://scripts/ui/pencil_case_screen.gd").new()
 	root.add_child(case_screen)
 	case_screen.rebuild()
@@ -93,7 +93,7 @@ func _initialize() -> void:
 	for r in case_screen.rows():
 		if r.weapon == e2:
 			e2_row = r
-	_check(e2_row != null and e2_row.state() == "open" and e2_row.merge_button and not e2_row.merge_button.disabled, "an Epic with 2 spare Epics gets a live Merge button")
+	_check(e2_row != null and e2_row.state() == "open" and e2_row.merge_button and not e2_row.merge_button.disabled, "an Epic Bow with 2 spare Epic Bows gets a live Merge button")
 	_check(e2_row != null and e2_row._stats(e2_row._after())[0].size() == 3, "its damage shows before and after")
 	e2_row.merge_pressed.emit(e2)
 	_check(e2["rarity"] == "legendary" and case_screen._fx_kind == "merge", "pressing Merge raises it and queues the merge animation")
@@ -288,24 +288,35 @@ func _initialize() -> void:
 	_gs.page_best = 30
 
 	print("Merging:")
-	# Only the three below are uncommon spares, so the merge's partners are known.
+	# Only the ones below are uncommon spares, so the merge's partners are known.
 	_gs.weapons = _gs.weapons.filter(func(x: Dictionary) -> bool: return x["rarity"] != "uncommon" or _gs.slot_of(x) >= 0)
 	var trio: Array[Dictionary] = []
 	for t in ["staff", "laser_pointer", "mouse_trap"]:
 		var x: Dictionary = _gs.make_weapon(t, "uncommon")
 		_gs.weapons.append(x)
 		trio.append(x)
+	_check(not _gs.can_merge(trio[0]) and _gs.merge_partners(trio[0]).is_empty() and not _gs.merge(trio[0]),
+		"3 of a rarity but different types don't merge")
+	var twin: Dictionary = _gs.make_weapon("staff", "uncommon")
+	_gs.weapons.append(twin)
+	_check(not _gs.can_merge(trio[0]) and _gs.merge_partners(trio[0]).size() == 1, "2 staffs and a stranger: still one copy short")
+	_gs.weapons.append(_gs.make_weapon("staff", "rare"))
+	_check(not _gs.can_merge(trio[0]), "a staff of another rarity doesn't count")
+	var third: Dictionary = _gs.make_weapon("staff", "uncommon")
+	_gs.weapons.append(third)
 	var count: int = _gs.weapons.size()
-	_check(_gs.can_merge(trio[0]), "a weapon can merge with 2 spares of its rarity, of any kind")
+	_check(_gs.can_merge(trio[0]), "3 staffs of the same rarity can merge")
 	_check(_gs.merge(trio[0]) and trio[0]["rarity"] == "rare" and trio[0]["type"] == "staff" and _gs.weapons.size() == count - 2,
-		"merging raises it one rarity, keeps its kind, and uses up the 2 spares")
-	_check(not _gs.weapons.has(trio[1]) and not _gs.weapons.has(trio[2]), "the 2 spares are gone")
+		"merging raises it one rarity, keeps its kind, and uses up the 2 copies")
+	_check(not _gs.weapons.has(twin) and not _gs.weapons.has(third) and _gs.weapons.has(trio[1]) and _gs.weapons.has(trio[2]),
+		"the 2 staffs are gone, the other types stay")
 	var partners: Array = _gs.merge_partners(trio[0])
-	_check(partners.all(func(p: Dictionary) -> bool: return p["rarity"] == "rare" and _gs.slot_of(p) < 0), "it only eats spares of its own rarity, never ring weapons")
+	_check(partners.all(func(p: Dictionary) -> bool: return p["rarity"] == "rare" and p["type"] == "staff" and _gs.slot_of(p) < 0),
+		"it only eats spare copies of itself, never ring weapons")
 	for p in partners:
 		_gs.weapons.erase(p)
-	var spare_rares: int = _gs.spare_weapons().filter(func(p: Dictionary) -> bool: return p["rarity"] == "rare" and p["id"] != trio[0]["id"]).size()
-	_check(_gs.can_merge(trio[0]) == (spare_rares >= 2), "it merges exactly when 2 spare Rares are there")
+	var spare_twins: int = _gs.spare_weapons().filter(func(p: Dictionary) -> bool: return p["rarity"] == "rare" and p["type"] == "staff" and p["id"] != trio[0]["id"]).size()
+	_check(_gs.can_merge(trio[0]) == (spare_twins >= 2), "it merges exactly when 2 spare Rare Staffs are there")
 
 	print("Doodle Studio:")
 	var sbk: Node = root.get_node("Sketchbook")

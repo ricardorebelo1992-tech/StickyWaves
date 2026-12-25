@@ -571,15 +571,17 @@ func announce_new_weapons() -> void:
 
 
 ## A random weapon type with a rarity picked from `weights` (one per rarity tier).
-## Rarities this page hasn't unlocked yet never roll.
+## Rarities this page hasn't unlocked yet never roll. The type leans a little to a merge on
+## the way (`loot.type_lean`, see pick_type()).
 func roll_weapon(weights: Array) -> Dictionary:
-	var types: Array = weapon_types()
+	var lean := float(Balance.section("loot").get("type_lean", 0.0))
 	weights = gated_weights(weights)
 	var total := 0.0
 	for x in weights:
 		total += float(x)
 	if total <= 0.0:
-		return make_weapon(types.pick_random(), Balance.rarity_at(rarity_cap())["id"])
+		var top: String = Balance.rarity_at(rarity_cap())["id"]
+		return make_weapon(pick_type(top, lean), top)
 	var roll := randf() * total
 	var tier := 0
 	for i in weights.size():
@@ -587,7 +589,8 @@ func roll_weapon(weights: Array) -> Dictionary:
 		if roll < 0.0:
 			tier = i
 			break
-	return make_weapon(types.pick_random(), Balance.rarity_at(tier)["id"])
+	var rid: String = Balance.rarity_at(tier)["id"]
+	return make_weapon(pick_type(rid, lean), rid)
 
 
 func weapon_name(w: Dictionary) -> String:
@@ -728,25 +731,67 @@ func can_sharpen() -> bool:
 
 
 ## The Sharpener's rarity odds right now, one share per rarity tier (they sum to 1). Each Book
-## this Edition reached past the first shifts them rarer (`book_luck`), locked tiers are 0, and
-## a rarity you hold 1 or 2 of (a merge on the way) gets a nudge (`merge_nudge`).
+## this Edition reached past the first shifts them rarer (`book_luck`) and locked tiers are 0.
+## (The type it picks leans to merges on the way: see pick_type().)
 func sharpener_odds() -> Array:
 	var cfg := Balance.section("sharpener")
 	var books := mini(book_of(page_best) - 1, int(cfg.get("max_books", 12)))
 	var weights := shift_weights(cfg["weights"], float(cfg.get("book_luck", 0.0)) * books + Sketchbook.bonus("loot_luck") / 100.0)
 	weights = gated_weights(weights)
-	var held := {}
-	for w in weapons:
-		held[w["rarity"]] = int(held.get(w["rarity"], 0)) + 1
 	var total := 0.0
-	for i in weights.size():
-		if int(held.get(Balance.rarity_at(i)["id"], 0)) % 3 != 0:
-			weights[i] = float(weights[i]) * (1.0 + float(cfg.get("merge_nudge", 0.0)))
-		total += float(weights[i])
+	for x in weights:
+		total += float(x)
 	var out := []
 	for i in Balance.rarity_count():
 		out.append(float(weights[i]) / total if i < weights.size() and total > 0.0 else 0.0)
 	return out
+
+
+## How many weapons of `type_id` and `rarity_id` you own (ring and Margin).
+func copies_of(type_id: String, rarity_id: String) -> int:
+	var n := 0
+	for w in weapons:
+		if String(w["type"]) == type_id and w["rarity"] == rarity_id:
+			n += 1
+	return n
+
+
+## The types a new weapon of `rarity_id` could complete a merge with, as {type: weight}:
+## types you hold 1 or 2 of at that rarity (2 weighs double: that's the third copy), and
+## double again if one of them is in the ring. Empty when nothing is on the way.
+func merge_wants(rarity_id: String) -> Dictionary:
+	var types := weapon_types()
+	var out := {}
+	for w in weapons:
+		if w["rarity"] != rarity_id or not String(w["type"]) in types or out.has(w["type"]):
+			continue
+		var held := copies_of(String(w["type"]), rarity_id) % 3
+		if held == 0:
+			continue
+		var ring := false
+		for e in equipped:
+			if not e.is_empty() and e["type"] == w["type"] and e["rarity"] == rarity_id:
+				ring = true
+		out[w["type"]] = float(held) * (2.0 if ring else 1.0)
+	return out
+
+
+## A weapon type for a new weapon of `rarity_id`: with chance `lean` one that completes a merge on
+## the way (merge_wants(), weighted), else any type that can drop.
+func pick_type(rarity_id: String, lean: float) -> String:
+	var types := weapon_types()
+	var wants := merge_wants(rarity_id)
+	if not wants.is_empty() and randf() < lean:
+		var total := 0.0
+		for t: String in wants:
+			total += float(wants[t])
+		var roll := randf() * total
+		for t: String in wants:
+			roll -= float(wants[t])
+			if roll < 0.0:
+				return t
+		return String(wants.keys().back())
+	return String(types.pick_random())
 
 
 ## Buys one weapon from the Sharpener: spends the price, counts the buy and adds the weapon (to
@@ -764,7 +809,8 @@ func sharpen(cheer := true) -> Dictionary:
 		if roll < 0.0 and float(odds[i]) > 0.0:
 			tier = i
 			break
-	var w := make_weapon(weapon_types().pick_random(), Balance.rarity_at(tier)["id"])
+	var rid: String = Balance.rarity_at(tier)["id"]
+	var w := make_weapon(pick_type(rid, float(Balance.section("sharpener").get("type_lean", 0.0))), rid)
 	add_weapon(w)
 	loot_changed.emit()
 	Sketchbook.bump("sharpened")
@@ -1067,12 +1113,12 @@ func next_rarity_lock(w: Dictionary) -> String:
 	return rarity_lock_reason(next)
 
 
-## The two spare weapons `w` would eat in a merge: spares of the same rarity (any type),
-## the weakest first. Fewer than two means it can't merge yet.
+## The two spare weapons `w` would eat in a merge: spares of the same type and rarity, the
+## weakest first. Fewer than two means it can't merge yet.
 func merge_partners(w: Dictionary) -> Array[Dictionary]:
 	var pool: Array[Dictionary] = []
 	for other in spare_weapons():
-		if other["id"] != w["id"] and other["rarity"] == w["rarity"]:
+		if other["id"] != w["id"] and other["rarity"] == w["rarity"] and other["type"] == w["type"]:
 			pool.append(other)
 	pool.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return weapon_power(a) < weapon_power(b))
 	return pool.slice(0, 2)
@@ -1083,7 +1129,7 @@ func can_merge(w: Dictionary) -> bool:
 		and next_rarity_lock(w) == "" and merge_partners(w).size() == 2
 
 
-## Merges: `w` eats two spare weapons of its rarity and goes up one rarity, keeping its type.
+## Merges: `w` eats two spare copies (same type and rarity) and goes up one rarity.
 func merge(w: Dictionary) -> bool:
 	if not can_merge(w):
 		return false
