@@ -1655,3 +1655,43 @@ shared and slow (0.2–0.5× real time), so only a few runs each.
   ~33 (pro) weapons in 30 min; tried base 40 (faster start, same end) and base 60/growth 1.12 (slower).
 - Tests: `tests/sharpener_test.gd` (price grows, resets on New Edition, needs shavings, cap and unlocks,
   odds lean rarer, nudge, merge, save/load, the Pencil Case widget); economy/coach tests updated.
+## Final Exam for casual players (Dec 25, follow-up)
+What actually stopped casual Bruno (never moves) on the Final Exam: **not mainly the shield**.
+`question_shield` is a damage-taken multiplier (0.5 = the Exam takes half damage while any Exam
+Question is alive, `Enemy.damage_taken_mult`). A new probe in `tests/agent_sim.gd` (`_exam_probe`,
+printed on each erasure/boss kill) showed the Exam was shielded only 2–6 s of each 10–13 s try. The
+tries were short because the Doodle (300 max HP in the late start) was erased in ~12 s: Exam blots
+(~104 each at Line 100) plus the three questions' own blots (~70 each, a third of all damage taken),
+and the questions sat 500–600 px away, out of reach of short-range rings (blades, clickers, traps).
+- **Exam Questions drift in:** speed 0 → 40, `keep_range` 9999 → 150, so they float toward the Doodle
+  and hover just outside the weapon ring, where any ring breaks them (readable: the chalk "?" boxes
+  come to you). Their blots 4 → 2 damage (their job is the shield, not the damage).
+- **The shield shows what's left:** the chalk ring round the Exam has one arc per question still on
+  the board; an answered question sends a chalk zap back to the Exam and its arc goes; the last one
+  shatters the ring with a bigger pulse and a shake (`Battlefield._question_answered`, `_draw_exam`).
+- Exam speed 45 (was 18) was tried too: no clear gain, made two runs worse, so it stays 18. Shield 0.5,
+  Exam HP/damage unchanged.
+- **Sim seeds now repeat:** `agent_sim` re-seeds after `main.tscn` is added (main.gd calls
+  `randomize()`), so the same seed gives the same late-start ring; runs still drift a little.
+- Check in `progression_test`: questions drift from ~315 px to 150 px (outside the 118 px ring).
+
+Bruno, `start=99`, 8–10 min per run, same seed before/after (logs in the session scratchpad `bal2/`):
+
+| Seed | Before | After |
+|---|---|---|
+| 1 | not beaten: 5 tries in 10 min (47/54/53/29/50% left) | 3rd try, 4:41 (11/24%) |
+| 2 | 1st try, 0:56 | 1st try, 0:52 |
+| 3 | 1st try, 1:08 | 1st try, 1:00 |
+| 4 (weak short-range ring) | not beaten: 1 try in 8 min (84%), erased on Lines 94–99 | not beaten: 2 tries (80/39%) |
+| 5 | not beaten: 2 tries (62/14%) | 3rd try, 7:13–7:33 (24/4%) |
+| 6 | 1st try, 0:46 | 1st try, 0:45 |
+| 7 | 1st try, 0:47 | 1st try, 0:46 |
+| 8 | 2nd try, 2:47 (23%) | 1st try, 0:41 |
+| Carla seed 1 (active) | 2nd try, 2:42 (3%) | 1st try, 0:37 |
+| Diogo seed 1 (focused) | 1st try, 0:35 | 1st try, 0:37 |
+
+Result: Bruno beats the Final Exam in 7 of 8 seeds within 3 tries / ~8 min (was 5 of 8). Seed 4
+(Squirt Pens, Mouse Trap, a Ruler Blade) is still weak everywhere, also dying on the waves of
+Lines 94–99. Active and focused players were already beating the Exam first try or nearly, and still do;
+they lose the 2 extra question-blot damage but the fight is otherwise the same. Rows for seeds 1, 5–7
+are with the final values; 2–4 and 8 are from the variant with Exam speed 45 (same question changes).

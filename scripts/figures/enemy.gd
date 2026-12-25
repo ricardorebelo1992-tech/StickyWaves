@@ -2534,12 +2534,15 @@ func _draw_exam(col: Color, w: float, t: float, grow: float) -> void:
 		var tilt := (0.04 + 0.03 * phase) * h * (1 if k == 0 else -1)
 		draw_line(e + Vector2(-h * 0.06, -h * 0.06 - tilt), e + Vector2(h * 0.06, -h * 0.06 + tilt), Color(0.15, 0.15, 0.2, col.a), 3.0)
 	draw_line(Vector2(-h * 0.1, y + h * 0.14), Vector2(h * 0.1, y + h * 0.14), Color(0.15, 0.15, 0.2, col.a), 3.0)
-	if battlefield != null and questions > 0 and battlefield.questions_left(self) > 0:
+	var left := battlefield.questions_left(self) if battlefield != null and questions > 0 else 0
+	if left > 0:
+		# One arc of the chalk shield per question still on the board: each one answered takes an arc.
+		var arcs := maxi(left, questions)
 		var ring := PackedVector2Array()
 		for i in 25:
 			ring.append(Vector2(0, y) + Vector2.from_angle(TAU * i / 24.0 + t * 0.6) * h * 0.62)
 		for i in 24:
-			if i % 2 == 0:
+			if i % 2 == 0 and i * arcs < left * 24:
 				_chalk(ring[i], ring[i + 1], Color(1, 1, 1, 0.8 * col.a), 3.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 

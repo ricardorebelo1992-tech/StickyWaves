@@ -89,6 +89,7 @@ func _process(_delta: float) -> bool:
 		_fresh_save()
 		_gs.announced.connect(_on_announced)
 		root.add_child(load("res://scenes/main.tscn").instantiate())
+		seed(int(args[2]) if args.size() > 2 else 1) # Again: main.gd calls randomize() in _ready.
 		_gs.start_page()
 		_bf = root.get_node("Main/Battlefield")
 		for w: Dictionary in _gs.weapons:
@@ -155,7 +156,7 @@ func _on_announced(text: String) -> void:
 		_page_erasures += 1
 		var why := _erase_details()
 		_add(kind, text, why)
-		print("  %s erased on line %d: %s boss %.2f" % [_t(), _gs.line, why["took"], why["boss_hp"]])
+		print("  %s erased on line %d: %s boss %.2f%s" % [_t(), _gs.line, why["took"], why["boss_hp"], _exam_report()])
 		return
 	elif text.begins_with("Margin Note"):
 		kind = "note"
@@ -163,7 +164,7 @@ func _on_announced(text: String) -> void:
 		kind = "boss_coming"
 	elif text.contains("beaten"):
 		kind = "beaten"
-		print("  %s %s (line %d)" % [_t(), text, _gs.line])
+		print("  %s %s (line %d)%s" % [_t(), text, _gs.line, _exam_report()])
 	elif text == "The last Scribbles charge in!":
 		kind = "stall"
 		var parts: Array[String] = []
@@ -200,9 +201,38 @@ func _watch_boss() -> void:
 	for e in _bf.enemies:
 		if root.get_node("Balance").enemy(e.type_id).get("boss", false):
 			_boss_seen = snappedf(e.hp / e.max_hp, 0.01)
+			if e.type_id == "final_exam" and _frame % 60 == 0:
+				_exam_probe(e)
 			return
 	if _gs.line % 10 != 0:
 		_boss_seen = -1.0
+
+
+## The Final Exam fight, once a second: is it shielded, and how far are its questions from the
+## Doodle? Printed when the attempt ends (see _on_announced).
+var _exam := {}
+func _exam_probe(exam: Node) -> void:
+	var q := 0
+	var qd := 0.0
+	for e in _bf.enemies:
+		if e.type_id == "exam_question" and not e.dying:
+			q += 1
+			qd += e.body_center().distance_to(_bf.ring.position)
+	_exam["s"] = int(_exam.get("s", 0)) + 1
+	if q > 0:
+		_exam["shielded"] = int(_exam.get("shielded", 0)) + 1
+		_exam["qd"] = float(_exam.get("qd", 0.0)) + qd / q
+	_exam["ed"] = float(_exam.get("ed", 0.0)) + exam.body_center().distance_to(_bf.ring.position)
+
+
+func _exam_report() -> String:
+	if _exam.is_empty():
+		return ""
+	var s := int(_exam["s"])
+	var sh := int(_exam.get("shielded", 0))
+	var out := " exam %ds shielded %ds q-dist %.0f exam-dist %.0f" % [s, sh, float(_exam.get("qd", 0.0)) / maxi(1, sh), float(_exam["ed"]) / s]
+	_exam = {}
+	return out
 
 
 func _watch_world() -> void:
