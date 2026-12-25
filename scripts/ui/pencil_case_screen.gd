@@ -65,6 +65,8 @@ func _raise(w: Dictionary, kind: String, how: Callable) -> void:
 	if not how.call(w):
 		_fx_id = -1
 		_fx_kind = ""
+	else:
+		Coach.mark("coach_raise") # The first-time finger on these buttons is done.
 
 
 func _update_prices(_total := 0) -> void:

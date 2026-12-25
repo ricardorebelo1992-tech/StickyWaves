@@ -23,6 +23,11 @@ func play() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 
+## The sheet is sweeping across right now.
+func playing() -> bool:
+	return _t >= 0.0
+
+
 func _process(delta: float) -> void:
 	if _t < 0.0:
 		return
