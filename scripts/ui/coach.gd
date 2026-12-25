@@ -14,6 +14,9 @@ extends Control
 ##   coach_sketch  Ink buys the first upgrade: Sketchbook tab, then an upgrade card
 ##   coach_weapon  a new weapon turned up: Margin tab (the ring has its own finger inside)
 ##   coach_guide   the Field Guide tab's red "!": tap it
+##   coach_sticker in the Margin with a first sticker: the ghost finger presses and holds a
+##                 sticker, then carries it onto a ring weapon's empty slot (until one is stuck on).
+##                 New to everyone (drag and drop came later), so a seasoned notebook gets it too.
 
 const START_DELAY := 2.5 ## Seconds on the page before the first hint (the cover fades first).
 const SHOW_TIME := 12.0 ## One showing.
@@ -21,6 +24,7 @@ const REST_TIME := 40.0 ## Before an ignored hint comes back.
 const SHOWS := 3 ## Showings before an ignored hint is dropped for good.
 const FADE := 4.0 ## Fade speed (1/s).
 const STEPS := ["move", "coach_boss", "coach_raise", "coach_sketch", "coach_weapon", "coach_guide"]
+const LATE_STEPS := ["coach_sticker"] ## Shown to every notebook, seasoned or not.
 const GLOW := Color("ffd23f") ## The outline's highlighter yellow.
 const DANGER := Color("e0483e")
 const FINGER := preload("res://scripts/world/finger.gd")
@@ -93,7 +97,7 @@ func _process(delta: float) -> void:
 	if not blocked and _page_view():
 		_on_page += delta
 	# Done steps retire, even ones never shown.
-	for id: String in STEPS:
+	for id: String in STEPS + LATE_STEPS:
 		if not is_done(id) and _done(id):
 			mark(id)
 	if _current != "":
@@ -118,7 +122,7 @@ func _process(delta: float) -> void:
 
 ## The first step that wants showing now, or "".
 func _pick() -> String:
-	for id: String in STEPS:
+	for id: String in STEPS + LATE_STEPS:
 		if is_done(id) or float(_rest.get(id, 0.0)) > 0.0:
 			continue
 		if _wanted(id) and not _target_of(id).is_empty():
@@ -162,6 +166,7 @@ func _done(id: String) -> bool:
 		"coach_sketch": return not Sketchbook.ranks.is_empty()
 		"coach_weapon": return _screen_open("Margin")
 		"coach_guide": return _screen_open("Field Guide")
+		"coach_sticker": return not StickerSheet.show_finger()
 	return true
 
 
@@ -176,6 +181,7 @@ func _wanted(id: String) -> bool:
 		"coach_sketch": return (_page_view() and _on_page >= START_DELAY or _screen_open("Sketchbook")) and _can_buy()
 		"coach_weapon": return _page_view() and _on_page >= START_DELAY and GameState.weapons.size() > _weapons_base
 		"coach_guide": return _page_view() and _on_page >= START_DELAY and Sketchbook.unread_guide
+		"coach_sticker": return _screen_open("Margin") and not GameState.stickers.is_empty()
 	return false
 
 
@@ -230,6 +236,13 @@ func _target_of(id: String) -> Dictionary:
 			return _tap_on(ui.tab_button("Margin"))
 		"coach_guide":
 			return _tap_on(ui.tab_button("Field Guide"))
+		"coach_sticker":
+			var margin := ui.screen("Margin")
+			var carry: Dictionary = margin.coach_carry() if margin and margin.has_method("coach_carry") else {}
+			if carry.is_empty():
+				return {}
+			var inv := get_global_transform_with_canvas().affine_inverse()
+			return {"kind": "carry", "from": inv * (carry["from"] as Vector2), "to": inv * (carry["to"] as Vector2), "sticker": carry["kind"]}
 	return {}
 
 
@@ -298,6 +311,7 @@ func _draw() -> void:
 		"drag": _draw_drag(_target["at"], _t, _alpha)
 		"tap": _draw_tap(_target["rect"], _t, _alpha)
 		"boss": _draw_boss(_target, _t, _alpha)
+		"carry": _draw_carry(_target, _t, _alpha)
 
 
 ## A ghost stick under the page: the finger presses, then slides left and right.
@@ -367,6 +381,36 @@ func _draw_boss(d: Dictionary, t: float, a: float) -> void:
 	var push := func(kk: float) -> Vector2: return away * Joystick.RADIUS * smoothstep(0.4, 1.4, kk)
 	_ghost_stick(at, push, k, a * press, k > 0.4 and k < 1.5)
 	_chevron(at + away * (Joystick.RADIUS + 34), away, Color(Ink.PLAYER, 0.45 * a * press))
+
+
+## Press and hold a sticker (a ring fills round the finger), it lifts, and the finger carries it
+## onto a weapon's empty slot, which glows; then it's slapped on.
+func _draw_carry(d: Dictionary, t: float, a: float) -> void:
+	var from: Vector2 = d["from"]
+	var to: Vector2 = d["to"]
+	var k := fposmod(t, 3.0)
+	var hold := clampf((k - 0.3) / 0.45, 0.0, 1.0) # Pressing, until it lifts at 0.75.
+	var go := smoothstep(0.85, 1.9, k)
+	var fade := smoothstep(0.0, 0.25, k) * (1.0 - smoothstep(2.5, 3.0, k))
+	var at := from.lerp(to, go) + Vector2(0, -40.0 * sin(go * PI))
+	var pulse := 0.5 + 0.5 * sin(t * 6.0)
+	# The slot it's going to, glowing.
+	Ink.glow_dot(self, to, 30.0, GLOW, (0.6 + 0.5 * pulse) * a * fade)
+	KitPics.dashed_circle(self, to, 16.0, Color(GLOW, a * fade), 3.0)
+	if k > 0.3 and k < 0.8:
+		Ink.arc(self, from, 50.0, -PI * 0.5, -PI * 0.5 + TAU * hold, 24, Color(GLOW, 0.9 * a), 6.0)
+	if k > 0.75 and k < 2.3:
+		draw_set_transform(at + Vector2(0, -40), sin(t * 9.0) * 0.14, Vector2.ONE * 1.1)
+		MarginPics.sticker(self, String(d["sticker"]), Vector2.ZERO, 32.0, 41, 0.8 * a * fade)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	elif k >= 2.3:
+		KitPics.burst(self, {"sticker": d["sticker"]}, to, 26.0, (k - 2.3) / 0.7)
+	var trail: Array = []
+	if go > 0.0 and go < 1.0:
+		for i in 8:
+			var g := smoothstep(0.85, 1.9, k - i * 0.04)
+			trail.push_front({"pos": from.lerp(to, g) + Vector2(0, -40.0 * sin(g * PI)), "age": i * 0.04})
+	_put_hand(at, trail, a * fade * 0.9)
 
 
 func _put_hand(at: Vector2, trail: Array, a: float) -> void:

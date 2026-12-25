@@ -930,6 +930,66 @@ func gem_count() -> int:
 	return n
 
 
+## Stickers best first for "Auto" (the Margin's wand): raw damage, then the extra attacks and
+## crits, then an element, then the skill and the healing.
+const STICKER_RANK := ["gold_star", "double_tap", "lucky_star", "fire", "bolt", "snowflake", "battery", "fangs"]
+
+
+## The sticker kind "Auto" would put on `w` next from the loose ones, or "" (none fits or none left).
+## An element sticker only goes on a weapon with no element yet (a second one does nothing).
+func best_sticker_for(w: Dictionary) -> String:
+	if w.get("stickers", []).size() >= sticker_slots(w):
+		return ""
+	var kinds: Array = STICKER_RANK.duplicate()
+	for kind: String in stickers:
+		if not kind in kinds:
+			kinds.append(kind)
+	for kind: String in kinds:
+		if int(stickers.get(kind, 0)) <= 0:
+			continue
+		if String(sticker_def(kind).get("element", "")) != "" and weapon_element(w) != "":
+			continue
+		return kind
+	return ""
+
+
+## The gem "Auto" would set in `w` next from the pouch, or "": the highest tier that fits.
+func best_gem_for(w: Dictionary) -> String:
+	var best := ""
+	for key: String in Sketchbook.gems:
+		if socket_block(w, key) != "":
+			continue
+		if best == "" or gem_tier(key) > gem_tier(best) or (gem_tier(key) == gem_tier(best) and key < best):
+			best = key
+	return best
+
+
+## "Auto": fills the ring weapons' empty sticker slots and gem sockets with the best loose
+## stickers and gems, strongest weapon first. Nothing already on is moved. Returns how many went on.
+func auto_kit() -> int:
+	var ring: Array = equipped.filter(func(w: Dictionary) -> bool: return not w.is_empty())
+	ring.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return weapon_power(a) > weapon_power(b))
+	var n := 0
+	for w: Dictionary in ring:
+		var kind := best_sticker_for(w)
+		while kind != "" and stick(w, kind):
+			n += 1
+			kind = best_sticker_for(w)
+		var key := best_gem_for(w)
+		while key != "" and socket(w, key):
+			n += 1
+			key = best_gem_for(w)
+	return n
+
+
+## True if "Auto" would put something on.
+func auto_kit_ready() -> bool:
+	for w: Dictionary in equipped:
+		if not w.is_empty() and (best_sticker_for(w) != "" or best_gem_for(w) != ""):
+			return true
+	return false
+
+
 ## Rolls the gem drop for a beaten Scribble ("boss" or "elite").
 func roll_gem_drop(kind_key: String) -> String:
 	var cfg := Balance.section("gems")

@@ -120,6 +120,36 @@ static func _is_cancel(event: InputEvent) -> bool:
 ## A drag started on a button: move the "mouse" far away (so the button sees it leave: a
 ## toggle card would otherwise still count the release as a press), then release it there.
 func _cancel_tap() -> void:
+	cancel_tap()
+
+
+func dragging() -> bool:
+	return _dragging
+
+
+## True while a finger (or the held mouse) is down on the page.
+func touching() -> bool:
+	return _touching
+
+
+## Lets go of the finger that's down without scrolling (something else, e.g. a sticker lifted
+## by press-and-hold, follows it now). The next press is watched as usual.
+func let_go() -> void:
+	_touching = false
+	_dragging = false
+	_fling = 0.0
+	_velocity = 0.0
+
+
+## Scrolls by `dy` pixels right away (clamped), e.g. while something is carried near an edge.
+func nudge(dy: float) -> void:
+	_target = -1.0
+	_fling = 0.0
+	_bar().value = clampf(_bar().value + dy, 0.0, _max_value())
+
+
+## Cancels a pressed button's tap the same way a scroll does (see _cancel_tap).
+static func cancel_tap() -> void:
 	var away := InputEventMouseMotion.new()
 	away.button_mask = MOUSE_BUTTON_MASK_LEFT
 	away.position = CANCEL_AT
@@ -131,10 +161,6 @@ func _cancel_tap() -> void:
 	up.position = CANCEL_AT
 	up.global_position = CANCEL_AT
 	Input.parse_input_event(up)
-
-
-func dragging() -> bool:
-	return _dragging
 
 
 func _process(delta: float) -> void:

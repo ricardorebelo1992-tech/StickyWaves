@@ -182,20 +182,3 @@ static func _closed(p: PackedVector2Array) -> PackedVector2Array:
 	var out := p.duplicate()
 	out.append(p[0])
 	return out
-
-
-## A fingertip that shows a tap: put it in a Control, set `press` (0..1) and `alpha`, and
-## optionally `carry` a sticker kind it's holding.
-class Finger extends Node2D:
-	var press := 0.0
-	var alpha := 0.0
-	var carry := ""
-
-	func _draw() -> void:
-		if alpha <= 0.0:
-			return
-		if carry != "":
-			MarginPics.sticker(self, carry, Vector2(-14, -18), 30.0, 3, alpha)
-		if press > 0.0:
-			Ink.circle(self, Vector2.ZERO, 22.0 + 16.0 * (1.0 - press), Color(Ink.HIGHLIGHT, 0.8 * press * alpha), 5.0, 7, 0.8)
-		RingView.FINGER.draw(self, Vector2.ZERO, [], alpha, Ink.HIGHLIGHT)

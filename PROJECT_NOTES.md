@@ -1525,3 +1525,36 @@ design them in `The_Last_Doodle_GDD.md` before building.
   the Master Eraser's silhouette) plays before Book 13's opening; Book 13 has opening/boss/ending strips.
 - Tested in `tests/volume2_test.gd` (old saves, world lookup, choice and switching, bests, New Edition,
   Book 13 data and Scribbles, The Mirror, stamps); `bookshelf_story_test` covers the Volume 2 shelf.
+## Stickers and gems by drag and drop (Dec 25)
+- Ricardo: "the sticker and gem system is not really intuitive". A new-player walkthrough found: the sheet
+  sat ~700 px under the ring (never on screen together), a tapped sticker barely changed, every ring slot
+  pulsed the same while one was held (no sign of where it goes), nothing on the weapon changed after sticking,
+  removal needed "pick up the weapon, then tap its slot", what a sticker does lived only in tooltips, and
+  stickers and gems looked like the same kind of thing.
+- **Drag and drop** (`KitDrag`, top-level overlay on the Margin): press and hold a sticker or gem for 0.25 s
+  (a ring fills round the finger) and it lifts, wiggling under the finger; a card at the top or bottom of the
+  page (away from the finger) shows what it does: a tiny looping cartoon (`KitPics.demo`: the Scribble burns,
+  freezes, the bolt jumps, the crit star, the heart flies back, the battery fills...) and stat chips
+  (`KitPics.chips`). Every weapon that can take it glows with its matching empty pips big and pulsing (dashed
+  circle = sticker, dashed diamond = gem); the rest dim. Drop on a weapon: slap sound and the weapon bounces
+  with a burst of the effect (`KitPics.burst`, `KitDrag.flash`). Anywhere else it flies back (on nothing in
+  particular it stays picked, for tap-then-tap). Near the top/bottom edge the page scrolls along (only in the
+  direction the finger went). A quick drag is never a hold: SmoothScroll scrolls as before (it got `let_go()`,
+  `nudge()`, `touching()` and a static `cancel_tap()`); KitDrag reads the press position in `_input`, because on
+  phones the mouse position lags the finger. Tap-then-tap still works and also shows the card under the sheet.
+- **Taking off**: tap a weapon, then tap its sticker/gem in the kit (it flies back to the sheet/box), or hold
+  and drag it off: onto another weapon (moves it) or anywhere else (back to the sheet/box).
+- **Auto** (wand over a stickered sword, next to Equip best): `GameState.auto_kit()` fills the ring weapons'
+  empty slots, strongest weapon first, stickers by `STICKER_RANK` (Gold Star, Double Tap, Lucky Star, elements,
+  Battery, Fangs; an element only on a weapon with none) and the highest-tier gem that fits. Never moves what's on.
+- **Slot pips** everywhere (`KitPics.pips` / `pip_row`): round each ring weapon, on spare cards and on
+  WeaponCards (the ◆◇ text next to the rarity is gone).
+- **Stickers vs gems**: the sheet has a peeling corner; gems sit in a sturdy wooden box with a gold padlock
+  marked ∞ (`KitPics.gem_box`). 3 → 1: carry a gem onto its twins, or tap the glowing "three into one" card.
+- Layout: the sheet and the box now sit straight under the ring (no headings), before the buttons and Gear.
+- First time: the Coach's new `coach_sticker` step (in `Coach.LATE_STEPS`, so seasoned notebooks get it too):
+  the ghost finger holds the first sticker and carries it onto an empty pip of a ring weapon, until one is
+  stuck on (`margin_sticker`). The old sheet finger is gone (and `MarginPics.Finger`).
+- Rules unchanged (slots by rarity, drops). `tests/kit_drag_test.gd` (hold + drop sticks, no-socket drop returns,
+  quick drag scrolls, tap-tap, removal by tap and by drag, merge by drag, Auto, Coach once); windowed touch check
+  at 720×1280 and 540×960 with real ScreenTouch events.

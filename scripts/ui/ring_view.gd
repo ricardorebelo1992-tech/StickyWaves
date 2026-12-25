@@ -5,6 +5,10 @@ extends Control
 ## to make room). The picked-up weapon glows; while one is picked up the other slots pulse (with a
 ## green up or red down arrow when it would be stronger or weaker there). The first time, a
 ## finger shows the tap-tap: pick one up, put it down somewhere else.
+## Round each weapon its slot pips (KitPics.pips): its stickers and gems, and dashed outlines for
+## the empty slots. While a sticker or gem is carried or picked (`drag_item`), the weapons that can
+## take it glow with their matching empty pips big and pulsing; the rest dim. A weapon that just
+## got one shows the burst (KitDrag.flash_of).
 
 signal slot_pressed(slot: int)
 
@@ -14,6 +18,7 @@ const TAP_LOOP := 2.6 ## Seconds per tap-tap of the tutorial finger.
 
 var selected: Dictionary = {} ## The picked-up weapon (in the ring or a spare), or empty.
 var takers: Array[int] = [] ## Slots that can take the sticker or gem being held: they pulse.
+var drag_item: Dictionary = {} ## The sticker or gem carried or picked ({} = none): see KitDrag.fits.
 var _t := 0.0
 var _seed := 0
 var _doodle: Player
@@ -137,7 +142,7 @@ func _demo_slots() -> Vector2i:
 ## 0..1 progress through the current tap-tap, and the finger's place along it.
 func _update_finger() -> void:
 	var demo := _demo_slots()
-	_finger.visible = demo.x >= 0 and selected.is_empty() and takers.is_empty()
+	_finger.visible = demo.x >= 0 and selected.is_empty() and takers.is_empty() and drag_item.is_empty()
 	if not _finger.visible:
 		return
 	var k := fmod(_t, TAP_LOOP) / TAP_LOOP
@@ -187,13 +192,29 @@ func _draw() -> void:
 	for i in GameState.equipped.size():
 		var w := GameState.equipped[i]
 		var lifted := i == held or (demo_held and i == demo.x)
-		var target := (not selected.is_empty() and i != held) or (demo_held and i == demo.y) or i in takers
+		var takes := not drag_item.is_empty() and KitDrag.fits(w, drag_item)
+		var target := (not selected.is_empty() and i != held and drag_item.is_empty()) or (demo_held and i == demo.y) or i in takers or takes
 		_draw_slot(i, w, lifted, target, s)
+		if not w.is_empty():
+			var dim := not drag_item.is_empty() and not takes
+			var want := ("g" if KitPics.is_gem(drag_item) else "s") if takes else ""
+			var fl := KitDrag.flash_of(w)
+			var bump := 1.0 + (0.22 * sin(float(fl["k"]) * PI) if not fl.is_empty() else 0.0)
+			var sr := slot_radius() * (1.12 if lifted else 1.0) * bump
+			var p := slot_pos(i) + (Vector2(0, -6) if lifted else Vector2.ZERO)
+			if dim:
+				Ink.disc(self, p, sr + 2.0, Color(Ink.PAPER, 0.6))
+			KitPics.pips(self, w, p, sr, maxf(9.0, sr * 0.22), _t, want, 0.45 if dim else 1.0)
+			if not fl.is_empty():
+				KitPics.burst(self, fl["item"], p, sr, float(fl["k"]))
 
 
 func _draw_slot(i: int, w: Dictionary, lifted: bool, target: bool, s: int) -> void:
 	var p := slot_pos(i)
 	var sr := slot_radius()
+	var fl := KitDrag.flash_of(w)
+	if not fl.is_empty():
+		sr *= 1.0 + 0.22 * sin(float(fl["k"]) * PI) # The slap: the weapon bounces.
 	var pulse := 0.5 + 0.5 * sin(_t * 5.0 + i * 0.7)
 	if lifted:
 		p += Vector2(0, -6)

@@ -63,13 +63,6 @@ func _refresh(caption: String) -> void:
 	var element := GameState.weapon_element(weapon)
 	if element != "":
 		_kind.text += " · " + String(Balance.element(element).get("name", element))
-	var sockets := GameState.gem_sockets(weapon)
-	if sockets > 0:
-		var gems: Array = weapon.get("gems", [])
-		var marks := ""
-		for k in sockets:
-			marks += "◆" if k < gems.size() else "◇"
-		_kind.text += "  " + marks # Gem sockets next to the rarity: ◆ full, ◇ empty.
 	_stats.custom_minimum_size = Vector2(0, _stats_height(custom_minimum_size.x - 16.0))
 	tooltip_text = words()
 
@@ -114,7 +107,7 @@ func _stats_height(width: float) -> float:
 	var h := chip_rows(width).size() * CHIP_H * 1.25
 	if perk_name() != "":
 		h += CHIP_H * 1.1
-	if GameState.sticker_slots(weapon) > 0:
+	if GameState.sticker_slots(weapon) + GameState.gem_sockets(weapon) > 0:
 		h += CHIP_H * 0.9
 	return h + 4.0
 
@@ -158,12 +151,6 @@ func _draw_stats() -> void:
 		BookshelfScreen.draw_star(_stats, Vector2(x0 + CHIP_H * 0.4, y), CHIP_H * 0.45, true, ink)
 		_stats.draw_string(Ink.FONT, Vector2(x0 + CHIP_H, y + fs * 0.36), perk, HORIZONTAL_ALIGNMENT_LEFT, w - x0 - CHIP_H, fs, ink)
 		y += CHIP_H * 1.1
-	var slots := GameState.sticker_slots(weapon)
-	if slots > 0:
-		var on: Array = weapon.get("stickers", [])
-		for k in slots:
-			var p := Vector2(w * 0.5 + (k - (slots - 1) * 0.5) * CHIP_H * 0.9, y)
-			if k < on.size():
-				MarginPics.sticker(_stats, String(on[k]), p, CHIP_H * 0.32, s + k)
-			else:
-				Ink.circle(_stats, p, CHIP_H * 0.28, Color(ink, 0.5), 1.6, s + k, 0.4)
+	# Every slot as a pip: stickers round, gem sockets diamonds, dashed when empty (KitPics).
+	if GameState.sticker_slots(weapon) + GameState.gem_sockets(weapon) > 0:
+		KitPics.pips_at(_stats, weapon, KitPics.pip_row(weapon, Vector2(w * 0.5, y), CHIP_H * 0.9), CHIP_H * 0.3, 0.0)

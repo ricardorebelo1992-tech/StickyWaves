@@ -1,11 +1,13 @@
 class_name SpareCard
 extends WeaponCard
 ## A spare weapon in the Margin as a picture card: the weapon's doodle, its rarity as pips, its
-## damage, and dots for its stickers and gems. The words WeaponCard shows go in the tooltip.
-## `glow` rings it (it can take the sticker or gem you're holding); an up arrow means it can
-## merge now.
+## damage, and its slot pips (KitPics.pips: stickers and gems on it, dashed outlines for the empty
+## slots). The words WeaponCard shows go in the tooltip. `glow` rings it (it can take the sticker
+## or gem you're holding, `drag_item`; then its matching empty pips glow too, and a card that can't
+## take it dims); an up arrow means it can merge now.
 
 var glow := false
+var drag_item: Dictionary = {} ## The sticker or gem carried or picked, or {}.
 var mergeable := false
 var _t := 0.0
 var _top: Control
@@ -31,8 +33,10 @@ func _init(w: Dictionary) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	if glow and is_visible_in_tree():
+	if is_visible_in_tree() and (glow or not drag_item.is_empty() or not KitDrag.flash_of(weapon).is_empty()):
 		_top.queue_redraw()
+		queue_redraw()
+	modulate.a = 0.4 if not drag_item.is_empty() and not KitDrag.fits(weapon, drag_item) else 1.0
 
 
 func _draw() -> void:
@@ -42,21 +46,21 @@ func _draw() -> void:
 	var y := size.y - 66.0
 	MarginPics.rarity_pips(self, Vector2(x, y), Balance.rarity_index(weapon["rarity"]) + 1, col, 7.0, 11)
 	Ink.text(self, Vector2(x, y + 40), str(roundi(GameState.weapon_damage(weapon))), 32, Color(Ink.PLAYER, 0.85))
-	# Stickers (little dots) and gems (diamonds) along the bottom.
-	var marks: Array = []
-	for kind: String in weapon.get("stickers", []):
-		marks.append(["s", kind])
-	for key: String in weapon.get("gems", []):
-		marks.append(["g", key])
-	for i in marks.size():
-		var p := Vector2(x + (i - (marks.size() - 1) * 0.5) * 22.0, y + 58)
-		if marks[i][0] == "s":
-			MarginPics.sticker(self, marks[i][1], p, 9.0, 20 + i)
-		else:
-			MarginPics.gem(self, marks[i][1], p, 9.0, 30 + i)
+	# Every slot along the bottom: stickers round, gems diamonds, dashed when empty.
+	var takes := not drag_item.is_empty() and KitDrag.fits(weapon, drag_item)
+	var want := ("g" if KitPics.is_gem(drag_item) else "s") if takes else ""
+	_draw_pips(Vector2(x, y + 56), want)
+
+
+## The pips in a straight row centred on `c`.
+func _draw_pips(c: Vector2, want: String) -> void:
+	KitPics.pips_at(self, weapon, KitPics.pip_row(weapon, c, 24.0), 9.0, _t, want)
 
 
 func _draw_marks(ci: Control) -> void:
+	var f := KitDrag.flash_of(weapon)
+	if not f.is_empty():
+		KitPics.burst(ci, f["item"], Vector2(ci.size.x * 0.5, ci.size.y * 0.35), 44.0, float(f["k"]))
 	if mergeable:
 		var a := Vector2(ci.size.x - 24, 26)
 		Ink.disc(ci, a, 15.0, Color(Pics.GREEN, 0.9))
