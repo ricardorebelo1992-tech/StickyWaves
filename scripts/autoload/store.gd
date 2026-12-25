@@ -40,6 +40,8 @@ extends Node
 signal owned_changed
 signal equipped_changed
 signal purchased(product_id: String)
+## A "Restore purchases" check ended: how many bought things it found again (-1 = no store to ask: test build).
+signal restore_finished(found: int)
 signal earned(ids: Array)
 
 const PATH := "user://store.json"
@@ -217,8 +219,9 @@ func buy(product_id: String) -> void:
 ## reinstall). Test mode has no backend, so there is nothing to ask.
 func restore_purchases() -> void:
 	if test_mode():
+		restore_finished.emit.call_deferred(-1)
 		return
-	# The real backend will call _complete for each purchase it reports.
+	# The real backend will call _complete for each purchase it reports, then restore_finished(count).
 
 
 func _complete(product_id: String) -> void:

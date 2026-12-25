@@ -1695,3 +1695,8 @@ Result: Bruno beats the Final Exam in 7 of 8 seeds within 3 tries / ~8 min (was 
 Lines 94–99. Active and focused players were already beating the Exam first try or nearly, and still do;
 they lose the 2 extra question-blot damage but the fight is otherwise the same. Rows for seeds 1, 5–7
 are with the final values; 2–4 and 8 are from the variant with Exam speed 45 (same question changes).
+
+## Start over and Restore purchases (Dec 25)
+- Settings → "Start over" (two taps): `SaveGame.start_over()` wipes the notebook to a brand-new game (save, Daily, Boss Rush, goals files; Sketchbook/Gear/GameState from `{}` + `start_page()`), saves, overwrites the cloud copy if cloud save is READY (so it can't restore the old one on next start), then reloads the main scene from the title. Kept: settings, store.json (bought things), the cloud account. `tests/start_over_test.gd`.
+- Bookshop → "Bought before?" → "Restore purchases": calls `Store.restore_purchases()`, which now emits `restore_finished(found)` (-1 in test mode). The real Google Play Billing backend isn't in yet: when it is, it must call `_complete` per owned product and then `restore_finished(count)`.
+- Capture scripts: besides removing CloudSave from the tree, also set `cs.config = {}` in `_initialize`, or its deferred `start()` still signs in and can pull a cloud save.

@@ -35,6 +35,7 @@ func _init() -> void:
 	Store.owned_changed.connect(mark_dirty)
 	Store.equipped_changed.connect(mark_dirty)
 	Store.purchased.connect(_on_purchased)
+	Store.restore_finished.connect(_on_restore_finished)
 
 
 var _anim_left := 0.0
@@ -77,6 +78,7 @@ func rebuild() -> void:
 	_shop()
 	_free_rewards()
 	_tip()
+	_restore()
 
 
 # --- sections ------------------------------------------------------------------
@@ -587,6 +589,32 @@ func _test_stamp() -> void:
 	c.draw.connect(func() -> void:
 		Pics.stamp(c, Vector2(c.size.x - 120, 30), "TEST: FREE", 30, Ink.HIT, -0.06, 3))
 	body.add_child(c)
+
+
+## "Restore purchases": asks the store again for everything this account bought (new phone,
+## reinstall, something went wrong). Google Play expects this to be easy to find.
+var _restore_msg := ""
+
+func _restore() -> void:
+	add_section("Bought before?")
+	var b := make_button("Restore purchases", func() -> void:
+		_restore_msg = "Checking…"
+		mark_dirty()
+		Store.restore_purchases())
+	b.tooltip_text = "Bought something on another phone, or lost it after a reinstall? This brings it back."
+	body.add_child(b)
+	if _restore_msg != "":
+		add_note(_restore_msg, 0.8)
+
+
+func _on_restore_finished(found: int) -> void:
+	if found < 0:
+		_restore_msg = "Test build: nothing here costs money, so there's nothing to restore."
+	elif found == 0:
+		_restore_msg = "Nothing new found: everything you bought is already here."
+	else:
+		_restore_msg = "Restored %d!" % found
+	mark_dirty()
 
 
 # --- buying ----------------------------------------------------------------------
