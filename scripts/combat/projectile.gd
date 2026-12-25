@@ -62,7 +62,7 @@ func _process(delta: float) -> void:
 	var hit: Enemy = null
 	var radius := 10.0 if kind in ["staff", "cannonball", "comet"] else 6.0
 	for e in battlefield.enemies:
-		if not _hit.has(e) and e.is_targetable() and e.touches(position, radius):
+		if e.touches(position, radius) and not _hit.has(e) and e.is_targetable():
 			hit = e
 			break
 	if hit != null:

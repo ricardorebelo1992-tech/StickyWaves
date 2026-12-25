@@ -115,7 +115,7 @@ func _process(delta: float) -> void:
 					_dive_left -= step.length()
 					_facing = signf(_velocity.x) if absf(_velocity.x) > 0.5 else _facing
 					for e in battlefield.enemies:
-						if not _dive_hit.has(e) and e.is_targetable() and e.touches(position, 18.0):
+						if e.touches(position, 18.0) and not _dive_hit.has(e) and e.is_targetable():
 							_dive_hit[e] = true
 							e.take_hit(float(def["damage"]) * _power(), _velocity, 110.0)
 					if _dive_left <= 0.0 or not fighting:
@@ -350,7 +350,7 @@ func _ghost(def: Dictionary, p: Vector2, fighting: bool, delta: float) -> void:
 			if absf(_velocity.x) > 0.5:
 				_facing = signf(_velocity.x)
 			for e in battlefield.enemies:
-				if not _dive_hit.has(e) and e.is_targetable() and e.touches(position + Vector2(0, -14), 20.0):
+				if e.touches(position + Vector2(0, -14), 20.0) and not _dive_hit.has(e) and e.is_targetable():
 					_dive_hit[e] = true
 					e.chalked = maxf(e.chalked, float(def["slow_time"]) * Sketchbook.friend_power(friend_id))
 					e.chalk_slow = float(def["slow"])

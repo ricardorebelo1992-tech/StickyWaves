@@ -21,8 +21,14 @@ func _init(size_px: Vector2, painter: Callable, tip := "") -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	if is_visible_in_tree():
+	_since += delta
+	# Pictures are decoration: they step at OnScreen.ANIM_FPS, and not at all off screen.
+	if _since + 0.001 >= 1.0 / OnScreen.ANIM_FPS and OnScreen.seen(self):
+		_since = fmod(_since + 0.001, 1.0 / OnScreen.ANIM_FPS)
 		queue_redraw()
+
+
+var _since := 0.0
 
 
 func _draw() -> void:

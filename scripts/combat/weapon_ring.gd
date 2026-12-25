@@ -132,7 +132,15 @@ func _process(delta: float) -> void:
 			if randf() < GameState.sticker_value(s.weapon, "double"):
 				s.cooldown = 0.12 # Double Tap: goes again right away.
 			_charge_skill(s, origin, dir)
-	queue_redraw()
+	# Under an open notebook screen's paper (StickFigure.cover) the spinning ring barely shows.
+	var reach := radius + (sizes.size() - 1) * float(Balance.section("ring").get("ring_gap", 66.0)) + 60.0
+	var above := reach
+	for s in slots:
+		if s.auto_left > 0.0 and not s.weapon.is_empty() and GameState.weapon_family(s.weapon) == "bolt":
+			above = maxf(reach, 270.0) # the Thunderstorm's cloud hangs over the Doodle
+	var box := Rect2(position - Vector2(reach, above), Vector2(reach * 2.0, reach + above))
+	if not StickFigure.cover.encloses(box) or Engine.get_process_frames() % StickFigure.COVERED_EVERY == 0:
+		queue_redraw()
 
 
 ## Shots in a gun's magazine (bigger on Epic and Legendary ones).

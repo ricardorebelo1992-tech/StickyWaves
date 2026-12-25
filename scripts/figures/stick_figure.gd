@@ -16,6 +16,15 @@ const GAIT_BY_NAME := {
 # Look
 static var crowd := 0 ## How many Scribbles are on the page (set by the Battlefield each frame).
 var crowd_throttle := false ## Scribbles redraw less often in a big crowd; the Doodle never does.
+## The part of the fight hidden under an open notebook screen, in the fight's coordinates (set by
+## the Battlefield each frame; empty when none is open). Figures on the page (`on_page`) that are
+## wholly under it only redraw every COVERED_EVERY frames: the paper shows them at a few percent.
+static var cover := Rect2()
+## The screen, in the fight's coordinates (set by the Battlefield each frame): figures on the page
+## wholly outside it (still walking in) redraw as rarely as covered ones.
+static var view := Rect2()
+const COVERED_EVERY := 8
+var on_page := false
 const BONE_PARTS := ["torso", "arm", "arm", "leg", "leg"]
 var height := 48.0
 var ink_color := Ink.PLAYER
@@ -74,13 +83,23 @@ func animate(delta: float) -> void:
 	if dying:
 		death = minf(1.0, death + delta * 1.4)
 	_compute_pose()
-	if not crowd_throttle or dying or hit_flash > 0.0 or crowd < 16:
+	var unseen := false
+	if on_page:
+		var box := Rect2(position + Vector2(-height * 1.3, -height * 1.7), Vector2(height * 2.6, height * 2.2))
+		unseen = cover.encloses(box) or (view.has_area() and not view.intersects(box))
+	if unseen:
+		if (Engine.get_process_frames() + get_instance_id()) % COVERED_EVERY == 0:
+			queue_redraw()
+	elif not crowd_throttle or crowd < 16:
 		queue_redraw()
 	else:
 		# In a big crowd each Scribble redraws its pose every 2nd or 3rd frame (staggered), like
 		# hand animation "on twos". It still glides smoothly: only the pose updates less often.
+		# One being hit or rubbed out redraws every frame, or on twos in a very big crowd.
 		var every := 2 if crowd < 36 else 3
-		if (Engine.get_process_frames() + get_instance_id()) % every == 0:
+		if dying or hit_flash > 0.0:
+			every = 1 if crowd < 36 else 2
+		if every == 1 or (Engine.get_process_frames() + get_instance_id()) % every == 0:
 			queue_redraw()
 
 

@@ -19,8 +19,14 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	visible = Daily.unlocked() and not Daily.active
-	if visible:
+	# A gently swaying picture: it steps at OnScreen.ANIM_FPS, not every frame.
+	_since += delta
+	if visible and _since + 0.001 >= 1.0 / OnScreen.ANIM_FPS:
+		_since = fmod(_since + 0.001, 1.0 / OnScreen.ANIM_FPS)
 		queue_redraw()
+
+
+var _since := 0.0
 
 
 func _gui_input(event: InputEvent) -> void:

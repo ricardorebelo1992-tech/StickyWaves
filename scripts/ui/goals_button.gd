@@ -12,12 +12,27 @@ var _t := 0.0
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	tooltip_text = "Daily Doodles"
+	Goals.changed.connect(queue_redraw)
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 
 func _process(delta: float) -> void:
 	_t += delta
-	queue_redraw() # keep the ink boiling
+	# The wiggle (a goal is ready) steps at OnScreen.ANIM_FPS; otherwise only the ink boils.
+	_since += delta
+	if Goals.ready_count() > 0:
+		if _since + 0.001 >= 1.0 / OnScreen.ANIM_FPS:
+			_since = fmod(_since + 0.001, 1.0 / OnScreen.ANIM_FPS)
+			queue_redraw()
+	elif OnScreen.boil_step() != _boil or Goals.goals.size() != _shown:
+		_boil = OnScreen.boil_step()
+		_shown = Goals.goals.size()
+		queue_redraw()
+
+
+var _since := 0.0
+var _boil := -1
+var _shown := -1
 
 
 func _gui_input(event: InputEvent) -> void:

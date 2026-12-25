@@ -127,7 +127,54 @@ func _process(delta: float) -> void:
 	_doodle.position = ring_center() + Vector2(0, _doodle.height * _doodle.scale.y * 0.5)
 	if _finger:
 		_update_finger()
-	queue_redraw()
+	# Phones: a full ring of weapons with their pips is costly to draw. Off screen it doesn't
+	# redraw; something moving (a pick-up, a carry, a burst, gems twinkling, a spinning ring
+	# style, the finger) steps at OnScreen.ANIM_FPS; otherwise it only follows the ink's boil.
+	_since += delta
+	if not OnScreen.seen(self):
+		return
+	var sig := _signature()
+	if sig != _sig:
+		_sig = sig
+		_since = 0.0
+		queue_redraw()
+	elif _animating():
+		if _since + 0.001 >= 1.0 / OnScreen.ANIM_FPS:
+			_since = fmod(_since + 0.001, 1.0 / OnScreen.ANIM_FPS)
+			queue_redraw()
+	elif OnScreen.boil_step() != _boil:
+		_boil = OnScreen.boil_step()
+		queue_redraw()
+
+
+var _since := 0.0
+var _boil := -1
+var _sig := 0
+
+
+## Changes when what the ring shows changes (a weapon moved, a sticker or gem went on or off,
+## a pick-up or carry began or ended), so those show at once.
+func _signature() -> int:
+	var parts: Array = [int(selected.get("id", 0)), drag_item.hash(), takers.hash(), show_merge, size, GameState.ring_sizes().size()]
+	for w: Dictionary in GameState.equipped:
+		parts.append(int(w.get("id", 0)))
+		parts.append(w.get("rarity", ""))
+		parts.append((w.get("stickers", []) as Array).hash())
+		parts.append((w.get("gems", []) as Array).hash())
+	return parts.hash()
+
+
+## True while anything on the ring moves between boil steps.
+func _animating() -> bool:
+	if not selected.is_empty() or not takers.is_empty() or not drag_item.is_empty() or (_finger and _finger.visible):
+		return true
+	var style := Store.ring_style()
+	if style != "dashes" and style != "":
+		return true
+	for w: Dictionary in GameState.equipped:
+		if not w.is_empty() and (not (w.get("gems", []) as Array).is_empty() or not KitDrag.flash_of(w).is_empty()):
+			return true
+	return false
 
 
 ## The tutorial: which two slots the finger taps (the first weapon, then the next slot).

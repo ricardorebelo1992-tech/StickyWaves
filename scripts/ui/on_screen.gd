@@ -3,6 +3,10 @@ class_name OnScreen
 ## actually see them (shown, and inside their scroll view and the screen), and lines that only
 ## "boil" (Ink.BOIL_FPS) redraw when the boil steps instead of every frame.
 
+## The notebook screen open over the fight right now (NotebookScreen sets it), or null: the fight
+## under its paper barely shows, so it redraws much less (see Battlefield._update_cover).
+static var cover: Control = null
+
 ## Decorative loops (card pictures, little demos) step at this rate; the fight stays at full speed.
 const ANIM_FPS := 30.0
 

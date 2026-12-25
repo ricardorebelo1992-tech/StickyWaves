@@ -71,6 +71,7 @@ var drift := 0.0
 var hole: Enemy = null
 var _horizon_timer := 0.0
 var _dust: Array[Enemy] = [] ## Chalk Dust clouds on the page (refreshed every frame).
+var any_dust := false ## Any Chalk Dust cloud on the page (so is_targetable can skip the check).
 ## Book 13: where the Doodle has walked (the ring's spot every TRAIL_STEP s, newest last), for the
 ## Echo, and the Smudge Blots' wet smears ([position, seconds left, slow]) that slow the Doodle.
 const TRAIL_STEP := 0.1
@@ -89,6 +90,7 @@ func _ready() -> void:
 	_actors.y_sort_enabled = true
 	player = Player.new()
 	player.name = "Doodle"
+	player.on_page = true
 	_actors.add_child(player)
 	ring = WeaponRing.new()
 	ring.name = "WeaponRing"
@@ -196,6 +198,27 @@ func smear_slow(pos: Vector2) -> float:
 		if pos.distance_squared_to(sm[0]) < float(sm[3]) * float(sm[3]):
 			mult = minf(mult, float(sm[2]))
 	return mult
+
+
+## Where an open notebook screen hides the page (StickFigure.cover, WeaponRing): its paper, less
+## the dog-eared corner and a rim, in this node's coordinates. When it closes, everything under it
+## redraws at once.
+func _update_cover() -> void:
+	var was := StickFigure.cover.has_area()
+	var r := Rect2()
+	var scr := OnScreen.cover
+	if is_instance_valid(scr) and scr.is_visible_in_tree():
+		var g := scr.get_global_rect()
+		g = Rect2(g.position + Vector2(10, 90), g.size - Vector2(20, 100))
+		if g.size.x > 0.0 and g.size.y > 0.0:
+			r = get_global_transform_with_canvas().affine_inverse() * g
+	StickFigure.cover = r
+	StickFigure.view = get_global_transform_with_canvas().affine_inverse() * get_viewport_rect()
+	if was and not r.has_area():
+		for e in enemies:
+			e.queue_redraw()
+		player.queue_redraw()
+		ring.queue_redraw()
 
 
 func _layer(layer_name: String) -> Node2D:
@@ -327,10 +350,13 @@ func _pull_doodle(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	StickFigure.crowd = enemies.size()
+	_update_cover()
 	_dust.clear()
 	for e in enemies:
+		e.on_page = true
 		if e.dust_radius > 0.0 and not e.dying:
 			_dust.append(e)
+	any_dust = not _dust.is_empty()
 	lifted = maxf(0.0, lifted - delta)
 	_move_doodle(delta)
 	_tick_trail(delta)
@@ -1243,13 +1269,11 @@ func _sep_snapshot() -> void:
 func enemies_in_cone(origin: Vector2, dir: Vector2, reach: float, half_angle: float) -> Array[Enemy]:
 	var out: Array[Enemy] = []
 	for e in enemies:
-		if not e.is_targetable():
-			continue
 		var to := e.body_center() - origin
 		var d := to.length()
 		if d > reach + e.hit_radius * 0.5:
 			continue
-		if d < e.hit_radius or absf(dir.angle_to(to)) <= half_angle:
+		if (d < e.hit_radius or absf(dir.angle_to(to)) <= half_angle) and e.is_targetable():
 			out.append(e)
 	return out
 
@@ -1264,7 +1288,7 @@ func nearest_inside_ring(origin: Vector2, ring_radius: float, reach: float) -> E
 	var best: Enemy = null
 	var best_d := INF
 	for e in enemies:
-		if not e.is_targetable() or e.body_center().distance_to(ring.position) > ring_radius:
+		if e.body_center().distance_to(ring.position) > ring_radius or not e.is_targetable():
 			continue
 		var d := origin.distance_to(e.body_center())
 		if d <= reach + e.hit_radius and d < best_d:
@@ -1286,14 +1310,14 @@ func nearest_in_cone(origin: Vector2, dir: Vector2, reach: float, half_angle: fl
 
 func first_enemy_hit(pos: Vector2, radius: float) -> Enemy:
 	for e in enemies:
-		if e.is_targetable() and e.touches(pos, radius):
+		if e.touches(pos, radius) and e.is_targetable():
 			return e
 	return null
 
 
 func blast(pos: Vector2, radius: float, damage: float, color: Color, spared: Enemy = null, element := "", bonus := {}) -> void:
 	for e in enemies.duplicate():
-		if e != spared and e.is_targetable() and e.touches(pos, radius):
+		if e != spared and e.touches(pos, radius) and e.is_targetable():
 			e.take_hit(damage, e.body_center() - pos, 220.0, element, bonus)
 	Audio.play("blast")
 	var fx := _effect(InkEffect.Kind.BLAST, pos, 0.45)
@@ -1607,7 +1631,7 @@ func lightning_strike(target: Enemy, damage: float, chains: int, chain_range: fl
 func enemies_near(pos: Vector2, radius: float) -> Array[Enemy]:
 	var out: Array[Enemy] = []
 	for e in enemies:
-		if e.is_targetable() and e.touches(pos, radius):
+		if e.touches(pos, radius) and e.is_targetable():
 			out.append(e)
 	return out
 
