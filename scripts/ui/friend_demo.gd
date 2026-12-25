@@ -17,7 +17,7 @@ var _doodle := Vector2(40, GROUND)
 var _hurt := 0.0 ## 1 = the Doodle flashes red.
 var _doodle_h := 56.0
 var _bad: Array = [] ## Scribbles this frame: {"at": Vector2, "r": float, "hit": 0..1}.
-var _fx: Array = [] ## Extra marks: {"kind": "note"/"blot"/"plus"/"splat"/"text", "at": Vector2, "a": alpha}.
+var _fx: Array = [] ## Extra marks: {"kind": "note"/"blot"/"plus"/"splat"/"dust"/"text", "at": Vector2, "a": alpha}.
 
 
 func _init(id: String) -> void:
@@ -188,6 +188,75 @@ func _pose(t: float) -> void:
 					f._bounce = 1.0
 
 
+		"duck":
+			# Three Scribbles in a row; the duck bonks them one after another, then hops home.
+			var stops := [Vector2(70, GROUND), Vector2(100, GROUND - 14), Vector2(126, GROUND - 14), Vector2(152, GROUND - 14), Vector2(70, GROUND)]
+			var hits := [0.35, 0.5, 0.65]
+			for k in 3:
+				_bad.append({"at": Vector2(100 + k * 26, GROUND), "r": 10.0, "hit": _bump(t, hits[k])})
+			f.position = stops[0]
+			if t >= 0.2 and t < 0.85:
+				var leg := mini(3, int((t - 0.2) / 0.15))
+				var q := (t - 0.2 - leg * 0.15) / (0.2 if leg == 3 else 0.15)
+				var a: Vector2 = stops[leg]
+				var b: Vector2 = stops[leg + 1]
+				f.position = a.lerp(b, clampf(q, 0.0, 1.0)) + Vector2(0, -sin(clampf(q, 0.0, 1.0) * PI) * 22.0)
+				f._state = "bounce" if leg < 3 else "return"
+				f._velocity = (b - a) * 6.0
+				f._facing = signf(b.x - a.x) if absf(b.x - a.x) > 1.0 else 1.0
+			for at: float in hits:
+				if t >= at and t < at + 0.03:
+					f._bounce = 1.0
+		"ghost":
+			# Two Scribbles walk in; the ghost drifts through them and the chalk dust slows them.
+			var home := Vector2(26, GROUND - 34)
+			for k in 2:
+				var start := 118.0 + k * 30.0
+				var hit_t := (start + 49.0) / 340.0 # When the ghost (26 + 300 (t - 0.25)) reaches it.
+				var x := start - 40.0 * minf(t, hit_t) - 10.0 * maxf(0.0, t - hit_t)
+				_bad.append({"at": Vector2(x, GROUND), "r": 11.0, "hit": _bump(t, hit_t) * 0.5})
+				if t > hit_t:
+					_fx.append({"kind": "dust", "at": Vector2(x, GROUND - 24), "a": 1.0})
+			if t >= 0.25 and t < 0.75:
+				f._state = "drift"
+				f.position = Vector2(26.0 + 300.0 * (t - 0.25), GROUND - 8)
+				f._velocity = Vector2(300, 0)
+			elif t >= 0.75:
+				# Floats back in from the left edge.
+				f.position = Vector2(-12, GROUND - 20).lerp(home, clampf((t - 0.75) / 0.2, 0.0, 1.0))
+				f._velocity = Vector2(80, 0)
+			else:
+				f.position = home
+		"compass":
+			# Three Scribbles spread out; the compass walks over, draws its circle round them,
+			# pulls them into a huddle and stabs the middle.
+			var mid := 126.0
+			var pull := clampf((t - 0.5) / 0.22, 0.0, 1.0)
+			for k in 3:
+				var x0 := 96.0 + k * 30.0
+				_bad.append({"at": Vector2(lerpf(x0, mid + (k - 1) * 13.0, ease(pull, 0.6)), GROUND), "r": 10.0, "hit": _bump(t, 0.74)})
+			f._circle_c = Vector2.ZERO
+			if t < 0.25:
+				f.position = Vector2(62, GROUND).lerp(Vector2(mid, GROUND), t / 0.25)
+				f._velocity = Vector2(200, 0)
+			elif t < 0.5:
+				f.position = Vector2(mid, GROUND)
+				f._state = "circle"
+				f._circle_t = (t - 0.25) / 0.25
+			elif t < 0.74:
+				f.position = Vector2(mid, GROUND)
+				f._state = "pull"
+				f._circle_t = pull
+			else:
+				f.position = Vector2(mid, GROUND).lerp(Vector2(62, GROUND), clampf((t - 0.8) / 0.18, 0.0, 1.0))
+				f._mark = clampf(1.0 - (t - 0.74) / 0.2, 0.0, 1.0)
+				if t < 0.77:
+					f._bounce = 1.0
+				if t > 0.8 and t < 0.98:
+					f._velocity = Vector2(-200, 0)
+					f._facing = -1.0
+
+
 ## 1 right at `at` (a hit), fading over the next tenth of the loop.
 func _bump(t: float, at: float) -> float:
 	return clampf(1.0 - (t - at) / 0.1, 0.0, 1.0) if t >= at else 0.0
@@ -220,6 +289,11 @@ func _draw() -> void:
 				var c := Color("#3a9a4a", a)
 				Ink.stroke(self, PackedVector2Array([at + Vector2(-6, 0), at + Vector2(6, 0)]), c, 3.0, s + 21, 0.3)
 				Ink.stroke(self, PackedVector2Array([at + Vector2(0, -6), at + Vector2(0, 6)]), c, 3.0, s + 22, 0.3)
+			"dust":
+				for k in 3:
+					var y := fmod(_time * 10.0 + k * 7.0, 18.0)
+					Ink.disc(self, at + Vector2((k - 1) * 6.0, -y), 2.6, Color(1, 1, 1, a * (1.0 - y / 18.0)))
+					Ink.circle(self, at + Vector2((k - 1) * 6.0, -y), 2.6, Color(ink, 0.3 * a * (1.0 - y / 18.0)), 1.0, s + 24 + k, 0.2)
 			"text":
 				Pics.shaving(self, at + Vector2(-10, -4), 12.0, -0.6, s + 23)
 				Ink.text(self, at + Vector2(0, 4), "+", 20, Color(ink, a))
