@@ -1695,3 +1695,23 @@ Result: Bruno beats the Final Exam in 7 of 8 seeds within 3 tries / ~8 min (was 
 Lines 94–99. Active and focused players were already beating the Exam first try or nearly, and still do;
 they lose the 2 extra question-blot damage but the fight is otherwise the same. Rows for seeds 1, 5–7
 are with the final values; 2–4 and 8 are from the variant with Exam speed 45 (same question changes).
+## Text-to-pictures sweep (Dec 25)
+- Audit of text players were expected to read: the Book heading ("Book N: name", `main.gd`), Margin Note /
+  path / sticker / gem / gem merge / weapon merge / Book star / achievement / Bookshop thank-you announcements
+  (all text-only), the weapon kit's skill button (wrote the skill's name), the cloud-load line
+  (`cloud_save.gd`, off limits, stays text). Already pictures: every fight announcement, the "stuck here?" New
+  Edition tip (`stuck` card), the hint notes (`HintPics`, label of 2-3 words), Sketchbook cards (name + picture,
+  sentence in tooltip), the New Edition button (animated books; "New Edition" / "Sure?" kept as names).
+- New `scripts/ui/news_pics.gd` (`NewsPics`), drawn on an `AnnouncePic` card like `FightPics`: `book` (a cover
+  in the Book's shelf colour with its number swings open onto a page of its paper; `continued` adds a curly
+  carry-on arrow), `note` (a yellow note slaps down with `NoteIcon` on it), `path` (a signpost, the picked
+  branch lights up, `PathPicker.path_picture` pops), `sticker` (spins in, slaps, "NEW!"), `gem` (drops into the
+  pouch; `merged`: `MarginPics.merge_anim` 3 → 1), `merge` (three weapons of the rarity below → one),
+  `star` (gold star spins in over what earned it, Ink +n), `achievement` (a medal swings on its ribbon, Ink +n),
+  `thanks` (a beating heart). Sticker/gem fly to the Margin, merge to the Pencil Case, achievement to the
+  Field Guide. The announced text is unchanged (sims read it).
+- Weapon kit skill button: no name; a battery with one cell per hit fills up, an arrow, and the weapon lets
+  its move go (spin, fan, blot, puddle, wide beam or burst by family). Name + sentence stay in the tooltip.
+- `tests/announce_pics_test.gd`: scans every `announce(` call in `scripts/` for a kind `AnnouncePic` draws
+  (only `cloud_save.gd`'s one call is allowed as text), draws every new kind (every note, path and star),
+  checks the Hud shows a card and the kit never writes the skill's name.

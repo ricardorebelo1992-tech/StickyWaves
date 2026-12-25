@@ -424,7 +424,7 @@ func take_note(id: String) -> void:
 	notes.append(id)
 	recalculate()
 	notes_changed.emit()
-	announce("Margin Note: %s" % String(note_def(id)["name"]))
+	announce("Margin Note: %s" % String(note_def(id)["name"]), {"kind": "note", "id": id})
 
 
 # --- Book stars ---------------------------------------------------------------
@@ -480,7 +480,7 @@ func take_path(id: String) -> void:
 	path = id if not path_def(id).is_empty() else ""
 	path_changed.emit(path)
 	if path != "":
-		announce("%s!" % String(path_def(path)["name"]))
+		announce("%s!" % String(path_def(path)["name"]), {"kind": "path", "id": path})
 
 
 func clear_path() -> void:
@@ -796,7 +796,7 @@ func sticker_value(w: Dictionary, key: String) -> float:
 func add_sticker(kind: String) -> void:
 	stickers[kind] = int(stickers.get(kind, 0)) + 1
 	stickers_changed.emit()
-	announce("New sticker: %s!" % String(sticker_def(kind).get("name", kind)))
+	announce("New sticker: %s!" % String(sticker_def(kind).get("name", kind)), {"kind": "sticker", "id": kind})
 	request_hint("sticker")
 
 
@@ -907,7 +907,7 @@ func add_gem(key: String, quiet := false) -> void:
 	Sketchbook.gems[key] = int(Sketchbook.gems.get(key, 0)) + 1
 	Sketchbook.gems_changed.emit()
 	if not quiet:
-		announce("New gem: %s!" % gem_name(key))
+		announce("New gem: %s!" % gem_name(key), {"kind": "gem", "key": key})
 		request_hint("gem")
 
 
@@ -964,7 +964,7 @@ func merge_gems(key: String) -> bool:
 	var up := "%s:%d" % [gem_kind(key), gem_tier(key) + 1]
 	add_gem(up, true)
 	Audio.play("upgrade", 0.0)
-	announce("Merged into a %s!" % gem_name(up))
+	announce("Merged into a %s!" % gem_name(up), {"kind": "gem", "key": up, "merged": true})
 	return true
 
 
@@ -1096,7 +1096,7 @@ func merge(w: Dictionary) -> bool:
 	fill_traits(w)
 	loadout_changed.emit()
 	Audio.play("upgrade", 0.0)
-	announce("Merged into a %s!" % weapon_name(w))
+	announce("Merged into a %s!" % weapon_name(w), {"kind": "merge", "weapon": w.duplicate()})
 	Sketchbook.bump("rarity_ups")
 	celebrate(w)
 	if w["rarity"] == "legendary" and Sketchbook.stat_value("legendary") == 0:

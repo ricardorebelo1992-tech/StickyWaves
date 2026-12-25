@@ -617,7 +617,7 @@ func _on_purchased(product_id: String) -> void:
 		text = "Thank you so much! That coffee keeps the pencil moving."
 	elif product_id == "supporter_pack":
 		text = "Thank you for supporting The Last Doodle!"
-	GameState.announce(text)
+	GameState.announce(text, {"kind": "thanks"})
 	mark_dirty()
 
 
