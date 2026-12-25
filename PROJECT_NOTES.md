@@ -1308,3 +1308,33 @@ design them in `The_Last_Doodle_GDD.md` before building.
   from Line 1 (two outer rings by Line 11, far stronger than the real Line 41+ offer) best Line 29/30/29
   vs 21/28/30 without it; both stall at the Line 30 boss. A nice edge, not a must-have; spare weapons
   are what limit it.
+## First-time hints without words: the Coach (Dec 25)
+- Played a fresh notebook (own XDG data dir, screenshots every 30 s). Confusing moments for a new player:
+  nothing says the page can be dragged (the old "Hold & slide" note sat at the bottom, far from the
+  Doodle); the red "!" on the Field Guide tab shows within the first minute and nothing says "tap me";
+  60 shavings arrive at ~1.5 min (idle) with only a note, nothing pointing at the Pencil Case or its
+  button; the first Ink upgrade, the first new weapon (it goes straight into the ring, the Margin is never
+  opened) and the first boss (it hits hard, idle players stand still) had nothing at all.
+- `Coach` (`scripts/ui/coach.gd`, in GameUI over the tabs and screens, under the page turn): one hint at
+  a time, mouse_filter IGNORE (never takes a touch), waits while anything else is up (paused tree, the
+  hint note, the page turn, story strips/pages, rare reveal, Margin Notes / path pickers, ad card,
+  welcome back, Studio, notes panel, Daily card). Steps, most urgent first:
+  - `move`: a ghost stick under the Doodle, the finger presses and slides left-right with a glowing trail
+    (replaces the old 4.5 s "move" note; same id, so old saves skip it). Done after 0.6 s of walking.
+  - `coach_boss`: the first boss gets a pulsing red ring; the ghost finger slides from under the Doodle
+    away from it along a dashed arrow. Done after 1 s of walking while a boss is up, or a boss kill.
+  - `coach_raise`: a weapon can go up (shavings for an upgrade, or two spares): the Pencil Case tab
+    glows (highlighter outline + tapping finger), then inside, the merge (preferred) or upgrade button.
+    Done by the Pencil Case itself on the first successful raise (`Coach.mark`).
+  - `coach_sketch`: Ink buys an upgrade: the Sketchbook tab, then the first affordable card. Done on buy.
+  - `coach_weapon`: a new weapon this page: the Margin tab (the ring has its own finger inside). Done when
+    the Margin is opened.
+  - `coach_guide`: the Field Guide's red "!": its tab. Done when opened.
+- A showing lasts 12 s; ignored, it rests 40 s and comes back, and after 3 showings it's dropped for good.
+  A showing cut short in its first 3 s (a card came up) doesn't count. Done ids live in
+  `Sketchbook.hints_seen` (saved). A notebook past its 1st Edition or Page 15 gets none of them.
+- `tests/coach_test.gd`: each hint shows at its moment, points at the right tab/button, ends when done,
+  an ignored one is dropped after 3 showings, none come back, ids survive save/load, veterans skip them.
+- Checked with a 10-minute fresh-notebook run (a bot that walks now and then and taps where the Coach
+  points): ghost stick at 3 s, Field Guide at 42 s, Pencil Case at 2.5 min (after the "Rarity up!" note),
+  Sketchbook (2 Ink) and Margin right after, the first boss at ~3 min; each once, none came back.

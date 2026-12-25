@@ -24,6 +24,7 @@ var _turn_only := Callable()
 var _page_flip: PageFlip
 var _gear: SettingsGear
 var _hint: HintNote
+var coach: Coach
 var notes_strip: NotesStrip
 var notes_panel: NotesPanel
 var daily_card: DailyCard
@@ -110,8 +111,13 @@ func _ready() -> void:
 				Daily.start()))
 	Daily.run_ended.connect(daily_card.open_result)
 	GameState.hint_requested.connect(func(id: String, text: String) -> void: _hint.show_hint(text, id))
-	# The first tip, once the launch card has faded.
-	get_tree().create_timer(4.5).timeout.connect(GameState.request_hint.bind("move"))
+	# First-time hints without words (a ghost finger, a glowing tab); the ghost stick under the
+	# Doodle replaces the old "move" note.
+	coach = Coach.new()
+	coach.name = "Coach"
+	coach.ui = self
+	coach.busy = _coach_busy
+	add_child(coach)
 	Settings.changed.connect(func() -> void: theme = _build_theme())
 	# Shavings earned while away: shown on a "Welcome back!" note (with the optional ad).
 	if SaveGame.offline_amount > 0:
@@ -119,6 +125,7 @@ func _ready() -> void:
 	SaveGame.offline_paid.connect(show_welcome_back)
 	_page_flip = PageFlip.new()
 	add_child(_page_flip)
+	move_child(coach, _page_flip.get_index()) # Over the tabs and screens, under the page turn.
 	_page_flip.covered.connect(_on_page_covered)
 	GameState.loot_changed.connect(_update_badges)
 	GameState.loadout_changed.connect(_update_badges)
@@ -213,6 +220,38 @@ func open_studio() -> void:
 	var studio := DoodleStudio.new()
 	studio.name = "DoodleStudio"
 	add_child(studio)
+
+
+## "Page" when the fight is showing, else the open screen's name.
+func current_tab() -> String:
+	return _current_tab
+
+
+func tab_button(tab: String) -> Control:
+	return _tab_buttons.get(tab) as Control
+
+
+func screen(tab: String) -> Control:
+	return _screens.get(tab) as Control
+
+
+## Something else holds the stage: the Coach waits (a card, a story, a page turn, a hint note).
+func _coach_busy() -> bool:
+	if get_tree().paused or _hint.visible or _page_flip.playing():
+		return true
+	for n: String in ["WelcomeBack", "DoodleStudio"]:
+		if get_node_or_null(n) != null:
+			return true
+	for c: Control in [notes_panel, daily_card]:
+		if c.visible:
+			return true
+	var main := get_tree().root.get_node_or_null("Main")
+	if main != null:
+		for n: String in ["RareReveal", "StoryPage", "StoryStrip", "MarginNotesPicker", "PathPicker", "AdCard"]:
+			var o := main.find_child(n, true, false) as CanvasItem
+			if o != null and o.visible:
+				return true
+	return false
 
 
 ## Tapping the tab that is already open closes it and goes back to the Page.

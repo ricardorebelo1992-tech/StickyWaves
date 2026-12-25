@@ -17,6 +17,7 @@ func _ready() -> void:
 	add_child(layer)
 	ui = GameUI.new()
 	layer.add_child(ui)
+	ui.coach.battlefield = battlefield
 	battlefield.enemies_left_changed.connect(ui.hud.set_enemies_left)
 	battlefield.page_event_changed.connect(ui.hud.set_page_event)
 	battlefield.page_turn_needed.connect(func() -> void: ui.turn_page(func() -> void:
