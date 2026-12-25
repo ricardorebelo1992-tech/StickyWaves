@@ -79,6 +79,7 @@ func _run() -> void:
 	var st: Dictionary = _studio.begin_stroke(Vector2.ZERO)
 	_check(not st.is_empty() and st["c"] == "ink", "draws in pencil ink in Dress the Doodle")
 	_studio.end_stroke(st)
+	_check(not _studio._canvas.hint_on(), "the pencil hint stops once there's a drawing")
 
 	print("After buying Doodle Studio Pro:")
 	_studio.show_paywall()
@@ -91,6 +92,15 @@ func _run() -> void:
 	_check(_studio.pick_mode("free") and _studio.mode() == "free", "allows Draw anything")
 	_check(not _studio.paywall_open(), "no Pro panel once owned")
 	_studio.close()
+
+
+## The visible label text in the Studio, apart from its title.
+func _label_words() -> Array:
+	var out: Array = []
+	for l: Label in _studio.find_children("*", "Label", true, false):
+		if l.is_visible_in_tree() and l.name != "Title" and l.text != "":
+			out.append(l.text)
+	return out
 
 
 func _near(a: Vector2, b: Vector2, tol := 1.5) -> bool:
@@ -138,10 +148,26 @@ func _run_stickers() -> void:
 	_check(not _store.studio_pro(), "no Doodle Studio Pro for the sticker tests")
 	var ids: Array = _studio.sticker_ids()
 	_check(ids == ["party_hat", "graph_glasses", "top_hat", "sneakers"], "the drawer holds just the owned pieces")
+	print("Pictures, not words:")
+	var worded: Array = []
+	var untipped: Array = []
+	for b: Button in _studio.find_children("*", "Button", true, false):
+		if b.text != "":
+			worded.append(b.text)
+		if b.tooltip_text == "":
+			untipped.append(String(b.name))
+	_check(worded.is_empty(), "no button has words on it %s" % [worded])
+	_check(untipped.is_empty(), "every button keeps its name as a tooltip %s" % [untipped])
+	_check(_label_words().is_empty(), "no instruction sentences, just the title %s" % [_label_words()])
+	for n: String in ["PenIcon", "BodyIcon", "ZoomIcon", "FightIcon"]:
+		var icon: Control = _studio.find_child(n, true, false)
+		_check(icon != null and icon.tooltip_text != "", "a picture with a tooltip instead of a caption: " + n)
+	_check(_studio._canvas.hint_on(), "the empty board plays the pencil hint")
 	_studio.open_drawer(true)
 	_check(_studio.drawer_open(), "the drawer opens")
+	_check(not _studio._canvas.hint_on(), "no pencil hint while the drawer is open")
 	_check(_studio.show_hint(), "the first time, the drawer's finger shows how")
-	_check(not _studio._note.visible, "the open drawer has no words, just the finger")
+	_check(_label_words().is_empty(), "the open drawer has no words, just the finger")
 	# The previews and the board wear the worn wardrobe, like the fight.
 	_store.equip("head", "top_hat")
 	_studio._sync_previews()

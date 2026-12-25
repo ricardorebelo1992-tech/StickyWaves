@@ -39,8 +39,6 @@ var _templates: Control ## The starter-drawing picker, while open.
 var _canvas: StudioCanvas
 var _big: StickFigure
 var _small: StickFigure
-var _note: Label
-var _pro_note: Label
 var _paywall: Control
 var _time := 0.0
 var _stickers: Array = [] ## Placed stickers (see DoodleSkin).
@@ -87,26 +85,20 @@ func _ready() -> void:
 	margin.add_child(col)
 
 	var title := Label.new()
+	title.name = "Title"
 	title.text = "Doodle Studio"
 	title.add_theme_font_size_override("font_size", 46)
 	col.add_child(title)
-	_pro_note = Label.new()
-	_pro_note.text = "Free: pencil, fine and medium pens. Pro unlocks the rest."
-	_pro_note.add_theme_font_size_override("font_size", 22)
-	_pro_note.add_theme_color_override("font_color", Ink.PLAYER)
-	col.add_child(_pro_note)
-	_note = Label.new()
-	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_note.add_theme_font_size_override("font_size", 21)
-	_note.modulate.a = 0.75
-	col.add_child(_note)
+	# No instruction sentences: pictures on every button (words only in their tooltips), and an
+	# empty board shows a pencil drawing where to draw.
 	var modes := HBoxContainer.new()
 	modes.add_theme_constant_override("separation", 8)
 	col.add_child(modes)
 	for m in [["free", "Draw anything"], ["parts", "Dress the Doodle"]]:
-		var b := _tool_button(m[1], func() -> void: pick_mode(m[0]))
+		var b := _icon_button("mode_" + m[0], func() -> void: pick_mode(m[0]), "", m[1])
 		b.set_meta("mode", m[0])
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 72)
 		modes.add_child(b)
 	var parts_row := HFlowContainer.new()
 	parts_row.name = "PartsRow"
@@ -114,17 +106,17 @@ func _ready() -> void:
 	parts_row.add_theme_constant_override("v_separation", 8)
 	col.add_child(parts_row)
 	for p in [["head", "Head"], ["torso", "Body"], ["arm", "Arms"], ["leg", "Legs"]]:
-		var b := _tool_button(p[1], func() -> void:
+		var b := _icon_button("part_" + p[0], func() -> void:
 			_part = p[0]
 			if _drawer_open:
 				open_drawer(false)
-			_changed_view())
+			_changed_view(), "", p[1])
 		b.set_meta("part", p[0])
 		parts_row.add_child(b)
-	var keep := _tool_button("Stick line", func() -> void:
+	var keep := _icon_button("keep", func() -> void:
 		if _part != "head":
 			_keep[_part] = not bool(_keep[_part])
-			_changed_view(), "keep")
+			_changed_view(), "keep", "Stick line")
 	parts_row.add_child(keep)
 
 	var row := HBoxContainer.new()
@@ -139,31 +131,30 @@ func _ready() -> void:
 	var side := VBoxContainer.new()
 	side.custom_minimum_size = Vector2(150, 0)
 	row.add_child(side)
-	_big = _preview(side, "Close up", 150.0, 5.0, Vector2(150, 260))
-	_small = _preview(side, "In a fight", 76.0, 4.0, Vector2(150, 140))
+	_big = _preview(side, "zoom", "Close up", 150.0, 5.0, Vector2(150, 260))
+	_small = _preview(side, "fight", "In a fight", 76.0, 4.0, Vector2(150, 140))
 
 	_pen_tools = VBoxContainer.new()
 	_pen_tools.add_theme_constant_override("separation", 10)
 	col.add_child(_pen_tools)
-	_pen_tools.add_child(_label("Pen colour"))
-	_pen_tools.add_child(_swatches(DoodleSkin.COLORS, pick_color, "ink"))
+	_pen_tools.add_child(_swatch_row("pen", "Pen colour", DoodleSkin.COLORS, pick_color, "ink"))
 	var tools := HFlowContainer.new()
 	tools.add_theme_constant_override("h_separation", 8)
 	tools.add_theme_constant_override("v_separation", 8)
 	_pen_tools.add_child(tools)
-	var names := ["Fine", "Medium", "Bold"]
+	var names := ["Fine pen", "Medium pen", "Bold pen"]
 	for k in 3:
-		var b := _tool_button(names[k], func() -> void: pick_width(DoodleSkin.WIDTHS[k]))
+		var b := _icon_button("width", func() -> void: pick_width(DoodleSkin.WIDTHS[k]), "", names[k])
+		b.name = "Width%dButton" % k
 		b.set_meta("width", DoodleSkin.WIDTHS[k])
 		tools.add_child(b)
-	tools.add_child(_tool_button("Eraser", func() -> void: _eraser = not _eraser; _bucket = false; _refresh_tools(), "eraser"))
-	tools.add_child(_icon_button("bucket", func() -> void: _bucket = not _bucket; _eraser = false; _refresh_tools(), "bucket"))
-	tools.add_child(_icon_button("templates", show_templates))
-	tools.add_child(_tool_button("Mirror", func() -> void: _mirror = not _mirror; _refresh_tools(), "mirror"))
-	tools.add_child(_tool_button("Undo", _on_undo))
-	tools.add_child(_tool_button("Clear", _on_clear))
-	_pen_tools.add_child(_label("Body ink"))
-	_pen_tools.add_child(_swatches(DoodleSkin.BODY_COLORS, pick_body, "body"))
+	tools.add_child(_icon_button("eraser", func() -> void: _eraser = not _eraser; _bucket = false; _refresh_tools(), "eraser", "Eraser"))
+	tools.add_child(_icon_button("bucket", func() -> void: _bucket = not _bucket; _eraser = false; _refresh_tools(), "bucket", "Fill"))
+	tools.add_child(_icon_button("templates", show_templates, "", "Start from a drawing"))
+	tools.add_child(_icon_button("mirror", func() -> void: _mirror = not _mirror; _refresh_tools(), "mirror", "Mirror"))
+	tools.add_child(_icon_button("undo", _on_undo, "", "Undo"))
+	tools.add_child(_icon_button("clear", _on_clear, "", "Clear"))
+	_pen_tools.add_child(_swatch_row("body", "Body ink", DoodleSkin.BODY_COLORS, pick_body, "body"))
 
 	_spacer = Control.new()
 	_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -174,16 +165,21 @@ func _ready() -> void:
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 10)
 	col.add_child(bottom)
-	var classic := _wide_button("Use the classic Doodle", _on_classic)
+	var classic := _icon_button("classic", _on_classic, "", "Use the classic Doodle")
+	classic.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	classic.custom_minimum_size = Vector2(0, 64)
 	bottom.add_child(classic)
-	var save := _wide_button("Save my Doodle", _on_save)
-	save.add_theme_color_override("font_color", Color("1d2340"))
+	var save := _icon_button("save", _on_save, "", "Save my Doodle")
+	save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	save.size_flags_stretch_ratio = 1.6
+	save.custom_minimum_size = Vector2(0, 64)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color("#ffe066")
 	sb.border_color = Ink.PLAYER
 	sb.set_border_width_all(3)
 	sb.set_corner_radius_all(6)
-	save.add_theme_stylebox_override("normal", sb)
+	for state in ["normal", "hover", "pressed"]:
+		save.add_theme_stylebox_override(state, sb)
 	bottom.add_child(save)
 
 	var closer := PageCloser.new()
@@ -240,15 +236,15 @@ static func card() -> Color:
 	return Ink.PAPER.lerp(Color.WHITE, 0.55) if Ink.PAPER.get_luminance() > 0.5 else Ink.PAPER.lerp(Ink.PLAYER, 0.07)
 
 
-func _label(text: String) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", 26)
-	return l
-
-
-func _preview(parent: Control, caption: String, h: float, lw: float, box: Vector2) -> StickFigure:
-	parent.add_child(_label(caption))
+## A live preview of the Doodle under a little picture caption (`kind`: see ToolIcon).
+func _preview(parent: Control, kind: String, tip: String, h: float, lw: float, box: Vector2) -> StickFigure:
+	var cap := ToolIcon.new()
+	cap.kind = kind
+	cap.name = kind.capitalize() + "Icon"
+	cap.tooltip_text = tip
+	cap.mouse_filter = Control.MOUSE_FILTER_PASS
+	cap.custom_minimum_size = Vector2(box.x, 50)
+	parent.add_child(cap)
 	var holder := Control.new()
 	holder.custom_minimum_size = box
 	parent.add_child(holder)
@@ -271,16 +267,36 @@ func _tool_button(text: String, on_press: Callable, tag := "") -> Button:
 	return b
 
 
-## A tool button with a drawn picture instead of words (`kind`: see ToolIcon).
-func _icon_button(kind: String, on_press: Callable, tag := "") -> Button:
+## A tool button with a drawn picture instead of words (`kind`: see ToolIcon); `tip` is its
+## name for tooltips and screen readers.
+func _icon_button(kind: String, on_press: Callable, tag := "", tip := "") -> Button:
 	var b := _tool_button("", on_press, tag)
-	b.name = kind.capitalize() + "Button"
-	b.custom_minimum_size = Vector2(68, 52)
+	b.name = kind.capitalize().replace(" ", "") + "Button"
+	b.tooltip_text = tip
+	b.custom_minimum_size = Vector2(60, 56)
 	var icon := ToolIcon.new()
 	icon.kind = kind
 	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	b.add_child(icon)
 	return b
+
+
+## A colour row: a little picture of what it colours (`kind`: "pen" or "body"), then the swatches.
+func _swatch_row(kind: String, tip: String, colors: Array, on_pick: Callable, group: String) -> HBoxContainer:
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 6)
+	var icon := ToolIcon.new()
+	icon.kind = kind
+	icon.name = kind.capitalize() + "Icon"
+	icon.tooltip_text = tip
+	icon.mouse_filter = Control.MOUSE_FILTER_PASS
+	icon.custom_minimum_size = Vector2(40, 52)
+	line.add_child(icon)
+	var flow := _swatches(colors, on_pick, group)
+	flow.add_theme_constant_override("h_separation", 3)
+	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(flow)
+	return line
 
 
 func _wide_button(text: String, on_press: Callable) -> Button:
@@ -484,7 +500,6 @@ func _refresh_tools() -> void:
 		elif String(b.get_meta("tag", "")) == "keep":
 			on = _part != "head" and bool(_keep.get(_part, true))
 			(b as Button).disabled = _part == "head"
-			(b as Button).text = "Stick line: " + ("on" if on else "off")
 		elif b.has_meta("mode"):
 			on = _mode == String(b.get_meta("mode"))
 		elif b.has_meta("part"):
@@ -498,8 +513,11 @@ func _refresh_tools() -> void:
 		var lock := b.get_node_or_null("Padlock")
 		if lock:
 			(lock as Control).visible = shut
-	if _pro_note:
-		_pro_note.visible = not _pro() and not _drawer_open
+		b.set_meta("on", on and toggles)
+		for icon in b.get_children():
+			if icon is ToolIcon:
+				(icon as Control).modulate.a = 0.45 if shut and not on else 1.0
+				(icon as Control).queue_redraw()
 	for sw in find_children("*", "Control", true, false):
 		if sw is Swatch:
 			(sw as Control).queue_redraw()
@@ -516,18 +534,6 @@ func _changed_view() -> void:
 	var row := find_child("PartsRow", true, false)
 	if row:
 		(row as Control).visible = _mode == "parts"
-	if _note:
-		# The open drawer explains itself: its finger drags the first piece on (no words).
-		_note.visible = not _drawer_open
-		_note.text = {
-			"free": "Draw anything: a dog, a robot, a wizard... It replaces the stick figure and hops around as one piece. Stand it on the bottom line.",
-			"head": "Draw the head. The dashed circle is its usual size; go as big as the box.",
-			"torso": "Draw the body, from the neck (top) to the hips (bottom): a shirt, armour, a cape...",
-			"arm": "Draw an arm, from the shoulder (top) to the hand (bottom). Both arms wear it and bend at the elbow.",
-			"leg": "Draw a leg, from the hip (top) to the foot (bottom). Both legs wear it and bend at the knee.",
-		}[current()]
-		if mode_locked(_mode):
-			_note.text = "Your Draw anything Doodle stays as it is. Doodle Studio Pro lets you keep drawing it."
 	_refresh_tools()
 	_sync_previews()
 
@@ -549,7 +555,7 @@ func begin_stroke(u: Vector2) -> Dictionary:
 		show_paywall()
 		return {}
 	if _stroke_count() >= DoodleSkin.MAX_STROKES or _point_count() >= DoodleSkin.MAX_POINTS:
-		_note.text = "That's a full page! Erase or undo something to keep drawing."
+		Audio.play("block") # A full page: erase or undo something to keep drawing.
 		return {}
 	push_undo()
 	var st := {"c": _color, "w": _width, "p": [snappedf(u.x, 0.001), snappedf(u.y, 0.001)]}
@@ -1026,6 +1032,7 @@ class StudioCanvas extends Control:
 	var _moved := false
 	var _turning := false ## Dragging the corner handle.
 	var _hold := 0.0
+	var _hint_t := 0.0 ## Clock for the empty board's pencil hint.
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_STOP
@@ -1071,6 +1078,9 @@ class StudioCanvas extends Control:
 
 	func _process(delta: float) -> void:
 		if not sticker_view():
+			_hint_t += delta
+			if hint_on():
+				queue_redraw() # The pencil hint keeps drawing.
 			return
 		_doll.animate(0.0) # Still, but redrawn so the pencil keeps its boil.
 		if _grab >= 0 and not _moved and _pinch.is_empty():
@@ -1276,14 +1286,72 @@ class StudioCanvas extends Control:
 				draw_line(top, bottom, guide, 5.0)
 			if part != "torso":
 				Ink.disc(self, top.lerp(bottom, 0.5), 7.0, guide)
-			var ends: Array = {"torso": ["neck", "hips"], "arm": ["shoulder", "hand"], "leg": ["hip", "foot"]}[part]
-			Ink.text(self, top + Vector2(0, 26), String(ends[0]), 22, Color(Ink.PLAYER, 0.45))
-			Ink.text(self, bottom + Vector2(0, -10), String(ends[1]), 22, Color(Ink.PLAYER, 0.45))
+			_paint_ends(part, top, bottom, Color(Ink.PLAYER, 0.4))
 			var head_r := r.size.y * 0.1 / float(DoodleSkin.LENGTH[part])
 			DoodleSkin.draw_part(self, PackedVector2Array([top, bottom]), part, studio.strokes(), Ink.PLAYER, 0.0, head_r, 77, 1.0, 0.0)
-		if studio.strokes().is_empty():
-			Ink.text(self, c + Vector2(0, side * 0.32), "draw here", 30, Color(Ink.PLAYER, 0.35))
+		if hint_on():
+			_paint_hint(part, c, side, box, r)
 		draw_rect(box, Ink.PLAYER, false, 3.0)
+
+	## True while the empty board shows a pencil drawing where to draw (instead of words).
+	func hint_on() -> bool:
+		return not sticker_view() and studio.strokes().is_empty() and not studio.mode_locked(studio.mode())
+
+	## The path the hint's pencil draws for `part`: the head's dashed circle, a ground line and a
+	## blob standing on it (Draw anything), or a sleeve down the bone (body, arm, leg).
+	func hint_path(part: String, c: Vector2, side: float, box: Rect2, r: Rect2) -> PackedVector2Array:
+		var pts := PackedVector2Array()
+		if part == "head":
+			var hr := side * 0.5 / DoodleSkin.SPAN
+			for i in 33:
+				pts.append(c + Vector2.from_angle(-PI * 0.5 + TAU * 1.04 * i / 32.0) * hr)
+		elif part == "free":
+			var y := box.end.y - 8.0
+			pts.append(Vector2(box.position.x + side * 0.12, y))
+			pts.append(Vector2(box.end.x - side * 0.12, y))
+			# Then up into a round blob sitting on the line, like a quick scribbled creature.
+			var bc := Vector2(c.x, y - side * 0.17)
+			for i in 29:
+				var a := PI * 0.5 + TAU * 1.05 * i / 28.0
+				pts.append(bc + Vector2(cos(a) * side * 0.15, sin(a) * side * 0.17))
+		else:
+			var w := r.size.x * 0.3
+			var t := Vector2(r.get_center().x, r.position.y + r.size.y * 0.1)
+			var b := Vector2(r.get_center().x, r.end.y - r.size.y * 0.1)
+			pts.append_array(PackedVector2Array([t + Vector2(-w * 0.8, 0), b + Vector2(-w, 0), b + Vector2(w, 0), t + Vector2(w * 0.8, 0)]))
+		return pts
+
+	## A looping pencil that draws `hint_path` in faint ink, then lifts off and fades.
+	func _paint_hint(part: String, c: Vector2, side: float, box: Rect2, r: Rect2) -> void:
+		const LOOP := 3.2
+		var k := fmod(_hint_t, LOOP) / LOOP
+		var reveal := smoothstep(0.08, 0.72, k)
+		var alpha := clampf(minf(k / 0.08, (1.0 - k) / 0.15), 0.0, 1.0)
+		var path := hint_path(part, c, side, box, r)
+		var drawn := Ink.trim(path, reveal)
+		if reveal > 0.0 and drawn.size() >= 2:
+			Ink.stroke(self, drawn, Color(Ink.PLAYER, 0.45 * alpha), 4.0, 83, 0.8)
+		var tip := drawn[drawn.size() - 1]
+		# Drawing: the point touches the paper; before and after it hovers a little above.
+		var lift := 0.0 if reveal > 0.0 and reveal < 1.0 else 10.0
+		tip += Vector2(0, -lift)
+		if alpha > 0.02:
+			var shade := Color(Ink.DARK_INK, alpha)
+			Pics.pencil(self, tip + Vector2(0.5, -1.0).normalized() * side * 0.2, tip, 87, shade, maxf(12.0, side * 0.035))
+
+	## Little pictures at the ends of a body part's bone, where the drawing joins the Doodle:
+	## the head over the body, a joint at the shoulder / hip, a hand, a foot.
+	func _paint_ends(part: String, top: Vector2, bottom: Vector2, col: Color) -> void:
+		if part == "torso":
+			Ink.arc(self, top + Vector2(0, 2), 12.0, 0.15, PI - 0.15, 10, col, 3.0)
+			for sgn in [-1.0, 1.0]:
+				draw_line(bottom + Vector2(0, -16), bottom + Vector2(sgn * 14.0, 0), col, 3.0)
+		else:
+			Ink.disc(self, top + Vector2(0, 8), 6.0, col)
+			if part == "arm":
+				Ink.arc(self, bottom + Vector2(0, -14), 9.0, 0.0, TAU, 14, col, 3.0)
+			else:
+				draw_line(bottom + Vector2(0, -8), bottom + Vector2(20, -8), col, 4.0)
 
 	## Over the Doodle: the bin, the selected sticker's dashed box and handle, the peel-off ring.
 	func _draw_over(ci: Control) -> void:
@@ -1649,8 +1717,11 @@ class Padlock extends Control:
 		ci.draw_line(r.get_center() + Vector2(0, -1.0 * s), r.get_center() + Vector2(0, 3.2 * s), ink, maxf(1.2, 1.6 * s))
 
 
-## A tool's picture, drawn in pencil on its button: "bucket" (the fill bucket, in the pen
-## colour) or "templates" (a little stack of starter drawings).
+## A tool's picture, drawn in pencil on its button (or as a caption): pens ("width", one dot
+## of the pen's size, in the pen colour), "eraser", "bucket" (in the pen colour), "templates",
+## "mirror", "undo", "clear" (a crumpled page), "pen" and "body" (the two colour rows), "zoom"
+## and "fight" (the previews), "part_head/torso/arm/leg", "keep" (the stick line), "mode_free"
+## and "mode_parts", "classic" and "save". A tool that's on gets a highlighter blob behind it.
 class ToolIcon extends Control:
 	var kind := ""
 
@@ -1658,42 +1729,212 @@ class ToolIcon extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _process(_delta: float) -> void:
-		queue_redraw() # Follows the pen colour.
+		if kind in ["bucket", "width", "pen", "body"]:
+			queue_redraw() # Follows the pen / body colour.
+
+	func _p(c: Vector2, s: float, list: Array) -> PackedVector2Array:
+		var out := PackedVector2Array()
+		for v: Vector2 in list:
+			out.append(c + v * s)
+		return out
 
 	func _draw() -> void:
 		var c := size * 0.5
-		var ink := Ink.PLAYER
+		var s := minf(size.x, size.y) / 46.0 ## 1.0: drawn in a 46 px box.
+		var parent := get_parent() as Control
+		var ink := Ink.DARK_INK if kind == "save" else Ink.PLAYER
+		var lw := maxf(2.0, 2.6 * s)
 		var studio := _studio()
-		if kind == "bucket":
-			var hex := studio.pen_color() if studio else "ink"
-			var paint := ink if hex == "ink" else Color(hex)
-			# A tipped pail pouring a drop of paint.
-			var body := PackedVector2Array([c + Vector2(-13, -8), c + Vector2(9, -8), c + Vector2(6, 13), c + Vector2(-10, 13)])
-			var tilt := Transform2D(-0.35, c) * Transform2D(0.0, -c)
-			body = tilt * body
-			Ink.fill(self, PackedVector2Array([body[0], body[1], body[1].lerp(body[2], 0.35), body[0].lerp(body[3], 0.35)]), paint)
-			Ink.stroke(self, PackedVector2Array([body[0], body[1], body[2], body[3], body[0]]), ink, 2.5, 11, 0.4)
-			var handle := PackedVector2Array()
-			for i in 9:
-				var a := PI + PI * i / 8.0
-				handle.append(tilt * (c + Vector2(-2, -8) + Vector2(cos(a) * 11.0, sin(a) * 9.0)))
-			Ink.stroke(self, handle, ink, 2.0, 13, 0.3)
-			Ink.disc(self, c + Vector2(15, 4), 4.0, paint)
-			Ink.disc(self, c + Vector2(16, 13), 3.0, paint)
-		elif kind == "templates":
-			# Three cards fanned out, a little cat face on the top one.
-			for k in 3:
-				var off := Vector2(-8 + k * 6, -4 + k * 3)
-				var r := Rect2(c + off - Vector2(11, 14), Vector2(22, 26))
-				var pts := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
-				Ink.fill(self, pts, DoodleStudio.card())
-				pts.append(r.position)
-				Ink.stroke(self, pts, ink, 2.0, 21 + k, 0.3)
-			var f := c + Vector2(4, 4)
-			Ink.stroke(self, PackedVector2Array([f + Vector2(-7, -2), f + Vector2(-6, -9), f + Vector2(-2, -5), f + Vector2(2, -5),
-				f + Vector2(6, -9), f + Vector2(7, -2), f + Vector2(4, 5), f + Vector2(-4, 5), f + Vector2(-7, -2)]), ink, 1.8, 29, 0.2)
-			Ink.disc(self, f + Vector2(-3, -1), 1.4, ink)
-			Ink.disc(self, f + Vector2(3, -1), 1.4, ink)
+		var pen := Ink.PLAYER
+		if studio and studio.pen_color() != "ink":
+			pen = Color(studio.pen_color())
+		if parent is Button and bool(parent.get_meta("on", false)):
+			Ink.disc(self, c, 21.0 * s, Ink.HIGHLIGHT)
+		match kind:
+			"width":
+				var w := float(parent.get_meta("width", DoodleSkin.WIDTHS[1])) if parent else DoodleSkin.WIDTHS[1]
+				var k := 0
+				for i in DoodleSkin.WIDTHS.size():
+					if is_equal_approx(w, DoodleSkin.WIDTHS[i]):
+						k = i
+				var r := (3.0 + 4.5 * k) * s
+				Ink.disc(self, c, r, pen)
+				Ink.circle(self, c, r, ink, maxf(1.5, 1.8 * s), 7 + k, 0.4)
+			"eraser":
+				var t := Transform2D(-0.6, c)
+				var body := t * _p(Vector2.ZERO, s, [Vector2(-15, -7), Vector2(15, -7), Vector2(15, 7), Vector2(-15, 7)])
+				Ink.fill(self, body, Color("ef8f9a"))
+				var sleeve := t * _p(Vector2.ZERO, s, [Vector2(-3, -7), Vector2(15, -7), Vector2(15, 7), Vector2(-3, 7)])
+				Ink.fill(self, sleeve, Color("8fb3e0"))
+				body.append(body[0])
+				Ink.stroke(self, body, ink, lw, 3, 0.4)
+				Ink.stroke(self, PackedVector2Array([sleeve[0], sleeve[3]]), ink, lw * 0.8, 5, 0.3)
+				for i in 3:
+					Ink.disc(self, c + Vector2(-12 + i * 5, 16 + (i % 2) * 2) * s, 1.4 * s, Color(ink, 0.6))
+			"bucket":
+				var paint := pen
+				# A tipped pail pouring a drop of paint.
+				var body := PackedVector2Array([c + Vector2(-13, -8), c + Vector2(9, -8), c + Vector2(6, 13), c + Vector2(-10, 13)])
+				var tilt := Transform2D(-0.35, c) * Transform2D(0.0, -c)
+				body = tilt * body
+				Ink.fill(self, PackedVector2Array([body[0], body[1], body[1].lerp(body[2], 0.35), body[0].lerp(body[3], 0.35)]), paint)
+				Ink.stroke(self, PackedVector2Array([body[0], body[1], body[2], body[3], body[0]]), ink, 2.5, 11, 0.4)
+				var handle := PackedVector2Array()
+				for i in 9:
+					var a := PI + PI * i / 8.0
+					handle.append(tilt * (c + Vector2(-2, -8) + Vector2(cos(a) * 11.0, sin(a) * 9.0)))
+				Ink.stroke(self, handle, ink, 2.0, 13, 0.3)
+				Ink.disc(self, c + Vector2(15, 4), 4.0, paint)
+				Ink.disc(self, c + Vector2(16, 13), 3.0, paint)
+			"templates":
+				# Three cards fanned out, a little cat face on the top one.
+				for k in 3:
+					var off := Vector2(-8 + k * 6, -4 + k * 3)
+					var r := Rect2(c + off - Vector2(11, 14), Vector2(22, 26))
+					var pts := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+					Ink.fill(self, pts, DoodleStudio.card())
+					pts.append(r.position)
+					Ink.stroke(self, pts, ink, 2.0, 21 + k, 0.3)
+				var f := c + Vector2(4, 4)
+				Ink.stroke(self, PackedVector2Array([f + Vector2(-7, -2), f + Vector2(-6, -9), f + Vector2(-2, -5), f + Vector2(2, -5),
+					f + Vector2(6, -9), f + Vector2(7, -2), f + Vector2(4, 5), f + Vector2(-4, 5), f + Vector2(-7, -2)]), ink, 1.8, 29, 0.2)
+				Ink.disc(self, f + Vector2(-3, -1), 1.4, ink)
+				Ink.disc(self, f + Vector2(3, -1), 1.4, ink)
+			"mirror":
+				# Half a heart, a dashed fold, and its faint mirror image.
+				var half := [Vector2(0, 14), Vector2(-9, 5), Vector2(-14, -3), Vector2(-13, -10), Vector2(-8, -14), Vector2(-3, -13), Vector2(0, -8)]
+				Ink.stroke(self, _p(c, s, half), ink, lw, 31, 0.3)
+				var back: Array = []
+				for v: Vector2 in half:
+					back.append(Vector2(-v.x, v.y))
+				Ink.stroke(self, _p(c, s, back), Color(ink, 0.4), lw, 33, 0.3)
+				for i in 5:
+					draw_line(c + Vector2(0, -18 + i * 8) * s, c + Vector2(0, -14 + i * 8) * s, Color(ink, 0.7), maxf(1.5, 1.6 * s))
+			"undo":
+				var pts := PackedVector2Array()
+				for i in 13:
+					var a := lerpf(-PI * 0.05, -PI * 1.0, i / 12.0)
+					pts.append(c + Vector2(2, 6) * s + Vector2(cos(a) * 13.0, sin(a) * 11.0) * s)
+				Ink.stroke(self, pts, ink, lw * 1.1, 41, 0.3)
+				var tip := pts[pts.size() - 1]
+				Ink.stroke(self, PackedVector2Array([tip + Vector2(-6, -7) * s, tip, tip + Vector2(7, -4) * s]), ink, lw * 1.1, 43, 0.2)
+			"clear":
+				# A crumpled ball of paper: a lumpy outline and creases.
+				var ball := PackedVector2Array()
+				for i in 11:
+					var a := TAU * i / 10.0
+					ball.append(c + Vector2.from_angle(a) * (13.0 + (3.0 if i % 2 == 0 else -1.5)) * s)
+				Ink.fill(self, ball, DoodleStudio.card())
+				ball.append(ball[0])
+				Ink.stroke(self, ball, ink, lw, 51, 0.4)
+				Ink.stroke(self, _p(c, s, [Vector2(-9, -6), Vector2(-2, -1), Vector2(3, -9)]), Color(ink, 0.6), lw * 0.7, 53, 0.3)
+				Ink.stroke(self, _p(c, s, [Vector2(-6, 8), Vector2(1, 3), Vector2(9, 6)]), Color(ink, 0.6), lw * 0.7, 55, 0.3)
+				Ink.stroke(self, _p(c, s, [Vector2(-2, -1), Vector2(1, 3)]), Color(ink, 0.6), lw * 0.7, 57, 0.2)
+			"pen":
+				# A fountain pen nib, pointing down, its tip wet with the pen colour.
+				var nib := _p(c, s, [Vector2(0, 17), Vector2(-10, -2), Vector2(-7, -15), Vector2(7, -15), Vector2(10, -2)])
+				Ink.fill(self, nib, DoodleStudio.card())
+				Ink.fill(self, _p(c, s, [Vector2(0, 17), Vector2(-5, 7), Vector2(5, 7)]), pen)
+				nib.append(nib[0])
+				Ink.stroke(self, nib, ink, lw, 61, 0.3)
+				Ink.stroke(self, _p(c, s, [Vector2(0, 15), Vector2(0, -3)]), ink, maxf(1.5, 1.6 * s), 63, 0.1)
+				Ink.circle(self, c + Vector2(0, -4) * s, 2.4 * s, ink, maxf(1.5, 1.6 * s), 65, 0.2)
+				Ink.disc(self, c + Vector2(0, 21) * s, 2.5 * s, pen)
+			"body":
+				# A Doodle's body inked in the body colour (the classic ink when none).
+				var hex := studio.body() if studio else ""
+				var col := Ink.PLAYER if hex == "" else Color(hex)
+				var head := c + Vector2(0, -14) * s
+				Ink.disc(self, head, 6.0 * s, Ink.PAPER)
+				Ink.circle(self, head, 6.0 * s, col, lw, 71, 0.3)
+				var w := maxf(3.0, 4.0 * s)
+				Ink.stroke(self, _p(c, s, [Vector2(0, -8), Vector2(0, 8)]), col, w, 73, 0.2)
+				Ink.stroke(self, _p(c, s, [Vector2(-10, 4), Vector2(0, -4), Vector2(10, 4)]), col, w, 75, 0.2)
+				Ink.stroke(self, _p(c, s, [Vector2(-8, 21), Vector2(0, 8), Vector2(8, 21)]), col, w, 77, 0.2)
+			"zoom":
+				# A magnifying glass over a little head.
+				var g := c + Vector2(-4, -2) * s
+				Ink.disc(self, g, 12.0 * s, Color(Ink.HIGHLIGHT, 0.35))
+				Ink.circle(self, g, 6.0 * s, Color(ink, 0.7), maxf(1.5, 1.8 * s), 81, 0.2)
+				Ink.circle(self, g, 12.0 * s, ink, lw, 83, 0.4)
+				Ink.stroke(self, _p(c, s, [Vector2(5, 7), Vector2(16, 18)]), ink, lw * 1.8, 85, 0.2)
+			"fight":
+				# Two crossed swords.
+				for sgn in [-1.0, 1.0]:
+					var a := c + Vector2(sgn * -14, 14) * s
+					var b := c + Vector2(sgn * 13, -15) * s
+					Ink.stroke(self, PackedVector2Array([a.lerp(b, 0.2), b]), ink, lw * 1.2, 91 + int(sgn), 0.2)
+					var d := (b - a).normalized()
+					var n := Vector2(-d.y, d.x)
+					var guard := a.lerp(b, 0.2)
+					Ink.stroke(self, PackedVector2Array([guard - n * 6.0 * s, guard + n * 6.0 * s]), ink, lw * 1.2, 95 + int(sgn), 0.2)
+					Ink.stroke(self, PackedVector2Array([a, guard]), Color("a0703a"), lw * 1.6, 97, 0.1)
+			"part_head", "part_torso", "part_arm", "part_leg":
+				_paint_figure(c, s, ink, lw, kind.trim_prefix("part_"))
+			"keep":
+				# The stick line through a drawn sleeve: solid when kept, a faint dotted line when not.
+				var on := studio != null and studio.keeps_line() and studio._part != "head"
+				Ink.stroke(self, _p(c, s, [Vector2(-8, -17), Vector2(-11, 17)]), Color(ink, 0.5), lw * 0.8, 101, 0.6)
+				Ink.stroke(self, _p(c, s, [Vector2(8, -17), Vector2(11, 17)]), Color(ink, 0.5), lw * 0.8, 103, 0.6)
+				if on:
+					Ink.stroke(self, _p(c, s, [Vector2(0, -21), Vector2(0, 21)]), ink, lw * 1.4, 105, 0.2)
+				else:
+					for i in 5:
+						Ink.disc(self, c + Vector2(0, -18 + i * 9) * s, 1.6 * s, Color(ink, 0.6))
+			"mode_free":
+				# A free scribble: a loopy blob creature on a line, drawn in one go.
+				var line := _p(c, s, [Vector2(-34, 18), Vector2(34, 18)])
+				Ink.stroke(self, line, Color(ink, 0.5), lw * 0.8, 111, 0.3)
+				var blob := PackedVector2Array()
+				for i in 25:
+					var a := PI * 0.5 + TAU * 1.06 * i / 24.0
+					blob.append(c + Vector2(cos(a) * (15.0 + 2.0 * sin(a * 3.0)), sin(a) * 13.0 + 2.0) * s)
+				Ink.stroke(self, blob, ink, lw, 113, 0.6)
+				Ink.stroke(self, _p(c, s, [Vector2(-11, -8), Vector2(-9, -17), Vector2(-3, -11)]), ink, lw, 115, 0.3)
+				Ink.stroke(self, _p(c, s, [Vector2(3, -11), Vector2(9, -17), Vector2(11, -8)]), ink, lw, 117, 0.3)
+				Ink.disc(self, c + Vector2(-5, 0) * s, 1.8 * s, ink)
+				Ink.disc(self, c + Vector2(5, 0) * s, 1.8 * s, ink)
+				Ink.stroke(self, _p(c, s, [Vector2(16, 6), Vector2(26, -2), Vector2(24, -10)]), ink, lw, 119, 0.5)
+			"mode_parts":
+				# The stick figure, dressed: a party hat and a striped shirt.
+				_paint_figure(c, s, ink, lw, "")
+				var head := c + Vector2(0, -12) * s
+				Ink.fill(self, _p(head, s, [Vector2(-6, -6), Vector2(0, -19), Vector2(6, -6)]), Color("f2c12e"))
+				Ink.stroke(self, _p(head, s, [Vector2(-6, -6), Vector2(0, -19), Vector2(6, -6), Vector2(-6, -6)]), ink, maxf(1.5, 1.8 * s), 121, 0.2)
+				Ink.stroke(self, _p(c, s, [Vector2(-5, -1), Vector2(5, -1)]), Ink.HIT, lw * 1.2, 123, 0.2)
+				Ink.stroke(self, _p(c, s, [Vector2(-5, 5), Vector2(5, 5)]), Ink.HIT, lw * 1.2, 125, 0.2)
+			"classic":
+				# The plain stick Doodle with a curly arrow back to it.
+				_paint_figure(c + Vector2(8, 0) * s, s, ink, lw, "")
+				var pts := PackedVector2Array()
+				for i in 11:
+					var a := lerpf(PI * 0.15, PI * 1.6, i / 10.0)
+					pts.append(c + Vector2(-20, -2) * s + Vector2.from_angle(a) * 9.0 * s)
+				Ink.stroke(self, pts, ink, lw, 131, 0.2)
+				var tip := pts[pts.size() - 1]
+				Ink.stroke(self, PackedVector2Array([tip + Vector2(-6, -3) * s, tip, tip + Vector2(-1, 6) * s]), ink, lw, 133, 0.1)
+			"save":
+				Pics.tick(self, c + Vector2(0, 2) * s, 34.0 * s, ink, 141, 1.0, maxf(4.0, 5.0 * s))
+
+	## A little stick Doodle; `bold` ("head", "torso", "arm", "leg") is drawn in full ink and
+	## thick, the rest faint. "" draws it all plainly.
+	func _paint_figure(c: Vector2, s: float, ink: Color, lw: float, bold: String) -> void:
+		var faint := Color(ink, 0.3) if bold != "" else ink
+		var strong := maxf(3.5, 4.5 * s)
+		var head := c + Vector2(0, -12) * s
+		var neck := c + Vector2(0, -6) * s
+		var hip := c + Vector2(0, 9) * s
+		var hr := 6.0 * s
+		var hc: Color = ink if bold == "head" else faint
+		if bold == "head":
+			Ink.disc(self, head, hr + 1.0, Color(ink, 0.2))
+		Ink.circle(self, head, hr, hc, strong if bold == "head" else lw, 151, 0.3)
+		Ink.stroke(self, PackedVector2Array([neck, hip]), ink if bold == "torso" else faint, strong if bold == "torso" else lw, 153, 0.2)
+		for sgn in [-1.0, 1.0]:
+			var arm := PackedVector2Array([neck + Vector2(0, 2) * s, c + Vector2(sgn * 7, 3) * s, c + Vector2(sgn * 11, 9) * s])
+			Ink.stroke(self, arm, ink if bold == "arm" else faint, strong if bold == "arm" else lw, 155 + int(sgn), 0.2)
+			var leg := PackedVector2Array([hip, c + Vector2(sgn * 5, 16) * s, c + Vector2(sgn * 7, 23) * s])
+			Ink.stroke(self, leg, ink if bold == "leg" else faint, strong if bold == "leg" else lw, 159 + int(sgn), 0.2)
 
 	func _studio() -> DoodleStudio:
 		var n := get_parent()

@@ -1308,3 +1308,19 @@ design them in `The_Last_Doodle_GDD.md` before building.
   from Line 1 (two outer rings by Line 11, far stronger than the real Line 41+ offer) best Line 29/30/29
   vs 21/28/30 without it; both stall at the Line 30 boss. A nice edge, not a must-have; spare weapons
   are what limit it.
+
+## Doodle Studio without words (Dec 25)
+- Every Studio button is a pencil picture (`DoodleStudio.ToolIcon`, kinds listed in its doc): the mode
+  tabs (a scribbled blob creature vs a dressed stick figure), the parts (a stick figure with that part
+  bold), the stick line (a solid vs dotted bone in a sleeve), pens (one dot of the pen's size, in the pen
+  colour), eraser, fill, templates, mirror (half a heart and its faint mirror), undo (curved arrow), clear
+  (crumpled page), classic (stick figure + curly arrow) and save (a big tick). The colour rows start with a
+  pen nib / a body in the body colour, the previews with a magnifier / crossed swords. The words live on
+  only as `tooltip_text`. A tool that's on gets a highlighter blob; locked tools fade their picture.
+- The instruction sentences and the "Free: ..." line are gone. An empty board plays a looping pencil
+  (`StudioCanvas.hint_on()` / `hint_path()`): it traces the dashed head circle, draws the ground line and a
+  blob standing on it (Draw anything), or a sleeve down the bone (body, arm, leg); it stops at the first
+  stroke and while the drawer is open. The bone ends show little pictures (head, joint, hand, foot) instead
+  of "neck/hips". A full page just plays the "block" sound.
+- `tests/studio_test.gd` checks no button has words, all keep tooltips, no visible label but the title,
+  and the pencil hint on/off.
