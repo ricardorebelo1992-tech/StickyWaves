@@ -29,6 +29,18 @@ var gems: Dictionary = {} ## The gem pouch, kept forever: "ruby:2" -> how many (
 var skin: Dictionary = {} ## The Doodle Studio drawing (see DoodleSkin). Kept forever, like Ink.
 
 
+func _ready() -> void:
+	_watch_records.call_deferred() # The other autoloads are all in the tree by then.
+
+
+## Keeps the "best ever" achievement stats (a full gear set, the most weapon rings, Daily Page days)
+## up to date from the game's own signals.
+func _watch_records() -> void:
+	Gear.changed.connect(sync_records)
+	GameState.notes_changed.connect(sync_records)
+	Daily.changed.connect(sync_records)
+
+
 func entries() -> Array:
 	return Balance.data["sketchbook"]
 
@@ -165,6 +177,40 @@ func bump(stat: String, amount := 1) -> void:
 	check_achievements()
 
 
+## Raises a "best ever" stat to `value` if that's higher (it never goes back down).
+func record(stat: String, value: int) -> void:
+	if value > int(stats.get(stat, 0)):
+		stats[stat] = value
+		check_achievements()
+
+
+## Reads the "best ever" stats off the game's state: gear slots worn, slots with an Epic or better
+## piece, extra weapon rings, Daily Pages played and days with a Daily best. Skipped while a Daily Page
+## run is on (the notebook loaded then is a stand-in that gets thrown away).
+func sync_records() -> void:
+	if Daily.active or Daily.swapping:
+		return
+	var worn := 0
+	var epic := 0
+	for slot: String in Gear.slots():
+		if not Gear.worn_piece(slot).is_empty():
+			worn += 1
+		for p: Dictionary in Gear.pieces:
+			if p["slot"] == slot and Balance.rarity_index(p["rarity"]) >= Balance.rarity_index("epic"):
+				epic += 1
+				break
+	record("gear_worn", worn)
+	record("gear_epic_slots", epic)
+	record("extra_rings", GameState.extra_rings())
+	var runs := 0
+	var days := 0
+	for b: Dictionary in Daily.best.values():
+		runs += int(b.get("tries", 0))
+		days += 1 if int(b.get("score", 0)) > 0 else 0
+	record("daily_runs", runs)
+	record("daily_best_days", days)
+
+
 ## Current value of an achievement's stat.
 func stat_value(stat: String) -> int:
 	match stat:
@@ -274,6 +320,7 @@ func from_dict(d: Dictionary) -> void:
 	var saved_stats := SaveFile.dict(d.get("stats"))
 	for k: Variant in saved_stats:
 		stats[String(k)] = SaveFile.num(saved_stats[k])
+	sync_records.call_deferred()
 	check_achievements.call_deferred() # Credit progress made before achievements existed.
 	met = {}
 	var enemies: Dictionary = Balance.data.get("enemies", {})

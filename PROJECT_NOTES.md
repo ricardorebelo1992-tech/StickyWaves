@@ -1354,3 +1354,17 @@ design them in `The_Last_Doodle_GDD.md` before building.
   of "neck/hips". A full page just plays the "block" sound.
 - `tests/studio_test.gd` checks no button has words, all keep tooltips, no visible label but the title,
   and the pencil hint on/off.
+## More achievements (Dec 25)
+- 12 new in `balance.json → achievements` (25 in all): Book 6/9/12 (`best_line` 60/90/120, 10/12/15 Ink),
+  Fully Dressed (`gear_worn` 4), Golden Merge (`gear_legendary`, a merge into Legendary), Epic Kit
+  (`gear_epic_slots` 4: an Epic+ piece owned for every slot), Page of the Day (`daily_runs`), A Week of Bests
+  (`daily_best_days` 7: days with a Daily score), Second Circle (`extra_rings` 1), Paint Bucket
+  (`bucket_fills`), Traced It (`template_doodles`: saving a drawing started from a template), A Week of
+  Doodles (`goal_days` 7: all three Daily Doodles collected). All live in `Sketchbook.stats` (saved as before).
+- Event counters are bumps where it happens (`Gear.merge`, `Goals.collect`, Studio `fill_at` / `_on_save`).
+  "Best ever" ones use `Sketchbook.record()` (never goes down) from `sync_records()`, which listens to
+  `Gear.changed`, `GameState.notes_changed` and `Daily.changed`, and runs after every load. It skips while a
+  Daily Page run's stand-in notebook is loaded, so nothing is paid into a notebook that gets thrown away.
+- Each kind has its own picture in `AchievementRow._picture` (four gear pieces, Epic set glowing, 3 helmets →
+  a Legendary one, calendar sheet with a Scribble / gold star, two rings, paint pail, traced cat card,
+  ticked sticky note). Test: `tests/achievements_test.gd` (also checks every stat has a picture).

@@ -166,6 +166,7 @@ func collect(i: int, quiet := false) -> Dictionary:
 	if all:
 		got["gem"] = GameState.roll_gem()
 		GameState.add_gem(got["gem"], true)
+		Sketchbook.bump("goal_days")
 	if not quiet:
 		Audio.play("prize_all" if all else "collect", 0.0 if all else 0.08)
 	save()

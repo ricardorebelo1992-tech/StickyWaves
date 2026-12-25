@@ -2225,6 +2225,30 @@
       "ink": 8
     },
     {
+      "id": "line_60",
+      "name": "Six Books Deep",
+      "desc": "Reach Book 6, Page 10",
+      "stat": "best_line",
+      "goal": 60,
+      "ink": 10
+    },
+    {
+      "id": "line_90",
+      "name": "Nine Books Deep",
+      "desc": "Reach Book 9, Page 10",
+      "stat": "best_line",
+      "goal": 90,
+      "ink": 12
+    },
+    {
+      "id": "line_120",
+      "name": "Twelve Books Deep",
+      "desc": "Reach Book 12, Page 10",
+      "stat": "best_line",
+      "goal": 120,
+      "ink": 15
+    },
+    {
       "id": "boss_1",
       "name": "Eraser Eraser",
       "desc": "Beat an Eraser Spawn",
@@ -2279,6 +2303,78 @@
       "stat": "erased",
       "goal": 1,
       "ink": 1
+    },
+    {
+      "id": "gear_set",
+      "name": "Fully Dressed",
+      "desc": "Wear gear in all four slots",
+      "stat": "gear_worn",
+      "goal": 4,
+      "ink": 2
+    },
+    {
+      "id": "gear_legendary",
+      "name": "Golden Merge",
+      "desc": "Merge a piece of gear up to Legendary",
+      "stat": "gear_legendary",
+      "goal": 1,
+      "ink": 4
+    },
+    {
+      "id": "gear_epic",
+      "name": "Epic Kit",
+      "desc": "Own an Epic or better piece for every gear slot",
+      "stat": "gear_epic_slots",
+      "goal": 4,
+      "ink": 6
+    },
+    {
+      "id": "daily_1",
+      "name": "Page of the Day",
+      "desc": "Play a Daily Page",
+      "stat": "daily_runs",
+      "goal": 1,
+      "ink": 1
+    },
+    {
+      "id": "daily_best_7",
+      "name": "A Week of Bests",
+      "desc": "Set a Daily Page best on 7 days",
+      "stat": "daily_best_days",
+      "goal": 7,
+      "ink": 5
+    },
+    {
+      "id": "second_circle",
+      "name": "Second Circle",
+      "desc": "Get a second ring of weapons",
+      "stat": "extra_rings",
+      "goal": 1,
+      "ink": 3
+    },
+    {
+      "id": "bucket_1",
+      "name": "Paint Bucket",
+      "desc": "Fill a Doodle with the paint bucket",
+      "stat": "bucket_fills",
+      "goal": 1,
+      "ink": 1
+    },
+    {
+      "id": "template_1",
+      "name": "Traced It",
+      "desc": "Save a Doodle started from a template",
+      "stat": "template_doodles",
+      "goal": 1,
+      "ink": 1
+    },
+    {
+      "id": "goals_7",
+      "name": "A Week of Doodles",
+      "desc": "Clear all Daily Doodles on 7 days",
+      "stat": "goal_days",
+      "goal": 7,
+      "ink": 5
     }
   ],
   "friends": {

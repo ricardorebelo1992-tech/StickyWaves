@@ -36,6 +36,7 @@ var _eraser := false
 var _mirror := false
 var _bucket := false ## The fill bucket: a tap fills the closed area under it with the pen colour.
 var _templates: Control ## The starter-drawing picker, while open.
+var _from_template := false ## A starter drawing was loaded this visit (for the "Traced It" achievement).
 var _canvas: StudioCanvas
 var _big: StickFigure
 var _small: StickFigure
@@ -639,6 +640,7 @@ func fill_at(u: Vector2) -> bool:
 	_parts[current()] = kept
 	Audio.play("bucket")
 	_sync_previews()
+	Sketchbook.bump("bucket_fills")
 	return true
 
 
@@ -674,6 +676,7 @@ func load_template(id: String) -> bool:
 	push_undo()
 	_parts["free"] = tpl
 	_mode = "free"
+	_from_template = true
 	if _drawer_open:
 		open_drawer(false)
 	hide_templates()
@@ -790,6 +793,8 @@ func _on_save() -> void:
 	d["on"] = DoodleSkin.has_drawing(d)
 	Sketchbook.skin = DoodleSkin.sanitize(d)
 	Sketchbook.skin_changed.emit()
+	if _from_template and DoodleSkin.active():
+		Sketchbook.bump("template_doodles")
 	Audio.play("upgrade")
 	GameState.announce("Your Doodle is redrawn!" if DoodleSkin.active() else "Back to the classic Doodle.", {"kind": "doodle"})
 	close()
