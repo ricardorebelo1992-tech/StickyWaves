@@ -126,7 +126,7 @@ func _wardrobe() -> void:
 			row.add_child(_locked_card(o, slot))
 	var inks := _flow()
 	inks.add_child(_slot_sign("ink"))
-	for k: Dictionary in Store.data.get("inks", []):
+	for k: Dictionary in Store.inks():
 		var id := String(k["id"])
 		if Store.owns(id):
 			inks.add_child(_ink_blob(id, String(k["name"]), String(Store.equipped.get("ink", "black")) == id))

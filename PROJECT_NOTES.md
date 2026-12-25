@@ -1517,7 +1517,7 @@ design them in `The_Last_Doodle_GDD.md` before building.
   late, `Battlefield.trail/echo_point`, see-through), Backwards Letter (stays across the page, mirrored,
   throws mirrored letters). Boss The Mirror (`copies_ring`): a standing mirror with the Doodle's reflection
   and a copy of your weapon ring; throws grey copies of your own weapons (`enemy_shot` kind `copy`), calls
-  Echoes, cracks at 66% and 33%. Beating it brings back grey (`Sketchbook.colors`, nothing shown yet).
+  Echoes, cracks at 66% and 33%. Beating it brings back grey (`Sketchbook.colors`, see "found colours" below).
 - Stamp weapons (family `stamp`, Volume 2 only): Rubber Stamp (Line 121), Wax Seal (fire, Line 124). A stamp
   drops on the densest crowd (`Bomb.stamp`), slams and leaves an inky `mark` trap that keeps hurting. Skill
   Stamp Rain stamps several Scribbles at once.
@@ -1695,3 +1695,28 @@ Result: Bruno beats the Final Exam in 7 of 8 seeds within 3 tries / ~8 min (was 
 Lines 94–99. Active and focused players were already beating the Exam first try or nearly, and still do;
 they lose the 2 extra question-blot damage but the fight is otherwise the same. Rows for seeds 1, 5–7
 are with the final values; 2–4 and 8 are from the variant with Exam speed 45 (same question changes).
+
+## Volume 2's found colours, in pictures (Dec 25)
+- The story thread of Volume 2: each Volume 2 boss holds a lost colour. `FoundColours`
+  (`scripts/ui/found_colours.gd`) is the one place for it. **Data-driven:** a boss declares its colour
+  with `"found_colour": "<id>"` on its enemy entry in balance.json (or its world does, with
+  `found_colour` or the older `color`, which is how The Mirror gives `grey`); optional `"found_hex"`
+  for paint not in `FoundColours.HUES` (unknown ids get a hue from their name). The palette has 12
+  wells, one per Volume 2 Book in shelf order (`slots()`).
+- `GameState.boss_story(boss_id, at)` (the battlefield passes the boss's screen position) saves the
+  colour once on the Volume 2 track (`Sketchbook.colors`, not in the Daily Page) and emits
+  `GameState.colour_found(id, at)`.
+- **FoundColourFx** (`scripts/ui/found_colour_fx.gd`, on the reveal layer in main): ~3.8 s, no words,
+  never blocks taps. The colour swells out of where the boss stood, drips into a paint pot that fills,
+  the palette slides up, a dab flies from the pot into its well (splat, sparkle ring, glow), fades.
+  It waits for a big find (RareReveal) or story page that is up, and the Book's ending strip waits for it.
+- **Palette on the Bookshelf** (`FoundColours.Palette`, under the Volume 2 shelf once Volume 2 is open):
+  a wooden painter's palette, found colours as paint dabs, the rest as dashed empty wells, and a brush
+  dipped in the latest colour.
+- **Inks:** each found colour is a Doodle ink `found_<colour>` (Store slot "ink"). `Store.ink()` falls
+  back to `FoundColours.ink_entry()`, `Store.owns()` is true once the colour is found, `Store.inks()`
+  lists cosmetics.json's inks then the found ones (the Bookshop's ink row uses it). Earned only, no
+  product grants them.
+- Tested in `tests/found_colours_test.gd` (data, a boss's own `found_colour`/`found_hex`, found once
+  on Volume 2 only, the drip plays and ends, the strip waits, save/load, ink locked then wearable and
+  kept on reload, the palette on the Bookshelf only once Volume 2 is open).

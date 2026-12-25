@@ -18,6 +18,7 @@ extends Node
 ##   wear_set(set_id)   puts on every owned piece of a set
 ##   worn()             the clothes worn now, head first (only the slots that have something)
 ##   slot_of(id)        "head", "body" or "legs" for a piece of clothing ("" if it isn't one)
+##   inks()             every ink, the found colours of Volume 2 too
 ##   outfit(id) / ink(id) / ring(id) / trail(id) / product(id) / outfit_set(id)
 ##                      the data entries ({} if unknown)
 ##   ring_style() / trail_style()   the ring style and weapon trail worn now ("" = no trail)
@@ -71,7 +72,8 @@ func test_mode() -> bool:
 
 
 func owns(id: String) -> bool:
-	return id == DEFAULT_INK or id == DEFAULT_RING or id in owned or _earned_by_achievement(id) or _earned_paper(id)
+	return id == DEFAULT_INK or id == DEFAULT_RING or id in owned or _earned_by_achievement(id) or _earned_paper(id) \
+		or FoundColours.owns_ink(id)
 
 
 ## Rings and trails earned by playing: owned once their achievement is.
@@ -145,7 +147,19 @@ func outfit(id: String) -> Dictionary:
 
 
 func ink(id: String) -> Dictionary:
-	return _find("inks", id)
+	var e := _find("inks", id)
+	return e if not e.is_empty() else FoundColours.ink_entry(id)
+
+
+## Every ink: cosmetics.json's, then Volume 2's found colours ("found_<colour>", earned only by
+## beating that colour's boss, never sold; see FoundColours).
+func inks() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for e: Variant in data.get("inks", []):
+		if e is Dictionary:
+			out.append(e)
+	out.append_array(FoundColours.inks())
+	return out
 
 
 func ring(id: String) -> Dictionary:

@@ -965,7 +965,7 @@ func _drop_loot(e: Enemy) -> void:
 		GameState.announce("%s beaten! +%d Ink" % [String(Balance.enemy(e.type_id).get("name", "Boss")), ink], {"kind": "ink", "amount": ink})
 		Sketchbook.bump("bosses")
 		GameState.boss_beaten_stars()
-		GameState.boss_story(e.type_id)
+		GameState.boss_story(e.type_id, e.get_global_transform_with_canvas() * (e.body_center() - e.position))
 		Audio.play("boss_beaten", 0.0)
 		Audio.play_music("calm")
 		GameState.announce("Dropped: " + ", ".join(PackedStringArray(got.map(func(w: Dictionary) -> String: return GameState.weapon_name(w)))), {"kind": "drop", "weapons": got})

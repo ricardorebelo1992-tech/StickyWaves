@@ -16,6 +16,7 @@ signal rare_find(w: Dictionary) ## A Legendary or Mythic (or a first Epic) just 
 signal hint_requested(id: String, text: String)
 signal story_page_requested(page: Dictionary) ## A full page of story (the end of a Volume).
 signal story_strip_requested(strip: Dictionary) ## A Book's short comic strip (see StoryStrip).
+signal colour_found(id: String, at: Vector2) ## Volume 2: a boss's lost colour came back (FoundColourFx); `at` on screen.
 signal notes_offered(choices: Array) ## Margin Notes to pick from (ids); the UI shows the picker.
 signal notes_changed
 signal paths_offered(choices: Array) ## The path fork: path ids to pick from for the next page.
@@ -1220,16 +1221,20 @@ func offer_volume_choice() -> void:
 
 ## A world's boss was just beaten: the first time ever, its Book's closing strip (and after
 ## the Ink Kraken, the end of Volume 1 once the strip is done). Called by the battlefield.
-func boss_story(boss_id: String) -> void:
+func boss_story(boss_id: String, at := Vector2(-1, -1)) -> void:
 	# Bookshop outfits earned by beating this boss (once ever, so a boss back on The Last Page
 	# gives nothing new).
 	for oid: String in Store.earn_for_boss(boss_id):
 		announce("New outfit: %s! Wear it in the Bookshop." % String(Store.outfit(oid).get("name", oid)), {"kind": "outfit", "id": oid})
+	# Volume 2: the boss's lost colour comes back (its `found_colour`, or its world's), and with it a
+	# new Doodle ink. Before the world's strip, so the strip waits for the drip.
+	if track == TRACK_V2 and not Daily.active:
+		var colour := FoundColours.of_boss(boss_id)
+		if colour != "" and FoundColours.find(colour):
+			colour_found.emit(colour, at)
 	for w: Dictionary in Balance.data.get("worlds", []):
 		if String(w.get("boss", "")) != boss_id or bool(w.get("endless", false)):
 			continue
-		if w.has("color") and track == TRACK_V2:
-			Sketchbook.find_color(String(w["color"])) # Volume 2: the Book's lost colour comes back.
 		var page := {}
 		if boss_id == "ink_kraken" and not "volume_1_end" in Sketchbook.hints_seen:
 			Sketchbook.hints_seen.append("volume_1_end")
