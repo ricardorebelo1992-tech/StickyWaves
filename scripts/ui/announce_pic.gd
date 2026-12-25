@@ -32,10 +32,11 @@ extends Control
 ##   {"kind": "elite"} / {"kind": "elite_down"}   a crown pops on / tumbles off
 ##   {"kind": "charge"}, {"kind": "machine", "part": p, "broke": b}, {"kind": "kraken", "up": b},
 ##   {"kind": "parrot", "amount": n}
+##   {"kind": "unlock", "weapons": [...]}   weapons that can drop from now on, popping in, a "NEW!" stamp
 
 const KINDS := ["scribble", "erased", "redrawn", "outfit", "drop", "shavings", "ink", "chest", "doodle", "edition",
 	"stuck", "friend", "gear", "last_page", "boss", "rage", "smudge", "page", "event", "elite", "elite_down", "charge",
-	"machine", "kraken", "parrot"]
+	"machine", "kraken", "parrot", "unlock"]
 ## Kinds drawn by FightPics.
 const FIGHT := ["last_page", "page", "event", "elite", "elite_down", "charge", "machine", "kraken", "parrot"]
 const FLY_TIME := 0.6 ## The last part of its time: flying to its tab (or fading out).
@@ -130,6 +131,8 @@ func _card_size() -> Vector2:
 			return FightPics.card_size(kind, info)
 		"drop":
 			return Vector2(40 + 74 * mini(5, (info.get("weapons", []) as Array).size()), 110)
+		"unlock":
+			return Vector2(maxf(220.0, 40 + 74 * mini(5, (info.get("weapons", []) as Array).size())), 130)
 		"shavings", "ink":
 			return Vector2(240, 84)
 		"chest", "edition", "stuck", "gear":
@@ -211,6 +214,11 @@ func _draw() -> void:
 			_draw_gift(s)
 		"drop":
 			_draw_weapons(s)
+		"unlock":
+			_draw_weapons(s, 10.0)
+			var k := clampf((_age - 0.5) / 0.15, 0.0, 1.0)
+			if k > 0.0:
+				Pics.stamp(self, Vector2(size.x - 52, 26), "NEW!", int(lerpf(52.0, 26.0, k)), Ink.HIT, -0.18, s + 5)
 		"gear":
 			_draw_gear(s)
 		"redrawn":
@@ -252,14 +260,14 @@ func _draw_gift(s: int) -> void:
 
 
 ## The dropped weapons in a row, each in a circle of its rarity colour, popping in one by one.
-func _draw_weapons(s: int) -> void:
+func _draw_weapons(s: int, drop := 0.0) -> void:
 	var list: Array = info.get("weapons", [])
 	for i in mini(5, list.size()):
 		var w: Dictionary = list[i]
 		var k := clampf((_age - 0.1 - i * 0.12) / 0.2, 0.0, 1.0)
 		if k <= 0.0:
 			continue
-		var c := Vector2(57 + 74 * i, size.y * 0.5)
+		var c := Vector2(57 + 74 * i, size.y * 0.5 + drop)
 		var rarity := Balance.rarity(String(w.get("rarity", "common")))
 		var col := Color(String(rarity.get("color", "#888888")))
 		var pop := k + sin(k * PI) * 0.25
