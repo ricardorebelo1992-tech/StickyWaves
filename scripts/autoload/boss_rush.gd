@@ -63,7 +63,8 @@ func order() -> Array:
 		var worlds: Array = Balance.data.get("worlds", [])
 		for i in worlds.size():
 			var w: Dictionary = worlds[i]
-			if bool(w.get("endless", false)) or String(w.get("boss", "")) == "":
+			# Volume 1's bosses only: Volume 2's Books have their own track (and may get their own rush).
+			if bool(w.get("endless", false)) or String(w.get("boss", "")) == "" or int(w.get("volume", 1)) == 2:
 				continue
 			_order.append({"world": i, "boss": String(w["boss"]), "line": int(w["from_line"]) + GameState.PAGES_PER_BOOK - 1})
 	return _order
