@@ -26,6 +26,8 @@ var windup := 0.0 ## Seconds a Duelist holds its sword up before striking.
 var _windup_left := -1.0 ## >= 0 while winding up.
 var stuck := 0.0 ## Seconds left frozen under a Sticky Bird's note.
 var held := false ## Wrapped by the Paper Clip Snake: `stuck` without the sticky note.
+var chalked := 0.0 ## Seconds left dusted by the Chalk Ghost: moves `chalk_slow` slower.
+var chalk_slow := 0.0
 var portrait := false ## Drawn in the Field Guide: walks in place, never fights.
 ## A portrait steps this often, and only while on screen (0 = every frame, always: comics).
 var portrait_fps := OnScreen.ANIM_FPS
@@ -630,6 +632,7 @@ func _tick_statuses(delta: float) -> void:
 		if chill_time <= 0.0:
 			chill = 0
 	frozen = maxf(0.0, frozen - delta)
+	chalked = maxf(0.0, chalked - delta)
 	if shred > 0:
 		shred_time -= delta
 		if shred_time <= 0.0:
@@ -647,7 +650,8 @@ func _tick_statuses(delta: float) -> void:
 
 
 func _speed_mult() -> float:
-	return maxf(0.2, 1.0 - chill * float(Balance.element("frost").get("chill_slow", 0.0)))
+	var dust := 1.0 - chalk_slow if chalked > 0.0 else 1.0
+	return maxf(0.2, (1.0 - chill * float(Balance.element("frost").get("chill_slow", 0.0))) * dust)
 
 
 func die(rewarded: bool) -> void:
@@ -1266,6 +1270,13 @@ func _draw_statuses() -> void:
 			var c := Vector2(0, -height * 0.55) + Vector2.from_angle(a) * height * 0.32
 			Ink.stroke(self, PackedVector2Array([c - Vector2(4, 0), c + Vector2(4, 0)]), col.darkened(0.2), 2.0, s + 10 + k, 0.2)
 			Ink.stroke(self, PackedVector2Array([c - Vector2(0, 4), c + Vector2(0, 4)]), col.darkened(0.2), 2.0, s + 20 + k, 0.2)
+	if chalked > 0.0:
+		# Chalk dust from the Chalk Ghost: pale puffs drifting slowly off it.
+		for k in 4:
+			var y := fmod(t * 8.0 + k * 9.0, height * 0.5)
+			var c := Vector2((k - 1.5) * height * 0.14, -height * 0.35 - y)
+			Ink.disc(self, c, 3.0, Color(1, 1, 1, 0.75 * minf(1.0, chalked) * (1.0 - y / (height * 0.5))))
+			Ink.circle(self, c, 3.0, Color(Ink.PLAYER, 0.25 * minf(1.0, chalked)), 1.0, s + 50 + k, 0.2)
 	if frozen > 0.0:
 		var col := Color(String(Balance.element("frost")["color"]))
 		var r := Rect2(-height * 0.3, -height * 1.15, height * 0.6, height * 1.15)

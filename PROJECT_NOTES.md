@@ -1308,3 +1308,20 @@ design them in `The_Last_Doodle_GDD.md` before building.
   from Line 1 (two outer rings by Line 11, far stronger than the real Line 41+ offer) best Line 29/30/29
   vs 21/28/30 without it; both stall at the Line 30 boss. A nice edge, not a must-have; spare weapons
   are what limit it.
+
+- **Three late-Book Doodle Friends (Dec 25):** data in `balance.json → friends`, behaviour and art
+  in `DoodleFriend`, card loops in `FriendDemo`, levels as usual (`friend_power` scales damage/slow).
+  - *Rubber Duck* (`duck`, beat The Frozen Window, `best_line` 51): hops in arcs from Scribble to
+    Scribble (`bounces` 4, next one within `bounce_range` 240, never the same twice), 7 dmg each.
+  - *Chalk Ghost* (`ghost`, beat The Final Exam, 101): drifts slowly in a straight line (`sweep`
+    380 px) through Scribbles; each one it passes takes 6 dmg and gets `Enemy.chalked` for
+    `slow_time` 2.5 s: `_speed_mult` × (1 − `chalk_slow` 0.45), drawn as rising chalk puffs.
+  - *Little Compass* (`compass`, beat The Machine, 111): walks to `crowd_center()` (where a circle
+    of `radius` 95 catches the most Scribbles), swings its pencil leg round (`draw_time`), pulls
+    every moving non-special Scribble inside towards the needle (`pull` px/s for `pull_time`), then
+    stabs all inside (11 dmg); the pencil circle fades from the page (`_mark`).
+  - Locked friends with `unlock_boss` (also the Snake and Crane now) show the boss to beat (dark
+    silhouette until met) beside a little book with its number (`FriendCard.UnlockPic`), no text.
+  - `friends_test` covers unlocks, each mechanic, the locked picture and a 20 s level-1 damage sim:
+    Duck ~0.8× and Compass ~0.6× the Cat/Plane average (Compass also bunches Scribbles for the ring),
+    Ghost ~0.7× the Hedgehog (both are mostly utility).

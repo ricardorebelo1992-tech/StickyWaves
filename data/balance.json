@@ -2336,6 +2336,7 @@
       "unlock_stat": "best_line",
       "unlock_goal": 21,
       "unlock_text": "Beat The Compass",
+      "unlock_boss": "compass",
       "cooldown": 3.5,
       "range": 300,
       "hold": 3.0
@@ -2357,10 +2358,54 @@
       "unlock_stat": "best_line",
       "unlock_goal": 31,
       "unlock_text": "Beat The Big Spill",
+      "unlock_boss": "spill",
       "big_hit_pct": 0.1,
       "hop": 170,
       "carry_time": 0.45,
       "safe_time": 0.5
+    },
+    "duck": {
+      "name": "Rubber Duck",
+      "desc": "Bounces from Scribble to Scribble, bonking each one.",
+      "unlock_stat": "best_line",
+      "unlock_goal": 51,
+      "unlock_text": "Beat The Frozen Window",
+      "unlock_boss": "frozen_window",
+      "damage": 7,
+      "cooldown": 3.4,
+      "range": 320,
+      "bounces": 4,
+      "bounce_range": 240
+    },
+    "ghost": {
+      "name": "Chalk Ghost",
+      "desc": "Drifts through a line of Scribbles; the chalk dust slows them down.",
+      "unlock_stat": "best_line",
+      "unlock_goal": 101,
+      "unlock_text": "Beat The Final Exam",
+      "unlock_boss": "final_exam",
+      "damage": 6,
+      "cooldown": 2.8,
+      "range": 340,
+      "speed": 240,
+      "sweep": 380,
+      "slow": 0.45,
+      "slow_time": 2.5
+    },
+    "compass": {
+      "name": "Little Compass",
+      "desc": "Draws a circle round a crowd of Scribbles, pulls them together and stabs the middle.",
+      "unlock_stat": "best_line",
+      "unlock_goal": 111,
+      "unlock_text": "Beat The Machine",
+      "unlock_boss": "the_machine",
+      "damage": 11,
+      "cooldown": 5.5,
+      "range": 320,
+      "radius": 95,
+      "draw_time": 0.6,
+      "pull_time": 0.9,
+      "pull": 150
     }
   },
   "friend_levels": {

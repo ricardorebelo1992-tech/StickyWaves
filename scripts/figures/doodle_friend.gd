@@ -9,6 +9,10 @@ extends Node2D
 ##   snake:  slithers to the toughest Scribble nearby and coils round it, holding it still
 ##   hedgehog: rolls into a Scribble and hoovers up the shavings that fly off it
 ##   crane:  after a big hit, flies the Doodle a short hop to safety (once a page)
+##   duck:   a rubber duck that bounces from Scribble to Scribble, bonking each, then hops home
+##   ghost:  a chalk ghost that drifts straight through a line of Scribbles; chalk dust slows them
+##   compass: walks to a crowd of Scribbles, draws a circle round them, pulls them into a huddle
+##            and stabs the middle (hits all inside)
 ## With `portrait` set it only idles in place (for the Margin's cards); FriendDemo poses it
 ## through its action by setting `_state`, `_velocity`, `_bounce` and friends directly.
 
@@ -32,6 +36,11 @@ var _wrap_size := Vector2(40, 60) ## Snake: the held Scribble's width and height
 var _carry_from := Vector2.ZERO ## Crane: where the hop starts and lands, and how far along.
 var _carry_to := Vector2.ZERO
 var _carry_t := 0.0
+var _hops_left := 0 ## Duck: bonks left on this bounce.
+var _leg_from := Vector2.ZERO ## Duck: where this bounce started (for the arc).
+var _circle_c := Vector2.ZERO ## Compass: the circle's centre (page coordinates).
+var _circle_t := 0.0 ## Compass: how much of the circle is drawn (0..1), then the pull's progress.
+var _mark := 0.0 ## Compass: the pencil circle left on the page, fading 1 -> 0.
 ## The Line the Crane last carried the Doodle on: once a page, even if friends are swapped.
 static var hop_line := -1
 
@@ -53,7 +62,8 @@ func _process(delta: float) -> void:
 	_bounce = move_toward(_bounce, 0.0, delta * 2.5)
 	queue_redraw()
 	# Over the Scribble it holds or bumps, or the Doodle it carries.
-	z_index = 1 if _state in ["wrap", "carry", "roll"] or not _curls.is_empty() else 0
+	_mark = move_toward(_mark, 0.0, delta * 1.2)
+	z_index = 1 if _state in ["wrap", "carry", "roll", "bounce", "drift"] or not _curls.is_empty() else 0
 	if portrait or battlefield == null:
 		return
 	var def := _def()
@@ -151,6 +161,12 @@ func _process(delta: float) -> void:
 			_hedgehog(def, p, fighting, delta)
 		"crane":
 			_crane(def, p, delta)
+		"duck":
+			_duck(def, p, fighting, delta)
+		"ghost":
+			_ghost(def, p, fighting, delta)
+		"compass":
+			_compass(def, p, fighting, delta)
 		"inkpot":
 			_go_toward(p + Vector2(62 * battlefield.player.facing, 10), 260.0, delta)
 			if _timer <= 0.0:
@@ -260,6 +276,170 @@ func _crane(def: Dictionary, p: Vector2, delta: float) -> void:
 			if _carry_t >= 1.0:
 				_bounce = 1.0
 				_state = "idle"
+
+
+## Rubber Duck: bounces off the nearest Scribble, then on to the nearest one it hasn't bonked
+## yet (within `bounce_range`), up to `bounces` bonks, and hops back to the Doodle.
+func _duck(def: Dictionary, p: Vector2, fighting: bool, delta: float) -> void:
+	match _state:
+		"idle", "return":
+			_go_toward(p + Vector2(58 * battlefield.player.facing, 12), 300.0 if _state == "idle" else 520.0, delta)
+			if _state == "return" and position.distance_to(p + Vector2(58 * battlefield.player.facing, 12)) < 20.0:
+				_state = "idle"
+			if fighting and _timer <= 0.0:
+				_target = _nearest(p, float(def["range"]))
+				if _target != null:
+					_hops_left = int(def["bounces"])
+					_dive_hit.clear()
+					_leg_from = position
+					_state = "bounce"
+		"bounce":
+			if not is_instance_valid(_target) or _target.dying or not fighting:
+				_next_bounce(def)
+				return
+			var aim := _target.body_center()
+			_go_toward(aim, 640.0, delta)
+			if position.distance_to(aim) < 18.0:
+				var e := _target
+				_dive_hit[e] = true
+				e.take_hit(float(def["damage"]) * _power(), aim - _leg_from, 90.0)
+				battlefield.spawn_splat(aim, Color("#ffd23a"), 5.0)
+				_bounce = 1.0
+				Audio.play("note_pop", 0.25)
+				_hops_left -= 1
+				_leg_from = position
+				_next_bounce(def)
+
+
+## The duck's next Scribble: the nearest un-bonked one in bounce range, or home.
+func _next_bounce(def: Dictionary) -> void:
+	_target = null
+	if _hops_left > 0:
+		var best_d := float(def["bounce_range"])
+		for e in battlefield.enemies:
+			if _dive_hit.has(e) or not e.is_targetable():
+				continue
+			var d := position.distance_to(e.body_center())
+			if d < best_d:
+				best_d = d
+				_target = e
+	if _target == null:
+		_state = "return"
+		_timer = float(def["cooldown"])
+
+
+## Chalk Ghost: floats beside the Doodle; then drifts slowly in a straight line through the
+## nearest Scribble and on past it. Every Scribble it passes through takes a little damage and is
+## dusted with chalk: `chalked` slows it (Enemy._speed_mult) for `slow_time` seconds.
+func _ghost(def: Dictionary, p: Vector2, fighting: bool, delta: float) -> void:
+	match _state:
+		"idle":
+			_go_toward(p + Vector2(-64 * battlefield.player.facing, -40 + sin(_time * 1.7) * 10.0), 200.0, delta)
+			if fighting and _timer <= 0.0:
+				var t := _nearest(p, float(def["range"]))
+				if t != null:
+					_velocity = (t.body_center() - position).normalized() * float(def["speed"])
+					_dive_left = float(def["sweep"])
+					_dive_hit.clear()
+					_state = "drift"
+					Audio.play("poof", 0.2)
+		"drift":
+			var step := _velocity * delta
+			position += step
+			_dive_left -= step.length()
+			if absf(_velocity.x) > 0.5:
+				_facing = signf(_velocity.x)
+			for e in battlefield.enemies:
+				if not _dive_hit.has(e) and e.is_targetable() and e.touches(position + Vector2(0, -14), 20.0):
+					_dive_hit[e] = true
+					e.chalked = maxf(e.chalked, float(def["slow_time"]) * Sketchbook.friend_power(friend_id))
+					e.chalk_slow = float(def["slow"])
+					e.take_hit(float(def["damage"]) * _power(), _velocity, 30.0)
+					battlefield.spawn_splat(e.body_center(), Color(1, 1, 1, 0.8), 7.0)
+					_bounce = 1.0
+			if _dive_left <= 0.0 or not fighting:
+				_state = "idle"
+				_timer = float(def["cooldown"])
+
+
+## Compass: walks to the middle of the biggest crowd of Scribbles in reach, sticks its needle in
+## and swings its pencil leg round (a circle of `radius`), then pulls every Scribble inside in
+## towards the needle (bosses and ones that never move stay put) and stabs: a hit on all inside.
+func _compass(def: Dictionary, p: Vector2, fighting: bool, delta: float) -> void:
+	var radius := float(def["radius"])
+	match _state:
+		"idle", "return":
+			_go_toward(p + Vector2(60 * battlefield.player.facing, 10), 260.0, delta)
+			if fighting and _timer <= 0.0:
+				var c := crowd_center(p, float(def["range"]), radius)
+				if c != Vector2.INF:
+					_circle_c = c
+					_state = "walk"
+		"walk":
+			if not fighting:
+				_state = "return"
+				return
+			_go_toward(_circle_c, 480.0, delta)
+			if position.distance_to(_circle_c) < 10.0:
+				position = _circle_c
+				_circle_t = 0.0
+				_state = "circle"
+				Audio.play("scratch", 0.1)
+		"circle":
+			position = _circle_c
+			_velocity = Vector2.ZERO
+			_circle_t = minf(1.0, _circle_t + delta / float(def["draw_time"]))
+			if _circle_t >= 1.0:
+				_circle_t = 0.0
+				_state = "pull"
+		"pull":
+			position = _circle_c
+			_circle_t = minf(1.0, _circle_t + delta / float(def["pull_time"]))
+			for e in _inside(radius):
+				if e.is_special or e.speed <= 0.0:
+					continue
+				var d := _circle_c - e.position
+				if d.length() > 14.0:
+					e.position += d.normalized() * minf(float(def["pull"]) * delta, d.length() - 14.0)
+			if _circle_t >= 1.0 or not fighting:
+				if fighting:
+					for e in _inside(radius):
+						e.take_hit(float(def["damage"]) * _power(), e.position - _circle_c, 60.0)
+					battlefield.spawn_splat(_circle_c, Ink.PLAYER, 8.0)
+					Audio.play("pow")
+				_bounce = 1.0
+				_mark = 1.0
+				_state = "return"
+				_timer = float(def["cooldown"])
+
+
+## Scribbles that can be hit inside the Compass's circle.
+func _inside(radius: float) -> Array[Enemy]:
+	var out: Array[Enemy] = []
+	for e in battlefield.enemies:
+		if e.is_targetable() and e.position.distance_to(_circle_c) <= radius + e.hit_radius * 0.5:
+			out.append(e)
+	return out
+
+
+## Where a circle of `radius` would catch the most Scribbles, among Scribbles within `reach` of
+## `from` (the middle of that crowd), or Vector2.INF if none are in reach.
+func crowd_center(from: Vector2, reach: float, radius: float) -> Vector2:
+	var best := Vector2.INF
+	var best_n := 0
+	for e in battlefield.enemies:
+		if not e.is_targetable() or from.distance_to(e.position) > reach:
+			continue
+		var sum := Vector2.ZERO
+		var n := 0
+		for o in battlefield.enemies:
+			if o.is_targetable() and o.position.distance_to(e.position) <= radius:
+				sum += o.position
+				n += 1
+		if n > best_n:
+			best_n = n
+			best = sum / n
+	return best
 
 
 ## The Doodle was hurt (and is still standing). The Crane answers a big hit, once a page.
@@ -426,6 +606,12 @@ func _draw() -> void:
 			_draw_hedgehog(ink, s, moving)
 		"crane":
 			_draw_crane(ink, s, moving)
+		"duck":
+			_draw_duck(ink, s, moving)
+		"ghost":
+			_draw_ghost(ink, s)
+		"compass":
+			_draw_compass(ink, s, moving)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -568,3 +754,146 @@ func _draw_crane(ink: Color, s: int, moving: bool) -> void:
 	Ink.fill(self, near, CRANE)
 	Ink.stroke(self, PackedVector2Array([near[0], near[2], near[1]]), ink, 1.6, s + 5, 0.3)
 	Ink.stroke(self, PackedVector2Array([Vector2(0, -3), near[2]]), Color(ink, 0.35), 1.0, s + 6, 0.2)
+
+
+const DUCK := Color("#ffd23a")
+const DUCK_BEAK := Color("#f08a24")
+const CHALK := Color("#f4f1e8")
+const BRASS := Color("#c9a24a")
+
+
+## A yellow rubber duck: round body, a head with an orange beak and a wing. It bobs as if on
+## water when idle; bouncing, it hops in arcs and squashes on each bonk.
+func _draw_duck(ink: Color, s: int, moving: bool) -> void:
+	var hop := 0.0
+	if _state == "bounce" and is_instance_valid(_target):
+		var gone := _leg_from.distance_to(position)
+		var done := gone / maxf(1.0, gone + position.distance_to(_target.body_center()))
+		hop = -sin(done * PI) * 26.0
+	elif moving:
+		hop = -absf(sin(_time * 10.0)) * 6.0
+	var bob := sin(_time * 2.6) * 0.08 if not moving else 0.0
+	var squash := 1.0 + 0.15 * _bounce
+	var size := 1.4 if portrait else 1.7
+	draw_set_transform(Vector2(0, hop), bob, Vector2(_facing * size * squash, size / squash))
+	# Bath-water ripple under it when idle.
+	if not moving and _state != "bounce":
+		Ink.stroke(self, PackedVector2Array([Vector2(-16, 1), Vector2(-8, -1 + sin(_time * 3.0)), Vector2(0, 1), Vector2(8, -1 - sin(_time * 3.0)), Vector2(16, 1)]), Color("#6fb6e8", 0.8), 1.6, s + 9, 0.3)
+	var body := PackedVector2Array()
+	for i in 15:
+		var a := PI * 0.05 + PI * 0.95 * i / 14.0
+		body.append(Vector2(-2, -8) + Vector2(cos(a) * 13.0, sin(a) * 8.0))
+	body.append(Vector2(-15, -12))
+	body.append(Vector2(-11, -12))
+	body.append(Vector2(4, -12))
+	body.append(body[0])
+	Ink.fill(self, body, DUCK)
+	Ink.stroke(self, body, ink, 2.0, s, 0.4)
+	var head := Vector2(6, -18)
+	Ink.disc(self, head, 7.0, DUCK)
+	Ink.circle(self, head, 7.0, ink, 2.0, s + 1, 0.4)
+	var open := 2.0 * _bounce
+	var beak := PackedVector2Array([head + Vector2(5, -1), head + Vector2(12, 0 - open), head + Vector2(12, 2 + open), head + Vector2(5, 3)])
+	Ink.fill(self, beak, DUCK_BEAK)
+	Ink.stroke(self, beak, ink, 1.4, s + 2, 0.2)
+	Ink.disc(self, head + Vector2(2, -2), 1.5, ink)
+	var flap := sin(_time * 18.0) * 3.0 if _state == "bounce" else 0.0
+	Ink.stroke(self, PackedVector2Array([Vector2(-8, -9), Vector2(-2, -5 - flap), Vector2(4, -8)]), ink, 1.6, s + 3, 0.3)
+
+
+## A little chalk ghost: a dusty white sheet with a wavy hem, two dark eyes and a round mouth,
+## drawn in broken chalk strokes. Drifting, it stretches and leaves puffs of dust behind.
+func _draw_ghost(ink: Color, s: int) -> void:
+	var drifting := _state == "drift"
+	var sway := sin(_time * 2.0) * 0.08
+	var size := 1.5 if not portrait else 1.35
+	draw_set_transform(Vector2(0, sin(_time * 1.7) * 3.0), sway, Vector2(_facing * size * (1.15 if drifting else 1.0), size))
+	if drifting:
+		for k in 4:
+			var at := Vector2(-18 - k * 9, -10 + sin(_time * 6.0 + k) * 3.0)
+			Ink.disc(self, at, 3.2 - k * 0.6, Color(CHALK, 0.6 - k * 0.12))
+	var sheet := PackedVector2Array()
+	for i in 11:
+		var a := PI + PI * i / 10.0
+		sheet.append(Vector2(0, -16) + Vector2(cos(a) * 11.0, sin(a) * 12.0))
+	for i in 7:
+		var x := 11.0 - i * (22.0 / 6.0)
+		sheet.append(Vector2(x, -2.0 + (3.0 if i % 2 == 1 else 0.0) + sin(_time * 5.0 + i) * 1.5))
+	sheet.append(sheet[0])
+	Ink.fill(self, sheet, Color(CHALK, 0.92))
+	# Chalk outline: a dark shadow pass, then a broken pale line on top.
+	Ink.stroke(self, sheet, Color(ink, 0.55), 2.0, s, 0.6)
+	for k in 3:
+		var a := PI * (1.15 + 0.25 * k)
+		Ink.stroke(self, PackedVector2Array([Vector2(0, -16) + Vector2.from_angle(a) * 8.0, Vector2(0, -16) + Vector2.from_angle(a + 0.3) * 8.0]), Color(1, 1, 1, 0.8), 1.4, s + 5 + k, 0.3)
+	var blink := 0.3 if fmod(_time + _seed * 0.01, 3.2) < 0.12 else 2.0
+	Ink.fill(self, PackedVector2Array([Vector2(1, -19 - blink), Vector2(4, -19 - blink), Vector2(4, -19 + blink), Vector2(1, -19 + blink)]), ink)
+	Ink.fill(self, PackedVector2Array([Vector2(6, -19 - blink), Vector2(9, -19 - blink), Vector2(9, -19 + blink), Vector2(6, -19 + blink)]), ink)
+	var o := 1.5 + 1.5 * _bounce + (1.0 if drifting else 0.0)
+	Ink.circle(self, Vector2(5, -12), o, ink, 1.4, s + 9, 0.1)
+
+
+## A drawing compass walking on its two legs (a needle and a pencil). Drawing, it stands on its
+## needle and the pencil leg swings round, leaving the circle behind; pulling, the circle shrinks
+## a little and squiggles; after, the circle stays on the page and fades.
+func _draw_compass(ink: Color, s: int, moving: bool) -> void:
+	var radius := float(_def()["radius"]) if not portrait else 38.0
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if _state in ["circle", "pull"] or _mark > 0.0:
+		var c := _circle_c - position if not portrait else Vector2.ZERO
+		var drawn := _circle_t if _state == "circle" else 1.0
+		var r := radius * (1.0 - 0.12 * _circle_t if _state == "pull" else 1.0)
+		var a := 1.0 if _state in ["circle", "pull"] else _mark
+		var pts := PackedVector2Array()
+		var n := maxi(2, int(40 * drawn))
+		for i in n + 1:
+			var q := -PI * 0.5 + TAU * drawn * i / n
+			pts.append(c + Vector2(cos(q) * r, sin(q) * r * 0.55))
+		Ink.stroke(self, pts, Color(ink, 0.7 * a), 2.2, s + 20, 0.5)
+		if _state == "pull":
+			for k in 6:
+				var q := TAU * k / 6.0 + _time
+				var from := c + Vector2(cos(q) * r * 0.9, sin(q) * r * 0.5)
+				var to := from.lerp(c, 0.35)
+				Ink.stroke(self, PackedVector2Array([from, to]), Color(ink, 0.35), 1.4, s + 30 + k, 0.3)
+	if _state in ["circle", "pull"]:
+		# Standing on its needle at the centre, the pencil leg pointing out to the circle's edge.
+		var ang := -PI * 0.5 + TAU * (_circle_t if _state == "circle" else 1.0)
+		var r2 := radius * (1.0 - 0.12 * _circle_t if _state == "pull" else 1.0)
+		var tip := (_circle_c - position if not portrait else Vector2.ZERO) + Vector2(cos(ang) * r2, sin(ang) * r2 * 0.55)
+		var hinge := Vector2(tip.x * 0.5, -46 + tip.y * 0.3)
+		_compass_legs(ink, s, Vector2.ZERO, tip, hinge)
+		return
+	var walk := sin(_time * 12.0) if moving else 0.0
+	var sway := sin(_time * 2.0) * 1.5 if not moving else 0.0
+	var spread := 9.0 + 2.0 * sin(_time * 1.5) if not moving else 9.0
+	var needle := Vector2(-spread + walk * 5.0, -absf(walk) * 3.0 * float(walk > 0.0))
+	var pencil := Vector2(spread - walk * 5.0, -absf(walk) * 3.0 * float(walk < 0.0))
+	var hinge := Vector2(sway, -36 - 4.0 * _bounce)
+	if _facing < 0:
+		var t := needle
+		needle = Vector2(-pencil.x, pencil.y)
+		pencil = Vector2(-t.x, t.y)
+	if not portrait:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * 1.3)
+	_compass_legs(ink, s, needle, pencil, hinge)
+
+
+## The compass's two legs from `hinge`: a steel needle to `needle` and a pencil to `pencil`,
+## with a brass hinge and a little face on it.
+func _compass_legs(ink: Color, s: int, needle: Vector2, pencil: Vector2, hinge: Vector2) -> void:
+	_wire(PackedVector2Array([hinge, needle + (hinge - needle).normalized() * 4.0]), ink, s, 2.6)
+	Ink.stroke(self, PackedVector2Array([needle + (hinge - needle).normalized() * 4.0, needle]), ink, 1.2, s + 1, 0.0)
+	var d := (pencil - hinge).normalized()
+	var wood := hinge + d * (hinge.distance_to(pencil) - 8.0)
+	Ink.stroke(self, PackedVector2Array([hinge, wood]), ink, 5.0, s + 2, 0.2)
+	Ink.stroke(self, PackedVector2Array([hinge, wood]), Pics.PAINT, 3.2, s + 2, 0.2)
+	Ink.fill(self, PackedVector2Array([wood + d.orthogonal() * 2.5, pencil, wood - d.orthogonal() * 2.5]), Pics.WOOD)
+	Ink.stroke(self, PackedVector2Array([wood + d.orthogonal() * 2.5, pencil, wood - d.orthogonal() * 2.5]), ink, 1.2, s + 3, 0.1)
+	Ink.disc(self, pencil, 1.4, ink)
+	Ink.disc(self, hinge, 7.0, BRASS)
+	Ink.circle(self, hinge, 7.0, ink, 1.8, s + 4, 0.3)
+	Ink.stroke(self, PackedVector2Array([hinge + Vector2(0, -7), hinge + Vector2(0, -12)]), ink, 2.0, s + 5, 0.1)
+	Ink.disc(self, hinge + Vector2(-2.5, -1), 1.2, ink)
+	Ink.disc(self, hinge + Vector2(2.5, -1), 1.2, ink)
+	Ink.stroke(self, PackedVector2Array([hinge + Vector2(-2, 2.5), hinge + Vector2(0, 3.5 + _bounce * 2.0), hinge + Vector2(2, 2.5)]), ink, 1.0, s + 6, 0.1)
