@@ -229,15 +229,32 @@ func _boss_tests() -> void:
 		m.position.x = _bf.ring.position.x - 170 # it can't catch up in this test
 		m._process(1.0 / 60.0)
 	_check(_taken("the_metronome") == 0.0, "standing right beside it, out of the swing, is safe")
+	# Every few ticks it stops to wind up: it comes down near the Doodle and its arm can't hurt.
+	_doodle_to(home)
+	m._ticks = m.rest_every - 1
+	m._tick()
+	_check(m._rest_left > 0.0, "every %d ticks it stops to wind itself up" % m.rest_every)
+	var y0: float = m.position.y
+	_bf.damage_taken_by.clear()
+	for f in int(60 * (m.rest_time - 0.3)):
+		m._process(1.0 / 60.0)
+		_doodle_to(home)
+	_check(m.position.y > y0 + 100.0 and m.body_center().distance_to(home) < 260.0, "...sinking down where short weapons reach it")
+	_check(_taken("the_metronome") == 0.0, "...and its limp arm doesn't hurt")
+	for f in 120:
+		m._process(1.0 / 60.0)
+	_check(m._rest_left <= 0.0 and m._slack < 0.5, "then it swings again")
 	# Phases: the tempo goes up, then each tick flings notes.
 	var tempo0: float = m.tempo
-	m.take_hit(m.hp - m.max_hp * 0.6, Vector2.UP)
+	m.hp = m.max_hp * 0.59
+	m._check_phase()
 	_check(m.phase == 1 and m.tempo < tempo0 and m.tick_shots >= 1, "at 66% it speeds up and starts flinging notes")
 	var before: int = _bf.get_node("Projectiles").get_child_count()
 	m._tick()
 	var shots: Array = _bf.get_node("Projectiles").get_children().slice(before)
 	_check(shots.size() == m.tick_shots and shots.all(func(s: Node) -> bool: return s.kind == "note"), "a tick throws notes from the weight")
-	m.take_hit(m.hp - m.max_hp * 0.3, Vector2.UP)
+	m.hp = m.max_hp * 0.29
+	m._check_phase()
 	_check(m.phase == 2 and m.tick_shots == 3, "at 33% it goes presto: more notes")
 	m.queue_redraw()
 	m.die(true)

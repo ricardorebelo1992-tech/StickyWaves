@@ -465,14 +465,23 @@ func _dodge() -> void:
 	for e in _bf.enemies:
 		if e.type_id in OBJECTIVES and not e.dying and (goal == null or me.distance_to(e.position) < me.distance_to(goal.position)):
 			goal = e
+	# The Metronome: stand beside it, out of its arm's swing; while it winds up, go and hit it.
+	var spot := Vector2.INF
 	for e in _bf.enemies:
-		if e == goal:
+		if e.type_id == "the_metronome" and not e.dying:
+			var side := signf(me.x - e.position.x) if absf(me.x - e.position.x) > 1.0 else 1.0
+			spot = e.body_center() + Vector2(side * 60.0, 60.0) if e._rest_left > 0.0 else e.position + Vector2(side * 170.0, 40.0)
+	for e in _bf.enemies:
+		if e == goal or (spot != Vector2.INF and e.type_id == "the_metronome"):
 			continue
 		var d: Vector2 = me - e.position
 		var l := d.length()
 		if l < reach and l > 0.1:
 			push += d / l * (reach - l) / reach * (2.0 if root.get_node("Balance").enemy(e.type_id).get("boss", false) else 1.0)
-	if goal == null:
+	if spot != Vector2.INF:
+		if me.distance_to(spot) > 30.0:
+			push += (spot - me).normalized() * 0.9
+	elif goal == null:
 		push += (-me) / 400.0 * 0.6 # Drift back to the middle of the page.
 	elif me.distance_to(goal.position) > 120.0:
 		push += (goal.position - me).normalized() * 0.9

@@ -118,6 +118,11 @@ var arm_swing := 60.0 ## Degrees either side of straight down.
 var tick_shots := 0 ## Notes it flings from the weight at each tick (from its second phase).
 var _swing_t := 0.0
 var _swing_side := 0.0
+var rest_every := 0 ## The Metronome: every this many ticks it stops to wind itself up...
+var rest_time := 0.0 ## ...for this long, hanging low over the page (the arm limp, harmless).
+var _ticks := 0
+var _rest_left := 0.0
+var _slack := 0.0 ## 0 swinging .. 1 hanging still while it winds up.
 var _tick_fx := 0.0
 var flicker_on := 0.0 ## Flicker: seconds lit (hittable), then `flicker_off` seconds dark (can't be hit).
 var flicker_off := 0.0
@@ -272,6 +277,11 @@ func setup(id: String, line: int) -> void:
 	tick_shots = int(def.get("tick_shots", 0))
 	_swing_t = 0.0
 	_swing_side = 0.0
+	rest_every = int(def.get("rest_every", 0))
+	rest_time = float(def.get("rest_time", 0.0))
+	_ticks = 0
+	_rest_left = 0.0
+	_slack = 0.0
 	_tick_fx = 9.0
 	self_modulate = Color(1, 1, 1, 0.62 if echo_delay > 0.0 else 1.0) # an Echo is only a faded copy
 	pull_radius = float(def.get("pull_radius", 0.0))
@@ -3218,13 +3228,13 @@ func _shout() -> void:
 ## The Metronome's arm, in radians from straight down (+ swings to the right).
 func arm_angle() -> float:
 	var at := _time if portrait else _swing_t
-	return deg_to_rad(arm_swing) * sin(TAU * at / maxf(tempo, 0.1))
+	return deg_to_rad(arm_swing) * sin(TAU * at / maxf(tempo, 0.1)) * (1.0 - _slack)
 
 
 ## Where the end of the Metronome's arm (its weight) is.
 func arm_tip() -> Vector2:
 	var a := arm_angle()
-	var length := height * 0.95 if portrait else arm_length * clampf(reveal, 0.0, 1.0)
+	var length := height * 0.95 if portrait else arm_length * clampf(reveal, 0.0, 1.0) * (1.0 - 0.7 * _slack)
 	return position + Vector2(sin(a), cos(a)) * length
 
 
@@ -3238,10 +3248,18 @@ func _metronome(delta: float) -> void:
 	_knockback = Vector2.ZERO
 	var r := battlefield.play_rect
 	var goal := Vector2(clampf(battlefield.ring.position.x, r.position.x + height * 0.45, r.end.x - height * 0.45), r.position.y + height * 1.45)
+	if _rest_left > 0.0:
+		# Winding itself up: it sinks down near the Doodle, arm limp, and can be reached.
+		_rest_left -= delta
+		_slack = move_toward(_slack, 1.0, delta * 3.0)
+		goal = Vector2(battlefield.ring.position.x + (90.0 if position.x < battlefield.ring.position.x else -90.0), maxf(goal.y, battlefield.ring.position.y - 60.0))
+		goal = goal.clamp(r.position + Vector2(height * 0.45, height * 1.1), r.end - Vector2(height * 0.45, 0.0))
+	else:
+		_slack = move_toward(_slack, 0.0, delta * 2.0)
 	var step := speed * _speed_mult() * delta
 	position = position.move_toward(goal, step * (4.0 if absf(position.y - goal.y) > 30.0 else 1.0))
 	move_speed = 0.0
-	if reveal < 1.0:
+	if reveal < 1.0 or _rest_left > 0.0:
 		return
 	_swing_t += delta * _speed_mult()
 	var side := signf(cos(TAU * _swing_t / maxf(tempo, 0.1)))
@@ -3249,7 +3267,7 @@ func _metronome(delta: float) -> void:
 		if _swing_side != 0.0:
 			_tick()
 		_swing_side = side
-	if _contact_t <= 0.0:
+	if _contact_t <= 0.0 and _slack < 0.3:
 		var p := battlefield.ring.position
 		var tip := arm_tip()
 		var reach := battlefield.player_body_radius()
@@ -3263,6 +3281,10 @@ func _metronome(delta: float) -> void:
 func _tick() -> void:
 	_tick_fx = 0.0
 	Audio.play("tap", 0.05)
+	_ticks += 1
+	if rest_every > 0 and _ticks % rest_every == 0:
+		_rest_left = rest_time
+		Audio.play("coil")
 	if tick_shots > 0:
 		battlefield.throw_shots(self, arm_tip(), tick_shots)
 
@@ -3417,7 +3439,7 @@ func _draw_metronome(col: Color, w: float, t: float, grow: float) -> void:
 	var length := tip.length()
 	var swing := deg_to_rad(arm_swing)
 	var red := Color(Ink.HIT, col.a)
-	if not portrait and not dying and length > 10.0:
+	if not portrait and not dying and length > 10.0 and _slack < 0.2:
 		# Where the arm can reach: a faint fan with a dashed edge.
 		var fan := PackedVector2Array([Vector2.ZERO])
 		for q in 17:
@@ -3473,7 +3495,7 @@ func _draw_metronome(col: Color, w: float, t: float, grow: float) -> void:
 	# A winding key on its side, turning.
 	var kc := Vector2(h * 0.4, top + h * 0.28)
 	draw_line(kc + Vector2(-h * 0.06, 0), kc, Color(0.55, 0.45, 0.3, col.a), 3.0)
-	draw_set_transform(kc * grow, t * 2.0, Vector2(grow, grow))
+	draw_set_transform(kc * grow, t * (2.0 + 10.0 * _slack), Vector2(grow, grow))
 	draw_arc(Vector2(0, -h * 0.05), h * 0.045, 0.0, TAU, 12, Color(0.55, 0.45, 0.3, col.a), 3.0)
 	draw_arc(Vector2(0, h * 0.05), h * 0.045, 0.0, TAU, 12, Color(0.55, 0.45, 0.3, col.a), 3.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
