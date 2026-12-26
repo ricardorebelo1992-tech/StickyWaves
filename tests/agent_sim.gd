@@ -403,6 +403,9 @@ func _late_start(at_line: int) -> void:
 		_gs.edition_from = 121
 		_sb.bests["v2"] = at_line
 	# The page itself.
+	if start_track != "":
+		_gs.track = start_track
+		_gs.edition_from = mini(at_line, 121)
 	_gs.line = at_line
 	_gs.page_best = at_line
 	_gs.best_line = at_line

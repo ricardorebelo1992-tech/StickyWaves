@@ -325,6 +325,31 @@ static func dot(ci: CanvasItem, center: Vector2, radius: float, color: Color) ->
 	ci.draw_texture_rect(_dot_tex, Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0), false, color)
 
 
+## `points` without repeated neighbours, or empty if fewer than 2 distinct points are left (a
+## shrunken or degenerate shape: nothing to draw). For direct draw_polyline calls.
+static func safe_points(points: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p in points:
+		if not p.is_finite():
+			return PackedVector2Array()
+		if out.is_empty() or out[out.size() - 1].distance_squared_to(p) > 0.000001:
+			out.append(p)
+	return out if out.size() >= 2 else PackedVector2Array()
+
+
+## True if `points` is a polygon worth filling: at least 3 finite points enclosing some area.
+## draw_colored_polygon on less fails to triangulate (or worse on some renderers).
+static func safe_polygon(points: PackedVector2Array) -> bool:
+	if points.size() < 3:
+		return false
+	var area := 0.0
+	for i in points.size():
+		if not points[i].is_finite():
+			return false
+		area += points[i].cross(points[(i + 1) % points.size()])
+	return absf(area) > 0.02
+
+
 ## A filled convex shape (like draw_colored_polygon) that batches with lines: a fan from the
 ## first point. Only for convex shapes, or fans from a center point like a sword's sweep.
 static func fill(ci: CanvasItem, points: PackedVector2Array, color: Color) -> void:
