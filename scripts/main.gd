@@ -78,8 +78,8 @@ func _ready() -> void:
 ## Centers the Doodle in the space between the HUD and the bottom tabs.
 func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
-	var top := Hud.HEIGHT
-	var bottom := view.y - GameUI.NAV_HEIGHT
+	var top := Hud.HEIGHT + ui.offset_top # under a phone's notch, the UI moves down
+	var bottom := view.y - GameUI.NAV_HEIGHT + ui.offset_bottom
 	var center := Vector2(view.x * 0.5, (top + bottom) * 0.5 + 30.0)
 	battlefield.base_position = center
 	battlefield.position = center

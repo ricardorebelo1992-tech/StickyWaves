@@ -14,6 +14,7 @@ const BAND_COL := Color("3b3048")
 const CELL := Vector2(132, 112)
 const GAP := Vector2(12, 12)
 const COLS := 4
+const TAB_R := 13.0 ## A sheet's Book number tab.
 
 var _bosses: Array[Enemy] = []
 var _sheets: Array[Control] = []
@@ -124,7 +125,7 @@ func _crossed(t: float) -> int:
 
 func _draw() -> void:
 	var a := clampf(_t / 0.2, 0.0, 1.0)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.55 * a))
+	draw_rect(Rect2(Vector2.ZERO, size).grow(200.0), Color(0, 0, 0, 0.55 * a)) # also over a phone notch
 	var r := card_rect()
 	var pop := ComicArt.pop(_t, 0.0, 0.25)
 	draw_set_transform(r.get_center(), 0.0, Vector2.ONE * lerpf(0.85, 1.0, pop))
@@ -164,18 +165,11 @@ func _draw_marks() -> void:
 	if ComicArt.pop(_t, 0.0, 0.25) < 1.0:
 		return
 	var ci := _marks
-	for i in _sheets.size():
-		# The sheet's edge and its Book's number on a little tab.
-		var t := tile(i)
-		Ink.stroke(ci, _box(t), Ink.DARK_INK, 2.0, 300 + i, 0.4)
-		var tab := Vector2(t.position.x + 16, t.position.y + 16)
-		Ink.disc(ci, tab, 13.0, Color.WHITE)
-		Ink.circle(ci, tab, 13.0, Ink.DARK_INK, 1.8, 320 + i, 0.3)
-		Ink.text(ci, tab + Vector2(0, 7), str(i + 1), 20, Ink.DARK_INK)
 	if mode == "intro":
 		for i in mini(BossRush.furthest, _bosses.size()):
 			var t := tile(i)
 			Pics.tick_stamp(ci, Vector2(t.end.x - 18, t.position.y + 18), 13.0, 340 + i)
+		_draw_tabs(ci)
 		return
 	var crossed := _crossed(_t)
 	for i in crossed:
@@ -187,7 +181,32 @@ func _draw_marks() -> void:
 	if not bool(result.get("cleared", false)) and lost < _bosses.size() and crossed >= lost:
 		var t := tile(lost)
 		var k := clampf((_t - 0.6 - lost * 0.12) / 0.3, 0.0, 1.0)
-		Ink.circle(ci, t.get_center(), t.size.x * 0.5, Ink.HIT, 4.0, 399, 3.0, k)
+		Ink.line(ci, Ink.trim(lost_loop(t), k), Ink.HIT, 4.0)
+	_draw_tabs(ci)
+
+
+## The red loop round the boss on sheet `t` that erased you: round the figure (right of the
+## sheet's centre), clear of the Book number tab in its top-left corner.
+static func lost_loop(t: Rect2) -> PackedVector2Array:
+	return Ink.loop_points(t.get_center() + Vector2(10, 6), Vector2(t.size.x * 0.36, t.size.y * 0.4), 399, 2.5, 1.12)
+
+
+## Where sheet `t`'s Book number tab sits (radius TAB_R).
+static func tab_at(t: Rect2) -> Vector2:
+	return Vector2(t.position.x + 16, t.position.y + 16)
+
+
+## Every sheet's pencil edge and its Book's number on a little tab, over the ticks, crosses
+## and ring, so the number always shows.
+func _draw_tabs(ci: Control) -> void:
+	for i in _sheets.size():
+		# The sheet's edge and its Book's number on a little tab.
+		var t := tile(i)
+		Ink.stroke(ci, _box(t), Ink.DARK_INK, 2.0, 300 + i, 0.4)
+		var tab := tab_at(t)
+		Ink.disc(ci, tab, TAB_R, Color.WHITE)
+		Ink.circle(ci, tab, TAB_R, Ink.DARK_INK, 1.8, 320 + i, 0.3)
+		Ink.text(ci, tab + Vector2(0, 7), str(i + 1), 20, Ink.DARK_INK)
 
 
 func _draw_rush_intro(r: Rect2) -> void:
