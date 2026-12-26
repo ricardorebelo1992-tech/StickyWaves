@@ -1941,3 +1941,67 @@ Ricardo's rule (see Standing rules): every change is web- and app-ready. Applied
 - **Result (score = mean of the 6 scenes vs median):** bottom went from Mouse Trap 0.29 / blades and
   flames ~0.6 to 0.75+ (Rubber Band, Shuriken, Abacus, Sword ~0.78); the late boss went from 0 DPS to
   ~30 for Sword/Flamberge and ~120 for traps. Top: Board Duster 2.7, stamps ~2.5, Static Balloon 2.5.
+## Volume 2, Phase 2: Book 14 "The Quiet Song" (Dec 25)
+- Story: on the back of the pages the Doodle finds a sheet of music the Master Eraser rubbed out. The
+  loose notes run wild, and a metronome hangs upside down over the page, ticking. Beating it brings
+  **blue** back (`"found_colour": "blue"` on the boss; see "found colours").
+- World `music` (Volume 2, Line 131, boss `the_metronome`, strip words "TICK... TOCK" / "BOING!"), theme
+  `music`, paper `papers/music.gd`: cream manuscript paper with staves, treble clefs and bar lines; the song
+  is rubbed out (grey ghost notes, white eraser smears, pink crumbs, a quiet "pp"). **The staves are grey
+  until blue is found, then they print in blue** (`music.gd staff_color()`), the first place a found
+  colour shows. Background notes are kept faint so the Scribble notes read at a glance.
+- Scribbles (each asks the player to move, each a different shape of danger: circle, line, cone):
+  - **Hopping Note** (`hop` [sit s, air s], `slam_radius`): a fat quarter note with eyes. It jumps at
+    the Doodle (at most `HOP_REACH` 230 px a jump); a red ring fills where it will land, and the landing
+    hurts only if the Doodle is still inside (`Enemy._hop_move/_land`). Weapons can hit it in the air.
+  - **Eighth Notes** (`baton` half-length, `baton_spin`): two notes joined by a thick beam, twirling like a
+    baton. It drifts to about half a beam from the Doodle so the beam's end sweeps over it; the beam
+    hurts on touch (once per `attack_interval`). Weapons hit it anywhere on the beam (`body_segment`
+    = `beam_points()`).
+  - **Forte** (`gear: "forte"`, `windup`, `shout_range`, `shout_degrees`): a bold purple "ff" on legs. It
+    stops at `keep_range`, breathes in (it swells, a red cone fills toward where the Doodle was) and
+    shouts: hurts only inside the cone (`_shout`), else counts a dodge.
+- Boss **The Metronome** (`tempo` s per swing, `arm_length` 470, `arm_swing` 62°): a wooden pyramid
+  hanging upside down at the top of the page (pivot `play_rect.top + 1.45 × size`), slowly following
+  the Doodle along it. Its long steel arm and brass weight swing across the page (the reach is a faint
+  red fan with a dashed edge, a ghost of the arm shows which way it's going); arm or weight touching the
+  Doodle hurts (`_metronome`, cooldown `attack_interval`). TICK / TOCK at each end (`_tick`). It calls
+  Hopping Notes every 10 s. Phases: 66% "speeds up!" (`tempo_mult` 0.78 and `tick_shots` 1: each tick
+  flings a note, `Battlefield.throw_shots`, shot kind `note`), 33% "goes presto!" (`tempo_mult` 0.8,
+  `tick_shots` 3, summons faster). The safe spots: right beside it (out of the 62° swing) or far below
+  the arm's reach; slipping past just after the arm goes by.
+- Wave weapons (family `wave`, Volume 2 only): **Toy Trumpet** (Line 131, wide 70° arc, big knockback)
+  and **Tuning Fork** (Line 134, spark, narrow 38°, long range, blue ink). A wave is a `Projectile` of
+  kind `wave`: an arc that grows from where it started and hits every Scribble it crosses once
+  (`arc_half`, `_wave_step`). Perks widen it (`arc_mult`). Skill **Crescendo**: three full rings roll
+  out from the Doodle, each a bit slower and harder. Weapon art `trumpet` / `fork`.
+- Strips: Book 14's opening/boss/ending use the usual panels (the Metronome's portrait swings its arm).
+  **Volume 2 endings now show the found colour**: the outro's second panel is `found` instead of
+  `dressed` (Volume 2 bosses give no outfit): a drop of the colour falls, splashes (PLIP!) and soaks
+  into the page (`StripScene._paint_found`, colour from `FoundColours`). Book 13's ending gets it too and
+  now turns the page to Book 14.
+- Bookshelf: the V2 shelf's second spine is Book 14 (data-driven from `worlds`).
+- `tests/agent_sim.gd` takes `track=v2` (with `start=` > 120) to run late starts on Volume 2.
+- **Winding up** (`rest_every` 6 ticks, `rest_time` 3.5 s): every 3 full swings the Metronome stops, its
+  arm goes limp and short (harmless, no fan), its key spins, and it sinks down next to the Doodle where
+  short-range rings reach it, then rises and swings again. Added after the first sims (below).
+- `agent_sim._dodge` knows the Metronome like a player would: stand beside it (out of the swing), walk in
+  to hit it while it winds up.
+- Sims (`agent_sim ... start=131|139 track=v2`, late loadout: mythic/legendary ring, Edition 8–10; one run
+  each, a shared slow machine, 4–8 game min):
+
+| Run | First version (damage 8, no wind-up, old dodge) | Final |
+|---|---|---|
+| Bruno (casual, never moves) start 131 | Lines 131–139 in 4:07, Metronome 1st try in 19 s, best 148 in 8 min | (same values for him; not re-run) |
+| Bruno start 139, seed 2 | Metronome 1st try in 42 s, best 150 | — |
+| Bruno start 139, seed 1 | — | through the Metronome, best 150 in 5 min, no erasure |
+| Carla (active, dodges) start 139, seed 1 | erased 3 times by the arm (556–695 damage a try, boss left at 69/45/57%), stuck | Metronome 1st try in 39 s, best 150, no erasure |
+| Carla start 139, seed 2 (wind-up, old dodge) | — | Metronome 1st try in 73 s, best 148 |
+
+  What held Carla: her old dodge drifted back to the middle of the page, right under the swing, and ran
+  away from the boss, and her ring was short-range. A careless dodger can still lose tries (seed 1 with
+  the old dodge was still stuck at 140 when the run was cut), which is the point of the boss; a standing
+  player with a long-range ring beats it first try. Lines 141+ on Volume 2 still read as Book 14 until
+  Book 15 exists (world lookup takes the last Volume 2 world).
+- Tested in `tests/book14_test.gd` (data, world lookup, Scribble picks, each Scribble's dodge/hit, the
+  Metronome's swing, safe spot, phases and notes, blue, the wave and Crescendo, strips, shelf).

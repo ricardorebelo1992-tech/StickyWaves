@@ -16,6 +16,8 @@ extends ComicScene
 ##   seep    - ink soaks through the white Last Page from the other side: SEEP
 ##   wake    - the Doodle wakes up lying on the back of the page, sits up: "?!"
 ##   master  - in the dark, the Master Eraser's silhouette rises, eyes glowing: SKRRRK
+## A Volume 2 Book's ending ("outro") has "found" in place of "dressed":
+##   found   - a drop of the Book's lost colour falls, splashes, and soaks back into the page: PLIP!
 
 ## The Doodle, wearing its look (or `look`, a preview of a new outfit) in `ink`.
 class StripDoodle extends ComicScene.Doodle:
@@ -98,6 +100,11 @@ func _init(art_id: String, w: Dictionary, boss: String, panel_size: Vector2) -> 
 		"master":
 			_layer(stage, _paint_master)
 			_layer(self, _fx_master)
+		"found":
+			_paper_layer({}, paper, 0.0, 0.0)
+			_layer(stage, _paint_found)
+			_doodle_at(Vector2(vsize().x * 0.24, FOOT + 10.0), 2.2)
+			_layer(self, _fx_found)
 		"next":
 			var to := BookTheme.get_theme(String(next_world.get("theme", "notebook")))
 			_paper_layer(paper, to, 0.25, 1.1)
@@ -141,7 +148,7 @@ func _prev_theme() -> Dictionary:
 ## The strips' sound words heard on cue (see ComicScene._cue); the page turn and PLOP only when shown.
 func _cues() -> Array:
 	var cues := [["arrive", LAND, "fwump", 0.0], ["loom", 0.1, "rumble", 0.0], ["roar", 0.4, "rumble", 0.0],
-		["beaten", 0.15, "pow", 0.0], ["beaten", KO, "poof", 0.0], ["seep", 0.4, "glub", 0.0], ["master", 0.6, "rumble", 0.0]]
+		["beaten", 0.15, "pow", 0.0], ["beaten", KO, "poof", 0.0], ["seep", 0.4, "glub", 0.0], ["master", 0.6, "rumble", 0.0], ["found", SPLASH, "plop", 0.0]]
 	if _turn != Vector2.ZERO:
 		cues.append([art, _turn.x, "page_turn", 0.0])
 	if outfit_id != "":
@@ -161,6 +168,7 @@ func play(local_t: float) -> void:
 		"dressed": _pose_dressed()
 		"next": _pose_next()
 		"wake": _pose_wake()
+		"found": _pose_found()
 
 
 # --- Building blocks ---------------------------------------------------------------------------
@@ -611,3 +619,63 @@ func _fx_master(ci: CanvasItem) -> void:
 	if t > 0.9:
 		ComicArt.focus_lines(ci, c, size.x * 0.8, size.x * 0.4, t, Color(0.9, 0.8, 0.95, 0.25))
 	ComicArt.burst(ci, Vector2(size.x * 0.5, size.y * 0.14), "SKRRRK", 22, Color(0.95, 0.6, 0.7), Ink.DARK_INK, -0.1, ComicArt.window(t, 1.1, 9.0))
+
+
+# --- Volume 2: a lost colour comes back ------------------------------------------------------------
+
+const SPLASH := 0.6
+
+
+## The colour a Volume 2 Book's boss gives back (see FoundColours).
+static func found_color(w: Dictionary) -> Color:
+	return FoundColours.color_of(FoundColours.of_world(w))
+
+
+## A drop of colour falls onto the page, splashes, and the colour soaks out across the paper.
+func _paint_found(ci: CanvasItem) -> void:
+	var w := vsize().x
+	var h := vsize().y
+	var col := found_color(world)
+	var at := Vector2(w * 0.62, h * 0.6)
+	if t < SPLASH:
+		var f := t / SPLASH
+		var p := Vector2(at.x, lerpf(-40.0, at.y, f * f))
+		var drop := PackedVector2Array()
+		for q in 16:
+			var a := TAU * q / 16.0
+			var rr := 18.0 * (1.0 + 0.9 * maxf(0.0, -sin(a))) # pointed on top
+			drop.append(p + Vector2(cos(a) * 18.0, sin(a) * rr))
+		ci.draw_colored_polygon(drop, col)
+		Ink.disc(ci, p + Vector2(-6, 2), 4.0, Color(1, 1, 1, 0.6))
+		return
+	var f := smoothstep(SPLASH, SPLASH + 1.2, t)
+	# The colour soaking out through the paper.
+	ci.draw_circle(at, 40.0 + w * 0.9 * f, Color(col, 0.16 * (0.4 + f)))
+	var blob := PackedVector2Array()
+	for q in 30:
+		var a := TAU * q / 30.0
+		var rr := (34.0 + 26.0 * f) * (1.0 + 0.25 * sin(a * 5.0 + 1.0) + 0.1 * Ink.rand_signed(55, q))
+		blob.append(at + Vector2(cos(a) * rr, sin(a) * rr * 0.55))
+	ci.draw_colored_polygon(blob, col)
+	# Splashes flying out, and rings on the wet paper.
+	var g := clampf((t - SPLASH) / 0.5, 0.0, 1.0)
+	for q in 9:
+		var d := Vector2.from_angle(-PI * (0.1 + 0.8 * q / 8.0))
+		var p := at + d * (30.0 + 110.0 * g) + Vector2(0, 160.0 * g * g)
+		Ink.disc(ci, p, 7.0 * (1.0 - g * 0.5), Color(col, 1.0 - g * 0.6))
+	for q in 2:
+		var rg := fmod(t - SPLASH + q * 0.4, 0.8) / 0.8
+		ci.draw_arc(at, 50.0 + 140.0 * rg, 0.0, TAU, 32, Color(col, 0.5 * (1.0 - rg)), 3.0)
+
+
+func _pose_found() -> void:
+	var d := _doodle
+	d.facing = 1.0
+	d.cheer = 1.0 if t > SPLASH + 0.5 and fmod(t, 0.8) < 0.1 else d.cheer
+
+
+func _fx_found(ci: CanvasItem) -> void:
+	var head := _doodle_head() * k
+	if t < SPLASH:
+		ComicArt.bubble(ci, head + Vector2(20, -70), "!", 30, head + Vector2(6, -24), ComicArt.pop(t, 0.15))
+	ComicArt.burst(ci, Vector2(size.x * 0.66, size.y * 0.28), "PLIP!", 26, found_color(world).lightened(0.5), Ink.HIT, 0.12, ComicArt.window(t, SPLASH, 9.0))

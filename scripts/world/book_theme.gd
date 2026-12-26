@@ -24,6 +24,7 @@ const DRAWERS := {
 	"treasure": preload("res://scripts/world/papers/treasure.gd"),
 	"last_page": preload("res://scripts/world/papers/last_page.gd"),
 	"verso": preload("res://scripts/world/papers/verso.gd"),
+	"music": preload("res://scripts/world/papers/music.gd"),
 	# Cosmetic papers (Bookshop → Paper, data in cosmetics.json "papers").
 	"dotgrid": preload("res://scripts/world/papers/dotgrid.gd"),
 	"kraft": preload("res://scripts/world/papers/kraft.gd"),

@@ -8,7 +8,7 @@ var kind := "blot" ## "blot" (ink ball), "arrow" (a Bow Scribble's arrow), "erro
 ## "bubble" (a Typing Bubble's nasty message), "pixel" (an arcade block shot) or "spark" (a
 ## neon spark from The Broken Sign).
 ## "copy" (The Mirror: a grey copy of one of your own weapons, `weapon_type`) or "letter" (a
-## Backwards Letter's letter, the wrong way round).
+## Backwards Letter's letter, the wrong way round) or "note" (The Metronome: a black eighth note).
 var weapon_type := ""
 var shooter: Enemy = null ## Who threw it (an Eraser Shield flicks the shots it rubs out back at them).
 var battlefield: Battlefield
@@ -81,6 +81,19 @@ func _draw() -> void:
 		Ink.glow_dot(self, Vector2.ZERO, 20.0, Color(0.85, 0.9, 1.0), 0.5)
 		draw_set_transform(Vector2.ZERO, spin, Vector2(-1, 1))
 		WeaponArt.draw(self, weapon_type, Color(0.8, 0.85, 0.95), 0.4, 0.0, 0.0, _seed, Color(0.35, 0.36, 0.44))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
+	if kind == "note":
+		# A black eighth note tumbling at you: head, stem and flag, with a white edge to read on paper.
+		draw_set_transform(Vector2.ZERO, sin(_life * 7.0 + _seed) * 0.4, Vector2.ONE)
+		for pass_i in 2:
+			var c := Color(1, 1, 1, 0.75) if pass_i == 0 else Color(0.12, 0.12, 0.2)
+			var wd := 6.0 if pass_i == 0 else 2.6
+			draw_set_transform(Vector2(-4, 5), sin(_life * 7.0 + _seed) * 0.4 - 0.4, Vector2(1.0, 0.72))
+			Ink.disc(self, Vector2.ZERO, 7.0 + (2.0 if pass_i == 0 else 0.0), c)
+			draw_set_transform(Vector2.ZERO, sin(_life * 7.0 + _seed) * 0.4, Vector2.ONE)
+			draw_line(Vector2(2, 4), Vector2(2, -16), c, wd)
+			draw_polyline(PackedVector2Array([Vector2(2, -16), Vector2(9, -10), Vector2(10, -4)]), c, wd)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	if kind == "letter":

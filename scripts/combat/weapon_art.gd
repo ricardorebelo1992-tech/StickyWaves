@@ -259,6 +259,25 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 				PackedVector2Array([Vector2(6, -9), Vector2(11, -9), Vector2(11, 9), Vector2(6, 9), Vector2(6, -9)]),
 			]
 			widths = [2.0, 2.6, 2.2]
+		"trumpet":
+			# A toy trumpet: the tube from the mouthpiece, three valves on top and a flared bell.
+			shapes = [
+				PackedVector2Array([Vector2(-18, 0), Vector2(6, 0)]),
+				PackedVector2Array([Vector2(6, -3), Vector2(13, -7), Vector2(19, -11), Vector2(19, 11), Vector2(13, 7), Vector2(6, 3), Vector2(6, -3)]),
+				PackedVector2Array([Vector2(-6, 0), Vector2(-6, -7)]),
+				PackedVector2Array([Vector2(-2, 0), Vector2(-2, -7)]),
+				PackedVector2Array([Vector2(2, 0), Vector2(2, -7)]),
+				PackedVector2Array([Vector2(-20, -3), Vector2(-20, 3)]),
+			]
+			widths = [3.2, 2.2, 1.8, 1.8, 1.8, 2.4]
+		"fork":
+			# A tuning fork: a stem and two long prongs, buzzing apart a little after it rings.
+			var buzz := 1.0 + 1.5 * anim
+			shapes = [
+				PackedVector2Array([Vector2(-20, 0), Vector2(-5, 0)]),
+				PackedVector2Array([Vector2(18, -4.0 - buzz), Vector2(0, -5), Vector2(-5, -3), Vector2(-6, 0), Vector2(-5, 3), Vector2(0, 5), Vector2(18, 4.0 + buzz)]),
+			]
+			widths = [3.0, 2.4]
 		"anchor":
 			# An anchor: a ring at the top, the shank, a cross bar and two curved flukes.
 			shapes = [
@@ -498,6 +517,17 @@ static func draw(ci: CanvasItem, type_id: String, glow_color: Color, strength: f
 			Ink.disc(ci, Vector2(17, 0), 2.0 + 2.0 * charge, Color("fff2b0"))
 		"anchor":
 			Ink.disc(ci, Vector2(0, -18), 2.0, Color("6b6f78"))
+		"trumpet":
+			Ink.fill(ci, PackedVector2Array([Vector2(6, -3), Vector2(13, -7), Vector2(19, -11), Vector2(19, 11), Vector2(13, 7), Vector2(6, 3)]), Color("e8b93a", 0.85))
+			Ink.disc(ci, Vector2(-20, 0), 2.0, Color("e8b93a"))
+			for k in 3:
+				Ink.disc(ci, Vector2(-6 + 4 * k, -8), 1.8, Color("f5d77a"))
+		"fork":
+			if anim > 0.05:
+				for k in 2:
+					var r := 8.0 + 8.0 * k + 6.0 * (1.0 - anim)
+					ci.draw_arc(Vector2(18, 0), r, -0.7, 0.7, 8, Color(ink, 0.5 * anim), 1.4)
+			Ink.disc(ci, Vector2(-20, 0), 2.5, Color(ink, 0.9))
 		"stamp":
 			Ink.disc(ci, Vector2(-15, 0), 4.5, Color("b8875a", 0.9))
 			Ink.fill(ci, PackedVector2Array([Vector2(1, -10), Vector2(10, -10), Vector2(10, 10), Vector2(1, 10)]), Color("8a6a4a", 0.8))

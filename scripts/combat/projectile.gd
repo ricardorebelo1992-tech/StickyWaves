@@ -22,6 +22,8 @@ var lock: Enemy = null ## Missiles: the Scribble it chases (Barrage gives each i
 var wobble := 0.0 ## Bottle Rocket: how much it swerves about in flight.
 var sparkles := 0 ## Firework: little sparks its blast throws out.
 var sparkle_damage := 0.0
+var arc_half := 0.0 ## A sound wave ("wave"): half the angle of its arc (PI = a full ring).
+var _origin := Vector2.ZERO
 var _returning := false
 var _spin := 0.0
 var pierce := 1 ## How many Scribbles an arrow passes through (a Legendary bow: 3).
@@ -32,10 +34,54 @@ var _seed := 0
 
 func _ready() -> void:
 	_seed = randi() % 100000
+	_origin = position
+
+
+## A sound wave: an arc of `arc_half` round where it started, growing as it rolls out. It passes
+## through every Scribble the arc crosses (once each), pushing them back.
+func _wave_step(delta: float) -> void:
+	var step := velocity.length() * delta
+	position += velocity * delta
+	_travelled += step
+	var a0 := velocity.angle()
+	for e in battlefield.enemies.duplicate():
+		if _hit.has(e) or not e.is_targetable():
+			continue
+		var d: Vector2 = e.body_center() - _origin
+		if absf(d.length() - _travelled) > 18.0 + e.body_width():
+			continue
+		if arc_half < PI and absf(angle_difference(a0, d.angle())) > arc_half:
+			continue
+		_hit[e] = true
+		e.take_hit(damage, d, knock, element, bonus)
+	if _travelled >= max_range:
+		queue_free()
+		return
+	queue_redraw()
+
+
+func _draw_wave() -> void:
+	var c := _origin - position
+	var fade := 1.0 - smoothstep(0.6, 1.0, _travelled / maxf(max_range, 1.0))
+	var ink := Ink.PLAYER
+	if Balance.data["weapons"].has(weapon_type) and Balance.weapon(weapon_type).has("ink"):
+		ink = Color(String(Balance.weapon(weapon_type)["ink"]))
+	var a0 := velocity.angle()
+	var lo := a0 - arc_half
+	var hi := a0 + arc_half
+	var pts := maxi(8, int(arc_half * 20.0))
+	draw_arc(c, _travelled, lo, hi, pts, Color(glow_color, 0.35 * fade * glow_strength + 0.1), 10.0)
+	for q in 3:
+		var rr := _travelled - q * 9.0
+		if rr > 4.0:
+			draw_arc(c, rr, lo, hi, pts, Color(ink, (0.85 - q * 0.25) * fade), 3.2 - q)
 
 
 func _process(delta: float) -> void:
 	_spin += delta * 14.0
+	if kind == "wave":
+		_wave_step(delta)
+		return
 	if wobble > 0.0:
 		velocity = velocity.rotated(sin(_spin * 0.9 + _seed) * wobble * delta)
 	if homing > 0.0 and not _returning:
@@ -134,6 +180,9 @@ func _nearest_unhit(from: Vector2, within: float) -> Enemy:
 
 func _draw() -> void:
 	var s := Ink.boil_seed(_seed)
+	if kind == "wave":
+		_draw_wave()
+		return
 	if kind == "thrown":
 		# The weapon itself, spinning (planes fly nose first).
 		var rot := velocity.angle() if homing > 0.0 else _spin

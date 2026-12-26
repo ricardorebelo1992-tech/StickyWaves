@@ -97,6 +97,33 @@ var _smear_t := 0.0
 var echo_delay := 0.0 ## Echo: walks where the Doodle was this many seconds ago.
 var mirror_walk := false ## Backwards Letter: stands where the Doodle's mirror image is.
 var copies_ring := false ## The Mirror: throws copies of the Doodle's own weapon ring.
+## Book 14 (The Quiet Song).
+var hop: Array = [] ## Hopping Note: [seconds sitting, seconds in the air] per jump at the Doodle.
+var _hop_state := 0 ## 0 sitting, 1 in the air.
+var _hop_t := 0.0
+var _hop_from := Vector2.ZERO
+var _hop_lift := 0.0 ## How high it is right now (drawing only).
+var _land_fx := 0.0 ## Seconds since it last landed (the ring on the paper).
+const HOP_REACH := 230.0 ## The furthest one jump goes.
+var baton := 0.0 ## Eighth Notes: half the length of the beam that twirls between the two notes.
+var baton_spin := 2.0 ## Radians per second.
+var _baton_angle := 0.0
+var _contact_t := 0.0 ## Seconds before the beam (or the Metronome's arm) can hurt again.
+var shout_range := 0.0 ## Forte: how far its shout reaches, and how wide (degrees).
+var shout_degrees := 50.0
+var _shout_fx := 0.0
+var tempo := 0.0 ## The Metronome: seconds per tick-tock (one swing there and back).
+var arm_length := 0.0
+var arm_swing := 60.0 ## Degrees either side of straight down.
+var tick_shots := 0 ## Notes it flings from the weight at each tick (from its second phase).
+var _swing_t := 0.0
+var _swing_side := 0.0
+var rest_every := 0 ## The Metronome: every this many ticks it stops to wind itself up...
+var rest_time := 0.0 ## ...for this long, hanging low over the page (the arm limp, harmless).
+var _ticks := 0
+var _rest_left := 0.0
+var _slack := 0.0 ## 0 swinging .. 1 hanging still while it winds up.
+var _tick_fx := 0.0
 var flicker_on := 0.0 ## Flicker: seconds lit (hittable), then `flicker_off` seconds dark (can't be hit).
 var flicker_off := 0.0
 var _flicker_t := 0.0
@@ -232,6 +259,30 @@ func setup(id: String, line: int) -> void:
 	echo_delay = float(def.get("echo_delay", 0.0))
 	mirror_walk = bool(def.get("mirror_walk", false))
 	copies_ring = bool(def.get("copies_ring", false))
+	hop = def.get("hop", [])
+	_hop_state = 0
+	_hop_t = float(hop[0]) * randf_range(0.5, 1.0) if not hop.is_empty() else 0.0
+	_hop_lift = 0.0
+	_land_fx = 9.0
+	baton = float(def.get("baton", 0.0))
+	baton_spin = float(def.get("baton_spin", 2.0)) * (1.0 if randf() < 0.5 else -1.0)
+	_baton_angle = randf() * TAU
+	_contact_t = 0.0
+	shout_range = float(def.get("shout_range", 0.0))
+	shout_degrees = float(def.get("shout_degrees", 50.0))
+	_shout_fx = 9.0
+	tempo = float(def.get("tempo", 0.0))
+	arm_length = float(def.get("arm_length", 0.0))
+	arm_swing = float(def.get("arm_swing", 60.0))
+	tick_shots = int(def.get("tick_shots", 0))
+	_swing_t = 0.0
+	_swing_side = 0.0
+	rest_every = int(def.get("rest_every", 0))
+	rest_time = float(def.get("rest_time", 0.0))
+	_ticks = 0
+	_rest_left = 0.0
+	_slack = 0.0
+	_tick_fx = 9.0
 	self_modulate = Color(1, 1, 1, 0.62 if echo_delay > 0.0 else 1.0) # an Echo is only a faded copy
 	pull_radius = float(def.get("pull_radius", 0.0))
 	flicker_on = float(def.get("flicker_on", 0.0))
@@ -306,16 +357,18 @@ func body_segment() -> PackedVector2Array:
 	match body:
 		"car", "horse", "rider":
 			return PackedVector2Array([position + Vector2(-height * 0.45, -height * 0.42), position + Vector2(height * 0.45, -height * 0.42)])
-		"blob", "ink_slime", "plane", "paper", "spinner", "bug", "badge", "bouncer", "pixel_slime", "invader", "star", "comet", "satellite", "blackhole", "dust", "question", "gear", "part", "serpent", "parrot", "tentacle", "blot", "backwards":
+		"blob", "ink_slime", "plane", "paper", "spinner", "bug", "badge", "bouncer", "pixel_slime", "invader", "star", "comet", "satellite", "blackhole", "dust", "question", "gear", "part", "serpent", "parrot", "tentacle", "blot", "backwards", "note", "forte":
 			var c := body_center()
 			return PackedVector2Array([c + Vector2(-1, 0), c + Vector2(1, 0)])
+		"beamed":
+			return beam_points()
 		"snake", "tape":
 			var head := body_center()
 			return PackedVector2Array([head, head + 0.01 * Vector2.ONE])
 		"sign":
 			var c := body_center()
 			return PackedVector2Array([c + Vector2(-height * 0.4, 0), c + Vector2(height * 0.4, 0)])
-		"notification", "chat", "score", "exam", "machine", "kraken", "mirror":
+		"notification", "chat", "score", "exam", "machine", "kraken", "mirror", "metronome":
 			var c := body_center()
 			return PackedVector2Array([c + Vector2(-height * 0.28, 0), c + Vector2(height * 0.28, 0)])
 		"typing":
@@ -420,6 +473,14 @@ func _width_raw() -> float:
 			return height * 0.28
 		"mirror":
 			return height * 0.24
+		"note":
+			return height * 0.24
+		"beamed":
+			return height * 0.14
+		"forte":
+			return height * 0.3
+		"metronome":
+			return height * 0.3
 		"machine":
 			return height * 0.3
 	return height * 0.17
@@ -430,6 +491,8 @@ func _width_raw() -> float:
 func body_center() -> Vector2:
 	if _geo_h != height:
 		_cache_geo()
+	if body == "note":
+		return position + _geo_center + Vector2(0, -_hop_lift) # the hop moves it every frame: not cached
 	return position + _geo_center
 
 
@@ -494,6 +557,14 @@ func _center_offset() -> Vector2:
 			return Vector2(0, -height * 0.55)
 		"mirror":
 			return Vector2(0, -height * 0.62)
+		"note":
+			return Vector2(0, -height * 0.3) # + the hop, added in body_center()
+		"beamed":
+			return Vector2(0, -height * 0.45)
+		"forte":
+			return Vector2(0, -height * 0.5)
+		"metronome":
+			return Vector2(0, -height * 0.5)
 		"machine":
 			return Vector2(0, -height * 0.62)
 	return Vector2(0, -height * 0.5)
@@ -626,6 +697,8 @@ func enter_phase(def: Dictionary) -> void:
 		tentacles = int(set_["tentacles"])
 	if set_.has("drop_letters"):
 		battlefield.drop_letters(self, int(set_["drop_letters"]))
+	tempo *= float(set_.get("tempo_mult", 1.0))
+	tick_shots = int(set_.get("tick_shots", tick_shots))
 	if set_.has("max_armor_add"):
 		max_armor += int(set_["max_armor_add"])
 		armor_hits = max_armor
@@ -820,6 +893,20 @@ func _process(delta: float) -> void:
 		_mirror_move(delta)
 		animate(delta)
 		return
+	if shout_range > 0.0:
+		_shout_fx += delta
+	if not hop.is_empty():
+		_hop_move(delta)
+		animate(delta)
+		return
+	if baton > 0.0:
+		_baton_move(delta)
+		animate(delta)
+		return
+	if tempo > 0.0:
+		_metronome(delta)
+		animate(delta)
+		return
 	if tentacles > 0 and reveal >= 1.0:
 		_kraken(delta)
 		if phased:
@@ -931,6 +1018,8 @@ func _process(delta: float) -> void:
 				_strike(dist <= reach + 25.0)
 			elif gear == "compass" or gear == "tentacle":
 				_compass_strike()
+			elif gear == "forte":
+				_shout()
 			else:
 				battlefield.enemy_attacks(self)
 	position += _knockback * delta
@@ -1648,6 +1737,14 @@ func _draw_body() -> void:
 			_draw_backwards(col, w, t, grow)
 		"mirror":
 			_draw_mirror(col, w, t, grow)
+		"note":
+			_draw_note(col, w, t, grow)
+		"beamed":
+			_draw_beamed(col, w, t, grow)
+		"forte":
+			_draw_forte(col, w, t, grow)
+		"metronome":
+			_draw_metronome(col, w, t, grow)
 		"triangle":
 			_draw_triangle(col, w, t)
 		"tape":
@@ -3068,3 +3165,379 @@ func _draw_mirror(col: Color, w: float, t: float, grow: float) -> void:
 		draw_set_transform(Vector2(p.x * facing, p.y) * grow, a * facing, Vector2(-0.9 * grow, 0.9 * grow))
 		WeaponArt.draw(self, copies[i], Color(0.75, 0.78, 0.85), 0.35, 0.0, 0.0, figure_seed + i, Color(0.38, 0.39, 0.45, 0.85 * col.a))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing * grow, grow))
+
+
+# --- Book 14: The Quiet Song ------------------------------------------------------------------
+
+## Hopping Note: sits a moment, then jumps at where the Doodle is (HOP_REACH at most). A red ring
+## marks where it will land; the landing hurts only if the Doodle is still inside it.
+func _hop_move(delta: float) -> void:
+	_knockback = _knockback.move_toward(Vector2.ZERO, 700.0 * delta)
+	_land_fx += delta
+	move_speed = 0.0
+	if reveal < 1.0:
+		position += _knockback * delta
+		return
+	_hop_t -= delta * _speed_mult() * battlefield.slow_at(position)
+	if _hop_state == 0:
+		position += _knockback * delta + battlefield.separation(self) * delta
+		_hop_lift = 0.0
+		if _hop_t <= 0.0:
+			_hop_state = 1
+			_hop_t = float(hop[1])
+			_hop_from = position
+			var want := battlefield.ring.position - _hop_from
+			var r := battlefield.play_rect.grow(-30.0)
+			aim_at = (_hop_from + want.limit_length(HOP_REACH)).clamp(r.position, r.end)
+			if absf(want.x) > 2.0:
+				facing = signf(want.x)
+			lunge = 0.6
+		return
+	var f := 1.0 - clampf(_hop_t / maxf(float(hop[1]), 0.01), 0.0, 1.0)
+	position = _hop_from.lerp(aim_at, smoothstep(0.0, 1.0, f))
+	_hop_lift = sin(f * PI) * height * 1.1
+	if _hop_t <= 0.0:
+		_hop_state = 0
+		_hop_t = float(hop[0])
+		_hop_lift = 0.0
+		_land()
+
+
+## Hopping Note: thump. The paper rings round it, and the Doodle gets hurt if it's in the ring.
+func _land() -> void:
+	_land_fx = 0.0
+	battlefield.shake(2.5)
+	Audio.play("fwump", 0.1)
+	if battlefield.ring.position.distance_to(position) <= slam_radius:
+		lunge = 1.0
+		battlefield.hurt_player(damage, type_id)
+
+
+## Hopping Note: true while it is in the air (it lands where `aim_at` is).
+func hopping() -> bool:
+	return _hop_state == 1
+
+
+## Eighth Notes: the two ends of the beam that joins them, twirling round their middle.
+func beam_points() -> PackedVector2Array:
+	var c := body_center()
+	var d := Vector2.from_angle(_baton_angle) * baton * (0.5 + 0.5 * clampf(reveal, 0.0, 1.0))
+	return PackedVector2Array([c - d, c + d])
+
+
+## Eighth Notes: drift up next to the Doodle (about half a beam away, so the beam's end sweeps over
+## it) and twirl; the beam hurts whatever it touches, once per `attack_interval`.
+func _baton_move(delta: float) -> void:
+	_baton_angle = wrapf(_baton_angle + baton_spin * _speed_mult() * delta, 0.0, TAU)
+	_contact_t -= delta
+	_knockback = _knockback.move_toward(Vector2.ZERO, 700.0 * delta)
+	var to := battlefield.ring.position - body_center()
+	var dist := to.length()
+	var vel := Vector2.ZERO
+	var want := baton * 0.55
+	if dist > want + 6.0 or dist < want - 20.0:
+		vel = to / maxf(dist, 0.01) * signf(dist - want) * speed * _speed_mult() * battlefield.slow_at(position) * (0.3 if reveal < 1.0 else 1.0)
+	position += vel * delta + battlefield.separation(self) * delta + _knockback * delta
+	move_speed = vel.length()
+	if absf(to.x) > 2.0:
+		facing = signf(to.x)
+	if reveal >= 1.0 and _contact_t <= 0.0:
+		var seg := beam_points()
+		var p := battlefield.ring.position
+		if Geometry2D.get_closest_point_to_segment(p, seg[0], seg[1]).distance_to(p) <= battlefield.player_body_radius() + height * 0.06:
+			_contact_t = attack_interval
+			lunge = 1.0
+			battlefield.hurt_player(damage, type_id)
+
+
+## Forte: its big breath is out: a cone of noise toward where the Doodle was when it breathed in.
+func _shout() -> void:
+	_shout_fx = 0.0
+	battlefield.shake(4.0)
+	Audio.play("blast", 0.1)
+	var to := battlefield.ring.position - body_center()
+	var dir := (aim_at - body_center()).normalized()
+	if to.length() <= shout_range and absf(dir.angle_to(to)) <= deg_to_rad(shout_degrees) * 0.5:
+		battlefield.hurt_player(damage, type_id)
+	else:
+		Audio.play("dodge")
+		Sketchbook.bump("dodges")
+
+
+## The Metronome's arm, in radians from straight down (+ swings to the right).
+func arm_angle() -> float:
+	var at := _time if portrait else _swing_t
+	return deg_to_rad(arm_swing) * sin(TAU * at / maxf(tempo, 0.1)) * (1.0 - _slack)
+
+
+## Where the end of the Metronome's arm (its weight) is.
+func arm_tip() -> Vector2:
+	var a := arm_angle()
+	var length := height * 0.95 if portrait else arm_length * clampf(reveal, 0.0, 1.0) * (1.0 - 0.7 * _slack)
+	return position + Vector2(sin(a), cos(a)) * length
+
+
+## The Metronome hangs upside down from the top of the page and follows the Doodle along it,
+## slowly; its arm swings down across the page, tick, tock. The arm and its weight hurt; from its
+## second phase each tick also flings notes from the weight.
+func _metronome(delta: float) -> void:
+	facing = 1.0
+	_contact_t -= delta
+	_tick_fx += delta
+	_knockback = Vector2.ZERO
+	var r := battlefield.play_rect
+	var goal := Vector2(clampf(battlefield.ring.position.x, r.position.x + height * 0.45, r.end.x - height * 0.45), r.position.y + height * 1.45)
+	if _rest_left > 0.0:
+		# Winding itself up: it sinks down near the Doodle, arm limp, and can be reached.
+		_rest_left -= delta
+		_slack = move_toward(_slack, 1.0, delta * 3.0)
+		goal = Vector2(battlefield.ring.position.x + (90.0 if position.x < battlefield.ring.position.x else -90.0), maxf(goal.y, battlefield.ring.position.y - 60.0))
+		goal = goal.clamp(r.position + Vector2(height * 0.45, height * 1.1), r.end - Vector2(height * 0.45, 0.0))
+	else:
+		_slack = move_toward(_slack, 0.0, delta * 2.0)
+	var step := speed * _speed_mult() * delta
+	position = position.move_toward(goal, step * (4.0 if absf(position.y - goal.y) > 30.0 else 1.0))
+	move_speed = 0.0
+	if reveal < 1.0 or _rest_left > 0.0:
+		return
+	_swing_t += delta * _speed_mult()
+	var side := signf(cos(TAU * _swing_t / maxf(tempo, 0.1)))
+	if side != _swing_side:
+		if _swing_side != 0.0:
+			_tick()
+		_swing_side = side
+	if _contact_t <= 0.0 and _slack < 0.3:
+		var p := battlefield.ring.position
+		var tip := arm_tip()
+		var reach := battlefield.player_body_radius()
+		if p.distance_to(tip) <= reach + height * 0.16 or Geometry2D.get_closest_point_to_segment(p, position, tip).distance_to(p) <= reach + 4.0:
+			_contact_t = attack_interval
+			lunge = 1.0
+			battlefield.hurt_player(damage, type_id)
+
+
+## The arm reached the end of its swing: TICK (and, angry, a fan of notes from the weight).
+func _tick() -> void:
+	_tick_fx = 0.0
+	Audio.play("tap", 0.05)
+	_ticks += 1
+	if rest_every > 0 and _ticks % rest_every == 0:
+		_rest_left = rest_time
+		Audio.play("coil")
+	if tick_shots > 0:
+		battlefield.throw_shots(self, arm_tip(), tick_shots)
+
+
+## Hopping Note: a fat black quarter note with eyes, hopping. In the air a red ring shows where it
+## lands; on landing the paper rings round it.
+func _draw_note(col: Color, w: float, t: float, grow: float) -> void:
+	var h := height
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if _hop_state == 1 and not portrait and not dying:
+		var at := aim_at - position
+		var f := 1.0 - clampf(_hop_t / maxf(float(hop[1]), 0.01), 0.0, 1.0)
+		Ink.disc(self, at, slam_radius, Color(Ink.HIT, (0.06 + 0.14 * f) * col.a))
+		draw_arc(at, slam_radius, -PI * 0.5, -PI * 0.5 + TAU * f, 40, Color(Ink.HIT, 0.8 * col.a), 3.0)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.32))
+		Ink.disc(self, Vector2.ZERO, h * 0.24, Color(0.2, 0.2, 0.3, 0.16 * col.a))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if _land_fx < 0.45 and not portrait:
+		var f := _land_fx / 0.45
+		draw_arc(Vector2.ZERO, slam_radius * (0.4 + 0.7 * f), 0.0, TAU, 40, Color(col, 0.7 * (1.0 - f) * col.a), 4.0 * (1.0 - f) + 1.0)
+		draw_arc(Vector2.ZERO, slam_radius * (0.2 + 0.5 * f), 0.0, TAU, 32, Color(col, 0.4 * (1.0 - f) * col.a), 2.0)
+	var sit := clampf(1.0 - _land_fx / 0.25, 0.0, 1.0) if _hop_state == 0 else 0.0
+	var crouch := clampf(1.0 - _hop_t / 0.3, 0.0, 1.0) if _hop_state == 0 and not portrait else 0.0
+	var squash := 1.0 + 0.18 * sit + 0.12 * crouch - (0.1 if _hop_state == 1 else 0.0)
+	draw_set_transform(Vector2(0, -_hop_lift), 0.0, Vector2(facing * grow * squash, grow / squash))
+	# The head: a filled oval, tilted the way notes are.
+	var hc := Vector2(-h * 0.05, -h * 0.17)
+	var head := PackedVector2Array()
+	for i in 24:
+		var a := TAU * i / 24.0
+		head.append(hc + Vector2(cos(a) * h * 0.22, sin(a) * h * 0.15).rotated(-0.38))
+	draw_colored_polygon(head, col)
+	head.append(head[0])
+	draw_polyline(head, Color(col.darkened(0.5), col.a), 1.8)
+	# The stem, up from the head's right side, with a little wiggle as it hops.
+	var sx := hc.x + h * 0.2
+	var bend := sin(t * 6.0 + figure_seed) * h * 0.02 + (h * 0.05 if _hop_state == 1 else 0.0)
+	Ink.stroke(self, PackedVector2Array([Vector2(sx, -h * 0.22), Vector2(sx + bend, -h * 0.6), Vector2(sx, -h * 0.98)]), col, w * 1.3, figure_seed, 0.4)
+	# Two eyes on the head, and stubby feet under it.
+	for j in 2:
+		var e := hc + Vector2((j - 0.5) * h * 0.14 + h * 0.02, -h * 0.03)
+		Ink.disc(self, e, h * 0.045, Color(1, 1, 1, col.a))
+		Ink.disc(self, e + Vector2(h * 0.012, h * 0.01), h * 0.022, Color(0.1, 0.1, 0.12, col.a))
+	if _hop_state == 0:
+		for j in 2:
+			var fx := hc.x + (j - 0.5) * h * 0.18
+			draw_line(Vector2(fx, -h * 0.05), Vector2(fx + h * 0.04, 0.0), col, w)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Eighth Notes: two note heads on stems, joined by one thick beam, twirling like a baton. A pale
+## arc behind the beam shows which way it's turning.
+func _draw_beamed(col: Color, w: float, t: float, grow: float) -> void:
+	var h := height
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var seg := beam_points()
+	var a := seg[0] - position
+	var b := seg[1] - position
+	var c := (a + b) * 0.5
+	var half := (b - a).length() * 0.5
+	if half < 2.0:
+		return
+	var d := (b - a) / (half * 2.0)
+	var spin := signf(baton_spin)
+	# The swish behind both ends.
+	if not portrait:
+		for end in [1.0, -1.0]:
+			var a0: float = (d * end).angle()
+			var arc := PackedVector2Array()
+			for q in 9:
+				arc.append(c + Vector2.from_angle(a0 - spin * q * 0.11) * half * (1.0 - q * 0.02))
+			draw_polyline(arc, Color(col, 0.18 * col.a), 6.0)
+	var n := d.orthogonal() * (1.0 if spin > 0.0 else -1.0)
+	# Stems from the beam's ends, and the heads at their feet.
+	for end in [a, b]:
+		var foot: Vector2 = end + n * h * 0.28
+		draw_line(end, foot, col, w * 1.2)
+		var hc: Vector2 = foot + n * h * 0.04 - d * h * 0.06 * (1.0 if end == b else -1.0)
+		var pts := PackedVector2Array()
+		for i in 20:
+			var q := TAU * i / 20.0
+			pts.append(hc + Vector2(cos(q) * h * 0.17, sin(q) * h * 0.12).rotated(d.angle() - 0.38))
+		draw_colored_polygon(pts, col)
+		for j in 2:
+			var e: Vector2 = hc + d * (j - 0.5) * h * 0.09 - n * h * 0.01
+			Ink.disc(self, e, h * 0.032, Color(1, 1, 1, col.a))
+			Ink.disc(self, e + n * h * 0.008, h * 0.016, Color(0.1, 0.1, 0.12, col.a))
+	# The beam: a thick bar with a dark edge (the part that hurts).
+	draw_line(a, b, Color(col.darkened(0.5), col.a), h * 0.17)
+	draw_line(a, b, col, h * 0.13)
+	draw_line(a + n * h * 0.02, b + n * h * 0.02, Color(1, 1, 1, 0.25 * col.a), h * 0.02)
+
+
+## Forte: a big bold "ff" on two legs. Breathing in it swells and a red cone shows where the shout
+## will go; then rings of noise roll out along it.
+func _draw_forte(col: Color, w: float, t: float, grow: float) -> void:
+	var h := height
+	var charge := 0.0
+	var c := body_center() - position
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var half := deg_to_rad(shout_degrees) * 0.5
+	if _windup_left >= 0.0 and not portrait and not dying:
+		charge = clampf(1.0 - _windup_left / maxf(windup, 0.01), 0.0, 1.0)
+		var a0 := (aim_at - body_center()).angle()
+		var cone := PackedVector2Array([c])
+		for q in 13:
+			cone.append(c + Vector2.from_angle(a0 - half + 2.0 * half * q / 12.0) * shout_range)
+		draw_colored_polygon(cone, Color(Ink.HIT, (0.05 + 0.13 * charge) * col.a))
+		cone.append(c)
+		draw_polyline(cone, Color(Ink.HIT, 0.35 * col.a), 2.0)
+		draw_arc(c, shout_range * charge, a0 - half, a0 + half, 16, Color(Ink.HIT, 0.8 * col.a), 3.0)
+	if _shout_fx < 0.5 and not portrait:
+		var f := _shout_fx / 0.5
+		var a1 := (aim_at - body_center()).angle()
+		for q in 3:
+			var rr := shout_range * clampf(f * 1.2 - q * 0.15, 0.05, 1.0)
+			draw_arc(c, rr, a1 - half, a1 + half, 16, Color(col, (1.0 - f) * 0.8 * col.a), 5.0 - q)
+	var swell := 1.0 + 0.2 * charge + 0.15 * clampf(1.0 - _shout_fx / 0.2, 0.0, 1.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing * grow, grow))
+	var step := sin(_walk_phase)
+	var hip := Vector2(0, -h * 0.22)
+	for j in 2:
+		var side := 1.0 if j == 0 else -1.0
+		var foot := Vector2(side * h * 0.12 + step * side * h * 0.1, 0)
+		draw_line(hip + Vector2(side * h * 0.08, 0), foot, col, w)
+		draw_line(foot, foot + Vector2(h * 0.07, 0), col, w)
+	draw_set_transform(Vector2(0, -h * 0.24), -0.12 + sin(t * 3.0 + figure_seed) * 0.05, Vector2(facing * grow * swell, grow * swell))
+	var fs := int(h * 0.95)
+	var tw := Ink.FONT.get_string_size("ff", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	draw_string_outline(Ink.FONT, Vector2(-tw * 0.5, 0), "ff", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, Color(1, 1, 1, 0.6 * col.a))
+	draw_string(Ink.FONT, Vector2(-tw * 0.5 + 2.0, 0), "ff", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	draw_string(Ink.FONT, Vector2(-tw * 0.5, 0), "ff", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	# Angry little eyes on the first f, and a mouth that opens wide as it breathes in.
+	for j in 2:
+		var e := Vector2(-tw * 0.18 + j * h * 0.13, -h * 0.36)
+		Ink.disc(self, e, h * 0.045, Color(1, 1, 1, col.a))
+		Ink.disc(self, e + Vector2(h * 0.012, 0), h * 0.022, Color(0.1, 0.1, 0.12, col.a))
+		draw_line(e + Vector2(-h * 0.05, -h * (0.06 + 0.02 * j)), e + Vector2(h * 0.05, -h * (0.08 - 0.02 * j)), col, 2.0)
+	var mouth := h * (0.03 + 0.07 * charge + 0.05 * clampf(1.0 - _shout_fx / 0.3, 0.0, 1.0))
+	draw_set_transform(Vector2(0, -h * 0.24) + Vector2(-tw * 0.1 + h * 0.06, -h * 0.2) * grow * swell, 0.0, Vector2(grow, grow * maxf(mouth / (h * 0.06), 0.3)))
+	Ink.disc(self, Vector2.ZERO, h * 0.06, Color(0.15, 0.05, 0.1, col.a))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## The Metronome: a wooden pyramid hanging upside down from the top of the page, with a face on
+## its front and a winding key; its long arm and brass weight swing down from the point, and the
+## arc they sweep is shaded. TICK / TOCK at each end of the swing.
+func _draw_metronome(col: Color, w: float, t: float, grow: float) -> void:
+	var h := height
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var tip := arm_tip() - position
+	var length := tip.length()
+	var swing := deg_to_rad(arm_swing)
+	var red := Color(Ink.HIT, col.a)
+	if not portrait and not dying and length > 10.0 and _slack < 0.2:
+		# Where the arm can reach: a faint fan with a dashed edge.
+		var fan := PackedVector2Array([Vector2.ZERO])
+		for q in 17:
+			fan.append(Vector2.from_angle(PI * 0.5 + swing - 2.0 * swing * q / 16.0) * length)
+		draw_colored_polygon(fan, Color(Ink.HIT, 0.05 * col.a))
+		for q in 16:
+			if q % 2 == 0:
+				draw_arc(Vector2.ZERO, length + h * 0.16, PI * 0.5 + swing - 2.0 * swing * q / 16.0, PI * 0.5 + swing - 2.0 * swing * (q + 1) / 16.0, 3, Color(red, 0.35), 2.0)
+		# A ghost of the arm a moment ago, to show which way it's going.
+		var at0 := _swing_t - 0.06 * tempo
+		for g in 3:
+			var ga := swing * sin(TAU * (at0 - g * 0.03 * tempo) / maxf(tempo, 0.1))
+			draw_line(Vector2.ZERO, Vector2(sin(ga), cos(ga)) * length, Color(col, 0.12 * col.a), 6.0)
+	# The arm, a steel rod, and its weight near the end.
+	var d := tip / maxf(length, 0.01)
+	draw_line(Vector2.ZERO, tip, Color(0.15, 0.13, 0.12, col.a), 8.0)
+	draw_line(Vector2.ZERO, tip, Color(0.72, 0.72, 0.76, col.a), 4.0)
+	var n := d.orthogonal()
+	var bw := h * 0.15
+	var bob := PackedVector2Array([tip - d * bw * 1.3 + n * bw * 0.55, tip - d * bw * 1.3 - n * bw * 0.55, tip + d * bw * 0.4 - n * bw, tip + d * bw * 0.4 + n * bw])
+	draw_colored_polygon(bob, Color(0.85, 0.66, 0.25, col.a))
+	bob.append(bob[0])
+	draw_polyline(bob, Color(0.25, 0.18, 0.08, col.a), 2.5)
+	Ink.disc(self, tip - d * bw * 0.4, h * 0.03, Color(1, 0.95, 0.75, 0.8 * col.a))
+	if _tick_fx < 0.5 and not portrait:
+		var f := _tick_fx / 0.5
+		var word := "TICK" if _swing_side < 0.0 else "TOCK"
+		Ink.text(self, tip + Vector2(signf(tip.x) * 30.0, -30.0 - f * 30.0), word, 24, Color(red, 1.0 - f))
+	# The body: an upside-down wooden pyramid above the pivot.
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(grow, grow))
+	var top := -h * 1.0
+	var bot := -h * 0.06
+	var body := PackedVector2Array([Vector2(-h * 0.36, top), Vector2(h * 0.36, top), Vector2(h * 0.15, bot), Vector2(-h * 0.15, bot)])
+	draw_colored_polygon(body, Color(col.lightened(0.25), col.a))
+	var face := PackedVector2Array([Vector2(-h * 0.22, top + h * 0.1), Vector2(h * 0.22, top + h * 0.1), Vector2(h * 0.1, bot - h * 0.12), Vector2(-h * 0.1, bot - h * 0.12)])
+	draw_colored_polygon(face, Color(0.95, 0.9, 0.78, col.a))
+	for k in 6: # the tempo scale, upside down
+		var y := lerpf(top + h * 0.5, bot - h * 0.18, k / 5.0)
+		draw_line(Vector2(-h * 0.04, y), Vector2(h * 0.04, y), Color(0.3, 0.22, 0.15, 0.7 * col.a), 1.5)
+	draw_rect(Rect2(Vector2(-h * 0.42, top - h * 0.06), Vector2(h * 0.84, h * 0.07)), Color(col.darkened(0.2), col.a))
+	body.append(body[0])
+	draw_polyline(body, Color(0.2, 0.13, 0.07, col.a), w * 0.6)
+	face.append(face[0])
+	draw_polyline(face, Color(0.3, 0.22, 0.15, col.a), 1.6)
+	# Its face: eyes that follow the arm, brows angrier with each phase.
+	for j in 2:
+		var e := Vector2((j - 0.5) * h * 0.18, top + h * 0.3)
+		Ink.disc(self, e, h * 0.06, Color(1, 1, 1, col.a))
+		Ink.circle(self, e, h * 0.06, Color(0.2, 0.13, 0.07, col.a), 1.6, figure_seed + j, 0.3)
+		Ink.disc(self, e + Vector2(sin(arm_angle()) * h * 0.03, h * 0.02), h * 0.028, Color(0.1, 0.08, 0.06, col.a))
+		var tilt := (0.1 + 0.12 * phase) * (1.0 if j == 0 else -1.0)
+		draw_line(e + Vector2(-h * 0.07, -h * 0.08 - tilt * h * 0.2), e + Vector2(h * 0.07, -h * 0.08 + tilt * h * 0.2), Color(0.2, 0.13, 0.07, col.a), 3.0)
+	# A winding key on its side, turning.
+	var kc := Vector2(h * 0.4, top + h * 0.28)
+	draw_line(kc + Vector2(-h * 0.06, 0), kc, Color(0.55, 0.45, 0.3, col.a), 3.0)
+	draw_set_transform(kc * grow, t * (2.0 + 10.0 * _slack), Vector2(grow, grow))
+	draw_arc(Vector2(0, -h * 0.05), h * 0.045, 0.0, TAU, 12, Color(0.55, 0.45, 0.3, col.a), 3.0)
+	draw_arc(Vector2(0, h * 0.05), h * 0.045, 0.0, TAU, 12, Color(0.55, 0.45, 0.3, col.a), 3.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# The pivot.
+	Ink.disc(self, Vector2.ZERO, h * 0.045, Color(0.85, 0.66, 0.25, col.a))
+	Ink.circle(self, Vector2.ZERO, h * 0.045, Color(0.25, 0.18, 0.08, col.a), 1.6, figure_seed, 0.2)

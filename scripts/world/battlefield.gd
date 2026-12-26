@@ -1055,6 +1055,23 @@ func enemy_attacks(e: Enemy) -> void:
 	hurt_player(e.damage, e.type_id)
 
 
+## `e` throws `count` of its shots from `from` (not from its body) at the Doodle, in a fan: the
+## Metronome's notes, flung from its swinging weight.
+func throw_shots(e: Enemy, from: Vector2, count: int) -> void:
+	var aim := (ring.position - from).normalized()
+	for i in count:
+		var shot := EnemyShot.new()
+		shot.battlefield = self
+		shot.position = from
+		shot.velocity = aim.rotated((i - (count - 1) * 0.5) * 0.35) * e.shot_speed
+		shot.damage = e.damage * 0.6
+		shot.source = e.type_id
+		shot.kind = String(Balance.enemy(e.type_id).get("shot", "blot"))
+		shot.color = e.ink_color
+		_shots.add_child(shot)
+	Audio.play("blot")
+
+
 ## True if `e` is inside a Chalk Dust cloud (not a cloud itself): weapons can't aim at it.
 func hidden_in_dust(e: Enemy) -> bool:
 	if e.dust_radius > 0.0:

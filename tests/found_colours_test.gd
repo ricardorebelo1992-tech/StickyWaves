@@ -54,8 +54,9 @@ func _data_tests() -> void:
 	_check(slots.size() == 12 and slots[0] == "grey", "12 wells, Book 13's first")
 	# A new Book's boss declares its own colour in balance.json.
 	bal.data["enemies"]["test_boss"] = {"boss": true, "name": "Test", "found_colour": "teal"}
-	bal.data["worlds"].append({"id": "test_book", "volume": 2, "from_line": 131, "boss": "test_boss"})
-	_check(fc.of_boss("test_boss") == "teal" and fc.slots()[1] == "teal", "a boss's own found_colour fills the next well")
+	var built: int = bal.data["worlds"].filter(func(w: Dictionary) -> bool: return int(w.get("volume", 1)) == 2).size()
+	bal.data["worlds"].append({"id": "test_book", "volume": 2, "from_line": 999, "boss": "test_boss"})
+	_check(fc.of_boss("test_boss") == "teal" and fc.slots()[built] == "teal", "a boss's own found_colour fills the next well")
 	_check(fc.color_of("teal").is_equal_approx(Color("#2fa7a0")), "...in its paint")
 	bal.data["enemies"]["test_boss"]["found_hex"] = "#123456"
 	_check(fc.color_of("teal").is_equal_approx(Color("#123456")), "found_hex overrides the paint")

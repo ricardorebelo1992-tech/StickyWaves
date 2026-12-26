@@ -64,6 +64,8 @@ static func panels_for(strip: Dictionary) -> Array[String]:
 			return ["seep", "wake", "master"]
 		"outro":
 			var arts: Array[String] = ["beaten", "dressed"]
+			if int(w.get("volume", 1)) == 2 and FoundColours.of_world(w) != "":
+				arts[1] = "found" # Volume 2: the colour the boss had taken splashes back onto the page.
 			if not StripScene.next_world_of(w).is_empty():
 				arts.append("next")
 			return arts
