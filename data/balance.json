@@ -3191,7 +3191,7 @@
       "guest_share": 0.22,
       "earlier_share": 0.2,
       "guests": {"basic": 4, "fast": 2, "tanky": 2, "ranged": 2, "shield": 1, "paper": 1},
-      "guest_ink": "#7a7a86",
+      "guest_ink": "#56648a",
       "count_mult": 0.75,
       "boss_line_enemy_factor": 0.3,
       "boss_max_alive": 18

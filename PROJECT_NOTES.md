@@ -1706,7 +1706,7 @@ are with the final values; 2–4 and 8 are from the variant with Exam speed 45 (
   Volume 1 **guests** (`guests`: basic, fast, tanky, ranged, shield, paper; a world can override with its own
   `"guests"`) share `guest_share` (0.22). Book 14+ plug in by data alone: give their Scribbles
   `"world": "<book id>"` and the world `"volume": 2`.
-- Guests are **inked through**: `Battlefield.is_guest` → `Enemy.ink_through(guest_ink)`: grey ink, a
+- Guests are **inked through**: `Battlefield.is_guest` → `Enemy.ink_through(guest_ink)`: faded blue-grey ink (kept apart from the grey Echo), a
   little see-through, a faint grey stain under them. Specials, bosses and Smudges never are.
 - Volume 2 pages have `count_mult` 0.75 Scribbles (they are tougher than the Volume 1 fodder they replace);
   boss pages use `boss_line_enemy_factor` 0.3 instead of 0.5, and `Battlefield._max_alive()` caps the page at

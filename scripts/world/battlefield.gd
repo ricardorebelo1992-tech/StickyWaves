@@ -995,7 +995,7 @@ func _place_enemy(e: Enemy, type_id: String, pos: Vector2) -> void:
 	if Daily.active:
 		Daily.tweak(e)
 	elif is_guest(type_id, GameState.world()):
-		e.ink_through(Color(String(volume_cfg(GameState.world()).get("guest_ink", "#7a7a86"))))
+		e.ink_through(Color(String(volume_cfg(GameState.world()).get("guest_ink", "#56648a"))))
 	e.position = pos
 	e.died.connect(_on_enemy_died)
 	enemies.append(e)
