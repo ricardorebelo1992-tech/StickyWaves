@@ -1909,3 +1909,35 @@ Ricardo's rule (see Standing rules): every change is web- and app-ready. Applied
   dog-ear close corner on every paper (all Book papers incl. verso and the dark ones, dotgrid, kraft,
   watercolor, plain day and night): it was fine, no change.
 - `tests/ui_polish_test.gd`.
+
+## Weapon balance pass: short-range weapons (Dec 26)
+
+- **DPS sim** `tests/weapon_dps_sim.gd` (`-- [seconds] [types|all] [json out]`): a ring of 6 identical
+  Rares (no traits) fights, per Book band (early L15 / mid L55 / late L105), a crowd of that band's
+  Scribbles and the band's range-keeping boss (Eraser Spawn 190 px, Group Chat 210, Broken Sign 230,
+  HP ×100 so it never dies). Weapon damage is scaled by the band's HP growth, so DPS compares
+  across bands. Seeded per case; the battlefield is hidden while it runs (≈2× faster). Full run ≈5 min.
+- **Test** `tests/weapon_balance_test.gd` (4 s scenes, ≈3 min): every weapon's band score (crowd and
+  boss, each vs the median weapon) ≥ 50%, its boss DPS ≥ 25% of the median, and the short-range
+  weapons hurt the late boss.
+- **What the sim found:** blades (85 px from the ring) and flames couldn't reach a boss at 230 px;
+  mouse traps / glue never hurt bosses (bosses are fliers and traps were set halfway to them, where
+  they never walk); stamps missed flying bosses (stamped at their feet); the Eraser Shield did nothing
+  to bosses. Aim-anywhere weapons (bolts, clickers, bombs, stamps) are 2–3× the median vs a lone
+  boss because all 6 hit, not just the 1–2 facing it; that is structural, only trimmed.
+- **Fixes (small, identity kept):**
+  - *Lunge* (`weapons.<blade>.lunge`, px): a blade with nothing in its arc but a Scribble just past it
+    steps out toward it and swings from there (drawn stepped out: `Slot.lunge`). Sword/Flamberge 60,
+    Paper Cutter 50, Ruler/Anchor 40. Sword 12→14, Flamberge 9→11 damage.
+  - *Traps*: aimed at a Scribble that keeps its range (or doesn't move) they're set right under it
+    (under a flier's body); a boss is too big to float over a mouse trap or glue (`Trap._grounded`).
+    Mouse Trap 26→22, Glue 3→4 damage.
+  - *Flames* swivel onto the nearest Scribble in `fire_degrees` 120 (like guns); Frost Spray 1.8→2.4.
+  - *Stamps* land on a flier's body. Rubber Stamp 20→17, Wax Seal 16→13, marks 3.5/3.0→2.0/1.8 s.
+  - *Eraser Shield* `reflect` 6: each enemy shot it rubs out flicks back at the shooter
+    (`EnemyShot.shooter`, `Battlefield.pulse(..., reflect)`). Ice Pack range 120→150.
+  - Laser Pointer fire 60→90°, Storm Bow 7→8. Trims: Static Balloon 7→6, Cursor Clicker 0.3→0.34 s,
+    Board Duster 17→15 (dust 4→2.5 s).
+- **Result (score = mean of the 6 scenes vs median):** bottom went from Mouse Trap 0.29 / blades and
+  flames ~0.6 to 0.75+ (Rubber Band, Shuriken, Abacus, Sword ~0.78); the late boss went from 0 DPS to
+  ~30 for Sword/Flamberge and ~120 for traps. Top: Board Duster 2.7, stamps ~2.5, Static Balloon 2.5.
