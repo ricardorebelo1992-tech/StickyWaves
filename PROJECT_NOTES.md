@@ -1866,16 +1866,19 @@ Ricardo's rule (see Standing rules): every change is web- and app-ready. Applied
 - `tests/ui_polish_test.gd`.
 
 ## Merging needs 3 of the same weapon (Dec 26, Ricardo's decision)
-- `GameState.merge_partners()` / `can_merge()` / `merge()`: a weapon merges with **2 spare copies of the
-  same type and rarity** (was: any type). The result keeps its type, goes up one rarity; the eaten copies'
+- `GameState.merge_partners()` / `can_merge()` / `merge()`: a weapon merges with **2 other copies of the
+  same type and rarity** (was: 2 spares of its rarity, any type). Copies in the ring count too (spares are
+  eaten first): three of one kind often all sit in the ring after "best ring". An eaten ring copy's slot
+  goes to the merged weapon if it was a spare, else it's left empty. The result keeps its type, goes up one rarity; the eaten copies'
   stickers go back on the sheet and their gems home, as before. Everything that asks "can it merge"
   (`any_mergeable()`, Pencil Case rows, Margin spare-card arrows and Merge button, ring arrows, the tab badge,
   coach `coach_raise`, the sims' bots) goes through `can_merge()`, so all follow the rule.
 - Getting the third copy: `merge_wants(rarity)` lists the types you hold 1 or 2 of at that rarity (2 weighs
   double, and double again if a copy is in the ring); `pick_type(rarity, lean)` picks one of those with
-  chance `lean`, else any unlocked type. The Sharpener uses `sharpener.type_lean` 0.6 (replaces the old
+  chance `lean`, else any unlocked type. The Sharpener uses `sharpener.type_lean` 0.85 (replaces the old
   rarity `merge_nudge`: the odds bars are now just the Book-shifted rarity odds), boss/elite/Smudge/start
-  drops (`roll_weapon`) use `loot.type_lean` 0.3. Showcase drops stay random. `copies_of(type, rarity)`.
+  drops (`roll_weapon`) use `loot.type_lean` 0.5. To keep the pace, the Sharpener got cheaper:
+  `base` 80 → 60, `growth` 1.1 → 1.08. Showcase drops stay random. `copies_of(type, rarity)`.
   No picker in the UI: it just leans.
 - Pencil Case Merge button (`pencil_case_row.gd`): three little doodles of that weapon, the ones you have
   in ink with their glow, the missing ones as faint pencil outlines, three dots under them (filled = have),
@@ -1883,4 +1886,16 @@ Ricardo's rule (see Standing rules): every change is web- and app-ready. Applied
   "2/3" stays readable. The merge animation slides three copies of the weapon together (was cards).
 - Tests: `economy_test` (different types refuse, 2 + a stranger is one short, other rarity doesn't count,
   3 staffs merge and the strangers stay), `sharpener_test` (no rarity nudge, merge_wants weights, full/no
-  lean, the Sharpener leans to the third copy ~65%, drops lean gently, save/load keeps a merge ready).
+  lean, the Sharpener leans to the third copy ~65%, drops lean gently, save/load keeps a merge ready),
+  ring copies merge (spare first, slot handover, all-ring trio).
+- Sims, best Line at 10 / 30 min, seeds 1 and 2 (balance_sim pro/active, agent_sim Bruno/Carla). Before =
+  main (any-type merges); "same type, untuned" = lean 0.6/0.3, old prices; "final" = the values above.
+  | bot | before | same type, untuned | final |
+  | pro | 24, 29 / 35, 39 | 26, 17 / 40, 29 | 21, 24 / 34, 32 |
+  | active | 23, 20 / 30, 30 | 18, 17 / 21, 23 | 20, 19 / 25, 22 |
+  | Bruno | 30, 30 / 45, 47 | 23, 28 / 31, 30 | 29, 30 / 38, 40 |
+  | Carla | 28, 29 / 39, 30 | 20, 22 / 30, 36 | 29, 19 / 40, 34 |
+  The 10-minute pace is back; at 30 min the final values are still a few Lines behind for pro/active/Bruno
+  (the Line-40 boss wall needs Epics, and 3 Epics of one type take longer). Also tried lean 0.85/0.5 with old
+  prices (Bruno 30, 21 / 30, 39) and growth 1.08 alone (Bruno 25, 28 / 39, 40). Next knob if it's still
+  slow: `book_luck` 0.35 → 0.45, or `type_lean` 0.95. Runs were on a shared, slow machine; seeds 1–2 only.
