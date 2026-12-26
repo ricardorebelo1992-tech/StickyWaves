@@ -113,6 +113,7 @@ func _process(delta: float) -> void:
 			_t = 0.0
 			_shown[_current] = int(_shown.get(_current, 0)) + 1
 			_target = _target_of(_current)
+			Audio.play("coach_pop", 0.1)
 	_alpha = move_toward(_alpha, 1.0 if _current != "" else 0.0, delta * FADE)
 	if _alpha <= 0.0 and _current == "":
 		_target = {}

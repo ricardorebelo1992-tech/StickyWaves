@@ -600,6 +600,8 @@ func enter_phase(def: Dictionary) -> void:
 	_windup_left = -1.0
 	battlefield.shake(8.0)
 	Audio.play("boss", 0.0)
+	if copies_ring:
+		Audio.play("mirror_crack", 0.04) # The Mirror cracks a little more with each phase.
 	battlefield.spawn_combo_text(body_center() + Vector2(0, -height * 0.9), "ANGRY!", Ink.HIT)
 	var nm := String(Balance.enemy(type_id).get("name", type_id))
 	GameState.announce("%s %s" % [nm, String(def.get("text", "gets angry!"))], {"kind": "rage", "id": type_id})
@@ -685,6 +687,8 @@ func die(rewarded: bool) -> void:
 	if dying:
 		return
 	dying = true
+	if copies_ring and rewarded:
+		Audio.play("mirror_shatter", 0.0)
 	died.emit(self, rewarded)
 
 
@@ -766,10 +770,14 @@ func _process(delta: float) -> void:
 		_smear_t += delta
 		if _smear_t >= smear:
 			_smear_t = 0.0
+			Audio.play("smear", 0.15)
 			battlefield.add_smear(position + Vector2(0, -height * 0.05), smear_life, smear_slow, height * 0.42)
 	if echo_delay > 0.0:
 		_echo_move(delta)
+		var step := int(_walk_phase / PI)
 		animate(delta)
+		if move_speed > 20.0 and int(_walk_phase / PI) != step:
+			Audio.play("echo_step", 0.15) # Whispery footsteps, one per stride.
 		return
 	if mirror_walk:
 		_mirror_move(delta)

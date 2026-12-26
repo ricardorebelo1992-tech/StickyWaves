@@ -33,6 +33,7 @@ extends Control
 ##   {"kind": "charge"}, {"kind": "machine", "part": p, "broke": b}, {"kind": "kraken", "up": b},
 ##   {"kind": "parrot", "amount": n}
 ##   {"kind": "unlock", "weapons": [...]}   weapons that can drop from now on, popping in, a "NEW!" stamp
+##   book, note, path, sticker, gem, merge, star, achievement, thanks: drawn by NewsPics (see there)
 
 const KINDS := ["scribble", "erased", "redrawn", "outfit", "drop", "shavings", "ink", "chest", "doodle", "edition",
 	"stuck", "friend", "gear", "last_page", "boss", "rage", "smudge", "page", "event", "elite", "elite_down", "charge",
@@ -42,7 +43,8 @@ const FIGHT := ["last_page", "page", "event", "elite", "elite_down", "charge", "
 const FLY_TIME := 0.6 ## The last part of its time: flying to its tab (or fading out).
 ## Where each kind flies off to (a bottom tab's name).
 const TABS := {"scribble": "Field Guide", "outfit": "Bookshop", "drop": "Pencil Case", "chest": "Pencil Case",
-	"stuck": "Sketchbook", "friend": "Margin", "gear": "Margin"}
+	"stuck": "Sketchbook", "friend": "Margin", "gear": "Margin",
+	"sticker": "Margin", "gem": "Margin", "merge": "Pencil Case", "achievement": "Field Guide"}
 
 var kind := ""
 var info: Dictionary = {}
@@ -59,7 +61,8 @@ var _worn := false
 
 ## True if `pic` is one this class can draw.
 static func handles(pic: Dictionary) -> bool:
-	return String(pic.get("kind", "")) in KINDS
+	var k := String(pic.get("kind", ""))
+	return k in KINDS or k in NewsPics.KINDS
 
 
 ## How long a card shows (a boss intro stays a little longer).
@@ -126,6 +129,8 @@ func _figure(id: String, box: Vector2, walk: float) -> Enemy:
 func _card_size() -> Vector2:
 	if kind in FIGHT:
 		return FightPics.card_size(kind, info)
+	if kind in NewsPics.KINDS:
+		return NewsPics.card_size(kind, info)
 	match kind:
 		"boss", "rage":
 			return FightPics.card_size(kind, info)
@@ -196,6 +201,9 @@ func _draw() -> void:
 	Pics.paper(self, r, Ink.PAPER.lerp(Ink.PLAYER, 0.05), Color(Ink.PLAYER, 0.8), s, 2.5)
 	if kind in FIGHT:
 		FightPics.draw(self, kind, info, size, _age, s)
+		return
+	if kind in NewsPics.KINDS:
+		NewsPics.draw(self, kind, info, size, _age, s)
 		return
 	match kind:
 		"boss", "rage":
