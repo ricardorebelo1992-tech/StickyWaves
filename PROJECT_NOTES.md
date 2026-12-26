@@ -1629,13 +1629,14 @@ shared and slow (0.2–0.5× real time), so only a few runs each.
 - Ricardo: "Shavings buy weapons, and it gets more expensive with each purchase." Paying shavings to
   raise a weapon's rarity is gone (`GameState.upgrade()`/`upgrade_cost()` and `shop.upgrade_costs`
   removed, the Upgrade button left the Pencil Case rows). A weapon goes up a rarity **only by merging**
-  (it plus 2 spares of the same rarity; any type, as before).
+  (it plus 2 spares of the same rarity; since the same-type change below: same type too).
 - `GameState.sharpen()` buys one weapon: price `sharpener.base × growth^n` (n = buys this Edition,
   `GameState.sharpened`, saved in the page; Steady Hand `upgrade_discount` takes 8/16/24% off). It starts
   over at a New Edition, like the shavings. Type: any from `weapon_types()` (the drop unlocks). Rarity
   from `sharpener_odds()`: `weights` [60, 30, 10, 3, 0.5, 0] shifted rarer by `book_luck` 0.35 per Book
   this Edition reached (and Lucky Loot), locked tiers never roll (`rarity_cap()`), and a rarity you hold
-  1 or 2 of gets ×1.5 (`merge_nudge`) so merges come together. Lifetime count in the `sharpened` stat.
+  1 or 2 of gets ×1.5 (`merge_nudge`) so merges come together (replaced by the type lean, see
+  "Merging needs 3 of the same weapon"). Lifetime count in the `sharpened` stat.
 - `Sharpener` (`scripts/ui/sharpener.gd`) at the top of the Pencil Case, under the wallet: a drawn crank
   sharpener with a pencil in its port, a price card (shaving + number, red while short; the crank wiggles
   when affordable) and the odds as rarity-coloured bars (padlocks for tiers not open). Tap: the pencil
