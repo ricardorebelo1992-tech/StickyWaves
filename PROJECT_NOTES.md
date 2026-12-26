@@ -1853,3 +1853,59 @@ Ricardo's rule (see Standing rules): every change is web- and app-ready. Applied
   black box never shows on a phone. On a computer hover tooltips stay as extras.
 - **Back never quits the game** (`config/quit_on_go_back=false`): Back (Android) and Esc close the
   info window, then the open page (`GameUI.go_back`).
+## Achievements for the newer features (Dec 25)
+- 15 more in `balance.json → achievements` (40 in all), each with its own picture in `AchievementRow._picture`:
+  The Other Side (`volume_2`: Volume 2 opened, 3 Ink), Through the Page (`met_v2` 3: Smudge Blot, Echo,
+  Backwards Letter met, 4), Broken Mirror (`boss_the_mirror`: Book 13's boss star, 8), Boss Rush! (`rush_clears`,
+  8), Rush Hour (`rush_fast`: a full clear under `Sketchbook.RUSH_FAST` = 600 s, 10), Not a Scratch
+  (`rush_flawless`: a rush boss page without a hit, 5), Duck Duty / Ghost Writer / Full Circle
+  (`boss_with_duck|ghost|compass`: a boss beaten with that friend along, 3 each), Three in a Row / Every Day
+  This Week (`daily_streak` 3 / 7: Daily Page days in a row, 2 / 6), Sharp Shopper (`sharpened` 25, 3), Lucky
+  Shavings (`sharpened_legendary`: a Legendary out of the Sharpener, 5), Fully Stuck (`full_kit`: every sticker
+  slot and gem socket of one weapon filled, 3), Radiant! (`gem_tier` 5, 6).
+- Hooks: `Battlefield` bumps `boss_with_<friend>` next to `bosses`; `Sharpener._on_pressed` bumps
+  `sharpened_legendary` (one line, amount 0 or 1). `BossRush` keeps `flawless` (saved in boss_rush.json): a boss
+  page counts if `GameState.hp_changed` never went down on it (heals and page swaps don't count).
+  `Sketchbook.sync_records()` also records `daily_streak` (`daily_streak()`: longest run of days in `Daily.best`
+  with tries), `volume_2`, `boss_the_mirror` (from `stars["v2:13"]`, so old saves get it) and the rush stats
+  from `BossRush` (clears, best_time, flawless); it now also listens to `GameState.loadout_changed`,
+  `track_changed`, `gems_changed`, `stars_changed` and `BossRush.changed`. Rush stats are only paid after
+  `Daily.restore()` (sync skips while a run is on, the rush's notebook copy would be thrown away).
+- `gem_tier` and `full_kit` are read live in `stat_value` (`Sketchbook.LIVE`), not stored, and `_check_live()`
+  only runs the check when one is actually reached: a save written before they existed loads exactly as saved
+  (save_test compares snapshots). `Sketchbook._loading` keeps `from_dict`'s own signals from syncing half a notebook.
+- Field Guide: an earned achievement sets `unread_guide` (tab "!") and `unread_achievements`: a red "!" dot
+  (`FieldGuideScreen.NewDot`) on the Achievements switch until that page is opened. `GameUI` re-checks badges on
+  `achievements_changed` and clears the tab's "!" if the Field Guide is already open. Earned rows keep a full bar.
+- Volume 2 cards: new trait pictures in `GuideCard.draw_trait`: `smear` (grey blot leaving a wet trail),
+  `echo` (a faded copy walking your path late), `mirror` (dashed middle line, a backwards R opposite you),
+  `copies` (a mirror throwing your sword back, grey); they come first in `traits_of`. `GuideCard.track_of(id)`
+  puts Volume 2 cards (The Mirror) on the verso paper instead of The Last Page's.
+- Tests: `tests/achievements_v2_test.gd`; `boss_rush_test` marks the rush achievements as earned before its
+  Ink check (their Ink is checked in the new test).
+## UI polish: pencil loops, Boss Rush ring, duck hops, notch (Dec 26)
+- `Ink.loop_points(center, radii, seed, wobble, turns)`: a smooth hand-drawn loop (ellipse when the radii
+  differ). The wobble is a few slow bulges, not per-point jitter, with enough points to stay round at any
+  size, and it goes round a bit more than once and ends off its start, like a pencil circling something.
+  The wobble is capped at 10% of the radius.
+- Coach: the tab/button hint is now a highlighter-yellow pencil loop round the tab, drawn in over 0.45 s,
+  boiling, with a lighter second pass (was a glowing rectangle). The boss ring, the ghost stick's rings and
+  the tap ripple use `loop_points` too (they looked like polygons). See-through loops go down as one
+  `draw_polyline` (`Coach._loop`), because `Ink.line` draws segment by segment and its overlapping joints
+  showed as beads at low alpha.
+- Boss Rush result card: the red ring round the boss that erased you is now an ellipse round the figure
+  (`RushCard.lost_loop`), and the sheet edges and Book number tabs are drawn last (`_draw_tabs`), so neither
+  the ring nor the red crosses cover a Book's number any more.
+- Rubber Duck demo (`FriendDemo`): the duck springs from home onto each Scribble's top and back
+  (`DUCK_STOPS`/`DUCK_LEGS`/`DUCK_HOP`), hangs at the top of each hop (`_hang` eases it), each hop draws a
+  dashed pencil arc, and each bonk gets little impact strokes.
+- Phones with a notch: the game runs immersive, so `GameUI` now keeps the whole UI inside the display's
+  safe area (`safe_insets()`, phones only; `GameUI.fake_insets` pretends one in tests/captures), and
+  `Main._layout` starts the fight's page under the lowered HUD. Daily, Goals and Rush cards' dim covers the
+  notch strip too.
+- Locked Doodle Friend cards drop the "???" line: the faded picture says locked, and the two-line unlock
+  text ("Get hit by 20 ink blots or arrows") no longer spills out of the card.
+- Checked every screen at 540×960, 720×1280 and 1080×2400 (with and without a pretend notch), and the
+  dog-ear close corner on every paper (all Book papers incl. verso and the dark ones, dotgrid, kraft,
+  watercolor, plain day and night): it was fine, no change.
+- `tests/ui_polish_test.gd`.
