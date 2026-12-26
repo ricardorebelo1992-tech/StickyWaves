@@ -148,6 +148,7 @@ func _ready() -> void:
 	GameState.loot_changed.connect(_update_badges)
 	GameState.loadout_changed.connect(_update_badges)
 	Sketchbook.met_changed.connect(_update_badges)
+	Sketchbook.achievements_changed.connect(_update_badges)
 	_update_badges()
 
 
@@ -340,6 +341,8 @@ func _on_page_covered() -> void:
 ## Flags the Pencil Case tab while a weapon could be merged up a rarity.
 func _update_badges() -> void:
 	(_tab_buttons["Pencil Case"] as StickyTab).badge = not GameState.any_mergeable().is_empty()
+	if _current_tab == "Field Guide":
+		Sketchbook.unread_guide = false # Already looking at it.
 	(_tab_buttons["Field Guide"] as StickyTab).badge = Sketchbook.unread_guide
 
 
