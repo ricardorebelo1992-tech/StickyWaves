@@ -16,6 +16,7 @@ signal rare_find(w: Dictionary) ## A Legendary or Mythic (or a first Epic) just 
 signal hint_requested(id: String, text: String)
 signal story_page_requested(page: Dictionary) ## A full page of story (the end of a Volume).
 signal story_strip_requested(strip: Dictionary) ## A Book's short comic strip (see StoryStrip).
+signal colour_found(id: String, at: Vector2) ## Volume 2: a boss's lost colour came back (FoundColourFx); `at` on screen.
 signal notes_offered(choices: Array) ## Margin Notes to pick from (ids); the UI shows the picker.
 signal notes_changed
 signal paths_offered(choices: Array) ## The path fork: path ids to pick from for the next page.
@@ -424,7 +425,7 @@ func take_note(id: String) -> void:
 	notes.append(id)
 	recalculate()
 	notes_changed.emit()
-	announce("Margin Note: %s" % String(note_def(id)["name"]))
+	announce("Margin Note: %s" % String(note_def(id)["name"]), {"kind": "note", "id": id})
 
 
 # --- Book stars ---------------------------------------------------------------
@@ -480,7 +481,7 @@ func take_path(id: String) -> void:
 	path = id if not path_def(id).is_empty() else ""
 	path_changed.emit(path)
 	if path != "":
-		announce("%s!" % String(path_def(path)["name"]))
+		announce("%s!" % String(path_def(path)["name"]), {"kind": "path", "id": path})
 
 
 func clear_path() -> void:
@@ -796,7 +797,7 @@ func sticker_value(w: Dictionary, key: String) -> float:
 func add_sticker(kind: String) -> void:
 	stickers[kind] = int(stickers.get(kind, 0)) + 1
 	stickers_changed.emit()
-	announce("New sticker: %s!" % String(sticker_def(kind).get("name", kind)))
+	announce("New sticker: %s!" % String(sticker_def(kind).get("name", kind)), {"kind": "sticker", "id": kind})
 	request_hint("sticker")
 
 
@@ -907,7 +908,7 @@ func add_gem(key: String, quiet := false) -> void:
 	Sketchbook.gems[key] = int(Sketchbook.gems.get(key, 0)) + 1
 	Sketchbook.gems_changed.emit()
 	if not quiet:
-		announce("New gem: %s!" % gem_name(key))
+		announce("New gem: %s!" % gem_name(key), {"kind": "gem", "key": key})
 		request_hint("gem")
 
 
@@ -964,7 +965,7 @@ func merge_gems(key: String) -> bool:
 	var up := "%s:%d" % [gem_kind(key), gem_tier(key) + 1]
 	add_gem(up, true)
 	Audio.play("upgrade", 0.0)
-	announce("Merged into a %s!" % gem_name(up))
+	announce("Merged into a %s!" % gem_name(up), {"kind": "gem", "key": up, "merged": true})
 	return true
 
 
@@ -1096,7 +1097,7 @@ func merge(w: Dictionary) -> bool:
 	fill_traits(w)
 	loadout_changed.emit()
 	Audio.play("upgrade", 0.0)
-	announce("Merged into a %s!" % weapon_name(w))
+	announce("Merged into a %s!" % weapon_name(w), {"kind": "merge", "weapon": w.duplicate()})
 	Sketchbook.bump("rarity_ups")
 	celebrate(w)
 	if w["rarity"] == "legendary" and Sketchbook.stat_value("legendary") == 0:
@@ -1220,16 +1221,20 @@ func offer_volume_choice() -> void:
 
 ## A world's boss was just beaten: the first time ever, its Book's closing strip (and after
 ## the Ink Kraken, the end of Volume 1 once the strip is done). Called by the battlefield.
-func boss_story(boss_id: String) -> void:
+func boss_story(boss_id: String, at := Vector2(-1, -1)) -> void:
 	# Bookshop outfits earned by beating this boss (once ever, so a boss back on The Last Page
 	# gives nothing new).
 	for oid: String in Store.earn_for_boss(boss_id):
 		announce("New outfit: %s! Wear it in the Bookshop." % String(Store.outfit(oid).get("name", oid)), {"kind": "outfit", "id": oid})
+	# Volume 2: the boss's lost colour comes back (its `found_colour`, or its world's), and with it a
+	# new Doodle ink. Before the world's strip, so the strip waits for the drip.
+	if track == TRACK_V2 and not Daily.active:
+		var colour := FoundColours.of_boss(boss_id)
+		if colour != "" and FoundColours.find(colour):
+			colour_found.emit(colour, at)
 	for w: Dictionary in Balance.data.get("worlds", []):
 		if String(w.get("boss", "")) != boss_id or bool(w.get("endless", false)):
 			continue
-		if w.has("color") and track == TRACK_V2:
-			Sketchbook.find_color(String(w["color"])) # Volume 2: the Book's lost colour comes back.
 		var page := {}
 		if boss_id == "ink_kraken" and not "volume_1_end" in Sketchbook.hints_seen:
 			Sketchbook.hints_seen.append("volume_1_end")

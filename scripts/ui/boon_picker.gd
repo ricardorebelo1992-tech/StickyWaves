@@ -13,6 +13,15 @@ func _take(id: String) -> void:
 	BossRush.take_boon(id)
 
 
+## The breather's chime already rang (BossRush.boss_down); the cards just come up.
+func _open_sound() -> String:
+	return ""
+
+
+func _pick_sound() -> String:
+	return "boon_pick"
+
+
 func _auto(choices: Array) -> String:
 	return String(choices[0])
 

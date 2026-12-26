@@ -9,7 +9,10 @@ const SFX := ["sword", "bow", "staff", "blast", "hit", "splat", "hurt", "blot", 
 	"sticker_lift", "sticker_slap", "sticker_tick", "crumple", "wear", "take_off", "set_bought", "coil", "roll", "shavings",
 	"wing", "squelch", "slime_split", "plane_dive", "neigh", "gallop", "fwump", "rumble", "poof", "plop", "page_turn", "pow", "scratch",
 	"gear_drop", "gear_merge", "gear_on", "dodge", "tear_off", "daily_open", "daily_go", "stopwatch", "tally", "new_best",
-	"bucket", "template", "ring_grow", "zoom_out", "prize_all"]
+	"bucket", "template", "ring_grow", "zoom_out", "prize_all",
+	"ink_seep", "ink_drain", "ink_beat", "mirror_crack", "mirror_shatter", "echo_step", "smear", "letter_throw",
+	"stamp_thunk", "wax_sizzle", "duck_squeak", "chalk_whoosh", "compass_scratch", "compass_stab",
+	"rush_breather", "boon_pick", "crown_win", "crank", "pencil_pop", "gem_clink", "coach_pop"]
 ## Per-sound volume (dB) and the shortest gap between two plays, so a crowd of
 ## hits doesn't stack into noise.
 const MIX := {
@@ -28,6 +31,12 @@ const MIX := {
 	"tear_off": [-6.0, 0.2], "daily_open": [-5.0, 0.3], "daily_go": [-8.0, 0.5], "stopwatch": [-4.0, 0.3],
 	"tally": [-10.0, 0.07], "new_best": [-4.0, 1.0], "bucket": [-6.0, 0.15], "template": [-6.0, 0.2],
 	"ring_grow": [-5.0, 0.8], "zoom_out": [-6.0, 1.0], "prize_all": [-5.0, 1.0],
+	"ink_seep": [-5.0, 0.5], "ink_drain": [-4.0, 0.5], "ink_beat": [-8.0, 0.12], "mirror_crack": [-4.0, 0.3],
+	"mirror_shatter": [-4.0, 1.0], "echo_step": [-10.0, 0.25], "smear": [-14.0, 0.35], "letter_throw": [-8.0, 0.15],
+	"stamp_thunk": [-6.0, 0.08], "wax_sizzle": [-6.0, 0.1], "duck_squeak": [-9.0, 0.08], "chalk_whoosh": [-6.0, 0.3],
+	"compass_scratch": [-14.0, 0.3], "compass_stab": [-8.0, 0.12], "rush_breather": [-5.0, 1.0], "boon_pick": [-5.0, 0.2],
+	"crown_win": [-4.0, 1.0], "crank": [-4.0, 0.3], "pencil_pop": [-4.0, 0.2], "gem_clink": [-6.0, 0.08],
+	"coach_pop": [-8.0, 0.3],
 }
 const MUSIC_DB := -6.0
 const POOL_SIZE := 16

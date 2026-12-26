@@ -87,6 +87,11 @@ static func fits(w: Dictionary, it: Dictionary) -> bool:
 	return w.get("stickers", []).size() < GameState.sticker_slots(w)
 
 
+## The sound of `it` going on a weapon: a sticker slaps, a gem clinks into its socket.
+static func drop_sound(it: Dictionary) -> String:
+	return "gem_clink" if it.has("gem") else "sticker_slap"
+
+
 ## A sticker or gem flies from `from` to `to` (canvas pixels): back to the sheet, or home.
 func fly(it: Dictionary, from: Vector2, to: Vector2) -> void:
 	_flyers.append({"item": it, "from": from, "to": to, "t": 0.0})

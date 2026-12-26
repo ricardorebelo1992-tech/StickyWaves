@@ -745,6 +745,220 @@ def make_sfx_extra3():
     sfx("prize_all", out, 0.5)
 
 
+def make_sfx_extra4():
+    """Sounds for Volume 2 (its transition and Scribbles), the stamp weapons, the Rubber Duck /
+    Chalk Ghost / Little Compass friends, the Boss Rush, the Sharpener, gems in the Margin and the
+    Coach. Own random seed, so nothing above changes when these are tweaked.
+    Run just this pass with: python3 tools/make_audio.py extra4"""
+    global rng
+    rng = np.random.default_rng(41)
+
+    def at(out, x, sec=0.0, gain=1.0):
+        s = int(sec * SR)
+        out[s:s + len(x)] += x[:len(out) - s] * gain
+
+    def burst(dd, lo, hi, curve=5):
+        return highpass(lowpass(noise(dd), hi), lo) * env(int(dd * SR), 0.001, dd, curve)
+
+    def ping(f, dd, curve=3.0, partials=((1.0, 1.0), (2.76, 0.35), (5.4, 0.15))):
+        n = int(dd * SR)
+        x = np.zeros(n)
+        for k, (m, g) in enumerate(partials):
+            x += tone(f * m, dd) * env(n, 0.001, dd, curve * (1 + k)) * g
+        return x
+
+    def thud(f0, f1, dd, curve=4):
+        n = int(dd * SR)
+        return tone(np.linspace(f0, f1, n), dd) * env(n, 0.001, dd, curve)
+
+    def bubble(f, dd):
+        """A little wet bubble: a sine chirping upward, fast decay."""
+        n = int(dd * SR)
+        return tone(np.linspace(f, f * 1.8, n), dd) * env(n, 0.002, dd, 3)
+
+    # --- Volume 2's transition ---
+    # Ink seeping through the page: a dark wet swell with a few small bubbles in it.
+    d = 0.9
+    n = int(d * SR)
+    out = np.zeros(int(1.0 * SR))
+    swell = np.sin(np.linspace(0, np.pi, n)) ** 1.5
+    at(out, lowpass(noise(d), 300 + 900 * swell) * swell, 0.0, 0.9)
+    for k in range(6):
+        at(out, bubble(rng.uniform(180, 380), rng.uniform(0.04, 0.07)), 0.12 + k * 0.12 + rng.uniform(0, 0.05), 0.35)
+    sfx("ink_seep", lowpass(out, 2500), 0.5)
+
+    # The ink drains away (going back to The Last Page): the seep run backwards, ending in a gulp.
+    d = 0.7
+    n = int(d * SR)
+    out = np.zeros(int(0.85 * SR))
+    rise = np.linspace(0, 1, n) ** 2
+    at(out, lowpass(noise(d), 1200 - 900 * np.linspace(0, 1, n)) * rise * env(n, 0.5, 0.2, 1.2), 0.0, 0.8)
+    t = t_of(0.12)
+    at(out, tone(np.linspace(520, 160, len(t)), 0.12) * env(len(t), 0.005, 0.12, 2.5), 0.62, 0.7)
+    sfx("ink_drain", lowpass(out, 2500), 0.5)
+
+    # Volume 2's ink stain beating like a heart: one soft low thump (the cues play it in pairs).
+    out = np.zeros(int(0.3 * SR))
+    at(out, thud(95, 45, 0.25, 4))
+    at(out, lowpass(noise(0.05), 400) * env(int(0.05 * SR), 0.002, 0.05, 4), 0.0, 0.4)
+    sfx("ink_beat", out, 0.6)
+
+    # --- Volume 2's Scribbles ---
+    # The Mirror gets angry: glass cracks, a sharp snap and a few icy pings running off.
+    out = np.zeros(int(0.5 * SR))
+    at(out, burst(0.012, 3000, 10000, 8), 0.0)
+    at(out, thud(300, 120, 0.05, 5), 0.0, 0.3)
+    for k in range(5):
+        at(out, ping(rng.uniform(2800, 5200), 0.14, 4.0, ((1.0, 1.0), (2.41, 0.4))), 0.01 + k * 0.035, 0.45 - 0.06 * k)
+        at(out, burst(0.006, 4000, 10000, 8), 0.02 + k * 0.04, 0.5)
+    sfx("mirror_crack", out, 0.5)
+
+    # The Mirror erased: it shatters, a crash and a shower of falling glass tinkles.
+    out = np.zeros(int(1.0 * SR))
+    at(out, burst(0.06, 1500, 9000, 3), 0.0, 0.9)
+    at(out, thud(160, 60, 0.15, 4), 0.0, 0.5)
+    for k in range(16):
+        s = 0.03 + k * 0.045 + rng.uniform(0, 0.03)
+        at(out, ping(rng.uniform(2400, 6000), 0.12, 4.5, ((1.0, 1.0), (2.41, 0.35))), s, 0.5 * (1 - k / 20))
+    sfx("mirror_shatter", out, 0.5)
+
+    # Echo's footsteps: a soft breathy tap and a fainter copy of it just after (it's an echo).
+    out = np.zeros(int(0.2 * SR))
+    step = highpass(lowpass(noise(0.05), 2500), 500) * env(int(0.05 * SR), 0.004, 0.05, 2.5)
+    step += lowpass(noise(0.05), 350) * env(int(0.05 * SR), 0.002, 0.05, 4) * 0.6
+    at(out, step)
+    at(out, lowpass(step, 1500), 0.09, 0.4)
+    sfx("echo_step", out, 0.35)
+
+    # Smudge Blot leaves a smear: a wet squish, a low gloop with a sticky pull off the paper.
+    out = np.zeros(int(0.25 * SR))
+    t = t_of(0.1)
+    at(out, tone(np.linspace(140, 320, len(t)), 0.1) * env(len(t), 0.004, 0.1, 2), 0.0, 0.8)
+    d = 0.16
+    n = int(d * SR)
+    at(out, lowpass(noise(d), np.linspace(700, 2400, n)) * np.sin(np.linspace(0, np.pi, n)) * 0.6, 0.05)
+    sfx("smear", lowpass(out, 3000), 0.45)
+
+    # Backwards Letter throws: a reversed paper flick, swelling in then cut off with a tick.
+    d = 0.16
+    n = int(d * SR)
+    out = np.zeros(int(0.2 * SR))
+    at(out, highpass(lowpass(noise(d), np.linspace(800, 5000, n)), 500) * np.linspace(0, 1, n) ** 3)
+    at(out, burst(0.01, 2500, 8000, 7), 0.155, 0.6)
+    sfx("letter_throw", out, 0.4)
+
+    # --- Stamp weapons ---
+    # Rubber Stamp: a heavy rubbery thunk, a deep thud with a little bounce and a paper slap.
+    out = np.zeros(int(0.32 * SR))
+    at(out, thud(130, 50, 0.22, 3.5))
+    at(out, burst(0.03, 200, 2500, 5), 0.0, 0.6)
+    t = t_of(0.08)
+    at(out, tone(220 * (1 + 0.15 * np.sin(t * 2 * np.pi * 30)), 0.08) * env(len(t), 0.001, 0.08, 4) * 0.3, 0.01)
+    sfx("stamp_thunk", lowpass(out, 4000), 0.65)
+
+    # Wax Seal: a soft press into hot wax, then a short sizzle that fizzles out.
+    out = np.zeros(int(0.5 * SR))
+    at(out, thud(110, 60, 0.12, 4), 0.0, 0.7)
+    d = 0.42
+    n = int(d * SR)
+    hiss = highpass(noise(d), 3500) * env(n, 0.01, d, 2.0)
+    crackle = (rng.uniform(0, 1, n) > 0.985) * rng.uniform(-1, 1, n)
+    at(out, hiss * 0.45 + highpass(crackle, 2000) * env(n, 0.01, d, 1.5) * 0.8, 0.02)
+    sfx("wax_sizzle", out, 0.45)
+
+    # --- Doodle Friends ---
+    # Rubber Duck: a squeak as it bonks, a nasal tone bending up and back down.
+    d = 0.16
+    n = int(d * SR)
+    t = t_of(d)
+    bend = 900 + 500 * np.sin(np.linspace(0, np.pi, n)) + 30 * np.sin(t * 2 * np.pi * 28)
+    sq = tone(bend, d, "square") * 0.5 + tone(bend * 2, d) * 0.3
+    sq = lowpass(highpass(sq, 500), 3500) * env(n, 0.01, d, 1.4)
+    sfx("duck_squeak", sq, 0.4)
+
+    # Chalk Ghost: a dusty "whoo" drifting past, soft airy noise with a faint hollow tone.
+    d = 0.55
+    n = int(d * SR)
+    shape = np.sin(np.linspace(0, np.pi, n)) ** 2
+    wh = highpass(lowpass(noise(d), 500 + 2500 * shape), 250) * shape
+    t = t_of(d)
+    wh += tone(np.linspace(420, 300, n) * (1 + 0.01 * np.sin(t * 2 * np.pi * 5)), d) * shape * 0.15
+    sfx("chalk_whoosh", wh, 0.4)
+
+    # Little Compass draws its circle: a pencil scratching round, brightness swinging with the turn.
+    d = 0.6
+    n = int(d * SR)
+    t = t_of(d)
+    turn = 0.5 + 0.5 * np.sin(t * 2 * np.pi / d - np.pi / 2)
+    sc = highpass(lowpass(noise(d), 2500 + 3000 * turn), 1500)
+    sc *= 0.6 + 0.4 * np.abs(np.sin(t * 2 * np.pi * 22))
+    sfx("compass_scratch", sc * env(n, 0.04, d, 0.6), 0.35)
+
+    # Little Compass stabs: the needle jabs in, a sharp tick and a short wooden knock.
+    out = np.zeros(int(0.22 * SR))
+    at(out, burst(0.008, 3000, 10000, 8), 0.0)
+    at(out, ping(1700, 0.06, 5.0), 0.0, 0.4)
+    at(out, thud(240, 110, 0.1, 5), 0.005, 0.8)
+    sfx("compass_stab", out, 0.55)
+
+    # --- Boss Rush ---
+    # The breather after a boss: a soft warm two-bell chime, a breath out.
+    out = np.zeros(int(0.9 * SR))
+    for k, f in enumerate([783.99, 1174.66]):
+        at(out, ping(f, 0.7, 1.5, ((1.0, 1.0), (2.0, 0.2), (3.0, 0.08))), k * 0.14, 0.6)
+    sfx("rush_breather", out, 0.45)
+
+    # A boon picked: a sticky note slapped down and a quick bright up-pluck.
+    out = np.zeros(int(0.45 * SR))
+    at(out, burst(0.03, 400, 4000, 6), 0.0, 0.7)
+    at(out, pluck(659.25, 0.3, 0.8, 0.993), 0.03, 0.6)
+    at(out, pluck(987.77, 0.35, 0.8, 0.994), 0.1, 0.6)
+    sfx("boon_pick", out, 0.45)
+
+    # The first full clear: a short crown fanfare, two quick notes into a ringing chord.
+    out = np.zeros(int(1.1 * SR))
+    at(out, pluck(587.33, 0.2, 0.85, 0.99), 0.0, 0.7)
+    at(out, pluck(783.99, 0.2, 0.85, 0.99), 0.09, 0.7)
+    for f in [1174.66, 1479.98, 1760.0]:
+        at(out, pluck(f, 0.8, 0.85, 0.997), 0.2, 0.5)
+    for k in range(6):
+        at(out, ping(rng.uniform(2500, 4500), 0.15, 4.0) * 0.2, 0.25 + k * 0.06)
+    sfx("crown_win", out, 0.5)
+
+    # --- Sharpener ---
+    # The crank turning: a ratchet ticking along with a soft grinding hum (about a second).
+    d = 0.9
+    out = np.zeros(int(1.0 * SR))
+    n = int(d * SR)
+    at(out, lowpass(highpass(noise(d), 200), 1400) * np.sin(np.linspace(0, np.pi, n)) * 0.3)
+    for k in range(9):
+        at(out, burst(0.012, 1500, 7000, 7), k * 0.095, 0.9 - 0.03 * k)
+        at(out, ping(1300 + 60 * (k % 2), 0.02, 6.0), k * 0.095, 0.3)
+    sfx("crank", out, 0.4)
+
+    # The pencil pops out: a cork-like pop and a little rising pluck.
+    out = np.zeros(int(0.4 * SR))
+    t = t_of(0.05)
+    at(out, tone(np.linspace(300, 900, len(t)), 0.05) * env(len(t), 0.001, 0.05, 3), 0.0, 0.9)
+    at(out, burst(0.02, 800, 5000, 6), 0.0, 0.5)
+    at(out, pluck(1046.5, 0.3, 0.8, 0.993), 0.04, 0.5)
+    sfx("pencil_pop", out, 0.5)
+
+    # --- Margin and Coach ---
+    # A gem set in its socket: a glassy clink and a smaller second one.
+    out = np.zeros(int(0.35 * SR))
+    at(out, ping(2349.3, 0.25, 3.0, ((1.0, 1.0), (2.41, 0.3), (3.9, 0.12))), 0.0)
+    at(out, burst(0.006, 3000, 10000, 8), 0.0, 0.5)
+    at(out, ping(2793.8, 0.15, 3.5, ((1.0, 1.0), (2.41, 0.25))), 0.06, 0.4)
+    sfx("gem_clink", out, 0.45)
+
+    # A Coach hint appears: a soft round bubble pop.
+    out = np.zeros(int(0.15 * SR))
+    at(out, bubble(500, 0.07), 0.0, 0.9)
+    at(out, burst(0.01, 1500, 5000, 6), 0.0, 0.3)
+    sfx("coach_pop", out, 0.4)
+
+
 # --- music -------------------------------------------------------------------
 
 def music_loop(path, chords, bpm, bright, boss=False):
@@ -828,9 +1042,14 @@ if __name__ == "__main__":
         make_sfx_extra3()
         print("extra3 sfx written to", os.path.normpath(ROOT))
         sys.exit(0)
+    if sys.argv[1:] == ["extra4"]:
+        make_sfx_extra4()
+        print("extra4 sfx written to", os.path.normpath(ROOT))
+        sys.exit(0)
     make_sfx()
     make_music()
     make_sfx_extra()
     make_sfx_extra2()
     make_sfx_extra3()
+    make_sfx_extra4()
     print("audio written to", os.path.normpath(ROOT))

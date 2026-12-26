@@ -90,6 +90,9 @@ func rebuild() -> void:
 	next.selected = book if track == GameState.TRACK_V2 else -1
 	next.picked.connect(_pick.bind(GameState.TRACK_V2))
 	body.add_child(next)
+	# Volume 2's palette: the colours found so far, empty wells for the rest.
+	if GameState.volume_2_open() and not Daily.active:
+		body.add_child(FoundColours.Palette.new())
 	if track == GameState.TRACK_V2:
 		body.add_child(spread)
 

@@ -119,7 +119,7 @@ func _process(delta: float) -> void:
 		visible = true
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		_set_paused(true)
-		Audio.play("discover")
+		Audio.play(_open_sound())
 	if _picked != "":
 		_out += delta
 		if _out >= 0.45:
@@ -160,7 +160,7 @@ func _gui_input(event: InputEvent) -> void:
 func _pick(id: String) -> void:
 	_picked = id
 	_out = 0.0
-	Audio.play("note_pick")
+	Audio.play(_pick_sound())
 
 
 func _draw() -> void:
@@ -233,3 +233,12 @@ func _clock(c: Vector2, r: float, k: float, col: Color) -> void:
 	var ang := -PI * 0.5 + TAU * k
 	draw_line(c, c + Vector2.from_angle(ang) * r * 0.75, col, 2.5, true)
 	draw_line(c, c + Vector2(0, -r * 0.5), col, 2.0, true)
+
+
+## The sounds as the cards come up and when one is picked (the Boss Rush's boons have their own).
+func _open_sound() -> String:
+	return "discover"
+
+
+func _pick_sound() -> String:
+	return "note_pick"
