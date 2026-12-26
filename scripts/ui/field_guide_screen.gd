@@ -3,6 +3,7 @@ extends NotebookScreen
 ## The Field Guide: one entry per Scribble type. An entry fills in the first time you
 ## meet that Scribble (kept across every New Page) and counts how many you've beaten.
 ## Each entry is a picture card (see GuideCard). A switch at the top shows Achievements instead.
+## Tap any card or row and a paper note explains it (InfoNote): phones have no hover tooltips.
 
 var _page := "Scribbles"
 
@@ -33,20 +34,20 @@ func rebuild() -> void:
 
 func _achievements() -> void:
 	var list: Array = Balance.data.get("achievements", [])
-	body.add_child(CountLine.new("tick", "%d / %d" % [Sketchbook.achieved.size(), list.size()],
-		"Achievements earned. Each pays a little Ink."))
+	body.add_child(explains(CountLine.new("tick", "%d / %d" % [Sketchbook.achieved.size(), list.size()],
+		"Achievements earned. Each pays a little Ink.")))
 	for a: Dictionary in list:
-		body.add_child(AchievementRow.new(a))
+		body.add_child(explains(AchievementRow.new(a)))
 
 
 func _scribbles() -> void:
 	var ids := guide_ids()
 	var found := ids.filter(func(id: String) -> bool: return Sketchbook.met.has(id)).size()
-	body.add_child(CountLine.new("scribble", "%d / %d" % [found, ids.size()], "Scribbles met. Entries stay across every page."))
+	body.add_child(explains(CountLine.new("scribble", "%d / %d" % [found, ids.size()], "Scribbles met. Entries stay across every page.")))
 	# Picture cards three to a row; each boss breaks the row with a wide card of its own.
 	var grid: GridContainer = null
 	for id: String in ids:
-		var card := GuideCard.new(id)
+		var card := explains(GuideCard.new(id)) as GuideCard
 		if card.boss:
 			body.add_child(card)
 			grid = null

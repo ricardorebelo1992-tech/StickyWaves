@@ -14,6 +14,13 @@ and test the game is in [README.md](README.md).
   file and the roadmap board current.
 - Claude picks the next task itself (roadmap board order) unless Ricardo says otherwise. Music,
   cloud save and money decisions are Ricardo's.
+- **Every change is web-ready and app-ready, and follows what each platform's players expect.**
+  Phone (Android/iOS, and the browser game on a phone): no hover, so nothing important lives only
+  in a tooltip. Tap opens an explanation window (with the action button in it: Equip, Use...);
+  long-press is for lifting or dragging; touch targets are at least 48 px (dp); Back closes the top
+  window; no right-click. Desktop browser: hover tooltips are fine as extras, click = tap, Esc
+  closes a window, the mouse wheel scrolls. Both: the same feature works with one finger or one
+  mouse and nothing is lost on either.
 
 ## Decisions
 
@@ -1778,3 +1785,25 @@ are with the final values; 2–4 and 8 are from the variant with Exam speed 45 (
 - `tests/announce_pics_test.gd`: scans every `announce(` call in `scripts/` for a kind `AnnouncePic` draws
   (only `cloud_save.gd`'s one call is allowed as text), draws every new kind (every note, path and star),
   checks the Hud shows a card and the kit never writes the skill's name.
+
+
+## Phone and web habits: info windows, Back, weapon switching (Dec 26)
+
+Ricardo's rule (see Standing rules): every change is web- and app-ready. Applied across the app:
+- **InfoNote** (`scripts/ui/info_note.gd`): the "what's this?" window. A yellow paper card grows
+  out of the finger: optional moving picture, title, short line, optional action button (greyed with
+  the reason when it can't be done). Tap outside, ×, Back or Esc closes it. Every NotebookScreen has
+  one (`info`) and `explains(control)` makes a tap on an info-only control open it.
+- **Field Guide**: tap any Scribble card, achievement row or count to read it.
+- **Stickers and gems** (Margin): tap one → window with its cartoon, name, effect and **Equip**
+  (onto the picked weapon, or held for the next weapon tapped). Press-and-hold still lifts it to drag.
+- **Weapon switching**: with a ring weapon picked, tapping another ring weapon picks that one
+  (it used to swap their places, so you couldn't kit out one weapon after another). A spare still
+  goes into the slot you tap; an empty slot still takes the picked weapon.
+- **HoldInfo** autoload (`scripts/autoload/hold_info.gd`): press and hold (0.5 s) anything with a
+  tooltip → the same window. A quick tap still presses it; the release after a hold never does.
+  Groups `no_hold_info` (sticker sheet, gem pouch, ring) keep their own hold-to-lift.
+- **Tooltips off on phones** (`gui/timers/tooltip_delay_sec.mobile`, web_android, web_ios): the
+  black box never shows on a phone. On a computer hover tooltips stay as extras.
+- **Back never quits the game** (`config/quit_on_go_back=false`): Back (Android) and Esc close the
+  info window, then the open page (`GameUI.go_back`).

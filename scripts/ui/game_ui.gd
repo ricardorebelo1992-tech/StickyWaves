@@ -272,6 +272,28 @@ func _coach_busy() -> bool:
 	return false
 
 
+## Back (Android) and Esc (computer): close the info window, then the open page, never the game.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		go_back()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and go_back():
+		get_viewport().set_input_as_handled()
+
+
+func go_back() -> bool:
+	if HoldInfo.go_back():
+		return true
+	var scr: NotebookScreen = _screens.get(_current_tab) as NotebookScreen
+	if scr == null or not scr.visible:
+		return false
+	if not scr.go_back():
+		_show_screen("Page")
+	return true
+
+
 ## Tapping the tab that is already open closes it and goes back to the Page.
 func _show_screen(tab: String) -> void:
 	if tab == _current_tab:
