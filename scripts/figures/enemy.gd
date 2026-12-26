@@ -1237,7 +1237,7 @@ func _serpent(delta: float) -> bool:
 
 ## Parrot: grabs a few kills' worth of shavings (never more than you have).
 func _steal() -> void:
-	var worth := int(shavings * steal * GameState.shavings_mult * float(Balance.section("economy").get("shavings_scale", 1.0)))
+	var worth := SaveFile.count(shavings * steal * GameState.shavings_mult * float(Balance.section("economy").get("shavings_scale", 1.0)))
 	var amount := mini(GameState.shavings, maxi(1, worth))
 	if amount <= 0 or not GameState.spend(amount):
 		return

@@ -43,9 +43,12 @@ func _ready() -> void:
 	GameState.story_strip_requested.connect(request)
 
 
-## Up on screen (not while still waiting its turn behind something else).
+## Up on screen: past its DELAY (it has paused the fight and slides in). Not while it's still
+## counting down to that: then it gives way to anything else that wants the screen. Counting the
+## countdown as "showing" deadlocked it with a Margin Notes pick offered in that moment (each waited
+## for the other, and no strip or pick came up again that session).
 func showing() -> bool:
-	return visible and _t > 0.0
+	return visible and _t >= DELAY
 
 
 func request(strip: Dictionary) -> void:

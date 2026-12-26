@@ -181,8 +181,8 @@ func ring_radius_of(k: int) -> float:
 func earn_shavings(base: float) -> int:
 	# Fractions carry over, so lots of small kills still add up.
 	var exact := base * shavings_mult * float(Balance.section("economy").get("shavings_scale", 1.0)) + _shavings_frac
-	var amount := int(floor(exact))
-	_shavings_frac = exact - amount
+	var amount := SaveFile.count(exact)
+	_shavings_frac = clampf(exact - amount, 0.0, 1.0)
 	add_shavings(amount)
 	return amount
 
@@ -191,7 +191,7 @@ func add_shavings(amount: int) -> void:
 	var first := sharpener_price(0)
 	if shavings + amount >= first and shavings < first:
 		request_hint("pack")
-	shavings += amount
+	shavings = SaveFile.add(shavings, amount)
 	shavings_changed.emit(shavings)
 
 
@@ -721,7 +721,7 @@ func sharpener_price(n := -1) -> int:
 	var cfg := Balance.section("sharpener")
 	var k := mini(sharpened if n < 0 else n, 300) # Far past any real Edition; keeps the number finite.
 	var price := float(cfg["base"]) * pow(float(cfg["growth"]), k) * (1.0 - Sketchbook.bonus("upgrade_discount") / 100.0)
-	return maxi(1, int(round(price)))
+	return maxi(1, SaveFile.count(round(price)))
 
 
 func can_sharpen() -> bool:
@@ -1190,7 +1190,7 @@ func new_page_ink() -> int:
 		return 0.0 if past <= 0 else float(np["ink_base"]) * pow(past, float(np["ink_exponent"]))
 	# An Edition that started at Volume 2 (Line 121) is paid what its climb adds to the curve,
 	# so flipping right away pays nothing.
-	return int(round((curve.call(page_best) - curve.call(edition_from)) * Sketchbook.mult("ink_mult")))
+	return SaveFile.count(round((curve.call(page_best) - curve.call(edition_from)) * Sketchbook.mult("ink_mult")))
 
 
 ## Shows a tutorial hint the first time it applies.
@@ -1407,7 +1407,7 @@ func from_dict(d: Dictionary) -> void:
 	line = maxi(first_line(), SaveFile.num(d.get("line"), 1))
 	best_line = maxi(line, SaveFile.num(d.get("best_line"), line))
 	page_best = maxi(1, SaveFile.num(d.get("page_best"), line))
-	shavings = maxi(0, SaveFile.num(d.get("shavings"), 0))
+	shavings = clampi(SaveFile.num(d.get("shavings"), 0), 0, SaveFile.MAX_COUNT)
 	sharpened = clampi(SaveFile.num(d.get("sharpened"), 0), 0, 10000)
 	_next_weapon_id = maxi(1, SaveFile.num(d.get("next_weapon_id"), 1))
 	weapons.clear()

@@ -65,7 +65,7 @@ func _ready() -> void:
 		var title := TitleScreen.new()
 		title.name = "TitleScreen"
 		title.theme = ui.theme # same notebook look as the game's screens
-		Settings.changed.connect(func() -> void: if is_instance_valid(title): title.theme = ui.theme)
+		_follow_theme(title)
 		top.add_child(title)
 	var loading := LoadingScreen.new()
 	loading.name = "LoadingScreen"
@@ -73,6 +73,15 @@ func _ready() -> void:
 	GameState.offer_volume_choice.call_deferred() # beaten the Kraken before Volume 2 existed
 	get_viewport().size_changed.connect(_layout)
 	_layout()
+
+
+## Keeps `c` in the UI's notebook look while it's up. Disconnected when it leaves: a lambda holding
+## a freed node logs "Lambda capture at index 0 was freed" on every Settings.changed after (and each
+## Book's paper change emits one).
+func _follow_theme(c: Control) -> void:
+	var retheme := func() -> void: c.theme = ui.theme
+	Settings.changed.connect(retheme)
+	c.tree_exiting.connect(func() -> void: Settings.changed.disconnect(retheme), CONNECT_ONE_SHOT)
 
 
 ## Centers the Doodle in the space between the HUD and the bottom tabs.
@@ -117,7 +126,9 @@ func _on_line_changed(at_line: int) -> void:
 		return
 	if forward and battlefield.combat_active() and not Daily.swapping:
 		ui.turn_page(func() -> void:
-			_set_theme(String(w.get("theme", "notebook")))
+			# The paper of wherever the page is when the sheet covers it, not where it was when the
+			# turn began: an erase setback or another Line change can land in between.
+			_set_theme(String(GameState.world().get("theme", "notebook")))
 			battlefield.clear_stains()
 			battlefield.recenter())
 		GameState.announce("Book %d: %s" % [GameState.book_of(GameState.line), w["name"]],

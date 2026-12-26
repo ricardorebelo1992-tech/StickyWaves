@@ -62,7 +62,7 @@ func _process(delta: float) -> void:
 ## NUMBER: one more hit on the same Scribble. The number grows instead of a new one stacking up.
 func add_hit(amount: float) -> void:
 	value += amount
-	label = str(int(ceil(value)))
+	label = str(SaveFile.count(ceil(value)))
 	_life = minf(_life, 0.15)
 	_bump = 1.0
 	queue_redraw()

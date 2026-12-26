@@ -248,7 +248,7 @@ func _draw_result(r: Rect2) -> void:
 		Ink.stroke(self, star, Ink.DARK_INK, 4.0, seed_v + 2, 0.8)
 		var shown := int(float(result.get("score", 0)) * clampf((_t - 0.8) / 0.8, 0.0, 1.0))
 		var txt := Pics.group(shown)
-		var fs := int(66 * p3)
+		var fs := maxi(1, int(66 * p3)) # 0 makes the text server log an error
 		var tw := Ink.FONT.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		draw_string_outline(Ink.FONT, sc + Vector2(-tw * 0.5, 24), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, Color.WHITE)
 		draw_string(Ink.FONT, sc + Vector2(-tw * 0.5, 24), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Ink.DARK_INK)
