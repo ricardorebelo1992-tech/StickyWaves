@@ -20,6 +20,7 @@ var _first: PicButton
 
 ## `demo` is no longer used (the Coach shows the first carry); kept so callers needn't change.
 func _init(sheet: Dictionary, held_kind := "", has_room := true, _demo := true) -> void:
+	add_to_group("no_hold_info") # press-and-hold here lifts / moves (HoldInfo stays out)
 	held = held_kind
 	room = has_room
 	for side: String in ["left", "right", "top", "bottom"]:

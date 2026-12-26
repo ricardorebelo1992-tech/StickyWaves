@@ -362,26 +362,53 @@ func coach_carry() -> Dictionary:
 	return {"from": from, "to": to, "kind": kind}
 
 
-## A tap on a sheet sticker: straight onto the picked-up weapon, or peel it up to carry.
+## A tap on a sheet sticker: a window shows what it does (moving picture, name, line) with an
+## Equip button: straight onto the picked-up weapon, or peel it up to tap a weapon next. Tapping the
+## sticker that's already peeled up puts it back. (Press and hold still lifts it to drag.)
 func _on_sticker_tapped(kind: String) -> void:
-	if not _selected.is_empty():
-		_held = {"sticker": kind}
-		if not _apply_held(_selected):
-			_held = {}
+	if _held.get("sticker", "") == kind:
+		_held = {}
+		mark_dirty()
 		return
-	_held = {} if _held.get("sticker", "") == kind else {"sticker": kind}
-	Audio.play("page")
-	mark_dirty()
+	var d := GameState.sticker_def(kind)
+	_explain_item({"sticker": kind}, String(d.get("name", kind)), String(d.get("desc", "")))
 
 
-## A tap on a pouch gem: into the picked-up weapon, or hold it to tap a weapon next.
+## A tap on a pouch gem: the same window, for the gem.
 func _on_gem_tapped(key: String) -> void:
+	if _held.get("gem", "") == key:
+		_held = {}
+		mark_dirty()
+		return
+	_explain_item({"gem": key}, GameState.gem_name(key), GameState.gem_desc(key))
+
+
+func _explain_item(it: Dictionary, title: String, desc: String) -> void:
+	var fits := _selected.is_empty() or KitDrag.fits(_selected, it)
+	var opts := {"title": title, "picture": func(ci: CanvasItem, r: Rect2, t: float) -> void:
+		KitPics.info_card(ci, it, r, t)}
+	opts["action"] = "Equip"
+	opts["on_action"] = _equip_item.bind(it)
+	if not fits:
+		opts["blocked"] = _why_not(it)
+	info.open(desc, info.get_local_mouse_position() if info.is_inside_tree() else Vector2.ZERO, opts)
+
+
+## Why the picked weapon can't take `it` (shown under the greyed Equip button).
+func _why_not(it: Dictionary) -> String:
+	if it.has("gem"):
+		var why := GameState.socket_block(_selected, String(it["gem"]))
+		return why if why != "" else "This weapon can't take it."
+	return "No free sticker slot on this weapon."
+
+
+## Equip from the window: onto the picked-up weapon now, or held so the next weapon tapped gets it.
+func _equip_item(it: Dictionary) -> void:
+	_held = it
 	if not _selected.is_empty():
-		_held = {"gem": key}
 		if not _apply_held(_selected):
 			_held = {}
 		return
-	_held = {} if _held.get("gem", "") == key else {"gem": key}
 	Audio.play("page")
 	mark_dirty()
 
@@ -479,6 +506,13 @@ func _on_slot_pressed(slot: int) -> void:
 	if not _held.is_empty():
 		if not here.is_empty():
 			_apply_held(here)
+		return
+	# A ring weapon picked and another ring weapon tapped: pick that one instead (so you can kit out
+	# one weapon after another). Only a spare, or a tap on an empty slot, moves a weapon.
+	if not _selected.is_empty() and not here.is_empty() and not _is_selected(here) and GameState.slot_of(_selected) >= 0:
+		Audio.play("page")
+		_selected = here
+		mark_dirty()
 		return
 	if not _selected.is_empty() and not _is_selected(here):
 		RingView.mark_used()
