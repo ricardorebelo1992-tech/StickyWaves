@@ -1779,3 +1779,23 @@ are with the final values; 2–4 and 8 are from the variant with Exam speed 45 (
 - `tests/announce_pics_test.gd`: scans every `announce(` call in `scripts/` for a kind `AnnouncePic` draws
   (only `cloud_save.gd`'s one call is allowed as text), draws every new kind (every note, path and star),
   checks the Hud shows a card and the kit never writes the skill's name.
+
+## Merging needs 3 of the same weapon (Dec 26, Ricardo's decision)
+- `GameState.merge_partners()` / `can_merge()` / `merge()`: a weapon merges with **2 spare copies of the
+  same type and rarity** (was: any type). The result keeps its type, goes up one rarity; the eaten copies'
+  stickers go back on the sheet and their gems home, as before. Everything that asks "can it merge"
+  (`any_mergeable()`, Pencil Case rows, Margin spare-card arrows and Merge button, ring arrows, the tab badge,
+  coach `coach_raise`, the sims' bots) goes through `can_merge()`, so all follow the rule.
+- Getting the third copy: `merge_wants(rarity)` lists the types you hold 1 or 2 of at that rarity (2 weighs
+  double, and double again if a copy is in the ring); `pick_type(rarity, lean)` picks one of those with
+  chance `lean`, else any unlocked type. The Sharpener uses `sharpener.type_lean` 0.6 (replaces the old
+  rarity `merge_nudge`: the odds bars are now just the Book-shifted rarity odds), boss/elite/Smudge/start
+  drops (`roll_weapon`) use `loot.type_lean` 0.3. Showcase drops stay random. `copies_of(type, rarity)`.
+  No picker in the UI: it just leans.
+- Pencil Case Merge button (`pencil_case_row.gd`): three little doodles of that weapon, the ones you have
+  in ink with their glow, the missing ones as faint pencil outlines, three dots under them (filled = have),
+  an arrow and the weapon in the next rarity's colour. Disabled buttons now fade to 0.7 (was 0.55) so the
+  "2/3" stays readable. The merge animation slides three copies of the weapon together (was cards).
+- Tests: `economy_test` (different types refuse, 2 + a stranger is one short, other rarity doesn't count,
+  3 staffs merge and the strangers stay), `sharpener_test` (no rarity nudge, merge_wants weights, full/no
+  lean, the Sharpener leans to the third copy ~65%, drops lean gently, save/load keeps a merge ready).
