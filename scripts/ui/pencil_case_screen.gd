@@ -1,7 +1,8 @@
 class_name PencilCaseScreen
 extends NotebookScreen
 ## The Pencil Case: shavings buy weapons at the Sharpener (top: tap it, a random weapon pops
-## out), and a weapon goes up a rarity only by eating two spare weapons of its rarity (Merge).
+## out), and a weapon goes up a rarity only by eating two spare copies of itself (same type and
+## rarity: Merge).
 ## Told in pictures: the shavings you have as a shaving and a number, the `Sharpener` with its
 ## price and odds, then each weapon as a `PencilCaseRow`.
 

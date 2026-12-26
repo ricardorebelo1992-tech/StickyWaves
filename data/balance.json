@@ -2031,6 +2031,7 @@
     }
   ],
   "loot": {
+    "type_lean": 0.5,
     "miniboss_first_line": 5,
     "miniboss_chance": 0.25,
     "miniboss_late_line": 11,
@@ -2061,13 +2062,13 @@
     "boss_ink_exponent": 1.6
   },
   "sharpener": {
-    "_doc": "Shavings buy weapons here. Price of buy n this Edition = base * growth^n (Steady Hand takes a share off); it starts over at a New Edition. Rarity from weights (one per rarity), shifted rarer by book_luck per Book reached past the first (up to max_books), locked rarities never roll, and a rarity you hold 1 or 2 of gets x(1 + merge_nudge).",
-    "base": 80,
-    "growth": 1.1,
+    "_doc": "Shavings buy weapons here. Price of buy n this Edition = base * growth^n (Steady Hand takes a share off); it starts over at a New Edition. Rarity from weights (one per rarity), shifted rarer by book_luck per Book reached past the first (up to max_books), locked rarities never roll. The type: with chance type_lean one you hold 1 or 2 of at that rarity (a merge needs 3 of the same type and rarity; 2 held and ring types weigh more), else any unlocked type. Boss/elite/chest drops lean the same way with loot.type_lean.",
+    "base": 60,
+    "growth": 1.08,
     "weights": [60, 30, 10, 3, 0.5, 0],
     "book_luck": 0.35,
     "max_books": 12,
-    "merge_nudge": 0.5
+    "type_lean": 0.85
   },
   "shop": {
     "weapon_types": [

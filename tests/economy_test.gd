@@ -85,7 +85,7 @@ func _initialize() -> void:
 	top_row.free()
 	var e2: Dictionary = _gs.make_weapon("bow", "epic")
 	for k in 3:
-		_gs.weapons.append(e2 if k == 0 else _gs.make_weapon("staff", "epic"))
+		_gs.weapons.append(e2 if k == 0 else _gs.make_weapon("bow", "epic"))
 	var case_screen: Control = load("res://scripts/ui/pencil_case_screen.gd").new()
 	root.add_child(case_screen)
 	case_screen.rebuild()
@@ -93,7 +93,7 @@ func _initialize() -> void:
 	for r in case_screen.rows():
 		if r.weapon == e2:
 			e2_row = r
-	_check(e2_row != null and e2_row.state() == "open" and e2_row.merge_button and not e2_row.merge_button.disabled, "an Epic with 2 spare Epics gets a live Merge button")
+	_check(e2_row != null and e2_row.state() == "open" and e2_row.merge_button and not e2_row.merge_button.disabled, "an Epic Bow with 2 spare Epic Bows gets a live Merge button")
 	_check(e2_row != null and e2_row._stats(e2_row._after())[0].size() == 3, "its damage shows before and after")
 	e2_row.merge_pressed.emit(e2)
 	_check(e2["rarity"] == "legendary" and case_screen._fx_kind == "merge", "pressing Merge raises it and queues the merge animation")
@@ -304,24 +304,63 @@ func _initialize() -> void:
 	_gs.page_best = 30
 
 	print("Merging:")
-	# Only the three below are uncommon spares, so the merge's partners are known.
+	# Only the ones below are uncommon spares, so the merge's partners are known.
 	_gs.weapons = _gs.weapons.filter(func(x: Dictionary) -> bool: return x["rarity"] != "uncommon" or _gs.slot_of(x) >= 0)
 	var trio: Array[Dictionary] = []
 	for t in ["staff", "laser_pointer", "mouse_trap"]:
 		var x: Dictionary = _gs.make_weapon(t, "uncommon")
 		_gs.weapons.append(x)
 		trio.append(x)
+	_check(not _gs.can_merge(trio[0]) and _gs.merge_partners(trio[0]).is_empty() and not _gs.merge(trio[0]),
+		"3 of a rarity but different types don't merge")
+	var twin: Dictionary = _gs.make_weapon("staff", "uncommon")
+	_gs.weapons.append(twin)
+	_check(not _gs.can_merge(trio[0]) and _gs.merge_partners(trio[0]).size() == 1, "2 staffs and a stranger: still one copy short")
+	_gs.weapons.append(_gs.make_weapon("staff", "rare"))
+	_check(not _gs.can_merge(trio[0]), "a staff of another rarity doesn't count")
+	var third: Dictionary = _gs.make_weapon("staff", "uncommon")
+	_gs.weapons.append(third)
 	var count: int = _gs.weapons.size()
-	_check(_gs.can_merge(trio[0]), "a weapon can merge with 2 spares of its rarity, of any kind")
+	_check(_gs.can_merge(trio[0]), "3 staffs of the same rarity can merge")
 	_check(_gs.merge(trio[0]) and trio[0]["rarity"] == "rare" and trio[0]["type"] == "staff" and _gs.weapons.size() == count - 2,
-		"merging raises it one rarity, keeps its kind, and uses up the 2 spares")
-	_check(not _gs.weapons.has(trio[1]) and not _gs.weapons.has(trio[2]), "the 2 spares are gone")
+		"merging raises it one rarity, keeps its kind, and uses up the 2 copies")
+	_check(not _gs.weapons.has(twin) and not _gs.weapons.has(third) and _gs.weapons.has(trio[1]) and _gs.weapons.has(trio[2]),
+		"the 2 staffs are gone, the other types stay")
 	var partners: Array = _gs.merge_partners(trio[0])
-	_check(partners.all(func(p: Dictionary) -> bool: return p["rarity"] == "rare" and _gs.slot_of(p) < 0), "it only eats spares of its own rarity, never ring weapons")
+	_check(partners.all(func(p: Dictionary) -> bool: return p["rarity"] == "rare" and p["type"] == "staff"),
+		"it only eats copies of itself")
 	for p in partners:
+		_gs.unequip(p)
 		_gs.weapons.erase(p)
-	var spare_rares: int = _gs.spare_weapons().filter(func(p: Dictionary) -> bool: return p["rarity"] == "rare" and p["id"] != trio[0]["id"]).size()
-	_check(_gs.can_merge(trio[0]) == (spare_rares >= 2), "it merges exactly when 2 spare Rares are there")
+	var twins: int = _gs.weapons.filter(func(p: Dictionary) -> bool: return p["rarity"] == "rare" and p["type"] == "staff" and p["id"] != trio[0]["id"]).size()
+	_check(_gs.can_merge(trio[0]) == (twins >= 2), "it merges exactly when 2 more Rare Staffs are there")
+	# Three of a kind all in the ring still merge: a spare copy is eaten first, then ring copies,
+	# and an eaten ring copy's slot goes to the merged weapon if it was a spare.
+	var keep_eq: Array = _gs.equipped.duplicate()
+	var r1: Dictionary = _gs.make_weapon("ruler_blade", "common")
+	var r2: Dictionary = _gs.make_weapon("ruler_blade", "common")
+	var r3: Dictionary = _gs.make_weapon("ruler_blade", "common")
+	for x in [r1, r2, r3]:
+		_gs.weapons.append(x)
+	_gs.equip(r1, 0)
+	_gs.equip(r2, 1)
+	var pids: Array = _gs.merge_partners(r1).map(func(x: Dictionary) -> int: return int(x["id"]))
+	_check(pids == [int(r3["id"]), int(r2["id"])], "partners: the spare copy first, then the ring copy")
+	_check(_gs.merge(r3) and r3["rarity"] == "uncommon" and _gs.slot_of(r3) >= 0 and not _gs.weapons.has(r1) and not _gs.weapons.has(r2),
+		"a spare merging with 2 ring copies takes a ring slot")
+	var r4: Dictionary = _gs.make_weapon("ruler_blade", "common")
+	var r5: Dictionary = _gs.make_weapon("ruler_blade", "common")
+	var r6: Dictionary = _gs.make_weapon("ruler_blade", "common")
+	for x in [r4, r5, r6]:
+		_gs.weapons.append(x)
+	_gs.equip(r4, 0)
+	_gs.equip(r5, 1)
+	_gs.equip(r6, 2)
+	_check(_gs.equipped.size() >= 3 and _gs.merge(r4) and _gs.slot_of(r4) == 0 and _gs.equipped[1].is_empty() and _gs.equipped[2].is_empty(),
+		"3 copies all in the ring merge; the eaten ones leave empty slots")
+	_gs.equipped = keep_eq
+	_gs.weapons.erase(r3)
+	_gs.weapons.erase(r4)
 
 	print("Doodle Studio:")
 	var sbk: Node = root.get_node("Sketchbook")

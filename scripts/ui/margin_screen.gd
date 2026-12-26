@@ -110,7 +110,7 @@ func _merge_button() -> void:
 	if not GameState.can_merge(_selected) and locked == "":
 		return # Already the top rarity.
 	var next: Dictionary = Balance.rarity_at(Balance.rarity_index(_selected["rarity"]) + 1)
-	var tip := "Merge with 2 spare %s weapons → %s %s" % [Balance.rarity(_selected["rarity"])["name"],
+	var tip := "Merge with 2 more %s → %s %s" % [GameState.weapon_name(_selected),
 		next["name"], GameState.weapon_type_name(String(_selected["type"]))]
 	var items: Array[Dictionary] = [_selected]
 	items.append_array(GameState.merge_partners(_selected))
