@@ -8,6 +8,10 @@ const W := 160.0
 const GROUND := 92.0
 const LOOP := 3.0
 const BAD := Color("#c0392b") ## The Scribbles: red means trouble.
+## The Rubber Duck's hops: home, onto each of the three Scribbles (standing on its top), home.
+const DUCK_STOPS: Array[Vector2] = [Vector2(66, GROUND), Vector2(98, GROUND - 19), Vector2(124, GROUND - 19), Vector2(150, GROUND - 19), Vector2(66, GROUND)]
+const DUCK_LEGS: Array[float] = [0.12, 0.32, 0.5, 0.68, 0.92] ## When each hop starts (the last is home).
+const DUCK_HOP: Array[float] = [30.0, 26.0, 26.0, 30.0] ## Each hop's height over its higher end.
 
 var friend_id := ""
 var _fig: DoodleFriend
@@ -189,24 +193,35 @@ func _pose(t: float) -> void:
 
 
 		"duck":
-			# Three Scribbles in a row; the duck bonks them one after another, then hops home.
-			var stops := [Vector2(70, GROUND), Vector2(100, GROUND - 14), Vector2(126, GROUND - 14), Vector2(152, GROUND - 14), Vector2(70, GROUND)]
-			var hits := [0.35, 0.5, 0.65]
+			# Three Scribbles in a row; the duck springs from home onto each one in a high arc
+			# (a dashed pencil line traces the hop, and it hangs a moment at the top), bonks it,
+			# then arcs back home.
 			for k in 3:
-				_bad.append({"at": Vector2(100 + k * 26, GROUND), "r": 10.0, "hit": _bump(t, hits[k])})
-			f.position = stops[0]
-			if t >= 0.2 and t < 0.85:
-				var leg := mini(3, int((t - 0.2) / 0.15))
-				var q := (t - 0.2 - leg * 0.15) / (0.2 if leg == 3 else 0.15)
-				var a: Vector2 = stops[leg]
-				var b: Vector2 = stops[leg + 1]
-				f.position = a.lerp(b, clampf(q, 0.0, 1.0)) + Vector2(0, -sin(clampf(q, 0.0, 1.0) * PI) * 22.0)
-				f._state = "bounce" if leg < 3 else "return"
-				f._velocity = (b - a) * 6.0
-				f._facing = signf(b.x - a.x) if absf(b.x - a.x) > 1.0 else 1.0
-			for at: float in hits:
+				_bad.append({"at": Vector2(DUCK_STOPS[k + 1].x, GROUND), "r": 10.0, "hit": _bump(t, DUCK_LEGS[k + 1])})
+			f.position = DUCK_STOPS[0]
+			for leg in 4:
+				var t0: float = DUCK_LEGS[leg]
+				var t1: float = DUCK_LEGS[leg + 1]
+				var q := clampf((t - t0) / (t1 - t0), 0.0, 1.0)
+				# The dashed line of this hop: drawn in as it goes, fading after it lands.
+				var fade := 1.0 - clampf((t - t1) / 0.12, 0.0, 1.0)
+				if t >= t0 and fade > 0.0:
+					_fx.append({"kind": "arc", "at": Vector2.ZERO, "from": DUCK_STOPS[leg], "to": DUCK_STOPS[leg + 1], "h": DUCK_HOP[leg], "q": _hang(q), "a": fade})
+				if t >= t0 and t < t1:
+					var a: Vector2 = DUCK_STOPS[leg]
+					var b: Vector2 = DUCK_STOPS[leg + 1]
+					f.position = _arc_at(a, b, DUCK_HOP[leg], _hang(q))
+					f._state = "bounce" if leg < 3 else "return"
+					f._velocity = (b - a) * 6.0
+					f._facing = signf(b.x - a.x)
+				elif t >= t1:
+					f.position = DUCK_STOPS[leg + 1]
+			for k in 3:
+				var at: float = DUCK_LEGS[k + 1]
 				if t >= at and t < at + 0.03:
 					f._bounce = 1.0
+				if t >= at and t < at + 0.1:
+					_fx.append({"kind": "bonk", "at": Vector2(DUCK_STOPS[k + 1].x, GROUND - 12), "a": 1.0 - (t - at) / 0.1})
 		"ghost":
 			# Two Scribbles walk in; the ghost drifts through them and the chalk dust slows them.
 			var home := Vector2(26, GROUND - 34)
@@ -258,6 +273,17 @@ func _pose(t: float) -> void:
 
 
 ## 1 right at `at` (a hit), fading over the next tenth of the loop.
+## Point `q` (0..1) along a hop from `a` to `b` rising `h` over the higher end.
+static func _arc_at(a: Vector2, b: Vector2, h: float, q: float) -> Vector2:
+	return a.lerp(b, q) + Vector2(0, -4.0 * q * (1.0 - q) * h)
+
+
+## Eases a hop so it lingers at the top (where the arc reads) and is quick at take-off and landing.
+static func _hang(q: float) -> float:
+	var c := q - 0.5
+	return lerpf(q, 0.5 + 4.0 * c * c * c, 0.55)
+
+
 func _bump(t: float, at: float) -> float:
 	return clampf(1.0 - (t - at) / 0.1, 0.0, 1.0) if t >= at else 0.0
 
@@ -294,6 +320,22 @@ func _draw() -> void:
 					var y := fmod(_time * 10.0 + k * 7.0, 18.0)
 					Ink.disc(self, at + Vector2((k - 1) * 6.0, -y), 2.6, Color(1, 1, 1, a * (1.0 - y / 18.0)))
 					Ink.circle(self, at + Vector2((k - 1) * 6.0, -y), 2.6, Color(ink, 0.3 * a * (1.0 - y / 18.0)), 1.0, s + 24 + k, 0.2)
+			"arc":
+				# A hop's path as pencil dashes, up to where the duck is now.
+				var from: Vector2 = fx["from"]
+				var to: Vector2 = fx["to"]
+				var n := 16
+				var upto := int(ceil(float(fx["q"]) * n))
+				for k in range(0, upto, 2):
+					var p0 := _arc_at(from, to, float(fx["h"]), float(k) / n) + Vector2(0, -8)
+					var p1 := _arc_at(from, to, float(fx["h"]), minf(float(k + 1) / n, float(fx["q"]))) + Vector2(0, -8)
+					Ink.line(self, PackedVector2Array([p0, p1]), Color(ink, 0.45 * a), 1.6)
+			"bonk":
+				# Little impact strokes round the bonk.
+				for k in 5:
+					var d := Vector2.from_angle(PI + PI * (k + 0.5) / 5.0)
+					var r0 := 13.0 + 4.0 * (1.0 - a)
+					Ink.line(self, PackedVector2Array([at + d * r0, at + d * (r0 + 5.0)]), Color(ink, 0.8 * a), 1.6)
 			"text":
 				Pics.shaving(self, at + Vector2(-10, -4), 12.0, -0.6, s + 23)
 				Ink.text(self, at + Vector2(0, 4), "+", 20, Color(ink, a))

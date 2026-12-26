@@ -154,6 +154,29 @@ static func circle(ci: CanvasItem, center: Vector2, radius: float, color: Color,
 		line(ci, pts, color, width)
 
 
+## A smooth hand-drawn loop round `center` with radii `radii` (an ellipse when they differ):
+## enough points to look round at any size, its wobble a few slow bulges rather than per-point
+## jitter, and it goes round a bit more than once, ending just off its start, like a pencil
+## circling something. `turns` > 1 adds a second, looser pass. Boils if `seed_value` does.
+static func loop_points(center: Vector2, radii: Vector2, seed_value: int, wobble: float, turns := 1.1) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var big := maxf(radii.x, radii.y)
+	var per_turn := clampi(int(big * 0.6), 28, 120)
+	var n := int(per_turn * turns)
+	var start := rand01(seed_value, 99) * TAU
+	var p1 := rand01(seed_value, 1) * TAU
+	var p2 := rand01(seed_value, 2) * TAU
+	var p3 := rand01(seed_value, 3) * TAU
+	var drift := rand_signed(seed_value, 4) * wobble * 1.5 # The pass ends a little in or out.
+	for i in n + 1:
+		var k := float(i) / per_turn
+		var a := start + TAU * k
+		var bulge := wobble * (0.6 * sin(2.0 * a + p1) + 0.3 * sin(3.0 * a + p2) + 0.25 * sin(5.0 * a + p3))
+		var off := bulge + drift * k
+		pts.append(center + Vector2(cos(a) * (radii.x + off), sin(a) * (radii.y + off)))
+	return pts
+
+
 ## Fills a circle with a messy zig-zag scribble.
 static func scribble_fill(ci: CanvasItem, center: Vector2, radius: float, color: Color, width: float, seed_value: int) -> void:
 	var pts := PackedVector2Array()
