@@ -1837,3 +1837,29 @@ Ricardo's rule (see Standing rules): every change is web- and app-ready. Applied
   puts Volume 2 cards (The Mirror) on the verso paper instead of The Last Page's.
 - Tests: `tests/achievements_v2_test.gd`; `boss_rush_test` marks the rush achievements as earned before its
   Ink check (their Ink is checked in the new test).
+## UI polish: pencil loops, Boss Rush ring, duck hops, notch (Dec 26)
+- `Ink.loop_points(center, radii, seed, wobble, turns)`: a smooth hand-drawn loop (ellipse when the radii
+  differ). The wobble is a few slow bulges, not per-point jitter, with enough points to stay round at any
+  size, and it goes round a bit more than once and ends off its start, like a pencil circling something.
+  The wobble is capped at 10% of the radius.
+- Coach: the tab/button hint is now a highlighter-yellow pencil loop round the tab, drawn in over 0.45 s,
+  boiling, with a lighter second pass (was a glowing rectangle). The boss ring, the ghost stick's rings and
+  the tap ripple use `loop_points` too (they looked like polygons). See-through loops go down as one
+  `draw_polyline` (`Coach._loop`), because `Ink.line` draws segment by segment and its overlapping joints
+  showed as beads at low alpha.
+- Boss Rush result card: the red ring round the boss that erased you is now an ellipse round the figure
+  (`RushCard.lost_loop`), and the sheet edges and Book number tabs are drawn last (`_draw_tabs`), so neither
+  the ring nor the red crosses cover a Book's number any more.
+- Rubber Duck demo (`FriendDemo`): the duck springs from home onto each Scribble's top and back
+  (`DUCK_STOPS`/`DUCK_LEGS`/`DUCK_HOP`), hangs at the top of each hop (`_hang` eases it), each hop draws a
+  dashed pencil arc, and each bonk gets little impact strokes.
+- Phones with a notch: the game runs immersive, so `GameUI` now keeps the whole UI inside the display's
+  safe area (`safe_insets()`, phones only; `GameUI.fake_insets` pretends one in tests/captures), and
+  `Main._layout` starts the fight's page under the lowered HUD. Daily, Goals and Rush cards' dim covers the
+  notch strip too.
+- Locked Doodle Friend cards drop the "???" line: the faded picture says locked, and the two-line unlock
+  text ("Get hit by 20 ink blots or arrows") no longer spills out of the card.
+- Checked every screen at 540×960, 720×1280 and 1080×2400 (with and without a pretend notch), and the
+  dog-ear close corner on every paper (all Book papers incl. verso and the dark ones, dotgrid, kraft,
+  watercolor, plain day and night): it was fine, no change.
+- `tests/ui_polish_test.gd`.

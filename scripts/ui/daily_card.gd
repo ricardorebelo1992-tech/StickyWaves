@@ -151,7 +151,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var a := clampf(_t / 0.2, 0.0, 1.0)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.55 * a))
+	draw_rect(Rect2(Vector2.ZERO, size).grow(200.0), Color(0, 0, 0, 0.55 * a)) # also over a phone notch
 	var r := card_rect()
 	var pop := ComicArt.pop(_t, 0.0, 0.25)
 	draw_set_transform(r.get_center(), 0.0, Vector2.ONE * lerpf(0.85, 1.0, pop))

@@ -116,7 +116,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var a := clampf(_t / 0.2, 0.0, 1.0)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.55 * a))
+	draw_rect(Rect2(Vector2.ZERO, size).grow(200.0), Color(0, 0, 0, 0.55 * a)) # also over a phone notch
 	var drop := 1.0 - ease(clampf(_t / 0.25, 0.0, 1.0), 0.4)
 	draw_set_transform(Vector2(0, -60.0 * drop), 0.0, Vector2.ONE)
 	var card := card_rect()
