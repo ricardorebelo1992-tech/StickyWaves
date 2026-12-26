@@ -1904,5 +1904,26 @@ Ricardo's rule (see Standing rules): every change is web- and app-ready. Applied
   now turns the page to Book 14.
 - Bookshelf: the V2 shelf's second spine is Book 14 (data-driven from `worlds`).
 - `tests/agent_sim.gd` takes `track=v2` (with `start=` > 120) to run late starts on Volume 2.
+- **Winding up** (`rest_every` 6 ticks, `rest_time` 3.5 s): every 3 full swings the Metronome stops, its
+  arm goes limp and short (harmless, no fan), its key spins, and it sinks down next to the Doodle where
+  short-range rings reach it, then rises and swings again. Added after the first sims (below).
+- `agent_sim._dodge` knows the Metronome like a player would: stand beside it (out of the swing), walk in
+  to hit it while it winds up.
+- Sims (`agent_sim ... start=131|139 track=v2`, late loadout: mythic/legendary ring, Edition 8–10; one run
+  each, a shared slow machine, 4–8 game min):
+
+| Run | First version (damage 8, no wind-up, old dodge) | Final |
+|---|---|---|
+| Bruno (casual, never moves) start 131 | Lines 131–139 in 4:07, Metronome 1st try in 19 s, best 148 in 8 min | (same values for him; not re-run) |
+| Bruno start 139, seed 2 | Metronome 1st try in 42 s, best 150 | — |
+| Bruno start 139, seed 1 | — | through the Metronome, best 150 in 5 min, no erasure |
+| Carla (active, dodges) start 139, seed 1 | erased 3 times by the arm (556–695 damage a try, boss left at 69/45/57%), stuck | Metronome 1st try in 39 s, best 150, no erasure |
+| Carla start 139, seed 2 (wind-up, old dodge) | — | Metronome 1st try in 73 s, best 148 |
+
+  What held Carla: her old dodge drifted back to the middle of the page, right under the swing, and ran
+  away from the boss, and her ring was short-range. A careless dodger can still lose tries (seed 1 with
+  the old dodge was still stuck at 140 when the run was cut), which is the point of the boss; a standing
+  player with a long-range ring beats it first try. Lines 141+ on Volume 2 still read as Book 14 until
+  Book 15 exists (world lookup takes the last Volume 2 world).
 - Tested in `tests/book14_test.gd` (data, world lookup, Scribble picks, each Scribble's dodge/hit, the
   Metronome's swing, safe spot, phases and notes, blue, the wave and Crescendo, strips, shelf).
