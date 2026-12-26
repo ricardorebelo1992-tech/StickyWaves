@@ -29,10 +29,15 @@ var notes_strip: NotesStrip
 var notes_panel: NotesPanel
 var daily_card: DailyCard
 var rush_card: RushCard
+## A pretend notch and gesture bar (top, bottom inset in UI units) for tests and captures on
+## a desktop; negative = use the real device's.
+static var fake_insets := Vector2(-1, -1)
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_keep_clear_of_notch()
+	get_viewport().size_changed.connect(_keep_clear_of_notch)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = _build_theme()
 
@@ -238,6 +243,29 @@ func open_studio() -> void:
 	var studio := DoodleStudio.new()
 	studio.name = "DoodleStudio"
 	add_child(studio)
+
+
+## The phone's camera notch / cutout at the top and gesture bar at the bottom, in this UI's
+## units (the game runs full screen, so the system leaves them to us). Zero off phones.
+func safe_insets() -> Vector2:
+	if fake_insets.x >= 0.0:
+		return fake_insets
+	if not OS.has_feature("mobile"):
+		return Vector2.ZERO
+	var win := DisplayServer.window_get_size()
+	var safe := DisplayServer.get_display_safe_area()
+	if win.y <= 0 or safe.size.y <= 0:
+		return Vector2.ZERO
+	var k := get_viewport().get_visible_rect().size.y / float(win.y)
+	return Vector2(clampf(safe.position.y * k, 0.0, 120.0), clampf((win.y - safe.end.y) * k, 0.0, 80.0))
+
+
+## The whole UI (HUD, tabs, screens, cards) sits inside the safe area; the page shows under
+## the notch.
+func _keep_clear_of_notch() -> void:
+	var s := safe_insets()
+	offset_top = s.x
+	offset_bottom = -s.y
 
 
 ## "Page" when the fight is showing, else the open screen's name.

@@ -30,8 +30,8 @@ func _init(id: String) -> void:
 		demo.modulate = Color(1, 1, 1, 0.3)
 	frame.add_child(demo)
 	frame.resized.connect(func() -> void: demo.position.x = (frame.size.x - FriendDemo.W) * 0.5)
-	var title := String(def["name"]) if unlocked else "???"
-	if unlocked or not def.has("unlock_boss"): # A boss to beat is shown as its picture alone.
+	var title := String(def["name"])
+	if unlocked: # Locked, the faded picture says so: its line is how to unlock it (two lines fit).
 		box.add_child(_label(title, 24 if title.length() <= 16 else 20)) # Long names stay on one line.
 	if unlocked:
 		box.add_child(_label("Level %d" % int(Sketchbook.friends[id]) + (" · along" if Sketchbook.friend == id else ""), 19))

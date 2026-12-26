@@ -161,6 +161,7 @@ static func circle(ci: CanvasItem, center: Vector2, radius: float, color: Color,
 static func loop_points(center: Vector2, radii: Vector2, seed_value: int, wobble: float, turns := 1.1) -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	var big := maxf(radii.x, radii.y)
+	wobble = minf(wobble, minf(radii.x, radii.y) * 0.1) # a small loop wobbles less
 	var per_turn := clampi(int(big * 0.6), 28, 120)
 	var n := int(per_turn * turns)
 	var start := rand01(seed_value, 99) * TAU

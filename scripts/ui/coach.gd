@@ -323,9 +323,9 @@ func _draw_drag(at: Vector2, t: float, a: float) -> void:
 func _ghost_stick(at: Vector2, push: Callable, k: float, a: float, trail_on: bool) -> void:
 	var knob: Vector2 = at + push.call(k)
 	var ink := Color(Ink.PLAYER, 0.45 * a)
-	Ink.line(self, Ink.loop_points(at, Vector2.ONE * Joystick.RADIUS, Ink.boil_seed(5), 2.0), ink, 3.0)
+	_loop(Ink.loop_points(at, Vector2.ONE * Joystick.RADIUS, Ink.boil_seed(5), 2.0), ink, 3.0)
 	Ink.disc(self, knob, 26.0, Color(Ink.PLAYER, 0.18 * a))
-	Ink.line(self, Ink.loop_points(knob, Vector2.ONE * 26.0, Ink.boil_seed(9), 1.2), ink, 2.5)
+	_loop(Ink.loop_points(knob, Vector2.ONE * 26.0, Ink.boil_seed(9), 1.2), ink, 2.5)
 	var trail: Array = []
 	if trail_on:
 		for i in 8:
@@ -338,26 +338,29 @@ func _chevron(tip: Vector2, dir: Vector2, c: Color) -> void:
 	Ink.stroke(self, PackedVector2Array([tip - dir * 16.0 + side, tip, tip - dir * 16.0 - side]), c, 3.0, Ink.boil_seed(12), 0.8)
 
 
+## The loop's radii round `r`: an ellipse that just takes in its corners, breathing with `pulse`.
+static func tap_radii(r: Rect2, pulse: float) -> Vector2:
+	return r.size * 0.5 * 1.2 + Vector2.ONE * (6.0 + 3.0 * pulse)
+
+
 ## A highlighter-yellow pencil loop circling `r` (drawn in, then boiling like every line on
 ## the page), and a finger tapping it.
 func _draw_tap(r: Rect2, t: float, a: float) -> void:
 	var pulse := 0.5 + 0.5 * sin(t * 4.0)
 	var c := r.get_center()
-	# An ellipse that just takes in the corners, breathing a little.
-	var radii := r.size * 0.5 * 1.2 + Vector2.ONE * (6.0 + 3.0 * pulse)
-	var reveal := clampf(t / 0.45, 0.0, 1.0)
-	var loop := Ink.trim(Ink.loop_points(c, radii, Ink.boil_seed(21), 3.0, 1.18), reveal)
+	var radii := tap_radii(r, pulse)
+	var loop := Ink.trim(Ink.loop_points(c, radii, Ink.boil_seed(21), 3.0, 1.18), clampf(t / 0.45, 0.0, 1.0))
 	Ink.glow(self, loop, GLOW, 10.0, (0.7 + 0.6 * pulse) * a)
-	Ink.line(self, loop, Color(GLOW.darkened(0.3), 0.95 * a), 3.5)
+	_loop(loop, Color(GLOW.darkened(0.3), 0.95 * a), 3.5)
 	# A lighter second pass, as a hand going round twice.
 	var again := Ink.trim(Ink.loop_points(c, radii + Vector2(4, 3), Ink.boil_seed(22), 3.5, 1.0), clampf((t - 0.3) / 0.4, 0.0, 1.0))
-	Ink.line(self, again, Color(GLOW.darkened(0.15), 0.5 * a), 2.0)
+	_loop(again, Color(GLOW.darkened(0.15), 0.5 * a), 2.0)
 	var k := fposmod(t, 1.4)
 	var down := k > 0.55 and k < 0.8
 	var tip := c + Vector2(r.size.x * 0.12, r.size.y * 0.1)
 	if down:
 		var rr := 18.0 + (k - 0.55) * 60.0
-		Ink.line(self, Ink.loop_points(tip, Vector2(rr, rr), Ink.boil_seed(23), 1.2, 1.05), Color(GLOW.darkened(0.2), a * 0.8), 2.5)
+		_loop(Ink.loop_points(tip, Vector2(rr, rr), Ink.boil_seed(23), 1.2, 1.05), Color(GLOW.darkened(0.2), a * 0.8), 2.5)
 	var lift := 0.0 if down else 22.0 * (1.0 - absf(k - 0.67) / 0.75)
 	var p := tip + Vector2(lift * 0.6, lift)
 	_put_hand(p, [], a * 0.95)
@@ -371,7 +374,7 @@ func _draw_boss(d: Dictionary, t: float, a: float) -> void:
 	var r: float = d["r"] + 8.0 * pulse
 	var ring := Ink.loop_points(bc, Vector2(r, r), Ink.boil_seed(31), 3.0, 1.12)
 	Ink.glow(self, ring, DANGER, 8.0, (0.7 + 0.6 * pulse) * a)
-	Ink.line(self, ring, Color(DANGER, 0.85 * a), 3.5)
+	_loop(ring, Color(DANGER, 0.85 * a), 3.5)
 	var away: Vector2 = d["away"]
 	var at: Vector2 = d["me"] + away * 190.0
 	var room := get_rect().grow_individual(-110, -Hud.HEIGHT - 110, -110, -GameUI.NAV_HEIGHT - 110)
@@ -411,6 +414,13 @@ func _draw_carry(d: Dictionary, t: float, a: float) -> void:
 			var g := smoothstep(0.85, 1.9, k - i * 0.04)
 			trail.push_front({"pos": from.lerp(to, g) + Vector2(0, -40.0 * sin(g * PI)), "age": i * 0.04})
 	_put_hand(at, trail, a * fade * 0.9)
+
+
+## A pencil loop as one polyline: a see-through line drawn segment by segment darkens where
+## the pieces overlap and reads as beads, so the Coach's faint loops go down in one piece.
+func _loop(pts: PackedVector2Array, c: Color, width: float) -> void:
+	if pts.size() >= 2:
+		draw_polyline(pts, c, width, true)
 
 
 func _put_hand(at: Vector2, trail: Array, a: float) -> void:
