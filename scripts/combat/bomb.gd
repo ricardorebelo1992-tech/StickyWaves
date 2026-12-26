@@ -62,7 +62,7 @@ func _explode() -> void:
 	if stamp:
 		var mark := battlefield.spawn_trap("mark", weapon_type, position, puddle_damage, element, bonus, puddle_radius, puddle_life, color, glow)
 		mark.slows = false
-		Audio.play("stamp", 0.05)
+		Audio.play("wax_sizzle" if weapon_type == "wax_seal" else "stamp_thunk", 0.1)
 		queue_free()
 		return
 	if puddle_radius > 0.0:

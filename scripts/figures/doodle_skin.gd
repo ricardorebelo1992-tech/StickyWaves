@@ -117,7 +117,8 @@ static func current() -> Dictionary:
 ## The Doodle's look as if it wore `outfits` (one piece id, or a list of them: head, body and
 ## legs, mixed from anywhere) and ink `ink_id`, for previews and thumbnails: the Studio drawing
 ## (if on) dressed like `current()` would dress it.
-static func look(outfits: Variant, ink_id: String) -> Dictionary:
+## `studio` false: the plain Doodle (shop cards show the piece itself, never covered by your drawing).
+static func look(outfits: Variant, ink_id: String, studio := true) -> Dictionary:
 	var ink_hex := String(Store.ink(ink_id).get("color", ""))
 	var ids: Array[String] = []
 	if outfits is String:
@@ -126,7 +127,7 @@ static func look(outfits: Variant, ink_id: String) -> Dictionary:
 		for id: Variant in outfits:
 			ids.append(String(id))
 	ids = _known(ids)
-	var base: Dictionary = Sketchbook.skin if active() else {}
+	var base: Dictionary = Sketchbook.skin if studio and active() else {}
 	if ids.is_empty() and ink_hex == "" and not _has_stickers(base):
 		return base
 	return _dress(base, ids, ink_hex)

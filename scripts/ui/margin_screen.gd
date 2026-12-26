@@ -201,7 +201,7 @@ func _apply_held(w: Dictionary) -> bool:
 	if done:
 		_held = {}
 		KitDrag.flash(w, it)
-		Audio.play("sticker_slap")
+		Audio.play(KitDrag.drop_sound(it))
 	mark_dirty()
 	return done
 

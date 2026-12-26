@@ -305,7 +305,7 @@ func _duck(def: Dictionary, p: Vector2, fighting: bool, delta: float) -> void:
 				e.take_hit(float(def["damage"]) * _power(), aim - _leg_from, 90.0)
 				battlefield.spawn_splat(aim, Color("#ffd23a"), 5.0)
 				_bounce = 1.0
-				Audio.play("note_pop", 0.25)
+				Audio.play("duck_squeak", 0.15)
 				_hops_left -= 1
 				_leg_from = position
 				_next_bounce(def)
@@ -342,7 +342,7 @@ func _ghost(def: Dictionary, p: Vector2, fighting: bool, delta: float) -> void:
 					_dive_left = float(def["sweep"])
 					_dive_hit.clear()
 					_state = "drift"
-					Audio.play("poof", 0.2)
+					Audio.play("chalk_whoosh", 0.15)
 		"drift":
 			var step := _velocity * delta
 			position += step
@@ -384,7 +384,7 @@ func _compass(def: Dictionary, p: Vector2, fighting: bool, delta: float) -> void
 				position = _circle_c
 				_circle_t = 0.0
 				_state = "circle"
-				Audio.play("scratch", 0.1)
+				Audio.play("compass_scratch", 0.08)
 		"circle":
 			position = _circle_c
 			_velocity = Vector2.ZERO
@@ -406,7 +406,7 @@ func _compass(def: Dictionary, p: Vector2, fighting: bool, delta: float) -> void
 					for e in _inside(radius):
 						e.take_hit(float(def["damage"]) * _power(), e.position - _circle_c, 60.0)
 					battlefield.spawn_splat(_circle_c, Ink.PLAYER, 8.0)
-					Audio.play("pow")
+					Audio.play("compass_stab", 0.1)
 				_bounce = 1.0
 				_mark = 1.0
 				_state = "return"
