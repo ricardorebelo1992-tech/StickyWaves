@@ -1517,7 +1517,7 @@ design them in `The_Last_Doodle_GDD.md` before building.
   late, `Battlefield.trail/echo_point`, see-through), Backwards Letter (stays across the page, mirrored,
   throws mirrored letters). Boss The Mirror (`copies_ring`): a standing mirror with the Doodle's reflection
   and a copy of your weapon ring; throws grey copies of your own weapons (`enemy_shot` kind `copy`), calls
-  Echoes, cracks at 66% and 33%. Beating it brings back grey (`Sketchbook.colors`, nothing shown yet).
+  Echoes, cracks at 66% and 33%. Beating it brings back grey (`Sketchbook.colors`, see "found colours" below).
 - Stamp weapons (family `stamp`, Volume 2 only): Rubber Stamp (Line 121), Wax Seal (fire, Line 124). A stamp
   drops on the densest crowd (`Bomb.stamp`), slams and leaves an inky `mark` trap that keeps hurting. Skill
   Stamp Rain stamps several Scribbles at once.
@@ -1695,6 +1695,89 @@ Result: Bruno beats the Final Exam in 7 of 8 seeds within 3 tries / ~8 min (was 
 Lines 94–99. Active and focused players were already beating the Exam first try or nearly, and still do;
 they lose the 2 extra question-blot damage but the fight is otherwise the same. Rows for seeds 1, 5–7
 are with the final values; 2–4 and 8 are from the variant with Exam speed 45 (same question changes).
+
+## Start over and Restore purchases (Dec 25)
+- Settings → "Start over" (two taps): `SaveGame.start_over()` wipes the notebook to a brand-new game (save, Daily, Boss Rush, goals files; Sketchbook/Gear/GameState from `{}` + `start_page()`), saves, overwrites the cloud copy if cloud save is READY (so it can't restore the old one on next start), then reloads the main scene from the title. Kept: settings, store.json (bought things), the cloud account. `tests/start_over_test.gd`.
+- Bookshop → "Bought before?" → "Restore purchases": calls `Store.restore_purchases()`, which now emits `restore_finished(found)` (-1 in test mode). The real Google Play Billing backend isn't in yet: when it is, it must call `_complete` per owned product and then `restore_finished(count)`.
+- Capture scripts: besides removing CloudSave from the tree, also set `cs.config = {}` in `_initialize`, or its deferred `start()` still signs in and can pull a cloud save.
+## Sounds round 4: Volume 2, stamps, new friends, Boss Rush, Sharpener, gems, Coach (Dec 25)
+- 21 new procedural sounds in `tools/make_audio.py` → `make_sfx_extra4()` (own seed 41). Regenerate only
+  these with `python3 tools/make_audio.py extra4`. Listed in `Audio.SFX` with a `MIX` level (-4…-14 dB)
+  and gap. The repeating ones (footsteps, smears, squeaks, the compass scratch) are the quietest and every
+  call passes a pitch spread, so a crowd doesn't drone. No music changes.
+
+| Cue | Trigger (was) |
+|---|---|
+| `ink_beat` (soft low thump) | `VolumeTransition` LONG: the stain's heartbeat, 4 cues (`blot`) |
+| `ink_seep` (wet swell + bubbles) | `VolumeTransition` LONG/SHORT: ink soaks through (`pour`) |
+| `ink_drain` (reverse seep + gulp) | `VolumeTransition` BACK: ink drains away (`glub`) |
+| `mirror_crack` (snap + icy pings) | `Enemy.enter_phase` when `copies_ring` (The Mirror), on top of `boss` |
+| `mirror_shatter` (crash + falling glass) | `Enemy.die(true)` when `copies_ring` |
+| `echo_step` (breathy tap + faint echo) | Echo walking, once per stride (`_process` echo branch) |
+| `smear` (wet squish) | Smudge Blot dropping a smear |
+| `letter_throw` (reversed paper flick) | `Battlefield.enemy_attacks` for `mirror_walk` (`blot`) |
+| `stamp_thunk` (heavy rubber thud) | `Bomb._explode` stamp, Rubber Stamp (`stamp`) |
+| `wax_sizzle` (press + hiss) | `Bomb._explode` stamp, Wax Seal (`stamp`) |
+| `duck_squeak` | Rubber Duck bonk (`note_pop`) |
+| `chalk_whoosh` | Chalk Ghost sets off drifting (`poof`) |
+| `compass_scratch` / `compass_stab` | Little Compass starts its circle (`scratch`) / stabs (`pow`) |
+| `rush_breather` (two soft bells) | `BossRush.boss_down` breather (the boon cards no longer add `discover`) |
+| `boon_pick` (note slap + up-pluck) | `BoonPicker` pick (`note_pick`) |
+| `crown_win` (short fanfare) | `RushCard` result at 2.0 s when the Crown Ring pops out (first clear only) |
+| `crank` (ratchet ticks, ~1 s) | `Sharpener._on_pressed` (`shavings`) |
+| `pencil_pop` (pop + pluck) | Sharpener at `GRIND`, the weapon pops out (`loot`; `sparkle` for Epic+ kept) |
+| `gem_clink` | Margin: a gem goes in its socket (`KitDrag.drop_sound(it)`; stickers still `sticker_slap`) |
+| `coach_pop` (soft bubble) | `Coach` when a hint starts showing |
+
+- `MarginNotesPicker._open_sound()` / `_pick_sound()` are overridable; `BoonPicker` returns "" / `boon_pick`.
+- Tested in `tests/audio_test.gd`: `_play_ids` scans every script's `Audio.play(...)` lines (plus the
+  ComicScene / VolumeTransition cue tables, `KitDrag.drop_sound` and the picker sounds) and checks each id is
+  a listed sound; `_round4_cues` checks each new cue loads, is mixed, and fires from its trigger (and that the
+  crack/shatter/letter/crown ones don't fire elsewhere).
+## Volume 2's found colours, in pictures (Dec 25)
+- The story thread of Volume 2: each Volume 2 boss holds a lost colour. `FoundColours`
+  (`scripts/ui/found_colours.gd`) is the one place for it. **Data-driven:** a boss declares its colour
+  with `"found_colour": "<id>"` on its enemy entry in balance.json (or its world does, with
+  `found_colour` or the older `color`, which is how The Mirror gives `grey`); optional `"found_hex"`
+  for paint not in `FoundColours.HUES` (unknown ids get a hue from their name). The palette has 12
+  wells, one per Volume 2 Book in shelf order (`slots()`).
+- `GameState.boss_story(boss_id, at)` (the battlefield passes the boss's screen position) saves the
+  colour once on the Volume 2 track (`Sketchbook.colors`, not in the Daily Page) and emits
+  `GameState.colour_found(id, at)`.
+- **FoundColourFx** (`scripts/ui/found_colour_fx.gd`, on the reveal layer in main): ~3.8 s, no words,
+  never blocks taps. The colour swells out of where the boss stood, drips into a paint pot that fills,
+  the palette slides up, a dab flies from the pot into its well (splat, sparkle ring, glow), fades.
+  It waits for a big find (RareReveal) or story page that is up, and the Book's ending strip waits for it.
+- **Palette on the Bookshelf** (`FoundColours.Palette`, under the Volume 2 shelf once Volume 2 is open):
+  a wooden painter's palette, found colours as paint dabs, the rest as dashed empty wells, and a brush
+  dipped in the latest colour.
+- **Inks:** each found colour is a Doodle ink `found_<colour>` (Store slot "ink"). `Store.ink()` falls
+  back to `FoundColours.ink_entry()`, `Store.owns()` is true once the colour is found, `Store.inks()`
+  lists cosmetics.json's inks then the found ones (the Bookshop's ink row uses it). Earned only, no
+  product grants them.
+- Tested in `tests/found_colours_test.gd` (data, a boss's own `found_colour`/`found_hex`, found once
+  on Volume 2 only, the drip plays and ends, the strip waits, save/load, ink locked then wearable and
+  kept on reload, the palette on the Bookshelf only once Volume 2 is open).
+## Text-to-pictures sweep (Dec 25)
+- Audit of text players were expected to read: the Book heading ("Book N: name", `main.gd`), Margin Note /
+  path / sticker / gem / gem merge / weapon merge / Book star / achievement / Bookshop thank-you announcements
+  (all text-only), the weapon kit's skill button (wrote the skill's name), the cloud-load line
+  (`cloud_save.gd`, off limits, stays text). Already pictures: every fight announcement, the "stuck here?" New
+  Edition tip (`stuck` card), the hint notes (`HintPics`, label of 2-3 words), Sketchbook cards (name + picture,
+  sentence in tooltip), the New Edition button (animated books; "New Edition" / "Sure?" kept as names).
+- New `scripts/ui/news_pics.gd` (`NewsPics`), drawn on an `AnnouncePic` card like `FightPics`: `book` (a cover
+  in the Book's shelf colour with its number swings open onto a page of its paper; `continued` adds a curly
+  carry-on arrow), `note` (a yellow note slaps down with `NoteIcon` on it), `path` (a signpost, the picked
+  branch lights up, `PathPicker.path_picture` pops), `sticker` (spins in, slaps, "NEW!"), `gem` (drops into the
+  pouch; `merged`: `MarginPics.merge_anim` 3 → 1), `merge` (three weapons of the rarity below → one),
+  `star` (gold star spins in over what earned it, Ink +n), `achievement` (a medal swings on its ribbon, Ink +n),
+  `thanks` (a beating heart). Sticker/gem fly to the Margin, merge to the Pencil Case, achievement to the
+  Field Guide. The announced text is unchanged (sims read it).
+- Weapon kit skill button: no name; a battery with one cell per hit fills up, an arrow, and the weapon lets
+  its move go (spin, fan, blot, puddle, wide beam or burst by family). Name + sentence stay in the tooltip.
+- `tests/announce_pics_test.gd`: scans every `announce(` call in `scripts/` for a kind `AnnouncePic` draws
+  (only `cloud_save.gd`'s one call is allowed as text), draws every new kind (every note, path and star),
+  checks the Hud shows a card and the kit never writes the skill's name.
 ## Achievements for the newer features (Dec 25)
 - 15 more in `balance.json → achievements` (40 in all), each with its own picture in `AchievementRow._picture`:
   The Other Side (`volume_2`: Volume 2 opened, 3 Ink), Through the Page (`met_v2` 3: Smudge Blot, Echo,

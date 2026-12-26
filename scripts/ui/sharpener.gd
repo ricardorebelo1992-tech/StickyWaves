@@ -71,7 +71,7 @@ func _on_pressed() -> void:
 	_w = w
 	_t = 0.0
 	_cheered = false
-	Audio.play("shavings", 0.0)
+	Audio.play("crank", 0.05)
 	refresh()
 	bought.emit(w)
 
@@ -104,7 +104,7 @@ func _process(delta: float) -> void:
 		var before := _t
 		_t += delta
 		if before < GRIND and _t >= GRIND:
-			Audio.play("loot", 0.0)
+			Audio.play("pencil_pop", 0.08)
 			if Balance.rarity_index(_w["rarity"]) >= Balance.rarity_index("epic"):
 				Audio.play("sparkle", 0.0)
 		if not _cheered and _t >= GRIND + 0.1:

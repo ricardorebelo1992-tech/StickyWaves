@@ -136,6 +136,7 @@ func boss_down() -> void:
 		Daily.end_run()
 		return
 	GameState.heal(GameState.max_hp * HEAL)
+	Audio.play("rush_breather", 0.0)
 	var choices := BOONS.duplicate()
 	choices.shuffle()
 	choices.resize(3)
