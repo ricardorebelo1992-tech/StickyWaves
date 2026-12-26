@@ -25,7 +25,10 @@ func rebuild() -> void:
 		b.toggle_mode = true
 		b.button_pressed = page == _page
 		switch.add_child(b)
+		if page == "Achievements" and Sketchbook.unread_achievements and _page != page:
+			b.add_child(NewDot.new()) # A red "!" on the switch: something was earned since you last looked.
 	if _page == "Achievements":
+		Sketchbook.unread_achievements = false
 		_achievements()
 	else:
 		_scribbles()
@@ -67,6 +70,21 @@ static func guide_ids() -> Array:
 	return ids
 
 
+## The red "!" dot in a button's top-right corner (like the sticky tabs' badge).
+class NewDot extends Control:
+	func _init() -> void:
+		name = "NewDot"
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		position = Vector2(-34, 3)
+		size = Vector2(28, 28)
+
+	func _draw() -> void:
+		Ink.disc(self, Vector2(14, 14), 13.0, Ink.HIT)
+		Ink.circle(self, Vector2(14, 14), 13.0, Ink.DARK_INK, 2.0, 71, 0.4)
+		Ink.text(self, Vector2(14, 23), "!", 22, Color.WHITE)
+
+
 ## A count with a little picture in front: a Scribble for "met", a tick stamp for "earned".
 class CountLine extends Control:
 	var _icon := ""
@@ -102,15 +120,26 @@ class AchievementRow extends Control:
 		def = a
 		done = a["id"] in Sketchbook.achieved
 		goal = maxi(1, int(a["goal"]))
-		have = mini(Sketchbook.stat_value(a["stat"]), goal)
+		have = goal if done else mini(Sketchbook.stat_value(a["stat"]), goal) # Earned stays full.
 		tooltip_text = "%s\n%s" % [a["name"], a["desc"]]
 		custom_minimum_size = Vector2(0, HEIGHT)
 		mouse_filter = Control.MOUSE_FILTER_PASS
+		var stat := String(a["stat"])
+		if stat.begins_with("boss_with_") and Balance.data.get("friends", {}).has(stat.trim_prefix("boss_with_")):
+			# The friend itself (the real Doodle Friend art, idling) in front of a beaten eraser.
+			var f := DoodleFriend.new()
+			f.friend_id = stat.trim_prefix("boss_with_")
+			f.portrait = true
+			f.position = Vector2(34, 66)
+			f.scale = Vector2.ONE * 1.1
+			add_child(f)
 
 	## The picture's goal label: "×500", or "3·10" for a Book and Page.
 	func goal_label() -> String:
 		if String(def["stat"]) == "best_line":
 			return "%d·%d" % [GameState.book_of(goal), GameState.page_of(goal)]
+		if String(def["stat"]) == "gem_tier":
+			return "" # The picture already shows the top tier.
 		return "×%s" % Pics.group(goal) if goal > 1 else ""
 
 	func _draw() -> void:
@@ -246,8 +275,99 @@ class AchievementRow extends Control:
 				Ink.disc(self, f + Vector2(-5, -1), 2.0, Ink.DARK_INK)
 				Ink.disc(self, f + Vector2(5, -1), 2.0, Ink.DARK_INK)
 				Pics.pencil(self, c + Vector2(30, -26), c + Vector2(12, 0), 69, Ink.DARK_INK, 8.0)
+			"volume_2":
+				# Volume 2's book, its ink stain soaking through.
+				VolumeChoice.draw_volume_2_book(self, Rect2(c - Vector2(22, 30), Vector2(44, 60)), 0.6)
+			"met_v2":
+				# The Other Side's three: a grey blot, a faded Echo and a backwards R, under the magnifier.
+				Ink.disc(self, c + Vector2(-16, 10), 9.0, Color("#6e6e72"))
+				Ink.disc(self, c + Vector2(-10, 4), 4.0, Color("#6e6e72"))
+				HintPics._doodle(self, c + Vector2(2, 24), 30.0, 0.0, Color("#8a8a90", 0.6))
+				draw_set_transform(c + Vector2(22, 14), 0.0, Vector2(-1, 1))
+				draw_string(Ink.FONT, Vector2(-8, 0), "R", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color("#4f4f58"))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				Ink.circle(self, c + Vector2(4, -10), 15.0, Ink.DARK_INK, 3.0, 72, 0.6)
+				Ink.stroke(self, PackedVector2Array([c + Vector2(15, 1), c + Vector2(26, 12)]), Ink.DARK_INK, 5.0, 73, 0.3)
+			"boss_the_mirror":
+				# A tall mirror, cracked right across, with a little crown on top.
+				var r := Rect2(c - Vector2(18, 26), Vector2(36, 54))
+				draw_rect(r, Color("#cfd6de"))
+				HintPics._doodle(self, c + Vector2(0, 20), 30.0, 0.0, Color("#7d7f88", 0.7))
+				Ink.stroke(self, PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position]),
+					Ink.DARK_INK, 3.0, 74, 0.4)
+				Ink.stroke(self, PackedVector2Array([r.position + Vector2(4, 14), c + Vector2(-4, -4), c + Vector2(6, 2), c + Vector2(0, 12),
+					r.end - Vector2(4, 8)]), Ink.DARK_INK, 2.0, 75, 0.3)
+				Ink.stroke(self, PackedVector2Array([c + Vector2(-4, -4), r.position + Vector2(r.size.x - 6, 6)]), Ink.DARK_INK, 1.6, 76, 0.3)
+				Pics.crown(self, c + Vector2(0, -32), 20.0, 77)
+			"rush_clears":
+				# The Boss Rush medal: the crowned skull.
+				RushCard.medal(self, c, 56.0, 0.0, 78)
+			"rush_fast":
+				# A stopwatch, the crown on top of it.
+				DailyCard.stopwatch(self, c + Vector2(0, 6), 22.0, 0.4, 79)
+				Pics.crown(self, c + Vector2(0, -26), 22.0, 80)
+			"rush_flawless":
+				# A full heart in front of the skull, not a scratch on it.
+				RushCard.skull(self, c + Vector2(14, -12), 30.0, 81)
+				Pics.heart(self, c + Vector2(-4, 8), 40.0, Ink.HIT, 82)
+				for v: Vector2 in [Vector2(-26, -12), Vector2(16, 22), Vector2(-20, 26)]:
+					KitPics.sparkle(self, c + v, 5.0, Pics.GOLD)
+			"boss_with_duck":
+				_beaten_eraser(c)
+			"boss_with_ghost":
+				_beaten_eraser(c)
+			"boss_with_compass":
+				_beaten_eraser(c)
+			"daily_streak":
+				# Calendar sheets in a row, each one ticked.
+				for i in 3:
+					var at := c + Vector2(-18 + i * 18, -6 + i * 6)
+					var r := Rect2(at - Vector2(15, 15), Vector2(30, 30))
+					draw_rect(r, Pics.CREAM)
+					draw_rect(Rect2(r.position, Vector2(r.size.x, 8)), Color("#e0574f"))
+					Ink.stroke(self, PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position]),
+						Ink.DARK_INK, 1.8, 85 + i, 0.3)
+					Pics.tick(self, at + Vector2(0, 4), 16.0, Pics.GREEN, 88 + i)
+			"sharpened":
+				# The Sharpener, a weapon popping out of it.
+				Pics.shaving(self, c + Vector2(-22, 20), 14.0, 0.4, 91)
+				Pics.sharpener(self, c + Vector2(-4, 12), 40.0, 92)
+				HintPics._sword(self, c + Vector2(16, -16), -0.8, 0.9, Balance.rarity_color("rare"))
+			"sharpened_legendary":
+				# The Sharpener, a glowing Legendary coming out.
+				Ink.glow_dot(self, c + Vector2(14, -16), 26.0, Balance.rarity_color("legendary"), 1.0)
+				Pics.sharpener(self, c + Vector2(-6, 14), 40.0, 93)
+				HintPics._sword(self, c + Vector2(16, -16), -0.8, 1.1, Balance.rarity_color("legendary"))
+			"full_kit":
+				# A sword with every sticker spot and gem socket filled.
+				Ink.glow_dot(self, c, 30.0, Balance.rarity_color("epic"), 0.5)
+				HintPics._sword(self, c + Vector2(2, 2), -0.8, 1.2, Balance.rarity_color("epic"))
+				var cols := [Color("#e0574f"), Color("#4fa3e0"), Color("#f0c33c")]
+				for i in 3:
+					var at := c + Vector2.from_angle(PI * 0.75 + i * 0.75) * 30.0
+					Ink.disc(self, at, 7.0, cols[i])
+					Ink.circle(self, at, 7.0, Ink.DARK_INK, 1.6, 94 + i, 0.2)
+				for i in 2:
+					var at := c + Vector2.from_angle(-PI * 0.4 + i * 0.75) * 30.0
+					KitPics.diamond(self, at, 8.0, Color("#9b4fd0") if i == 0 else Color("#e0384a"), Ink.DARK_INK, false)
+			"gem_tier":
+				# Three gems merge up into one Radiant gem, shining.
+				Ink.glow_dot(self, c + Vector2(0, -12), 30.0, Color("#ffe27a"), 1.0)
+				HintPics._gem_shape(self, c + Vector2(0, -12), 20.0, Color("#e0384a"), 97)
+				for v: Vector2 in [Vector2(-24, -26), Vector2(24, -22), Vector2(0, -38)]:
+					KitPics.sparkle(self, c + v, 5.0, Pics.GOLD)
+				for i in 3:
+					HintPics._gem_shape(self, c + Vector2(-22 + 22 * i, 26), 8.0, Color("#e0384a"), 98 + i)
+				for x: float in [-11.0, 11.0]:
+					HintPics._up_arrow(self, c + Vector2(x, 14), 5.0, Pics.GREEN, 1.0)
 			_:
 				Ink.circle(self, c, 20.0, Ink.DARK_INK, 3.0, 28, 0.6)
+
+	## A boss's eraser, crossed out in red; the friend stands in front of it (a DoodleFriend child).
+	func _beaten_eraser(c: Vector2) -> void:
+		HintPics._eraser(self, c + Vector2(12, -14), 0.5)
+		Ink.stroke(self, PackedVector2Array([c + Vector2(-2, -28), c + Vector2(26, 0)]), Ink.HIT, 3.0, 83, 0.3)
+		Ink.stroke(self, PackedVector2Array([c + Vector2(26, -28), c + Vector2(-2, 0)]), Ink.HIT, 3.0, 84, 0.3)
 
 	## A tear-off calendar sheet (the Daily Page), the red band on top.
 	func _calendar(c: Vector2, seed_v: int) -> void:

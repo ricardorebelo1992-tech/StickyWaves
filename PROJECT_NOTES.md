@@ -1695,3 +1695,33 @@ Result: Bruno beats the Final Exam in 7 of 8 seeds within 3 tries / ~8 min (was 
 Lines 94–99. Active and focused players were already beating the Exam first try or nearly, and still do;
 they lose the 2 extra question-blot damage but the fight is otherwise the same. Rows for seeds 1, 5–7
 are with the final values; 2–4 and 8 are from the variant with Exam speed 45 (same question changes).
+## Achievements for the newer features (Dec 25)
+- 15 more in `balance.json → achievements` (40 in all), each with its own picture in `AchievementRow._picture`:
+  The Other Side (`volume_2`: Volume 2 opened, 3 Ink), Through the Page (`met_v2` 3: Smudge Blot, Echo,
+  Backwards Letter met, 4), Broken Mirror (`boss_the_mirror`: Book 13's boss star, 8), Boss Rush! (`rush_clears`,
+  8), Rush Hour (`rush_fast`: a full clear under `Sketchbook.RUSH_FAST` = 600 s, 10), Not a Scratch
+  (`rush_flawless`: a rush boss page without a hit, 5), Duck Duty / Ghost Writer / Full Circle
+  (`boss_with_duck|ghost|compass`: a boss beaten with that friend along, 3 each), Three in a Row / Every Day
+  This Week (`daily_streak` 3 / 7: Daily Page days in a row, 2 / 6), Sharp Shopper (`sharpened` 25, 3), Lucky
+  Shavings (`sharpened_legendary`: a Legendary out of the Sharpener, 5), Fully Stuck (`full_kit`: every sticker
+  slot and gem socket of one weapon filled, 3), Radiant! (`gem_tier` 5, 6).
+- Hooks: `Battlefield` bumps `boss_with_<friend>` next to `bosses`; `Sharpener._on_pressed` bumps
+  `sharpened_legendary` (one line, amount 0 or 1). `BossRush` keeps `flawless` (saved in boss_rush.json): a boss
+  page counts if `GameState.hp_changed` never went down on it (heals and page swaps don't count).
+  `Sketchbook.sync_records()` also records `daily_streak` (`daily_streak()`: longest run of days in `Daily.best`
+  with tries), `volume_2`, `boss_the_mirror` (from `stars["v2:13"]`, so old saves get it) and the rush stats
+  from `BossRush` (clears, best_time, flawless); it now also listens to `GameState.loadout_changed`,
+  `track_changed`, `gems_changed`, `stars_changed` and `BossRush.changed`. Rush stats are only paid after
+  `Daily.restore()` (sync skips while a run is on, the rush's notebook copy would be thrown away).
+- `gem_tier` and `full_kit` are read live in `stat_value` (`Sketchbook.LIVE`), not stored, and `_check_live()`
+  only runs the check when one is actually reached: a save written before they existed loads exactly as saved
+  (save_test compares snapshots). `Sketchbook._loading` keeps `from_dict`'s own signals from syncing half a notebook.
+- Field Guide: an earned achievement sets `unread_guide` (tab "!") and `unread_achievements`: a red "!" dot
+  (`FieldGuideScreen.NewDot`) on the Achievements switch until that page is opened. `GameUI` re-checks badges on
+  `achievements_changed` and clears the tab's "!" if the Field Guide is already open. Earned rows keep a full bar.
+- Volume 2 cards: new trait pictures in `GuideCard.draw_trait`: `smear` (grey blot leaving a wet trail),
+  `echo` (a faded copy walking your path late), `mirror` (dashed middle line, a backwards R opposite you),
+  `copies` (a mirror throwing your sword back, grey); they come first in `traits_of`. `GuideCard.track_of(id)`
+  puts Volume 2 cards (The Mirror) on the verso paper instead of The Last Page's.
+- Tests: `tests/achievements_v2_test.gd`; `boss_rush_test` marks the rush achievements as earned before its
+  Ink check (their Ink is checked in the new test).

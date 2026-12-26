@@ -11,6 +11,11 @@ signal stars_changed
 signal gems_changed
 signal bumped(stat: String, amount: int) ## A lifetime stat went up (Daily Doodles listen).
 
+## The Boss Rush clear time (seconds) for the Rush Hour achievement.
+const RUSH_FAST := 600.0
+## Achievement stats worked out from what you own right now, not stored (see stat_value).
+const LIVE := ["gem_tier", "full_kit"]
+
 var ink := 0
 var pages := 1 ## Which page this is (1 = first run).
 var best_line_ever := 1
@@ -24,12 +29,14 @@ var friends: Dictionary = {}
 var friend := "" ## The friend that comes along ("" = none).
 var hints_seen: Array = [] ## Tutorial hints already shown (each shows once, ever).
 var unread_guide := false ## A new Field Guide entry you haven't opened yet.
+var unread_achievements := false ## An achievement earned since the Achievements page was last opened.
 var stars: Dictionary = {} ## Book stars earned, kept forever: {"2": ["boss", "clean"]}.
 var gems: Dictionary = {} ## The gem pouch, kept forever: "ruby:2" -> how many (see GameState gems).
 var skin: Dictionary = {} ## The Doodle Studio drawing (see DoodleSkin). Kept forever, like Ink.
 ## Best Line on each track (GameState.TRACK_V1: Volume 1 and The Last Page; TRACK_V2: Volume 2),
 ## kept forever. 0 = never been there. For the Hall of Fame to post per track later.
 var bests: Dictionary = {}
+var _loading := false ## Inside from_dict: its own signals (gems, stars) mustn't sync half a notebook.
 var colors: Array = [] ## Volume 2: the lost colours found again ("grey" from Book 13's Mirror).
 
 
@@ -43,6 +50,11 @@ func _watch_records() -> void:
 	Gear.changed.connect(sync_records)
 	GameState.notes_changed.connect(sync_records)
 	Daily.changed.connect(sync_records)
+	GameState.loadout_changed.connect(sync_records)
+	GameState.track_changed.connect(sync_records.unbind(1))
+	gems_changed.connect(sync_records)
+	stars_changed.connect(sync_records)
+	BossRush.changed.connect(sync_records)
 
 
 func entries() -> Array:
@@ -227,7 +239,7 @@ func record(stat: String, value: int) -> void:
 ## piece, extra weapon rings, Daily Pages played and days with a Daily best. Skipped while a Daily Page
 ## run is on (the notebook loaded then is a stand-in that gets thrown away).
 func sync_records() -> void:
-	if Daily.active or Daily.swapping:
+	if Daily.active or Daily.swapping or _loading:
 		return
 	var worn := 0
 	var epic := 0
@@ -248,6 +260,47 @@ func sync_records() -> void:
 		days += 1 if int(b.get("score", 0)) > 0 else 0
 	record("daily_runs", runs)
 	record("daily_best_days", days)
+	record("daily_streak", daily_streak())
+	record("volume_2", 1 if GameState.track == GameState.TRACK_V2 or volume_2_best() > 0 else 0)
+	record("boss_the_mirror", 1 if has_star(13, "boss", GameState.TRACK_V2) else 0)
+	record("rush_clears", BossRush.clears)
+	record("rush_fast", 1 if BossRush.best_time > 0.0 and BossRush.best_time <= RUSH_FAST else 0)
+	record("rush_flawless", BossRush.flawless)
+	_check_live()
+
+
+## The achievements read live in stat_value (a Radiant gem, a weapon kitted out): checked only
+## when one of them is actually reached, so a load that reaches nothing new changes nothing.
+func _check_live() -> void:
+	for a: Dictionary in Balance.data.get("achievements", []):
+		if String(a["stat"]) in LIVE and not a["id"] in achieved and stat_value(a["stat"]) >= int(a["goal"]):
+			check_achievements()
+			return
+
+
+## Which Volume a Scribble's world is in (an id, or a list of ids: the highest), 1 unless it says otherwise.
+static func world_volume(world: Variant) -> int:
+	var ids: Array = world if world is Array else [str(world)]
+	var v := 1
+	for w: Dictionary in Balance.data.get("worlds", []):
+		if str(w.get("id", "")) in ids:
+			v = maxi(v, int(w.get("volume", 1)))
+	return v
+
+
+## The longest run of days in a row with a Daily Page played (Daily keeps the last month).
+func daily_streak() -> int:
+	var days: Array = []
+	for k: String in Daily.best:
+		if int(SaveFile.dict(Daily.best[k]).get("tries", 0)) > 0:
+			days.append(int(k))
+	days.sort()
+	var best := 0
+	var run := 0
+	for i in days.size():
+		run = run + 1 if i > 0 and int(days[i]) == int(days[i - 1]) + 1 else 1
+		best = maxi(best, run)
+	return best
 
 
 ## Current value of an achievement's stat.
@@ -256,6 +309,28 @@ func stat_value(stat: String) -> int:
 		"best_line": return best_line_ever
 		"pages": return pages - 1
 		"met": return met.size()
+		"gem_tier": # The best gem owned, in the pouch or on a weapon (gems are kept forever).
+			var tier := 0
+			for key: String in gems:
+				tier = maxi(tier, GameState.gem_tier(key))
+			for w: Dictionary in GameState.weapons:
+				for key: String in w.get("gems", []):
+					tier = maxi(tier, GameState.gem_tier(key))
+			return tier
+		"full_kit": # A weapon with sockets and every sticker slot and gem socket filled.
+			for w: Dictionary in GameState.weapons:
+				var sockets := GameState.gem_sockets(w)
+				if sockets > 0 and Array(w.get("gems", [])).size() >= sockets \
+						and Array(w.get("stickers", [])).size() >= GameState.sticker_slots(w):
+					return 1
+			return 0
+		"met_v2": # Volume 2's Scribbles (not its boss).
+			var n := 0
+			for id: String in met:
+				var e := Balance.enemy(id)
+				if not e.get("boss", false) and world_volume(e.get("world", "")) == 2:
+					n += 1
+			return n
 	return int(stats.get(stat, 0))
 
 
@@ -314,6 +389,8 @@ func check_achievements() -> void:
 		if a["id"] in achieved or stat_value(a["stat"]) < int(a["goal"]):
 			continue
 		achieved.append(a["id"])
+		unread_achievements = true
+		unread_guide = true
 		add_ink(int(a["ink"]))
 		Audio.play("discover")
 		GameState.announce("Achievement: %s! +%d Ink" % [a["name"], int(a["ink"])])
@@ -328,6 +405,7 @@ func to_dict() -> Dictionary:
 ## Takes in a saved Sketchbook. Wrong types read as defaults and ids this build doesn't know
 ## (friends, Scribbles, upgrades) are dropped, so a damaged save still loads.
 func from_dict(d: Dictionary) -> void:
+	_loading = true
 	ink = maxi(0, SaveFile.num(d.get("ink"), 0))
 	pages = maxi(1, SaveFile.num(d.get("pages"), 1))
 	best_line_ever = maxi(1, SaveFile.num(d.get("best_line_ever"), 1))
@@ -366,6 +444,7 @@ func from_dict(d: Dictionary) -> void:
 	var saved_stats := SaveFile.dict(d.get("stats"))
 	for k: Variant in saved_stats:
 		stats[String(k)] = SaveFile.num(saved_stats[k])
+	_loading = false
 	sync_records.call_deferred()
 	check_achievements.call_deferred() # Credit progress made before achievements existed.
 	met = {}
