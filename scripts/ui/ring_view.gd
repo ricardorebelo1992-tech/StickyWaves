@@ -31,6 +31,7 @@ var _press_at := Vector2.INF ## Where the current press started (INF = none).
 
 
 func _init() -> void:
+	add_to_group("no_hold_info") # press-and-hold here lifts / moves (HoldInfo stays out)
 	custom_minimum_size = Vector2(0, 600)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_seed = randi() % 10000

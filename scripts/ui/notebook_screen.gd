@@ -8,6 +8,8 @@ var body: VBoxContainer
 var _dirty := true
 var _paper: PaperBackdrop
 var _closer: PageCloser
+## The "what's this?" window over this page (tap something on a phone; see InfoNote).
+var info := InfoNote.new()
 
 
 func _init(title: String) -> void:
@@ -57,7 +59,10 @@ func _init(title: String) -> void:
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 14)
 	page.scroll.add_child(body)
-	visibility_changed.connect(func() -> void: if visible: _rebuild_now())
+	visibility_changed.connect(func() -> void:
+		info.close()
+		if visible: _rebuild_now())
+	overlay.add_child(info)
 	# Follow the page theme: fresh paper box and rebuilt contents.
 	Settings.changed.connect(func() -> void:
 		_restyle()
@@ -88,6 +93,27 @@ func _notification(what: int) -> void:
 
 
 ## Marks the screen for rebuilding; it rebuilds right away only if it's showing.
+## Makes a tap (release without scrolling) on `c` open the info window with `text`. The words move
+## out of the hover tooltip so a mouse doesn't get both; `opts` as in InfoNote.open.
+func explains(c: Control, text := "", opts := {}) -> Control:
+	if text == "":
+		text = c.tooltip_text
+	c.tooltip_text = ""
+	c.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed \
+				and c.get_global_rect().has_point(event.global_position):
+			info.open(text, info.get_global_transform().affine_inverse() * event.global_position, opts))
+	return c
+
+
+## Back on Android / Esc: true if this page closed something (its info window, or itself).
+func go_back() -> bool:
+	if info.is_open():
+		info.close()
+		return true
+	return false
+
+
 func mark_dirty() -> void:
 	_dirty = true
 	if is_visible_in_tree():
