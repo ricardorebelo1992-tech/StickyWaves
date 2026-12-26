@@ -1778,3 +1778,49 @@ are with the final values; 2–4 and 8 are from the variant with Exam speed 45 (
 - `tests/announce_pics_test.gd`: scans every `announce(` call in `scripts/` for a kind `AnnouncePic` draws
   (only `cloud_save.gd`'s one call is allowed as text), draws every new kind (every note, path and star),
   checks the Hud shows a card and the kit never writes the skill's name.
+
+## Phone performance, pass 2 (Dec 26)
+Measured with `tests/perf_bench.gd` (one scene per process; CPU ms a frame from /proc, so other
+programs don't count; process + draw, headless, desktop CPU: a low/mid phone is several times
+slower). 60 Scribbles kept on the page. Median of 3 runs, before → after:
+
+| Scene | CPU ms/frame | Redraws/frame |
+|---|---|---|
+| Volume 1 fight (Book 6) | 7.1 → 5.5 (−23%) | 42 → 38 |
+| The Machine (Book 11 boss) | 6.6 → 5.1 (−23%) | 47 → 39 |
+| Ink Kraken (Book 12 boss) | 7.3 → 5.4 (−27%) | 50 → 39 |
+| The Mirror (Book 13 boss) | 7.6 → 6.0 (−21%) | 53 → 48 |
+| Book 13, Smudge Blots + smears | 6.2 → 4.7 (−25%) | 42 → 39 |
+| Full kit (2 Second Circles, mythics, every sticker/gem) | 14.2 → 8.0 (−44%) | 72 → 65 |
+| Daily Page | 4.8 → 3.6 (−26%) | 32 → 28 |
+| Boss Rush (full kit) | 14.1 → 8.8 (−38%) | 96 → 75 |
+| Margin, sticker carried round the ring | 20.1 → 7.8 (−61%) | 84 → 50 |
+| Volume transition | 4.6 → 2.7 (−42%) | 24 → 23 |
+| Bookshelf over a fight | 7.3 → 4.4 (−39%) | 47 → 31 |
+
+What dominated and what changed (looks unchanged: compared side by side):
+- **Shots hitting Scribbles** (Projectile loop: 550 `is_targetable` + 370 `touches` calls a frame
+  with a full kit). Enemy caches its body's centre offset, width and a bounding radius per height
+  (`_cache_geo`), `touches` rejects far points before the capsule, and every hit loop (shots,
+  blasts, traps, the Friend's dives, cones) tests geometry before `is_targetable`. Same results
+  (perf_test checks every body, grown or not). `Battlefield.any_dust` skips the Chalk Dust check.
+- **Ink.disc / Ink.line** (every doodle): a disc is now n/2−1 quads with cached corner directions
+  (half the cost, same pixels); a thick line only gets a round cap where it bends enough to show a
+  notch (> ~0.4 px). Lines/discs rendered pixel-identical in a before/after capture.
+- **Hidden things don't redraw**: Scribbles (and the Doodle, the weapon ring) wholly under an open
+  notebook screen (`OnScreen.cover`, set by NotebookScreen; `StickFigure.cover`) or off screen
+  (`StickFigure.view`) redraw every 8th frame; closing the screen redraws them at once. In very big
+  crowds a hit or dying Scribble redraws on twos instead of every frame.
+- **Idle UI**: the Margin's RingView redraws on a change (signature), at 30 fps while something
+  moves (carry, pick-up, burst, gems twinkling, spinning ring style, finger), else at the boil rate,
+  never off screen. PicButton, DailyButton, RushButton, DailyBar step at `OnScreen.ANIM_FPS`;
+  GoalsButton at the boil rate unless it wiggles. The HUD no longer redraws every frame during an
+  announcement (only a text one's last half second fade).
+- **Halftone dots** (`ComicArt.halftone`, ~1500 draw_circle calls a frame in the Volume transition
+  and choice) are baked once into a small texture of just their corner, filled like draw_circle.
+- Already capped before: stains 50, smudges 24, numbers 18, erases 10, smears 40.
+- Web export (`--export-release Web`) built and loaded to the title screen in headless Chrome with
+  no script errors.
+- Left open: WeaponRing still redraws all weapons every frame (the ring turns); a rotating child
+  for the static skill tracks would save ~1 ms with a full kit. Enemy `_compute_pose` runs every
+  frame even when the redraw is skipped.
