@@ -496,6 +496,18 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 			s.aim_offset = dir.angle_to((target.body_center() - origin).normalized())
 			_stamp(s, type_id, target.position, dmg, r)
 			return true
+		"wave":
+			# Toots a wave of sound: an arc that rolls out ahead through every Scribble in it.
+			var half_fire := deg_to_rad(float(def.get("fire_degrees", 100.0))) * 0.5
+			var target := battlefield.nearest_in_cone(origin, dir, reach, half_fire)
+			if target == null:
+				return false
+			var aim := (target.body_center() - origin).normalized()
+			s.aim_offset = dir.angle_to(aim)
+			var half := deg_to_rad(float(def.get("arc_degrees", 60.0))) * 0.5 * float(GameState.perk(s.weapon).get("arc_mult", 1.0))
+			_wave(s, type_id, origin, aim, dmg, reach, half)
+			Audio.play("note_pop" if element == "" else "plink", 0.1)
+			return true
 		"trap":
 			# Sets a trap down in the path of the nearest Scribble ahead.
 			var target := battlefield.nearest_in_cone(origin, dir, reach, PI * 0.6)
@@ -541,6 +553,19 @@ func _stamp(s: Slot, type_id: String, at: Vector2, dmg: float, r: float) -> void
 	b.puddle_radius = float(def.get("mark_radius", 40.0)) * r / maxf(float(def.get("blast_radius", 60.0)), 1.0)
 	b.puddle_life = float(def.get("mark_life", 3.0))
 	b.puddle_damage = dmg * float(def.get("mark_damage", 0.2))
+
+
+## One sound wave of a wave weapon (see Projectile "wave"): an arc `half` wide, rolling out to `reach`.
+func _wave(s: Slot, type_id: String, origin: Vector2, aim: Vector2, dmg: float, reach: float, half: float, speed_mult := 1.0) -> Projectile:
+	var def := Balance.weapon(type_id)
+	var shot := battlefield.spawn_projectile("wave", origin, aim * float(def.get("wave_speed", 400.0)) * speed_mult, dmg, reach, 0.0,
+		Balance.rarity_color(s.weapon["rarity"]), float(Balance.rarity(s.weapon["rarity"])["glow"]))
+	shot.weapon_type = type_id
+	shot.arc_half = half
+	shot.knock = float(def.get("knock", 120.0))
+	shot.element = GameState.weapon_element(s.weapon)
+	shot.bonus = GameState.hit_bonus(s.weapon)
+	return shot
 
 
 static func skill_def(w: Dictionary) -> Dictionary:
@@ -627,6 +652,16 @@ func fire_skill(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 			for e in near.slice(0, int(def.get("stamps", 5))):
 				_stamp(s, type_id, e.position, dmg * float(def.get("damage_mult", 1.5)), r)
 			battlefield.shake(5.0)
+		"wave":
+			# Crescendo: full rings of sound roll out from the Doodle, one after another, each harder.
+			if battlefield.enemies_near(position, reach * 1.3).is_empty():
+				return false
+			var waves := int(def.get("waves", 3))
+			for k in waves:
+				var shot := _wave(s, type_id, position, dir, dmg * float(def.get("damage_mult", 1.3)) * (1.0 + 0.15 * k), reach * 1.3, PI, 1.0 - 0.22 * k)
+				shot.knock = float(wdef.get("knock", 120.0)) * 1.5
+			Audio.play("note_pop")
+			battlefield.shake(4.0)
 		"click":
 			# Select All: a box over the whole page, then every Scribble on it takes a hit.
 			var all: Array[Enemy] = []

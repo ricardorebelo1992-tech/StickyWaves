@@ -1695,3 +1695,47 @@ Result: Bruno beats the Final Exam in 7 of 8 seeds within 3 tries / ~8 min (was 
 Lines 94–99. Active and focused players were already beating the Exam first try or nearly, and still do;
 they lose the 2 extra question-blot damage but the fight is otherwise the same. Rows for seeds 1, 5–7
 are with the final values; 2–4 and 8 are from the variant with Exam speed 45 (same question changes).
+
+## Volume 2, Phase 2: Book 14 "The Quiet Song" (Dec 25)
+- Story: on the back of the pages the Doodle finds a sheet of music the Master Eraser rubbed out. The
+  loose notes run wild, and a metronome hangs upside down over the page, ticking. Beating it brings
+  **blue** back (`worlds[].color`, `Sketchbook.colors`).
+- World `music` (Volume 2, Line 131, boss `the_metronome`, strip words "TICK... TOCK" / "BOING!"), theme
+  `music`, paper `papers/music.gd`: cream manuscript paper with staves, treble clefs and bar lines; the song
+  is rubbed out (grey ghost notes, white eraser smears, pink crumbs, a quiet "pp"). **The staves are grey
+  until blue is found, then they print in blue** (`music.gd staff_color()`), the first place a found
+  colour shows. Background notes are kept faint so the Scribble notes read at a glance.
+- Scribbles (each asks the player to move, each a different shape of danger: circle, line, cone):
+  - **Hopping Note** (`hop` [sit s, air s], `slam_radius`): a fat quarter note with eyes. It jumps at
+    the Doodle (at most `HOP_REACH` 230 px a jump); a red ring fills where it will land, and the landing
+    hurts only if the Doodle is still inside (`Enemy._hop_move/_land`). Weapons can hit it in the air.
+  - **Eighth Notes** (`baton` half-length, `baton_spin`): two notes joined by a thick beam, twirling like a
+    baton. It drifts to about half a beam from the Doodle so the beam's end sweeps over it; the beam
+    hurts on touch (once per `attack_interval`). Weapons hit it anywhere on the beam (`body_segment`
+    = `beam_points()`).
+  - **Forte** (`gear: "forte"`, `windup`, `shout_range`, `shout_degrees`): a bold purple "ff" on legs. It
+    stops at `keep_range`, breathes in (it swells, a red cone fills toward where the Doodle was) and
+    shouts: hurts only inside the cone (`_shout`), else counts a dodge.
+- Boss **The Metronome** (`tempo` s per swing, `arm_length` 470, `arm_swing` 62°): a wooden pyramid
+  hanging upside down at the top of the page (pivot `play_rect.top + 1.45 × size`), slowly following
+  the Doodle along it. Its long steel arm and brass weight swing across the page (the reach is a faint
+  red fan with a dashed edge, a ghost of the arm shows which way it's going); arm or weight touching the
+  Doodle hurts (`_metronome`, cooldown `attack_interval`). TICK / TOCK at each end (`_tick`). It calls
+  Hopping Notes every 10 s. Phases: 66% "speeds up!" (`tempo_mult` 0.78 and `tick_shots` 1: each tick
+  flings a note, `Battlefield.throw_shots`, shot kind `note`), 33% "goes presto!" (`tempo_mult` 0.8,
+  `tick_shots` 3, summons faster). The safe spots: right beside it (out of the 62° swing) or far below
+  the arm's reach; slipping past just after the arm goes by.
+- Wave weapons (family `wave`, Volume 2 only): **Toy Trumpet** (Line 131, wide 70° arc, big knockback)
+  and **Tuning Fork** (Line 134, spark, narrow 38°, long range, blue ink). A wave is a `Projectile` of
+  kind `wave`: an arc that grows from where it started and hits every Scribble it crosses once
+  (`arc_half`, `_wave_step`). Perks widen it (`arc_mult`). Skill **Crescendo**: three full rings roll
+  out from the Doodle, each a bit slower and harder. Weapon art `trumpet` / `fork`.
+- Strips: Book 14's opening/boss/ending use the usual panels (the Metronome's portrait swings its arm).
+  **Volume 2 endings now show the found colour**: the outro's second panel is `found` instead of
+  `dressed` (Volume 2 bosses give no outfit): a drop of the colour falls, splashes (PLIP!) and soaks
+  into the page (`StripScene._paint_found`, `FOUND_COLORS` grey/blue). Book 13's ending gets it too and
+  now turns the page to Book 14.
+- Bookshelf: the V2 shelf's second spine is Book 14 (data-driven from `worlds`).
+- `tests/agent_sim.gd` takes `track=v2` (with `start=` > 120) to run late starts on Volume 2.
+- Tested in `tests/book14_test.gd` (data, world lookup, Scribble picks, each Scribble's dodge/hit, the
+  Metronome's swing, safe spot, phases and notes, blue, the wave and Crescendo, strips, shelf).

@@ -73,6 +73,10 @@
     "echo": {"world": "verso", "first_line": 122, "weight": 3, "hp": 26, "speed": 115, "damage": 6, "attack_interval": 0.9, "shavings": 3, "size": 78, "line_width": 2.8, "color": "#8a8a90", "gait": "walk", "knockback_taken": 0.8, "head": "scribble", "body": "echo", "echo_delay": 1.6, "name": "Echo", "desc": "A faded copy of the Doodle from the back of the page. It walks exactly where you walked a moment ago.", "tip": "Keep moving: it only catches you if you stand still on your own footsteps.", "guide_order": 71, "guide_line": 122},
     "backwards_letter": {"world": "verso", "first_line": 123, "weight": 3, "hp": 24, "speed": 85, "damage": 5, "attack_interval": 2.2, "shavings": 3, "size": 72, "line_width": 3.2, "color": "#4f4f58", "gait": "shamble", "knockback_taken": 0.9, "head": "scribble", "body": "backwards", "mirror_walk": true, "keep_range": 260, "shot_speed": 250, "shot": "letter", "name": "Backwards Letter", "desc": "A letter written the wrong way round. It always stands where your mirror image would be, across the middle of the page, and throws letters from there.", "tip": "Walk toward the middle and it has to come closer.", "guide_order": 72, "guide_line": 123},
     "the_mirror": {"special": true, "boss": true, "phases": [{"at": 0.66, "text": "cracks!", "set": {"attack_interval_mult": 0.8, "speed_mult": 1.2}}, {"at": 0.33, "text": "shatters!", "set": {"summon_interval_mult": 0.55, "attack_interval_mult": 0.8}}], "first_line": 9999, "weight": 0, "shavings": 140, "knockback_taken": 0.0, "gait": "stomp", "line_width": 6.0, "attack_interval": 2.4, "hp": 300, "speed": 26, "damage": 7, "size": 170, "color": "#7d7f88", "head": "scribble", "body": "mirror", "flier": true, "copies_ring": true, "summon": "echo", "summon_interval": 11.0, "attack_range": 9999, "keep_range": 240, "shot_speed": 290, "shot": "copy", "name": "The Mirror", "desc": "Boss of the Other Side. A tall mirror that copies your weapon ring and throws your own weapons back at you.", "tip": "The more weapons you carry, the more it throws back. Dodge sideways out of the fan.", "guide_order": 73, "guide_line": 130, "showcase": "legendary"},
+    "hopping_note": {"world": "music", "first_line": 131, "weight": 4, "hp": 34, "speed": 0, "damage": 7, "attack_interval": 1.0, "shavings": 3, "size": 84, "line_width": 3.0, "color": "#26263a", "gait": "stomp", "knockback_taken": 0.4, "head": "scribble", "body": "note", "hop": [0.8, 0.75], "slam_radius": 74, "name": "Hopping Note", "desc": "A loose note from the rubbed-out song. It jumps at you, and where it lands the paper rings.", "tip": "Watch for its shadow: step out of the circle before it lands.", "guide_order": 74, "guide_line": 131},
+    "eighth_notes": {"world": "music", "first_line": 132, "weight": 3, "hp": 44, "speed": 48, "damage": 6, "attack_interval": 0.8, "shavings": 3, "size": 82, "line_width": 3.0, "color": "#33334a", "gait": "shamble", "knockback_taken": 0.3, "head": "scribble", "body": "beamed", "baton": 80, "baton_spin": 2.0, "name": "Eighth Notes", "desc": "Two notes tied together by a thick beam. They twirl like a baton, and the beam hurts.", "tip": "Step over the beam as it swings past, or hit either note head.", "guide_order": 75, "guide_line": 132},
+    "forte": {"world": "music", "first_line": 133, "weight": 3, "hp": 30, "speed": 80, "damage": 10, "attack_interval": 2.8, "shavings": 3, "size": 84, "line_width": 3.4, "color": "#5a2f6e", "gait": "walk", "knockback_taken": 0.8, "head": "scribble", "body": "forte", "gear": "forte", "windup": 1.1, "keep_range": 230, "shout_range": 360, "shout_degrees": 56, "name": "Forte", "desc": "A loud ff from the margin of the song. It takes a big breath and shouts a cone of noise at you.", "tip": "When the cone shows, walk sideways out of it.", "guide_order": 76, "guide_line": 133},
+    "the_metronome": {"special": true, "boss": true, "phases": [{"at": 0.66, "text": "speeds up!", "set": {"tempo_mult": 0.78, "tick_shots": 1}}, {"at": 0.33, "text": "goes presto!", "set": {"tempo_mult": 0.8, "tick_shots": 3, "summon_interval_mult": 0.6}}], "first_line": 9999, "weight": 0, "shavings": 150, "knockback_taken": 0.0, "gait": "stomp", "line_width": 6.0, "attack_interval": 0.9, "hp": 320, "speed": 70, "damage": 8, "size": 170, "color": "#6b4a2e", "head": "scribble", "body": "metronome", "flier": true, "tempo": 2.6, "arm_length": 470, "arm_swing": 62, "summon": "hopping_note", "summon_interval": 10.0, "attack_range": 0, "keep_range": 9999, "shot_speed": 260, "shot": "note", "name": "The Metronome", "desc": "Boss of the Quiet Song. It hangs upside down over the page, and its long arm swings across it, tick, tock, faster and faster.", "tip": "Stand beside it, out of the arm's swing, or slip past right after the arm goes by.", "guide_order": 77, "guide_line": 140, "showcase": "legendary"},
     "frozen_window": {"special": true, "boss": true, "phases": [{"at": 0.66, "text": "is Not Responding!", "set": {"max_armor_add": 2, "armor_regen": 6.0, "summon_interval_mult": 0.7}}, {"at": 0.33, "text": "crashes! Windows everywhere!", "set": {"shot_count": 4, "attack_interval_mult": 0.75, "blink_interval": 4.0, "speed_mult": 1.3}}], "first_line": 9999, "weight": 0, "shavings": 60, "knockback_taken": 0.05, "gait": "stomp", "line_width": 7.0, "attack_interval": 2.3, "hp": 120, "speed": 24, "damage": 7, "size": 150, "color": "#2f55b8", "head": "scribble", "body": "window", "flier": true, "summon": "bug", "summon_interval": 10.0, "blink_distance": 180, "name": "The Frozen Window", "desc": "Boss of the desktop. A huge window that froze solid. It throws errors, spills Bugs, stops responding and finally crashes.", "tip": "Kill the Bugs, then hit it fast while it's Not Responding: its frozen panes grow back.", "guide_order": 29, "guide_line": 50, "attack_range": 9999, "keep_range": 200, "shot_speed": 320, "shot": "error", "showcase": "legendary"},
     "group_chat": {"special": true, "boss": true, "phases": [{"at": 0.66, "text": "is typing... a lot!", "set": {"shot_count": 3, "armor_regen_mult": 0.7, "summon_interval_mult": 0.7}}, {"at": 0.33, "text": "TURNED ON ALL CAPS!", "set": {"shot_count": 5, "attack_interval_mult": 0.7, "speed_mult": 1.3, "max_armor_add": 1}}], "first_line": 9999, "weight": 0, "shavings": 70, "knockback_taken": 0.05, "gait": "stomp", "line_width": 7.0, "attack_interval": 2.2, "hp": 190, "speed": 22, "damage": 7, "size": 150, "color": "#3fae6a", "head": "scribble", "body": "chat", "flier": true, "armor_hits": 3, "armor_regen": 5.0, "armor_text": "popped", "summon": "notification", "summon_interval": 9.0, "name": "The Group Chat", "desc": "Boss of the phone. A tower of chat bubbles that never stops replying. Every bubble on the stack soaks up one hit, and new replies keep piling on.", "tip": "Pop the bubbles faster than it can reply: once the stack is gone, the chat itself takes damage.", "guide_order": 34, "guide_line": 60, "attack_range": 9999, "keep_range": 210, "shot_speed": 300, "shot": "bubble", "showcase": "legendary"},
     "notification": {"world": "phone", "first_line": 51, "weight": 4, "hp": 14, "speed": 95, "damage": 4, "attack_interval": 1.0, "shavings": 2, "size": 58, "line_width": 2.8, "color": "#e0703a", "gait": "shamble", "knockback_taken": 1.0, "head": "scribble", "body": "notification", "flier": true, "from_top": true, "splits_into": "badge", "split_count": 3, "split_text": "+3", "name": "Notification", "desc": "Drops in from the top of the screen and dives at you. Pop it and it bursts into three little red badges.", "tip": "Auras and staff blasts clear the badges it leaves behind.", "guide_order": 30, "guide_line": 51},
@@ -1907,6 +1911,52 @@
         "perk": "Huge seal: +50%",
         "aoe_mult": 1.5
       }
+    },
+    "toy_trumpet": {
+      "name": "Toy Trumpet",
+      "family": "wave",
+      "art": "trumpet",
+      "volume": 2,
+      "first_line": 131,
+      "damage": 15,
+      "cooldown": 1.7,
+      "range": 340,
+      "arc_degrees": 70,
+      "wave_speed": 380,
+      "knock": 170,
+      "desc": "Toots a wide wave of sound: it rolls through every Scribble in front and pushes them back.",
+      "epic": {
+        "perk": "Wider wave: +30%",
+        "arc_mult": 1.3
+      },
+      "legendary": {
+        "perk": "Huge wave: +60%",
+        "arc_mult": 1.6
+      }
+    },
+    "tuning_fork": {
+      "name": "Tuning Fork",
+      "family": "wave",
+      "art": "fork",
+      "element": "spark",
+      "ink": "#3b6fd1",
+      "volume": 2,
+      "first_line": 134,
+      "damage": 12,
+      "cooldown": 1.3,
+      "range": 430,
+      "arc_degrees": 38,
+      "wave_speed": 520,
+      "knock": 90,
+      "desc": "Rings a narrow, buzzing note that flies far and zaps every Scribble it passes through.",
+      "epic": {
+        "perk": "Wider note: +30%",
+        "arc_mult": 1.3
+      },
+      "legendary": {
+        "perk": "Huge note: +60%",
+        "arc_mult": 1.6
+      }
     }
   },
   "rarities": [
@@ -2035,7 +2085,7 @@
       "eraser_shield",
       "stapler_turret",
       "mouse_trap",
-      "glue_puddle", "chalk_bomb", "water_balloon", "ink_grenade", "staple_gun", "squirt_pen", "nail_gun", "rivet_rifle", "bottle_rocket", "pirate_cannon", "firework_launcher", "hot_sauce", "dragon_kettle", "frost_spray", "static_balloon", "cable_whip", "thunder_jar", "cursor_clicker", "drag_select", "delete_key", "comet_launcher", "black_hole_bomb", "orbital_laser", "board_duster", "abacus", "set_square", "laser_level", "anchor", "spyglass", "rubber_stamp", "wax_seal"
+      "glue_puddle", "chalk_bomb", "water_balloon", "ink_grenade", "staple_gun", "squirt_pen", "nail_gun", "rivet_rifle", "bottle_rocket", "pirate_cannon", "firework_launcher", "hot_sauce", "dragon_kettle", "frost_spray", "static_balloon", "cable_whip", "thunder_jar", "cursor_clicker", "drag_select", "delete_key", "comet_launcher", "black_hole_bomb", "orbital_laser", "board_duster", "abacus", "set_square", "laser_level", "anchor", "spyglass", "rubber_stamp", "wax_seal", "toy_trumpet", "tuning_fork"
     ]
   },
   "offline": {
@@ -2930,6 +2980,17 @@
       },
       "decor": []
     },
+    "music": {
+      "ink": {"paper": "#efe9da", "player": "#24243a", "pencil": "#3c3c58a0", "rule": "#40406018", "margin": "#7a6a9a44", "hole": "#d8d0bc"},
+      "name": "The Quiet Song",
+      "spine": "#3d5a9a",
+      "paper": {
+        "drawer": "music",
+        "base": "#efe9da",
+        "base_night": "#cfc8b6"
+      },
+      "decor": []
+    },
     "treasure": {
       "ink": {"paper": "#e8d3a2", "player": "#3b2a17", "pencil": "#5a3e22a0", "rule": "#7a552b1a", "margin": "#a0402a66", "hole": "#c9b07a"},
       "name": "Treasure Map",
@@ -3077,6 +3138,16 @@
       "color": "grey",
       "strip": {"loom": "SHHHHK", "poof": "CRASH!"},
       "boss": "the_mirror"
+    },
+    {
+      "id": "music",
+      "name": "The Quiet Song",
+      "volume": 2,
+      "from_line": 131,
+      "theme": "music",
+      "color": "blue",
+      "strip": {"loom": "TICK... TOCK", "poof": "BOING!"},
+      "boss": "the_metronome"
     }
   ],
   "elements": {
@@ -3281,6 +3352,7 @@
       "damage_mult": 2.0
     },
     "stamp": {"name": "Stamp Rain", "desc": "Stamps slam down on five crowds at once, each leaving its mark", "hits": 6, "stamps": 5, "damage_mult": 1.6},
+    "wave": {"name": "Crescendo", "desc": "Three rings of sound roll out from the Doodle, each louder than the last, pushing every Scribble back", "hits": 7, "waves": 3, "damage_mult": 1.3},
     "bomb": {
       "name": "The Big One",
       "desc": "One giant bomb on the biggest crowd: a huge blast for 4x damage",

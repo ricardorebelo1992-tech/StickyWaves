@@ -4,7 +4,8 @@ extends SceneTree
 ## agent made (Sharpener buys, merges, ring changes, stickers, Sketchbook buys, New Editions) and every
 ## announcement the game made (Margin Notes, paths, bosses, erasures...), plus a snapshot a minute.
 ##
-## Run: godot --headless --fixed-fps 60 -s res://tests/agent_sim.gd -- <agent> <minutes> <seed> <out.json> [start=<line>] [patch=<json>]
+## Run: godot --headless --fixed-fps 60 -s res://tests/agent_sim.gd -- <agent> <minutes> <seed> <out.json> [start=<line>] [patch=<json>] [track=v2]
+## track=v2 (with start > 120) plays Volume 2's Books instead of The Last Page.
 ## With start=<line> the run begins at that Line with the state of a player who got there (see
 ## _late_start), to measure the late Books that fresh-save runs never reach.
 ## Agents:
@@ -39,6 +40,7 @@ var _dmg_at_erase := {} ## damage_taken_by at the last erasure, to tell what did
 var _erase_frame := 0
 var _boss_seen := -1.0 ## HP fraction of the boss last seen on the page (the field clears before "Erased!").
 var start_line := 0 ## 0 = fresh save; otherwise the Line the run starts on (see _late_start).
+var start_track := "" ## "v2": a late start on Volume 2's track.
 
 const PROFILES := {
 	"ana": {"name": "Ana (AFK)", "shop_every": 0, "sketch_every": 0, "flip_after": 0, "dodge": false, "focus": "weakest", "kite": false, "sketch_order": []},
@@ -79,6 +81,8 @@ func _process(_delta: float) -> bool:
 		for a: String in args.slice(4):
 			if a.begins_with("start="):
 				start_line = int(a.substr(6))
+			elif a.begins_with("track="):
+				start_track = a.substr(6)
 			elif a.begins_with("patch="):
 				# A JSON file whose sections are merged over data/balance.json (try a tuning without editing it).
 				var patch: Variant = JSON.parse_string(FileAccess.get_file_as_string(a.substr(6)))
@@ -392,6 +396,12 @@ func _late_start(at_line: int) -> void:
 			_sb.stats["showcase_" + String(w["boss"])] = 1
 	_sb.stats["bosses"] = bosses
 	_sb.stats["pages"] = _sb.pages - 1
+	if start_track == "v2" and at_line > 120:
+		# On Volume 2: the choice made, the track switched (its Editions start at Book 13).
+		_sb.hints_seen.append_array(["volume_choice", "volume_1_end", "volume_2_transition"])
+		_gs.track = "v2"
+		_gs.edition_from = 121
+		_sb.bests["v2"] = at_line
 	# The page itself.
 	_gs.line = at_line
 	_gs.page_best = at_line
