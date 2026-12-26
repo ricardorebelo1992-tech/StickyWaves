@@ -7,6 +7,7 @@ var _paste: TextEdit
 var _confirm_load := false
 var _load_msg := ""
 var _confirm_delete := false
+var _confirm_reset := false
 
 
 func _init() -> void:
@@ -30,6 +31,23 @@ func rebuild() -> void:
 	add_note("Your game saves on this device every few seconds and when you leave.")
 	_cloud()
 	_save_code()
+	_start_over()
+
+
+## Wipe everything and start a brand-new notebook (two taps, so it can't happen by accident).
+func _start_over() -> void:
+	add_section("Start over")
+	add_note("Erase this notebook and begin again from Book 1, Page 1. Your settings and anything bought in the Bookshop stay.", 0.6)
+	body.add_child(make_button("Tap again: erase everything" if _confirm_reset else "Start over from zero", _on_start_over))
+
+
+func _on_start_over() -> void:
+	if not _confirm_reset:
+		_confirm_reset = true
+		mark_dirty()
+		return
+	_confirm_reset = false
+	SaveGame.start_over()
 
 
 ## Cloud save: the status, "Back up now" and deleting the cloud copy (only once it's set up).

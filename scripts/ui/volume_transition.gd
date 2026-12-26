@@ -34,10 +34,10 @@ const TIMES := {
 }
 ## Sounds, per Mode: [seconds, sfx id].
 const CUES := {
-	Mode.LONG: [[0.8, "blot"], [1.0, "blot"], [1.3, "blot"], [1.5, "blot"], [1.6, "creak"], [2.75, "page_turn"],
-		[3.2, "pour"], [3.6, "glub"], [4.65, "fwump"], [4.85, "note_pop"], [5.48, "stamp"]],
-	Mode.SHORT: [[0.0, "page_turn"], [0.45, "pour"], [1.48, "stamp"]],
-	Mode.BACK: [[0.0, "glub"], [0.75, "page_turn"], [1.35, "pen"]],
+	Mode.LONG: [[0.8, "ink_beat"], [1.0, "ink_beat"], [1.3, "ink_beat"], [1.5, "ink_beat"], [1.6, "creak"], [2.75, "page_turn"],
+		[3.2, "ink_seep"], [3.6, "glub"], [4.65, "fwump"], [4.85, "note_pop"], [5.48, "stamp"]],
+	Mode.SHORT: [[0.0, "page_turn"], [0.45, "ink_seep"], [1.48, "stamp"]],
+	Mode.BACK: [[0.0, "ink_drain"], [0.75, "page_turn"], [1.35, "pen"]],
 }
 
 var mode := Mode.LONG
