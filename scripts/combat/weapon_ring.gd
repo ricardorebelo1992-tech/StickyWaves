@@ -19,6 +19,7 @@ class Slot:
 	var auto_left := 0.0 ## Guns: seconds of Full Auto left.
 	var auto_angle := 0.0
 	var auto_timer := 0.0
+	var lunge := 0.0 ## Blades: px the last swing stepped out from the ring (drawn out there while it fades).
 
 var battlefield: Battlefield
 var radius := 92.0 ## The Doodle's own ring; outer rings (Second Circle) sit further out, see slot_radius().
@@ -321,8 +322,19 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 			# pointing out from the ring. The slash effect draws exactly that arc.
 			var half := deg_to_rad(float(def["cone_degrees"]) + float(GameState.perk(s.weapon).get("cone_bonus", 0.0))) * 0.5 * Sketchbook.mult("sword_cone")
 			var hits := battlefield.enemies_in_cone(origin, dir, reach, half)
+			var step := 0.0
 			if hits.is_empty():
-				return false
+				# Lunge: nothing in the arc, but a Scribble (a boss keeping its distance) is
+				# just past it, so the blade steps out toward it and swings from there.
+				var far := battlefield.nearest_in_cone(origin, dir, reach + float(def.get("lunge", 0.0)), half)
+				if far == null:
+					return false
+				step = clampf(origin.distance_to(far.body_center()) - reach * 0.6, 0.0, float(def.get("lunge", 0.0)))
+				origin += dir * step
+				hits = battlefield.enemies_in_cone(origin, dir, reach, half)
+				if hits.is_empty():
+					return false
+			s.lunge = step
 			var execute := float(def.get("execute", 0.0))
 			for e in hits:
 				var hit := dmg
@@ -415,7 +427,7 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 			var any := battlefield.enemies_near(position, r).size() > 0
 			if not any and not (blocks and battlefield.enemy_shots_near(position, r) > 0):
 				return false
-			battlefield.pulse(position, r, dmg, element, bonus, _beam_color(def, color), blocks)
+			battlefield.pulse(position, r, dmg, element, bonus, _beam_color(def, color), blocks, float(def.get("reflect", 0.0)))
 			return true
 		"click":
 			return _click(s, def, dmg, element, bonus, _beam_color(def, color), reach)
@@ -430,6 +442,15 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 		"flame":
 			# A quick spray of flame in a short cone ahead: everything in it burns (or freezes).
 			var half := deg_to_rad(float(def.get("cone_degrees", 40.0))) * 0.5
+			# The nozzle swivels (like a gun) onto the nearest Scribble in its `fire_degrees`.
+			var swivel := deg_to_rad(float(def.get("fire_degrees", 0.0))) * 0.5
+			var target := battlefield.nearest_in_cone(origin, dir, reach, maxf(half, swivel))
+			if target == null:
+				return false
+			if swivel > half:
+				var aim := (target.body_center() - origin).normalized()
+				s.aim_offset = dir.angle_to(aim)
+				dir = aim
 			var hits := battlefield.enemies_in_cone(origin, dir, reach, half)
 			if hits.is_empty():
 				return false
@@ -494,7 +515,8 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 			if target == null:
 				return false
 			s.aim_offset = dir.angle_to((target.body_center() - origin).normalized())
-			_stamp(s, type_id, target.position, dmg, r)
+			# Onto its feet; a flier is stamped where it's drawn, up in the air.
+			_stamp(s, type_id, target.body_center() if target.flier else target.position, dmg, r)
 			return true
 		"trap":
 			# Sets a trap down in the path of the nearest Scribble ahead.
@@ -511,6 +533,10 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 				return false
 			var to := target.body_center() - position
 			var spot := position + to.normalized() * minf(to.length() * 0.55, reach)
+			if target.keep_range > 0.0 or target.speed <= 0.0:
+				# It stops at its range (a boss, an archer) and won't walk onto a trap:
+				# set the trap down right under it instead.
+				spot = target.position
 			var trap := battlefield.spawn_trap(String(def["trap"]), type_id, spot, dmg, element, bonus,
 				float(def.get("trap_radius", 26.0)), float(def.get("trap_life", 8.0)), color, float(Balance.rarity(s.weapon["rarity"])["glow"]))
 			s.traps.append(trap)
@@ -803,7 +829,7 @@ func _draw() -> void:
 	for i in slots.size():
 		var s := slots[i]
 		var dir := slot_direction(i)
-		var pos := dir * slot_radius(i)
+		var pos := dir * (slot_radius(i) + s.lunge * s.anim)
 		if s.weapon.is_empty():
 			Ink.circle(self, pos, 15.0, Ink.PENCIL, 1.5, Ink.boil_seed(s.seed_value + i), 1.0)
 			continue

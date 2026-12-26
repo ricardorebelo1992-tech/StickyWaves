@@ -1016,6 +1016,7 @@ func enemy_attacks(e: Enemy) -> void:
 			shot.velocity = aim.rotated((i - (count - 1) * 0.5) * 0.28) * e.shot_speed
 			shot.damage = e.damage
 			shot.source = e.type_id
+			shot.shooter = e
 			shot.kind = "arrow" if e.gear == "bow" else String(Balance.enemy(e.type_id).get("shot", "blot"))
 			shot.color = e.ink_color
 			if not copies.is_empty():
@@ -1648,13 +1649,21 @@ func beam(origin: Vector2, dir: Vector2, length: float, width: float, damage: fl
 
 ## An aura going off around the Doodle: hits everything in range, and an Eraser Shield
 ## also rubs out enemy shots inside it.
-func pulse(pos: Vector2, radius: float, damage: float, element: String, bonus: Dictionary, color: Color, blocks_shots: bool) -> void:
+## `reflect` > 0: each shot it rubs out flicks back at whoever threw it, for `damage` × reflect.
+func pulse(pos: Vector2, radius: float, damage: float, element: String, bonus: Dictionary, color: Color, blocks_shots: bool,
+		reflect := 0.0) -> void:
 	for e in enemies_near(pos, radius):
 		e.take_hit(damage, e.body_center() - pos, 90.0, element, bonus)
 	if blocks_shots:
 		for shot in _shots.get_children():
 			if shot is EnemyShot and shot.position.distance_to(pos) <= radius:
 				spawn_block(shot.position)
+				if reflect > 0.0 and is_instance_valid(shot.shooter) and shot.shooter.is_targetable():
+					var back: Enemy = shot.shooter
+					var zap := _effect(InkEffect.Kind.ZAP, shot.position, 0.3)
+					zap.direction = back.body_center() - shot.position
+					zap.color = color
+					back.take_hit(damage * reflect, back.body_center() - shot.position, 30.0, element, bonus)
 				shot.queue_free()
 	var fx := _effect(InkEffect.Kind.PULSE, pos, 0.4)
 	fx.size = radius

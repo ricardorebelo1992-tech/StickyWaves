@@ -10,6 +10,7 @@ var kind := "blot" ## "blot" (ink ball), "arrow" (a Bow Scribble's arrow), "erro
 ## "copy" (The Mirror: a grey copy of one of your own weapons, `weapon_type`) or "letter" (a
 ## Backwards Letter's letter, the wrong way round).
 var weapon_type := ""
+var shooter: Enemy = null ## Who threw it (an Eraser Shield flicks the shots it rubs out back at them).
 var battlefield: Battlefield
 var velocity := Vector2.ZERO
 var damage := 1.0

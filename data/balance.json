@@ -762,7 +762,8 @@
   },
   "weapons": {
     "sword": {
-      "damage": 12,
+      "lunge": 60,
+      "damage": 14,
       "cooldown": 1.1,
       "range": 85,
       "cone_degrees": 120,
@@ -834,7 +835,8 @@
       "name": "Quill"
     },
     "flamberge": {
-      "damage": 9,
+      "lunge": 60,
+      "damage": 11,
       "cooldown": 1.1,
       "range": 85,
       "cone_degrees": 110,
@@ -876,7 +878,7 @@
       "ink": "#2f7fc4"
     },
     "storm_bow": {
-      "damage": 7,
+      "damage": 8,
       "cooldown": 0.75,
       "range": 540,
       "projectile_speed": 760,
@@ -918,6 +920,7 @@
       "ink": "#2a8c46"
     },
     "ruler_blade": {
+      "lunge": 40,
       "name": "Ruler Blade",
       "family": "blade",
       "art": "ruler",
@@ -938,6 +941,7 @@
       }
     },
     "paper_cutter": {
+      "lunge": 50,
       "name": "Paper Cutter",
       "family": "blade",
       "art": "cutter",
@@ -1091,7 +1095,7 @@
       "cooldown": 1.0,
       "range": 480,
       "width": 8,
-      "fire_degrees": 60,
+      "fire_degrees": 90,
       "desc": "A beam that hits every Scribble in a line.",
       "epic": {
         "perk": "Wide beam: +30% width",
@@ -1164,6 +1168,7 @@
       }
     },
     "eraser_shield": {
+      "reflect": 6,
       "name": "Eraser Shield",
       "family": "aura",
       "art": "eraser",
@@ -1481,6 +1486,7 @@
       }
     },
     "hot_sauce": {
+      "fire_degrees": 90,
       "name": "Hot Sauce Sprayer",
       "family": "flame",
       "art": "saucebottle",
@@ -1496,6 +1502,7 @@
         "legendary": {"perk": "Huge flame: +40% reach", "reach_mult": 1.4}
     },
     "dragon_kettle": {
+      "fire_degrees": 90,
       "name": "Dragon Kettle",
       "family": "flame",
       "art": "kettle",
@@ -1511,6 +1518,7 @@
         "legendary": {"perk": "Huge flame: +40% reach", "reach_mult": 1.4}
     },
     "frost_spray": {
+      "fire_degrees": 90,
       "name": "Frost Spray",
       "family": "flame",
       "art": "sprayer",
@@ -1532,7 +1540,7 @@
       "element": "spark",
       "ink": "#b08a00",
       "first_line": 61,
-      "damage": 7,
+      "damage": 6,
       "cooldown": 1.0,
       "range": 360,
       "chains": 2,
@@ -1602,7 +1610,7 @@
       "ink": "#2a2f45",
       "first_line": 41,
       "damage": 4,
-      "cooldown": 0.3,
+      "cooldown": 0.34,
       "range": 380,
       "targets": 1,
       "desc": "Auto-clicks the nearest Scribble: tiny, very fast hits that land instantly.",
@@ -1734,7 +1742,7 @@
       "element": "graphite",
       "ink": "#8a6a48",
       "first_line": 91,
-      "damage": 17,
+      "damage": 15,
       "cooldown": 2.6,
       "range": 380,
       "blast_radius": 80,
@@ -1817,6 +1825,7 @@
       }
     },
     "anchor": {
+      "lunge": 40,
       "name": "Anchor",
       "family": "blade",
       "art": "anchor",

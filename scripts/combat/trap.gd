@@ -35,7 +35,7 @@ func _process(delta: float) -> void:
 	match kind:
 		"mine":
 			for e in battlefield.enemies:
-				if e.is_targetable() and not e.flier and e.touches(position, radius):
+				if e.is_targetable() and _grounded(e) and e.touches(position, radius):
 					battlefield.blast(position, radius * 2.2, damage, color, null, element, bonus)
 					queue_free()
 					return
@@ -53,13 +53,18 @@ func _process(delta: float) -> void:
 			if _timer <= 0.0:
 				_timer = 0.5
 				for e in battlefield.enemies:
-					if e.is_targetable() and not e.flier and e.touches(position, radius):
+					if e.is_targetable() and _grounded(e) and e.touches(position, radius):
 						e.take_hit(damage, Vector2.ZERO, 0.0, element, bonus)
 						if slows:
 							# Glue: stuck-ish while standing in it.
 							e.chill = maxi(e.chill, 3)
 							e.chill_time = maxf(e.chill_time, 0.6)
 	queue_redraw()
+
+
+## Fliers float over mouse traps and glue, but a boss is too big to float clear of one.
+func _grounded(e: Enemy) -> bool:
+	return not e.flier or (e.is_special and bool(Balance.enemy(e.type_id).get("boss", false)))
 
 
 func _draw() -> void:
