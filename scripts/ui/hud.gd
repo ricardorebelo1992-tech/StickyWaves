@@ -92,6 +92,7 @@ func _show(item: Dictionary) -> void:
 	_announcement = String(item["text"]).replace(" (see the Field Guide)", "").replace(" (see the Margin)", "")
 	_pic = null
 	_announce_time = 2.2
+	queue_redraw()
 	if AnnouncePic.handles(pic):
 		_announce_time = AnnouncePic.duration(pic)
 		_pic = AnnouncePic.new(pic, Vector2(size.x * 0.5, HEIGHT + 135))
@@ -138,10 +139,15 @@ func _process(delta: float) -> void:
 	_bar_shake = maxf(0.0, _bar_shake - delta * 4.0)
 	if animating or target < 0.25:
 		queue_redraw()
+	var fading := false
 	if _announce_time > 0.0:
 		_announce_time -= delta
 		if _announce_time <= 0.6 and not _queue.is_empty():
 			_show(_queue.pop_front())
+		# Only a text announcement's fade (its last half second) needs every frame: a picture
+		# draws itself, and the text sits still until then.
+		fading = _announce_time < 0.5 and not is_instance_valid(_pic)
+	if fading:
 		queue_redraw()
 	elif OnScreen.boil_step() != _boil:
 		_boil = OnScreen.boil_step()

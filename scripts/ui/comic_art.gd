@@ -101,21 +101,66 @@ static func focus_lines(ci: CanvasItem, c: Vector2, r_out: float, r_in: float, t
 		ci.draw_line(c + Vector2.from_angle(a) * r1, c + Vector2.from_angle(a) * r2, Color(col, col.a * (1.0 - k * 0.6)), 2.5, true)
 
 
-## Printed-comic halftone dots in a corner of `r`, fading towards the middle.
+## Printed-comic halftone dots in a corner of `r`, fading towards the middle. Over a whole
+## screen that is ~1500 dots: they're baked once into a texture (white dots, tinted by `col`)
+## and drawn as one quad, instead of 1500 draw_circle calls every frame.
 static func halftone(ci: CanvasItem, r: Rect2, corner: Vector2, col: Color) -> void:
-	var step := 9.0
-	var reach := minf(r.size.x, r.size.y) * 0.55
-	var y := r.position.y
+	var key := Vector4(r.size.x, r.size.y, corner.x - r.position.x, corner.y - r.position.y)
+	var baked: Array = _halftones.get(key, [])
+	if baked.is_empty():
+		baked = _bake_halftone(r.size, corner - r.position)
+		if _halftones.size() > 8:
+			_halftones.clear()
+		_halftones[key] = baked
+	if baked[0] != null:
+		ci.draw_texture_rect(baked[0], Rect2(r.position + Vector2(baked[1]), Vector2((baked[0] as Texture2D).get_size())), false, col)
+
+
+const HALFTONE_STEP := 9.0
+const HALFTONE_DOT := 2.4
+const HALFTONE_LEVELS := 48 ## Dot sizes the bake tells apart (every 0.05 px).
+static var _halftones := {} ## Vector4(size, corner) -> [texture or null, its offset in the rect]
+static var _dot_stamps := {} ## Vector3i(size level, x and y quarter-pixel offsets) -> a 7x7 dot
+
+
+## The dots of halftone() in a picture just big enough for them: [texture, offset in the rect].
+## Each dot is filled like draw_circle fills it (pixels whose middle is inside, no soft edge).
+static func _bake_halftone(size: Vector2, corner: Vector2) -> Array:
+	var reach := minf(size.x, size.y) * 0.55
+	var lo := Vector2(maxf(0.0, corner.x - reach), maxf(0.0, corner.y - reach)).floor() - Vector2(4, 4)
+	var hi := Vector2(minf(size.x, corner.x + reach), minf(size.y, corner.y + reach)).ceil() + Vector2(4, 4)
+	if hi.x <= lo.x or hi.y <= lo.y or reach <= 0.0:
+		return [null, Vector2.ZERO]
+	var out := Image.create(int(hi.x - lo.x), int(hi.y - lo.y), false, Image.FORMAT_RGBA8)
+	var y := 0.0
 	var row := 0
-	while y < r.end.y:
-		var x := r.position.x + (step * 0.5 if row % 2 == 1 else 0.0)
-		while x < r.end.x:
+	while y < size.y:
+		var x := HALFTONE_STEP * 0.5 if row % 2 == 1 else 0.0
+		while x < size.x:
 			var d := Vector2(x, y).distance_to(corner)
 			if d < reach:
-				ci.draw_circle(Vector2(x, y), 2.4 * (1.0 - d / reach), col)
-			x += step
-		y += step
+				var p := Vector2(x, y) - lo
+				var at := p.floor()
+				var key := Vector3i(roundi(HALFTONE_LEVELS * (1.0 - d / reach)), roundi((p.x - at.x) * 4.0) % 4, roundi((p.y - at.y) * 4.0) % 4)
+				out.blend_rect(_dot_stamp(key), Rect2i(0, 0, 7, 7), Vector2i(at) - Vector2i(3, 3))
+			x += HALFTONE_STEP
+		y += HALFTONE_STEP
 		row += 1
+	return [ImageTexture.create_from_image(out), lo]
+
+
+static func _dot_stamp(key: Vector3i) -> Image:
+	var img: Image = _dot_stamps.get(key)
+	if img == null:
+		var rr := HALFTONE_DOT * key.x / float(HALFTONE_LEVELS)
+		var c := Vector2(3.0 + key.y * 0.25, 3.0 + key.z * 0.25)
+		img = Image.create(7, 7, false, Image.FORMAT_RGBA8)
+		for py in 7:
+			for px in 7:
+				if Vector2(px + 0.5, py + 0.5).distance_squared_to(c) <= rr * rr:
+					img.set_pixel(px, py, Color.WHITE)
+		_dot_stamps[key] = img
+	return img
 
 
 ## The ink pool a Kraken sinks into: a dark ellipse with a shiny rim.

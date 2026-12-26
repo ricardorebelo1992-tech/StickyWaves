@@ -5,6 +5,7 @@ config_version=5
 [application]
 
 config/name="The Last Doodle"
+config/quit_on_go_back=false
 config/description="Survive endless scribbles in the margin of a notebook."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.6", "GL Compatibility")
@@ -27,6 +28,7 @@ Ads="*res://scripts/autoload/ads.gd"
 Goals="*res://scripts/autoload/goals.gd"
 Daily="*res://scripts/autoload/daily.gd"
 BossRush="*res://scripts/autoload/boss_rush.gd"
+HoldInfo="*res://scripts/autoload/hold_info.gd"
 
 [display]
 
@@ -41,6 +43,9 @@ window/handheld/orientation=1
 [gui]
 
 theme/custom_font="res://assets/fonts/PatrickHand-Regular.ttf"
+timers/tooltip_delay_sec.mobile=100000.0
+timers/tooltip_delay_sec.web_android=100000.0
+timers/tooltip_delay_sec.web_ios=100000.0
 
 [rendering]
 

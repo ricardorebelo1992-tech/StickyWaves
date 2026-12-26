@@ -253,6 +253,7 @@ func setup(id: String, line: int) -> void:
 	_plane_state = 0
 	_plane_t = float(plane[0]) * randf_range(0.6, 1.0) if not plane.is_empty() else 0.0
 	body = String(def.get("body", ""))
+	_geo_h = -1.0
 	flier = bool(def.get("flier", false))
 	zigzag = float(def.get("zigzag", 0.0))
 	zigzag_rate = float(def.get("zigzag_rate", 3.0))
@@ -281,6 +282,21 @@ func make_elite() -> void:
 	hit_radius = height * 0.26
 	shavings *= int(cfg.get("elite_shavings", 5))
 	knockback_taken *= 0.4
+
+
+# The body's shape for its height (body_center, body_width, touches): recomputed if it grows.
+var _geo_h := -1.0
+var _geo_center := Vector2.ZERO
+var _geo_w := 0.0
+var _geo_bound := 0.0 ## No point further than this from `position` is on the body.
+
+
+func _cache_geo() -> void:
+	_geo_h = height
+	_geo_center = _center_offset()
+	_geo_w = _width_raw()
+	var seg := body_segment()
+	_geo_bound = maxf(seg[0].distance_to(position), seg[1].distance_to(position)) + _geo_w + 1.0
 
 
 ## The body as a capsule: a line from the hips' level down near the feet up to the head,
@@ -315,6 +331,12 @@ func body_segment() -> PackedVector2Array:
 
 
 func body_width() -> float:
+	if _geo_h != height:
+		_cache_geo()
+	return _geo_w
+
+
+func _width_raw() -> float:
 	match body:
 		"car", "horse", "rider":
 			return height * 0.22
@@ -403,73 +425,88 @@ func body_width() -> float:
 	return height * 0.17
 
 
+## Where its body's middle is. Its offset from `position` only depends on the body and height,
+## so it is worked out once (see _cache_geo): weapons ask this thousands of times a second.
 func body_center() -> Vector2:
+	if _geo_h != height:
+		_cache_geo()
+	return position + _geo_center
+
+
+## body_center()'s offset from `position`.
+func _center_offset() -> Vector2:
 	match body:
 		"car", "horse", "rider":
-			return position + Vector2(0, -height * 0.42)
+			return Vector2(0, -height * 0.42)
 		"blob":
-			return position + Vector2(0, -height * 0.42)
+			return Vector2(0, -height * 0.42)
 		"ink_slime":
-			return position + Vector2(0, -height * 0.36)
+			return Vector2(0, -height * 0.36)
 		"plane":
-			return position + Vector2(0, -height * 0.8)
+			return Vector2(0, -height * 0.8)
 		"paper":
-			return position + Vector2(0, -height * 0.85)
+			return Vector2(0, -height * 0.85)
 		"window":
-			return position + Vector2(0, -height * 0.78)
+			return Vector2(0, -height * 0.78)
 		"spinner":
-			return position + Vector2(0, -height * 0.45)
+			return Vector2(0, -height * 0.45)
 		"bug":
-			return position + Vector2(0, -height * 0.28)
+			return Vector2(0, -height * 0.28)
 		"notification", "typing":
-			return position + Vector2(0, -height * 0.75)
+			return Vector2(0, -height * 0.75)
 		"badge":
-			return position + Vector2(0, -height * 0.6)
+			return Vector2(0, -height * 0.6)
 		"battery":
-			return position + Vector2(0, -height * 0.5)
+			return Vector2(0, -height * 0.5)
 		"chat", "score":
-			return position + Vector2(0, -height * 0.7)
+			return Vector2(0, -height * 0.7)
 		"invader", "bouncer":
-			return position + Vector2(0, -height * 0.6)
+			return Vector2(0, -height * 0.6)
 		"pixel_slime":
-			return position + Vector2(0, -height * 0.42)
+			return Vector2(0, -height * 0.42)
 		"snake":
-			return position + Vector2(0, -height * 0.5)
+			return Vector2(0, -height * 0.5)
 		"moth":
-			return position + Vector2(0, -height * 0.7)
+			return Vector2(0, -height * 0.7)
 		"letter":
-			return position + Vector2(0, -height * 0.55)
+			return Vector2(0, -height * 0.55)
 		"sign":
-			return position + Vector2(0, -height * 0.65)
+			return Vector2(0, -height * 0.65)
 		"satellite", "blackhole", "dust", "question":
-			return position + Vector2(0, -height * 0.6)
+			return Vector2(0, -height * 0.6)
 		"exam":
-			return position + Vector2(0, -height * 0.7)
+			return Vector2(0, -height * 0.7)
 		"gear", "tape":
-			return position + Vector2(0, -height * 0.5)
+			return Vector2(0, -height * 0.5)
 		"part":
-			return position + Vector2(0, -height * 0.6)
+			return Vector2(0, -height * 0.6)
 		"serpent":
-			return position + Vector2(0, -height * 0.32)
+			return Vector2(0, -height * 0.32)
 		"parrot":
-			return position + Vector2(0, -height * 0.62)
+			return Vector2(0, -height * 0.62)
 		"tentacle":
-			return position + Vector2(0, -height * 0.5)
+			return Vector2(0, -height * 0.5)
 		"kraken":
-			return position + Vector2(0, -height * 0.36)
+			return Vector2(0, -height * 0.36)
 		"blot":
-			return position + Vector2(0, -height * 0.3)
+			return Vector2(0, -height * 0.3)
 		"backwards":
-			return position + Vector2(0, -height * 0.55)
+			return Vector2(0, -height * 0.55)
 		"mirror":
-			return position + Vector2(0, -height * 0.62)
+			return Vector2(0, -height * 0.62)
 		"machine":
-			return position + Vector2(0, -height * 0.62)
-	return position + Vector2(0, -height * 0.5)
+			return Vector2(0, -height * 0.62)
+	return Vector2(0, -height * 0.5)
 
 
 ## True if a circle of `radius` at `point` touches the body.
 func touches(point: Vector2, radius: float) -> bool:
+	if _geo_h != height:
+		_cache_geo()
+	# Far away: no need for the capsule (most Scribbles, for most shots).
+	var reach := _geo_bound + radius
+	if point.distance_squared_to(position) > reach * reach:
+		return false
 	var seg := body_segment()
 	var closest := Geometry2D.get_closest_point_to_segment(point, seg[0], seg[1])
 	return closest.distance_to(point) <= body_width() + radius
@@ -489,7 +526,7 @@ func blocks(shot_velocity: Vector2) -> bool:
 
 
 func is_targetable() -> bool:
-	return not dying and reveal > 0.5 and not phased and not (battlefield != null and battlefield.hidden_in_dust(self))
+	return not dying and reveal > 0.5 and not phased and not (battlefield != null and battlefield.any_dust and battlefield.hidden_in_dust(self))
 
 
 func take_hit(amount: float, from_dir: Vector2, knock := 120.0, element := "", bonus := {}) -> void:

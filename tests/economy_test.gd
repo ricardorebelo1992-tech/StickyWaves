@@ -234,6 +234,16 @@ func _initialize() -> void:
 	margin._on_spare_pressed(spare2)
 	margin._on_slot_pressed(3)
 	_check(_gs.slot_of(spare2) == 3 and not ring_view.show_finger(), "tap a spare, tap a slot: it goes there, and the finger is done")
+	# A ring weapon picked, another ring weapon tapped: that one is picked (no swap), to kit out one after another.
+	var ring_a: Dictionary = _gs.equipped[0]
+	var ring_b: Dictionary = _gs.equipped[1]
+	if not ring_a.is_empty() and not ring_b.is_empty():
+		margin._selected = {}
+		margin._on_slot_pressed(0)
+		margin._on_slot_pressed(1)
+		_check(margin._is_selected(ring_b) and _gs.equipped[0] == ring_a and _gs.equipped[1] == ring_b,
+			"pick a ring weapon, tap another: the other is picked and nothing moves")
+		margin._selected = {}
 	# Stickers and gems: tap one on the sheet / in the pouch, then tap the weapon it goes on.
 	var sheet_script: GDScript = load("res://scripts/ui/sticker_sheet.gd")
 	sb.hints_seen.erase(sheet_script.HINT)
@@ -242,13 +252,17 @@ func _initialize() -> void:
 	var target: Dictionary = _gs.equipped[3]
 	target["stickers"] = []
 	margin._on_sticker_tapped("battery")
-	_check(margin._held == {"sticker": "battery"} and margin.can_take(target), "tap a sticker: it's held, and a weapon with room can take it")
+	_check(margin.info.is_open() and margin.info.text().contains("Battery") and margin.info.action() == "Equip" and margin._held.is_empty(),
+		"tap a sticker: a window says what it does, with an Equip button")
+	margin.info.press_action()
+	_check(not margin.info.is_open() and margin._held == {"sticker": "battery"} and margin.can_take(target), "Equip: it's held, and a weapon with room can take it")
 	margin._on_slot_pressed(3)
 	_check(target["stickers"] == ["battery"] and int(_gs.stickers["battery"]) == 1 and margin._held.is_empty(), "then tap a ring weapon: it's stuck on")
 	_check(not sheet_script.show_finger(), "the sticker finger is done after the first sticker")
 	margin._on_sticker_tapped("battery")
+	margin.info.press_action()
 	margin._on_sticker_tapped("battery")
-	_check(margin._held.is_empty(), "tapping the held sticker again puts it down")
+	_check(margin._held.is_empty() and not margin.info.is_open(), "tapping the held sticker again puts it down")
 	var full: Dictionary = _gs.make_weapon("sword", "common")
 	full["stickers"] = ["fire"]
 	margin._held = {"sticker": "battery"}
@@ -259,6 +273,8 @@ func _initialize() -> void:
 	var gem_spare: Dictionary = _gs.make_weapon("sword", "epic")
 	_gs.weapons.append(gem_spare)
 	margin._on_gem_tapped("ruby:1")
+	_check(margin.info.action() == "Equip", "tap a gem: the window offers Equip")
+	margin.info.press_action()
 	margin._on_spare_pressed(gem_spare)
 	_check(gem_spare.get("gems", []) == ["ruby:1"] and int(sb.gems["ruby:1"]) == 2 and margin._held.is_empty(), "tap a gem, tap an Epic spare: it's set in")
 	var pouch_script: GDScript = load("res://scripts/ui/gem_pouch.gd")

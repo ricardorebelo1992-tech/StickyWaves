@@ -14,6 +14,13 @@ and test the game is in [README.md](README.md).
   file and the roadmap board current.
 - Claude picks the next task itself (roadmap board order) unless Ricardo says otherwise. Music,
   cloud save and money decisions are Ricardo's.
+- **Every change is web-ready and app-ready, and follows what each platform's players expect.**
+  Phone (Android/iOS, and the browser game on a phone): no hover, so nothing important lives only
+  in a tooltip. Tap opens an explanation window (with the action button in it: Equip, Use...);
+  long-press is for lifting or dragging; touch targets are at least 48 px (dp); Back closes the top
+  window; no right-click. Desktop browser: hover tooltips are fine as extras, click = tap, Esc
+  closes a window, the mouse wheel scrolls. Both: the same feature works with one finger or one
+  mouse and nothing is lost on either.
 
 ## Decisions
 
@@ -1778,3 +1785,127 @@ are with the final values; 2–4 and 8 are from the variant with Exam speed 45 (
 - `tests/announce_pics_test.gd`: scans every `announce(` call in `scripts/` for a kind `AnnouncePic` draws
   (only `cloud_save.gd`'s one call is allowed as text), draws every new kind (every note, path and star),
   checks the Hud shows a card and the kit never writes the skill's name.
+
+## Phone performance, pass 2 (Dec 26)
+Measured with `tests/perf_bench.gd` (one scene per process; CPU ms a frame from /proc, so other
+programs don't count; process + draw, headless, desktop CPU: a low/mid phone is several times
+slower). 60 Scribbles kept on the page. Median of 3 runs, before → after:
+
+| Scene | CPU ms/frame | Redraws/frame |
+|---|---|---|
+| Volume 1 fight (Book 6) | 7.1 → 5.5 (−23%) | 42 → 38 |
+| The Machine (Book 11 boss) | 6.6 → 5.1 (−23%) | 47 → 39 |
+| Ink Kraken (Book 12 boss) | 7.3 → 5.4 (−27%) | 50 → 39 |
+| The Mirror (Book 13 boss) | 7.6 → 6.0 (−21%) | 53 → 48 |
+| Book 13, Smudge Blots + smears | 6.2 → 4.7 (−25%) | 42 → 39 |
+| Full kit (2 Second Circles, mythics, every sticker/gem) | 14.2 → 8.0 (−44%) | 72 → 65 |
+| Daily Page | 4.8 → 3.6 (−26%) | 32 → 28 |
+| Boss Rush (full kit) | 14.1 → 8.8 (−38%) | 96 → 75 |
+| Margin, sticker carried round the ring | 20.1 → 7.8 (−61%) | 84 → 50 |
+| Volume transition | 4.6 → 2.7 (−42%) | 24 → 23 |
+| Bookshelf over a fight | 7.3 → 4.4 (−39%) | 47 → 31 |
+
+What dominated and what changed (looks unchanged: compared side by side):
+- **Shots hitting Scribbles** (Projectile loop: 550 `is_targetable` + 370 `touches` calls a frame
+  with a full kit). Enemy caches its body's centre offset, width and a bounding radius per height
+  (`_cache_geo`), `touches` rejects far points before the capsule, and every hit loop (shots,
+  blasts, traps, the Friend's dives, cones) tests geometry before `is_targetable`. Same results
+  (perf_test checks every body, grown or not). `Battlefield.any_dust` skips the Chalk Dust check.
+- **Ink.disc / Ink.line** (every doodle): a disc is now n/2−1 quads with cached corner directions
+  (half the cost, same pixels); a thick line only gets a round cap where it bends enough to show a
+  notch (> ~0.4 px). Lines/discs rendered pixel-identical in a before/after capture.
+- **Hidden things don't redraw**: Scribbles (and the Doodle, the weapon ring) wholly under an open
+  notebook screen (`OnScreen.cover`, set by NotebookScreen; `StickFigure.cover`) or off screen
+  (`StickFigure.view`) redraw every 8th frame; closing the screen redraws them at once. In very big
+  crowds a hit or dying Scribble redraws on twos instead of every frame.
+- **Idle UI**: the Margin's RingView redraws on a change (signature), at 30 fps while something
+  moves (carry, pick-up, burst, gems twinkling, spinning ring style, finger), else at the boil rate,
+  never off screen. PicButton, DailyButton, RushButton, DailyBar step at `OnScreen.ANIM_FPS`;
+  GoalsButton at the boil rate unless it wiggles. The HUD no longer redraws every frame during an
+  announcement (only a text one's last half second fade).
+- **Halftone dots** (`ComicArt.halftone`, ~1500 draw_circle calls a frame in the Volume transition
+  and choice) are baked once into a small texture of just their corner, filled like draw_circle.
+- Already capped before: stains 50, smudges 24, numbers 18, erases 10, smears 40.
+- Web export (`--export-release Web`) built and loaded to the title screen in headless Chrome with
+  no script errors.
+- Left open: WeaponRing still redraws all weapons every frame (the ring turns); a rotating child
+  for the static skill tracks would save ~1 ms with a full kit. Enemy `_compute_pose` runs every
+  frame even when the redraw is skipped.
+
+
+## Phone and web habits: info windows, Back, weapon switching (Dec 26)
+
+Ricardo's rule (see Standing rules): every change is web- and app-ready. Applied across the app:
+- **InfoNote** (`scripts/ui/info_note.gd`): the "what's this?" window. A yellow paper card grows
+  out of the finger: optional moving picture, title, short line, optional action button (greyed with
+  the reason when it can't be done). Tap outside, ×, Back or Esc closes it. Every NotebookScreen has
+  one (`info`) and `explains(control)` makes a tap on an info-only control open it.
+- **Field Guide**: tap any Scribble card, achievement row or count to read it.
+- **Stickers and gems** (Margin): tap one → window with its cartoon, name, effect and **Equip**
+  (onto the picked weapon, or held for the next weapon tapped). Press-and-hold still lifts it to drag.
+- **Weapon switching**: with a ring weapon picked, tapping another ring weapon picks that one
+  (it used to swap their places, so you couldn't kit out one weapon after another). A spare still
+  goes into the slot you tap; an empty slot still takes the picked weapon.
+- **HoldInfo** autoload (`scripts/autoload/hold_info.gd`): press and hold (0.5 s) anything with a
+  tooltip → the same window. A quick tap still presses it; the release after a hold never does.
+  Groups `no_hold_info` (sticker sheet, gem pouch, ring) keep their own hold-to-lift.
+- **Tooltips off on phones** (`gui/timers/tooltip_delay_sec.mobile`, web_android, web_ios): the
+  black box never shows on a phone. On a computer hover tooltips stay as extras.
+- **Back never quits the game** (`config/quit_on_go_back=false`): Back (Android) and Esc close the
+  info window, then the open page (`GameUI.go_back`).
+## Achievements for the newer features (Dec 25)
+- 15 more in `balance.json → achievements` (40 in all), each with its own picture in `AchievementRow._picture`:
+  The Other Side (`volume_2`: Volume 2 opened, 3 Ink), Through the Page (`met_v2` 3: Smudge Blot, Echo,
+  Backwards Letter met, 4), Broken Mirror (`boss_the_mirror`: Book 13's boss star, 8), Boss Rush! (`rush_clears`,
+  8), Rush Hour (`rush_fast`: a full clear under `Sketchbook.RUSH_FAST` = 600 s, 10), Not a Scratch
+  (`rush_flawless`: a rush boss page without a hit, 5), Duck Duty / Ghost Writer / Full Circle
+  (`boss_with_duck|ghost|compass`: a boss beaten with that friend along, 3 each), Three in a Row / Every Day
+  This Week (`daily_streak` 3 / 7: Daily Page days in a row, 2 / 6), Sharp Shopper (`sharpened` 25, 3), Lucky
+  Shavings (`sharpened_legendary`: a Legendary out of the Sharpener, 5), Fully Stuck (`full_kit`: every sticker
+  slot and gem socket of one weapon filled, 3), Radiant! (`gem_tier` 5, 6).
+- Hooks: `Battlefield` bumps `boss_with_<friend>` next to `bosses`; `Sharpener._on_pressed` bumps
+  `sharpened_legendary` (one line, amount 0 or 1). `BossRush` keeps `flawless` (saved in boss_rush.json): a boss
+  page counts if `GameState.hp_changed` never went down on it (heals and page swaps don't count).
+  `Sketchbook.sync_records()` also records `daily_streak` (`daily_streak()`: longest run of days in `Daily.best`
+  with tries), `volume_2`, `boss_the_mirror` (from `stars["v2:13"]`, so old saves get it) and the rush stats
+  from `BossRush` (clears, best_time, flawless); it now also listens to `GameState.loadout_changed`,
+  `track_changed`, `gems_changed`, `stars_changed` and `BossRush.changed`. Rush stats are only paid after
+  `Daily.restore()` (sync skips while a run is on, the rush's notebook copy would be thrown away).
+- `gem_tier` and `full_kit` are read live in `stat_value` (`Sketchbook.LIVE`), not stored, and `_check_live()`
+  only runs the check when one is actually reached: a save written before they existed loads exactly as saved
+  (save_test compares snapshots). `Sketchbook._loading` keeps `from_dict`'s own signals from syncing half a notebook.
+- Field Guide: an earned achievement sets `unread_guide` (tab "!") and `unread_achievements`: a red "!" dot
+  (`FieldGuideScreen.NewDot`) on the Achievements switch until that page is opened. `GameUI` re-checks badges on
+  `achievements_changed` and clears the tab's "!" if the Field Guide is already open. Earned rows keep a full bar.
+- Volume 2 cards: new trait pictures in `GuideCard.draw_trait`: `smear` (grey blot leaving a wet trail),
+  `echo` (a faded copy walking your path late), `mirror` (dashed middle line, a backwards R opposite you),
+  `copies` (a mirror throwing your sword back, grey); they come first in `traits_of`. `GuideCard.track_of(id)`
+  puts Volume 2 cards (The Mirror) on the verso paper instead of The Last Page's.
+- Tests: `tests/achievements_v2_test.gd`; `boss_rush_test` marks the rush achievements as earned before its
+  Ink check (their Ink is checked in the new test).
+## UI polish: pencil loops, Boss Rush ring, duck hops, notch (Dec 26)
+- `Ink.loop_points(center, radii, seed, wobble, turns)`: a smooth hand-drawn loop (ellipse when the radii
+  differ). The wobble is a few slow bulges, not per-point jitter, with enough points to stay round at any
+  size, and it goes round a bit more than once and ends off its start, like a pencil circling something.
+  The wobble is capped at 10% of the radius.
+- Coach: the tab/button hint is now a highlighter-yellow pencil loop round the tab, drawn in over 0.45 s,
+  boiling, with a lighter second pass (was a glowing rectangle). The boss ring, the ghost stick's rings and
+  the tap ripple use `loop_points` too (they looked like polygons). See-through loops go down as one
+  `draw_polyline` (`Coach._loop`), because `Ink.line` draws segment by segment and its overlapping joints
+  showed as beads at low alpha.
+- Boss Rush result card: the red ring round the boss that erased you is now an ellipse round the figure
+  (`RushCard.lost_loop`), and the sheet edges and Book number tabs are drawn last (`_draw_tabs`), so neither
+  the ring nor the red crosses cover a Book's number any more.
+- Rubber Duck demo (`FriendDemo`): the duck springs from home onto each Scribble's top and back
+  (`DUCK_STOPS`/`DUCK_LEGS`/`DUCK_HOP`), hangs at the top of each hop (`_hang` eases it), each hop draws a
+  dashed pencil arc, and each bonk gets little impact strokes.
+- Phones with a notch: the game runs immersive, so `GameUI` now keeps the whole UI inside the display's
+  safe area (`safe_insets()`, phones only; `GameUI.fake_insets` pretends one in tests/captures), and
+  `Main._layout` starts the fight's page under the lowered HUD. Daily, Goals and Rush cards' dim covers the
+  notch strip too.
+- Locked Doodle Friend cards drop the "???" line: the faded picture says locked, and the two-line unlock
+  text ("Get hit by 20 ink blots or arrows") no longer spills out of the card.
+- Checked every screen at 540×960, 720×1280 and 1080×2400 (with and without a pretend notch), and the
+  dog-ear close corner on every paper (all Book papers incl. verso and the dark ones, dotgrid, kraft,
+  watercolor, plain day and night): it was fine, no change.
+- `tests/ui_polish_test.gd`.

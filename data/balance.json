@@ -1211,7 +1211,7 @@
       "family": "trap",
       "art": "mousetrap",
       "trap": "mine",
-      "damage": 26,
+      "damage": 22,
       "cooldown": 1.8,
       "range": 220,
       "max_traps": 3,
@@ -1875,7 +1875,7 @@
       "art": "stamp",
       "volume": 2,
       "first_line": 121,
-      "damage": 20,
+      "damage": 17,
       "cooldown": 2.1,
       "range": 330,
       "blast_radius": 62,
@@ -1900,7 +1900,7 @@
       "ink": "#b8322b",
       "volume": 2,
       "first_line": 124,
-      "damage": 16,
+      "damage": 13,
       "cooldown": 1.8,
       "range": 300,
       "blast_radius": 54,
@@ -2440,6 +2440,126 @@
       "stat": "goal_days",
       "goal": 7,
       "ink": 5
+    },
+    {
+      "id": "volume_2",
+      "name": "The Other Side",
+      "desc": "Open Volume 2",
+      "stat": "volume_2",
+      "goal": 1,
+      "ink": 3
+    },
+    {
+      "id": "met_v2",
+      "name": "Through the Page",
+      "desc": "Meet the Smudge Blot, the Echo and the Backwards Letter",
+      "stat": "met_v2",
+      "goal": 3,
+      "ink": 4
+    },
+    {
+      "id": "mirror",
+      "name": "Broken Mirror",
+      "desc": "Beat The Mirror",
+      "stat": "boss_the_mirror",
+      "goal": 1,
+      "ink": 8
+    },
+    {
+      "id": "rush_clear",
+      "name": "Boss Rush!",
+      "desc": "Beat every boss in one Boss Rush",
+      "stat": "rush_clears",
+      "goal": 1,
+      "ink": 8
+    },
+    {
+      "id": "rush_fast",
+      "name": "Rush Hour",
+      "desc": "Clear the Boss Rush in under 10 minutes",
+      "stat": "rush_fast",
+      "goal": 1,
+      "ink": 10
+    },
+    {
+      "id": "rush_flawless",
+      "name": "Not a Scratch",
+      "desc": "Beat a Boss Rush boss without getting hit",
+      "stat": "rush_flawless",
+      "goal": 1,
+      "ink": 5
+    },
+    {
+      "id": "friend_duck",
+      "name": "Duck Duty",
+      "desc": "Beat a boss with the Rubber Duck along",
+      "stat": "boss_with_duck",
+      "goal": 1,
+      "ink": 3
+    },
+    {
+      "id": "friend_ghost",
+      "name": "Ghost Writer",
+      "desc": "Beat a boss with the Chalk Ghost along",
+      "stat": "boss_with_ghost",
+      "goal": 1,
+      "ink": 3
+    },
+    {
+      "id": "friend_compass",
+      "name": "Full Circle",
+      "desc": "Beat a boss with the Little Compass along",
+      "stat": "boss_with_compass",
+      "goal": 1,
+      "ink": 3
+    },
+    {
+      "id": "daily_streak_3",
+      "name": "Three in a Row",
+      "desc": "Play the Daily Page 3 days in a row",
+      "stat": "daily_streak",
+      "goal": 3,
+      "ink": 2
+    },
+    {
+      "id": "daily_streak_7",
+      "name": "Every Day This Week",
+      "desc": "Play the Daily Page 7 days in a row",
+      "stat": "daily_streak",
+      "goal": 7,
+      "ink": 6
+    },
+    {
+      "id": "sharpen_25",
+      "name": "Sharp Shopper",
+      "desc": "Buy 25 weapons from the Sharpener",
+      "stat": "sharpened",
+      "goal": 25,
+      "ink": 3
+    },
+    {
+      "id": "sharpen_legendary",
+      "name": "Lucky Shavings",
+      "desc": "Get a Legendary weapon from the Sharpener",
+      "stat": "sharpened_legendary",
+      "goal": 1,
+      "ink": 5
+    },
+    {
+      "id": "full_kit",
+      "name": "Fully Stuck",
+      "desc": "Fill every sticker slot and gem socket on one weapon",
+      "stat": "full_kit",
+      "goal": 1,
+      "ink": 3
+    },
+    {
+      "id": "gem_radiant",
+      "name": "Radiant!",
+      "desc": "Merge a gem all the way up to Radiant",
+      "stat": "gem_tier",
+      "goal": 5,
+      "ink": 6
     }
   ],
   "friends": {

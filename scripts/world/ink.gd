@@ -154,6 +154,30 @@ static func circle(ci: CanvasItem, center: Vector2, radius: float, color: Color,
 		line(ci, pts, color, width)
 
 
+## A smooth hand-drawn loop round `center` with radii `radii` (an ellipse when they differ):
+## enough points to look round at any size, its wobble a few slow bulges rather than per-point
+## jitter, and it goes round a bit more than once, ending just off its start, like a pencil
+## circling something. `turns` > 1 adds a second, looser pass. Boils if `seed_value` does.
+static func loop_points(center: Vector2, radii: Vector2, seed_value: int, wobble: float, turns := 1.1) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var big := maxf(radii.x, radii.y)
+	wobble = minf(wobble, minf(radii.x, radii.y) * 0.1) # a small loop wobbles less
+	var per_turn := clampi(int(big * 0.6), 28, 120)
+	var n := int(per_turn * turns)
+	var start := rand01(seed_value, 99) * TAU
+	var p1 := rand01(seed_value, 1) * TAU
+	var p2 := rand01(seed_value, 2) * TAU
+	var p3 := rand01(seed_value, 3) * TAU
+	var drift := rand_signed(seed_value, 4) * wobble * 1.5 # The pass ends a little in or out.
+	for i in n + 1:
+		var k := float(i) / per_turn
+		var a := start + TAU * k
+		var bulge := wobble * (0.6 * sin(2.0 * a + p1) + 0.3 * sin(3.0 * a + p2) + 0.25 * sin(5.0 * a + p3))
+		var off := bulge + drift * k
+		pts.append(center + Vector2(cos(a) * (radii.x + off), sin(a) * (radii.y + off)))
+	return pts
+
+
 ## Fills a circle with a messy zig-zag scribble.
 static func scribble_fill(ci: CanvasItem, center: Vector2, radius: float, color: Color, width: float, seed_value: int) -> void:
 	var pts := PackedVector2Array()
@@ -235,26 +259,43 @@ static func line(ci: CanvasItem, points: PackedVector2Array, color: Color, width
 		return
 	for i in n - 1:
 		ci.draw_line(points[i], points[i + 1], color, width, true)
-	# Thick opaque lines get round joints so the corners don't show notches.
+	# Thick opaque lines get round joints so the corners don't show notches. A gentle bend (a
+	# wobble, a circle's segments) leaves a notch of under ~0.4 px, inside the line's soft edge:
+	# those need none (notch = width * sin(bend / 2), so cos(bend) >= 1 - 0.32 / width²).
 	if width >= 3.0 and color.a >= 0.99:
+		var joint_cos := 1.0 - 0.32 / (width * width)
 		for i in range(1, n - 1):
-			disc(ci, points[i], width * 0.5, color)
+			var a := points[i] - points[i - 1]
+			var b := points[i + 1] - points[i]
+			if a.dot(b) < joint_cos * sqrt(a.length_squared() * b.length_squared()):
+				disc(ci, points[i], width * 0.5, color)
 
 
-## A filled circle that batches with lines (unlike draw_circle).
+## A filled circle that batches with lines (unlike draw_circle): an n-gon as a fan of quads
+## from its first corner (n/2 - 1 of them), its corners' directions worked out once per n.
 static func disc(ci: CanvasItem, center: Vector2, radius: float, color: Color) -> void:
 	if radius <= 0.0 or color.a <= 0.0:
 		return
 	var n := clampi(int(radius * 0.35) * 2, 8, 72)
+	var u: PackedVector2Array = _disc_units.get(n, PackedVector2Array())
+	if u.is_empty():
+		u.resize(n)
+		for i in n:
+			u[i] = Vector2.from_angle(TAU * i / n)
+		_disc_units[n] = u
 	var cols := PackedColorArray([color])
-	var step := TAU / n
-	var prev := center + Vector2(radius, 0.0)
-	for q in n / 2:
-		var a := step * (2 * q)
-		var p1 := center + Vector2.from_angle(a + step) * radius
-		var p2 := center + Vector2.from_angle(a + step * 2.0) * radius
-		ci.draw_primitive(PackedVector2Array([center, prev, p1, p2]), cols, PackedVector2Array())
-		prev = p2
+	var none := PackedVector2Array()
+	var quad := PackedVector2Array([center + u[0] * radius, Vector2.ZERO, Vector2.ZERO, center + u[1] * radius])
+	var k := 1
+	while k < n - 1:
+		quad[1] = quad[3]
+		quad[2] = center + u[k + 1] * radius
+		quad[3] = center + u[k + 2] * radius if k + 2 < n else quad[2]
+		ci.draw_primitive(quad, cols, none)
+		k += 2
+
+
+static var _disc_units := {} ## n -> the n corner directions of disc()'s n-gon.
 
 
 ## An arc (like draw_arc) that batches with lines.

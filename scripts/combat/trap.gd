@@ -35,7 +35,7 @@ func _process(delta: float) -> void:
 	match kind:
 		"mine":
 			for e in battlefield.enemies:
-				if e.is_targetable() and _grounded(e) and e.touches(position, radius):
+				if e.touches(position, radius) and _grounded(e) and e.is_targetable():
 					battlefield.blast(position, radius * 2.2, damage, color, null, element, bonus)
 					queue_free()
 					return
@@ -53,7 +53,7 @@ func _process(delta: float) -> void:
 			if _timer <= 0.0:
 				_timer = 0.5
 				for e in battlefield.enemies:
-					if e.is_targetable() and _grounded(e) and e.touches(position, radius):
+					if e.touches(position, radius) and _grounded(e) and e.is_targetable():
 						e.take_hit(damage, Vector2.ZERO, 0.0, element, bonus)
 						if slows:
 							# Glue: stuck-ish while standing in it.

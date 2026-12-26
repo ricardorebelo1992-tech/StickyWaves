@@ -41,6 +41,7 @@ var best_time := 0.0 ## Fastest full clear in seconds (0 = never cleared).
 var furthest := 0 ## Most bosses beaten in one run.
 var clears := 0
 var crowned := false ## The first full clear's Crown Ring was given.
+var flawless := 0 ## Bosses ever beaten in a rush without the Doodle being hit (an achievement).
 
 var index := 0 ## The boss being fought (in `order()`).
 var beaten := 0
@@ -50,11 +51,27 @@ var active: bool:
 	get:
 		return Daily.active and Daily.kind == "rush"
 var _order: Array = []
+var _hurt := false ## The Doodle was hit on this boss's page.
+var _last_hp := 0.0
 
 
 func _ready() -> void:
 	if enabled:
 		load_file()
+	GameState.hp_changed.connect(_on_hp)
+
+
+## Notes a hit on the current boss's page (HP going down; heals and page swaps don't count).
+func _on_hp(hp: float, _max_hp: float) -> void:
+	if active and not Daily.swapping and not Daily.ended and hp < _last_hp - 0.001:
+		_hurt = true
+	_last_hp = hp
+
+
+## A new boss's page: no hits yet.
+func _fresh_boss() -> void:
+	_hurt = false
+	_last_hp = GameState.hp
 
 
 ## Every Book's boss in order: the Book's world index, the boss and the boss's own page.
@@ -103,6 +120,7 @@ func start() -> void:
 	page["erased_in_book"] = false
 	GameState.from_dict(page)
 	Daily.swapping = false
+	_fresh_boss()
 	run_started.emit()
 	changed.emit()
 
@@ -112,6 +130,8 @@ func boss_down() -> void:
 	if not active or Daily.ended:
 		return
 	beaten += 1
+	if not _hurt:
+		flawless += 1
 	if beaten >= total():
 		Daily.end_run()
 		return
@@ -140,6 +160,7 @@ func take_boon(id: String) -> void:
 	index = mini(index + 1, total() - 1)
 	GameState.line = int(order()[index]["line"])
 	GameState.line_changed.emit(GameState.line)
+	_fresh_boss()
 	changed.emit()
 
 
@@ -171,7 +192,7 @@ func restore() -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"best_time": best_time, "furthest": furthest, "clears": clears, "crowned": crowned}
+	return {"best_time": best_time, "furthest": furthest, "clears": clears, "crowned": crowned, "flawless": flawless}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -179,6 +200,7 @@ func from_dict(d: Dictionary) -> void:
 	furthest = clampi(SaveFile.num(d.get("furthest"), 0), 0, 99)
 	clears = maxi(0, SaveFile.num(d.get("clears"), 0))
 	crowned = SaveFile.flag(d.get("crowned"))
+	flawless = maxi(0, SaveFile.num(d.get("flawless"), 0))
 
 
 func save() -> void:
