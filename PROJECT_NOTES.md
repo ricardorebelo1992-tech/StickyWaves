@@ -1711,17 +1711,26 @@ are with the final values; 2–4 and 8 are from the variant with Exam speed 45 (
   Book: the Book's own Scribbles (`"world"` = its id, still gated by `first_line`) fill the rest of the
   pool; Scribbles of *earlier* Books of the same Volume share `earlier_share` (0.2); a curated set of
   Volume 1 **guests** (`guests`: basic, fast, tanky, ranged, shield, paper; a world can override with its own
-  `"guests"`) share `guest_share` (0.22). Book 14+ plug in by data alone: give their Scribbles
+  `"guests"`) share `guest_share_start` (0.45) on the Book's first page, easing to `guest_share` (0.2) by its
+  last: the Book soaks through page by page. Book 14+ plug in by data alone: give their Scribbles
   `"world": "<book id>"` and the world `"volume": 2`.
 - Guests are **inked through**: `Battlefield.is_guest` → `Enemy.ink_through(guest_ink)`: faded blue-grey ink (kept apart from the grey Echo), a
   little see-through, a faint grey stain under them. Specials, bosses and Smudges never are.
-- Volume 2 pages have `count_mult` 0.75 Scribbles (they are tougher than the Volume 1 fodder they replace);
+- Volume 2 pages have `count_mult` 0.6 Scribbles (they are tougher than the Volume 1 fodder they replace);
   boss pages use `boss_line_enemy_factor` 0.3 instead of 0.5, and `Battlefield._max_alive()` caps the page at
   `boss_max_alive` 18 while it is a boss page, so The Mirror reads.
 - Untouched: Volume 1 Books, The Last Page (`volume_cfg` is {} for `endless` and volume 1) and the Daily Page
   (skips the Volume pool). `tests/volume_pool_test.gd` checks those, the shares, a fake later Book, inking,
   counts and the boss cap.
 - `agent_sim.gd` takes `track=v2` (with `start=121`) to simulate Volume 2 instead of The Last Page.
+- Tuning (agent_sim, `start=121 track=v2`, 4 sim-minutes; the box was heavily loaded so runs are short and
+  rings differ between runs of a seed): with Book 13's own Scribbles now most of the page, static Bruno
+  got stuck on Line 121–122 (Smudge Blots and Echoes standing on him: 5–8 erasures). Fixes: guests ease out
+  across the Book (above), page count 0.6, Smudge Blot damage 5 → 4, Echo weight 3 → 2. Then: Bruno seed 4
+  0 erasures and beat The Mirror (Line 134 by 4 min; was 8 erasures stuck on 121), Bruno seed 1 3 erasures
+  (best 123, its ring drifts to single-target guns), Carla seeds 1/4 one erasure each, best 130/128 (Mirror
+  at 2%). Old pool, Bruno seeds 3–5: 0 erasures, Lines 125–128 by 2–3 min. The Backwards Letter is now the
+  top damage source on Volume 2 pages; watch it.
 - Crash hunt ("FATAL: Index p_index = 1 is out of bounds" once on Book 13): not reproduced. Book 13's new
   drawings broke the rule that enemy fills go through `_fill_poly`: Smudge Blot and The Mirror called
   `draw_colored_polygon`/`draw_polyline` directly. They now use `_fill_poly` (also skips non-finite shapes)
