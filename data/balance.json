@@ -1137,11 +1137,11 @@
       "art": "highlighter",
       "element": "spark",
       "ink": "#c9a800",
-      "damage": 8,
+      "damage": 9,
       "cooldown": 1.4,
       "range": 440,
       "width": 16,
-      "fire_degrees": 60,
+      "fire_degrees": 80,
       "desc": "A wide zappy stripe.",
       "epic": {
         "perk": "Wide beam: +30% width",
