@@ -1114,14 +1114,18 @@ func next_rarity_lock(w: Dictionary) -> String:
 	return rarity_lock_reason(next)
 
 
-## The two spare weapons `w` would eat in a merge: spares of the same type and rarity, the
-## weakest first. Fewer than two means it can't merge yet.
+## The two copies `w` would eat in a merge: weapons of the same type and rarity, spares first
+## (the weakest first), then copies in the ring (three of one kind often all sit in the ring).
+## Fewer than two means it can't merge yet.
 func merge_partners(w: Dictionary) -> Array[Dictionary]:
 	var pool: Array[Dictionary] = []
-	for other in spare_weapons():
+	for other in weapons:
 		if other["id"] != w["id"] and other["rarity"] == w["rarity"] and other["type"] == w["type"]:
 			pool.append(other)
-	pool.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return weapon_power(a) < weapon_power(b))
+	pool.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if (slot_of(a) >= 0) != (slot_of(b) >= 0):
+			return slot_of(a) < 0
+		return weapon_power(a) < weapon_power(b))
 	return pool.slice(0, 2)
 
 
@@ -1130,7 +1134,8 @@ func can_merge(w: Dictionary) -> bool:
 		and next_rarity_lock(w) == "" and merge_partners(w).size() == 2
 
 
-## Merges: `w` eats two spare copies (same type and rarity) and goes up one rarity.
+## Merges: `w` eats two copies (same type and rarity) and goes up one rarity. A copy eaten
+## from the ring leaves its slot to `w` (if `w` was a spare) or empty.
 func merge(w: Dictionary) -> bool:
 	if not can_merge(w):
 		return false
@@ -1138,6 +1143,9 @@ func merge(w: Dictionary) -> bool:
 		for kind: String in other.get("stickers", []):
 			stickers[kind] = int(stickers.get(kind, 0)) + 1 # Its stickers go back on the sheet.
 		return_gems(other)
+		var slot := slot_of(other)
+		if slot >= 0:
+			equipped[slot] = w if slot_of(w) < 0 else {}
 		weapons.erase(other)
 	w["rarity"] = Balance.rarity_at(Balance.rarity_index(w["rarity"]) + 1)["id"]
 	fill_traits(w)

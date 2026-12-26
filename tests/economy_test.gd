@@ -327,12 +327,40 @@ func _initialize() -> void:
 	_check(not _gs.weapons.has(twin) and not _gs.weapons.has(third) and _gs.weapons.has(trio[1]) and _gs.weapons.has(trio[2]),
 		"the 2 staffs are gone, the other types stay")
 	var partners: Array = _gs.merge_partners(trio[0])
-	_check(partners.all(func(p: Dictionary) -> bool: return p["rarity"] == "rare" and p["type"] == "staff" and _gs.slot_of(p) < 0),
-		"it only eats spare copies of itself, never ring weapons")
+	_check(partners.all(func(p: Dictionary) -> bool: return p["rarity"] == "rare" and p["type"] == "staff"),
+		"it only eats copies of itself")
 	for p in partners:
+		_gs.unequip(p)
 		_gs.weapons.erase(p)
-	var spare_twins: int = _gs.spare_weapons().filter(func(p: Dictionary) -> bool: return p["rarity"] == "rare" and p["type"] == "staff" and p["id"] != trio[0]["id"]).size()
-	_check(_gs.can_merge(trio[0]) == (spare_twins >= 2), "it merges exactly when 2 spare Rare Staffs are there")
+	var twins: int = _gs.weapons.filter(func(p: Dictionary) -> bool: return p["rarity"] == "rare" and p["type"] == "staff" and p["id"] != trio[0]["id"]).size()
+	_check(_gs.can_merge(trio[0]) == (twins >= 2), "it merges exactly when 2 more Rare Staffs are there")
+	# Three of a kind all in the ring still merge: a spare copy is eaten first, then ring copies,
+	# and an eaten ring copy's slot goes to the merged weapon if it was a spare.
+	var keep_eq: Array = _gs.equipped.duplicate()
+	var r1: Dictionary = _gs.make_weapon("ruler_blade", "common")
+	var r2: Dictionary = _gs.make_weapon("ruler_blade", "common")
+	var r3: Dictionary = _gs.make_weapon("ruler_blade", "common")
+	for x in [r1, r2, r3]:
+		_gs.weapons.append(x)
+	_gs.equip(r1, 0)
+	_gs.equip(r2, 1)
+	var pids: Array = _gs.merge_partners(r1).map(func(x: Dictionary) -> int: return int(x["id"]))
+	_check(pids == [int(r3["id"]), int(r2["id"])], "partners: the spare copy first, then the ring copy")
+	_check(_gs.merge(r3) and r3["rarity"] == "uncommon" and _gs.slot_of(r3) >= 0 and not _gs.weapons.has(r1) and not _gs.weapons.has(r2),
+		"a spare merging with 2 ring copies takes a ring slot")
+	var r4: Dictionary = _gs.make_weapon("ruler_blade", "common")
+	var r5: Dictionary = _gs.make_weapon("ruler_blade", "common")
+	var r6: Dictionary = _gs.make_weapon("ruler_blade", "common")
+	for x in [r4, r5, r6]:
+		_gs.weapons.append(x)
+	_gs.equip(r4, 0)
+	_gs.equip(r5, 1)
+	_gs.equip(r6, 2)
+	_check(_gs.equipped.size() >= 3 and _gs.merge(r4) and _gs.slot_of(r4) == 0 and _gs.equipped[1].is_empty() and _gs.equipped[2].is_empty(),
+		"3 copies all in the ring merge; the eaten ones leave empty slots")
+	_gs.equipped = keep_eq
+	_gs.weapons.erase(r3)
+	_gs.weapons.erase(r4)
 
 	print("Doodle Studio:")
 	var sbk: Node = root.get_node("Sketchbook")
