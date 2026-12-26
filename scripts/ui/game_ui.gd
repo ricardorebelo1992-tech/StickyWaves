@@ -20,7 +20,10 @@ var hud: Hud
 var _screens: Dictionary = {}
 var _tab_buttons: Dictionary = {}
 var _current_tab := "Page"
-var _turn_only := Callable()
+## What the running page turn does while it covers the screen instead of a New Edition. A turn asked
+## for while one is already sweeping adds to the list (a Book change, an erase and a Daily start can
+## overlap): none of them is dropped.
+var _turn_only: Array[Callable] = []
 var _page_flip: PageFlip
 var _gear: SettingsGear
 var _hint: HintNote
@@ -342,22 +345,25 @@ func _show_screen(tab: String) -> void:
 func _flip_page() -> void:
 	if Daily.active:
 		return # No New Edition from inside the Daily Page or a Boss Rush.
-	_turn_only = Callable()
+	_turn_only.clear()
 	_page_flip.play()
 
 
 ## Plays the page turn without starting a New Page; `on_covered` runs while
 ## the sheet hides the screen (used after the Doodle is erased).
 func turn_page(on_covered: Callable) -> void:
-	_turn_only = on_covered
+	_turn_only.append(on_covered)
 	_page_flip.play()
 
 
 ## The sheet covers the screen: reset the run underneath and go back to the fight.
 func _on_page_covered() -> void:
-	if _turn_only.is_valid():
-		_turn_only.call()
-		_turn_only = Callable()
+	if not _turn_only.is_empty():
+		var calls := _turn_only.duplicate()
+		_turn_only.clear()
+		for c: Callable in calls:
+			if c.is_valid():
+				c.call()
 		return
 	GameState.new_page()
 	_current_tab = ""

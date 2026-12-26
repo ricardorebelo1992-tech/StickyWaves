@@ -2005,3 +2005,31 @@ Ricardo's rule (see Standing rules): every change is web- and app-ready. Applied
   Book 15 exists (world lookup takes the last Volume 2 world).
 - Tested in `tests/book14_test.gd` (data, world lookup, Scribble picks, each Scribble's dodge/hit, the
   Metronome's swing, safe spot, phases and notes, blue, the wave and Crescendo, strips, shelf).
+## Bug hunt: long soaks (Dec 26)
+Windowed (xvfb) and headless `--verbose` soaks through Books 1–13, page turns, Book changes, bosses,
+erases, the Volume switch from the Bookshelf, Daily Page, Boss Rush, New Edition and every screen.
+- "Lambda capture at index 0 was freed" on every Book change: main.gd connected a lambda holding the
+  TitleScreen to `Settings.changed`; after Play the cover is freed but the lambda stayed (each paper
+  change emits `Settings.changed`). Now `Main._follow_theme(c)` disconnects on `tree_exiting`.
+- Wrong paper after a Book change: `GameUI.turn_page` kept ONE callback, so a second turn asked for
+  while the sheet swept (an erase, a Daily start, another Book change) dropped the first; and the
+  Book-change callback applied the paper captured when the turn began, so an erase setback into the
+  Book before got the newer Book's paper. Turns now queue (`_turn_only: Array[Callable]`, all run
+  in order when the sheet covers; a New Edition clears them) and the callback reads
+  `GameState.world()` at cover time.
+- Paper stuck on the Daily Page's / Boss Rush's Book after a run: `Daily.restore()` reloaded the
+  notebook while `active` was still true, so its `line_changed` looked the Line up on the run's Book.
+  It now leaves the run first.
+- Story strip vs Margin Notes deadlock: a strip counting down its DELAY counted as `showing()`, a
+  pick offered in that moment waited for it and the strip waited for the pick, forever (no strip or
+  pick again that session; mid-fade it also left the fight paused). `showing()` is now past DELAY.
+- `Ink.text` with size 0 (labels popping in from 0, e.g. the Daily result's score) made the text
+  server log errors; it now draws nothing at size <= 0.
+- Counts overflowing: `line_reward` grows 1.1^Line, so a long Last Page run passed int64 and
+  shavings went negative ("-5654.3Q" at Book 103). `SaveFile.MAX_COUNT` (4e18), `SaveFile.count(f)`
+  (float -> clamped int) and `SaveFile.add(a, b)` (clamped sum) now guard shavings, Ink, stats, prices
+  (Sharpener, Sketchbook ranks), boss/New Edition Ink, the Parrot's theft and damage/heal labels;
+  loading clamps shavings/Ink to the cap.
+- Capture scripts: start the TitleScreen (`start()`) instead of freeing it, or the fight stays paused.
+Tests: `tests/page_turn_test.gd` (turn queue, paper at cover time, Daily paper, theme follow
+disconnect, strip/pick deadlock), `tests/overflow_test.gd`.

@@ -245,6 +245,8 @@ static func soft_brush() -> Texture2D:
 
 ## Draws text centered on `pos` in the handwriting font.
 static func text(ci: CanvasItem, pos: Vector2, value: String, size: int, color: Color) -> void:
+	if size <= 0:
+		return # a popping-in label starts at size 0 (the text server logs an error for it)
 	var w := FONT.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	ci.draw_string(FONT, pos - Vector2(w * 0.5, 0), value, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 

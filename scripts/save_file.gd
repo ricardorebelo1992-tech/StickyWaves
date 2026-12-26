@@ -5,6 +5,29 @@ class_name SaveFile
 ## hand-edited file holds into the type the game expects, so loading never stops halfway.
 
 
+## The biggest count the game keeps (shavings, Ink, stats, prices): far below int64's 9.2e18, so
+## adding two of them can't wrap round to a negative number. Endless Last Page rewards grow
+## exponentially and used to overflow (a save at Book 103 showed -5654.3Q shavings).
+const MAX_COUNT := 4000000000000000000
+
+
+## A float amount as a count: rounded down, clamped to +-MAX_COUNT (NaN is 0). `int()` of a
+## float past int64 gives a huge negative number instead.
+static func count(x: float) -> int:
+	if is_nan(x):
+		return 0
+	return int(clampf(floorf(x), -MAX_COUNT, MAX_COUNT))
+
+
+## `a + b` for counts, clamped to +-MAX_COUNT instead of wrapping round.
+static func add(a: int, b: int) -> int:
+	if b > 0 and a > MAX_COUNT - b:
+		return MAX_COUNT
+	if b < 0 and a < -MAX_COUNT - b:
+		return -MAX_COUNT
+	return clampi(a + b, -MAX_COUNT, MAX_COUNT)
+
+
 ## Writes `data` as JSON to `path` atomically. True if it worked.
 static func write_json(path: String, data: Variant) -> bool:
 	var tmp := path + ".tmp"

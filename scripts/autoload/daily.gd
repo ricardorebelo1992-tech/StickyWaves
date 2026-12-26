@@ -294,10 +294,12 @@ func restore() -> void:
 	if not ended:
 		end_run()
 	swapping = true
-	Sketchbook.from_dict(_saved.get("sketchbook", {}))
-	GameState.from_dict(_saved.get("page", {}))
+	# Off the run before the notebook comes back: its line_changed must look the Line up on the
+	# notebook's own Book (still "active", the page kept the Daily/Rush paper after a run).
 	active = false
 	kind = ""
+	Sketchbook.from_dict(_saved.get("sketchbook", {}))
+	GameState.from_dict(_saved.get("page", {}))
 	swapping = false
 	ended = false
 	_saved = {}

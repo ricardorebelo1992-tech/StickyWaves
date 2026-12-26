@@ -1427,7 +1427,7 @@ func incoming_shots() -> Array:
 ## The Ink Pot healing the Doodle: a "+N" in fresh ink.
 func spawn_heal(pos: Vector2, amount: float) -> void:
 	var fx := _effect(InkEffect.Kind.TEXT, pos, 1.0)
-	fx.label = "+%d" % int(round(amount))
+	fx.label = "+%d" % SaveFile.count(round(amount))
 	fx.color = Color("#2a6cbf")
 	Audio.play("blot")
 
@@ -1469,7 +1469,7 @@ func spawn_damage_text(pos: Vector2, amount: float, color := Color(0, 0, 0, 0), 
 	if crit and _crits_showing() < 3:
 		# At most 3 big crit bursts at once, so a swarm doesn't turn into confetti.
 		var burst := _effect(InkEffect.Kind.CRIT, pos + Vector2(randf_range(-10, 10), -6), 0.75)
-		burst.label = str(int(ceil(amount)))
+		burst.label = str(SaveFile.count(ceil(amount)))
 		burst.color = Color("c0392b") if color.a == 0.0 else color
 		burst.size = 40.0
 		burst.z_index = 5
@@ -1486,7 +1486,7 @@ func spawn_damage_text(pos: Vector2, amount: float, color := Color(0, 0, 0, 0), 
 		return
 	var fx := _effect(InkEffect.Kind.NUMBER, pos + Vector2(randf_range(-10, 10), randf_range(-4, 4)), 0.75)
 	fx.value = amount
-	fx.label = str(int(ceil(amount)))
+	fx.label = str(SaveFile.count(ceil(amount)))
 	fx.color = col
 	fx.size = 30.0 if crit else 22.0
 	fx.source_id = from.get_instance_id() if from != null else 0

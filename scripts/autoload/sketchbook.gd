@@ -86,7 +86,7 @@ func cost(id: String) -> int:
 	var e := entry(id)
 	if rank(id) >= int(e["max"]):
 		return -1
-	return int(round(float(e["cost"]) * pow(float(e["growth"]), rank(id))))
+	return SaveFile.count(round(float(e["cost"]) * pow(float(e["growth"]), rank(id))))
 
 
 func describe(id: String, ranks_to_show: int) -> String:
@@ -120,7 +120,7 @@ func buy(id: String) -> bool:
 
 
 func add_ink(amount: int) -> void:
-	ink += amount
+	ink = SaveFile.add(ink, amount)
 	ink_changed.emit(ink)
 
 
@@ -128,7 +128,7 @@ func add_ink(amount: int) -> void:
 func boss_ink(line: int) -> int:
 	var loot := Balance.section("loot")
 	var tier := maxf(1.0, line / float(loot["boss_every"]))
-	return maxi(1, int(round(float(loot["boss_ink_base"]) * pow(tier, float(loot["boss_ink_exponent"])) * mult("ink_mult"))))
+	return maxi(1, SaveFile.count(round(float(loot["boss_ink_base"]) * pow(tier, float(loot["boss_ink_exponent"])) * mult("ink_mult"))))
 
 
 # --- Volumes ------------------------------------------------------------------
@@ -194,7 +194,7 @@ func award_star(book: int, id: String, track := "") -> bool:
 	var got: Array = stars.get(star_key(book, track), [])
 	got.append(id)
 	stars[star_key(book, track)] = got
-	var ink_gain := maxi(1, int(round(boss_ink(book * GameState.PAGES_PER_BOOK) * float(Balance.section("book_stars").get("ink_share", 0.5)))))
+	var ink_gain := maxi(1, SaveFile.count(round(boss_ink(book * GameState.PAGES_PER_BOOK) * float(Balance.section("book_stars").get("ink_share", 0.5)))))
 	add_ink(ink_gain)
 	var nm := id
 	for d: Dictionary in star_defs():
@@ -223,7 +223,7 @@ func count_kill(type_id: String) -> void:
 
 ## Adds to a lifetime stat and checks achievements.
 func bump(stat: String, amount := 1) -> void:
-	stats[stat] = int(stats.get(stat, 0)) + amount
+	stats[stat] = SaveFile.add(int(stats.get(stat, 0)), amount)
 	bumped.emit(stat, amount)
 	check_achievements()
 
@@ -406,7 +406,7 @@ func to_dict() -> Dictionary:
 ## (friends, Scribbles, upgrades) are dropped, so a damaged save still loads.
 func from_dict(d: Dictionary) -> void:
 	_loading = true
-	ink = maxi(0, SaveFile.num(d.get("ink"), 0))
+	ink = clampi(SaveFile.num(d.get("ink"), 0), 0, SaveFile.MAX_COUNT)
 	pages = maxi(1, SaveFile.num(d.get("pages"), 1))
 	best_line_ever = maxi(1, SaveFile.num(d.get("best_line_ever"), 1))
 	# Saves from before Volume 2: every Line so far was on Volume 1.
