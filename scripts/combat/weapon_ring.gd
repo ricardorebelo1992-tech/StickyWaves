@@ -535,8 +535,8 @@ func _try_attack(s: Slot, origin: Vector2, dir: Vector2) -> bool:
 			var spot := position + to.normalized() * minf(to.length() * 0.55, reach)
 			if target.keep_range > 0.0 or target.speed <= 0.0:
 				# It stops at its range (a boss, an archer) and won't walk onto a trap:
-				# set the trap down right under it instead.
-				spot = target.position
+				# set the trap down right under it instead (under a flier's body, up where it hovers).
+				spot = target.body_center() if target.flier else target.position
 			var trap := battlefield.spawn_trap(String(def["trap"]), type_id, spot, dmg, element, bonus,
 				float(def.get("trap_radius", 26.0)), float(def.get("trap_life", 8.0)), color, float(Balance.rarity(s.weapon["rarity"])["glow"]))
 			s.traps.append(trap)

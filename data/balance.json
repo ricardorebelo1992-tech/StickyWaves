@@ -1156,7 +1156,7 @@
       "ink": "#2f7fc4",
       "damage": 4,
       "cooldown": 1.5,
-      "range": 120,
+      "range": 150,
       "desc": "Chills everything close to the Doodle.",
       "epic": {
         "perk": "Big aura: +20% size",
@@ -1234,7 +1234,7 @@
       "trap": "puddle",
       "element": "ink",
       "ink": "#3a7a50",
-      "damage": 3,
+      "damage": 4,
       "cooldown": 2.5,
       "range": 240,
       "max_traps": 2,
@@ -1486,7 +1486,7 @@
       }
     },
     "hot_sauce": {
-      "fire_degrees": 90,
+      "fire_degrees": 120,
       "name": "Hot Sauce Sprayer",
       "family": "flame",
       "art": "saucebottle",
@@ -1502,7 +1502,7 @@
         "legendary": {"perk": "Huge flame: +40% reach", "reach_mult": 1.4}
     },
     "dragon_kettle": {
-      "fire_degrees": 90,
+      "fire_degrees": 120,
       "name": "Dragon Kettle",
       "family": "flame",
       "art": "kettle",
@@ -1518,14 +1518,14 @@
         "legendary": {"perk": "Huge flame: +40% reach", "reach_mult": 1.4}
     },
     "frost_spray": {
-      "fire_degrees": 90,
+      "fire_degrees": 120,
       "name": "Frost Spray",
       "family": "flame",
       "art": "sprayer",
       "element": "frost",
       "ink": "#2f6fb0",
       "first_line": 51,
-      "damage": 1.8,
+      "damage": 2.4,
       "cooldown": 0.25,
       "range": 160,
       "cone_degrees": 45,
@@ -1748,7 +1748,7 @@
       "blast_radius": 80,
       "fuse": 0.4,
       "puddle_radius": 70,
-      "puddle_life": 4,
+      "puddle_life": 2.5,
       "puddle_damage": 0.2,
       "desc": "Slapped down on the biggest crowd: a puff of chalk, and a dust cloud that keeps smudging them.",
       "epic": {
@@ -1880,7 +1880,7 @@
       "range": 330,
       "blast_radius": 62,
       "mark_radius": 46,
-      "mark_life": 3.5,
+      "mark_life": 2.0,
       "mark_damage": 0.2,
       "desc": "Slams down on the thickest crowd and leaves an inky mark that keeps hurting.",
       "epic": {
@@ -1905,7 +1905,7 @@
       "range": 300,
       "blast_radius": 54,
       "mark_radius": 40,
-      "mark_life": 3.0,
+      "mark_life": 1.8,
       "mark_damage": 0.25,
       "desc": "Presses a blob of hot red wax onto a Scribble: it burns, and so does the seal it leaves.",
       "epic": {

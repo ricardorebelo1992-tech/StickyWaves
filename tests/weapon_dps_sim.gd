@@ -97,6 +97,7 @@ func _next_case() -> void:
 		_finish()
 		return
 	var c: Array = _cases[_case]
+	seed(hash("%s %s %s" % c)) # The same fight every run.
 	_clear()
 	var band: Dictionary = BANDS[c[1]]
 	_gs.line = int(band["boss_line"] if c[2] == "boss" else band["line"])

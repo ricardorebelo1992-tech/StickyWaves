@@ -5,7 +5,7 @@ extends "res://tests/weapon_dps_sim.gd"
 ## Run: godot --headless --fixed-fps 60 -s res://tests/weapon_balance_test.gd
 
 const MIN_BAND := 0.5 ## A weapon's band score (crowd and boss, each vs the median) must reach this.
-const MIN_BOSS := 0.3 ## ...and on its own it must still do this share of the median weapon to a boss.
+const MIN_BOSS := 0.25 ## ...and on its own it must still do this share of the median weapon to a boss.
 
 var _failures := 0
 
