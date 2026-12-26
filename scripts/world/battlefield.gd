@@ -727,7 +727,8 @@ static func volume_cfg(w: Dictionary) -> Dictionary:
 ## Who can walk a Volume 2+ Book's page on `line`, as {type_id: weight} (weights add up to 1):
 ## the Book's own Scribbles (`"world"` is its id) make up most of it; Scribbles of earlier Books
 ## of the same Volume share `earlier_share`; the curated Volume 1 guests (`guests`, or the
-## world's own `guests`) share `guest_share` and come inked through in grey (see is_guest).
+## world's own `guests`) share `guest_share_start` on the Book's first page down to `guest_share`
+## on its last, and come inked through (see is_guest).
 ## Empty when `w` is not such a Book (Volume 1 and The Last Page keep their pool as it was).
 static func volume_pool(line: int, w: Dictionary) -> Dictionary:
 	var cfg := volume_cfg(w)
@@ -759,7 +760,11 @@ static func volume_pool(line: int, w: Dictionary) -> Dictionary:
 	for id: String in guest_cfg:
 		if defs.has(id) and int(defs[id].get("first_line", 9999)) <= line and float(guest_cfg[id]) > 0.0:
 			guests[id] = float(guest_cfg[id])
-	var share := {"own": 1.0, "earlier": float(cfg.get("earlier_share", 0.0)), "guests": float(cfg.get("guest_share", 0.0))}
+	# The Book soaks through page by page: more guests on its first pages (`guest_share_start`),
+	# down to `guest_share` by its last ones.
+	var into := clampf(float(line - from) / 9.0, 0.0, 1.0)
+	var guest_share := lerpf(float(cfg.get("guest_share_start", cfg.get("guest_share", 0.0))), float(cfg.get("guest_share", 0.0)), into)
+	var share := {"own": 1.0, "earlier": float(cfg.get("earlier_share", 0.0)), "guests": guest_share}
 	if earlier.is_empty():
 		share["earlier"] = 0.0
 	if guests.is_empty():

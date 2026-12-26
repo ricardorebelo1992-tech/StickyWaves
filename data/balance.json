@@ -3186,13 +3186,14 @@
     "shavings_scale": 0.65
   },
   "volume_pools": {
-    "_doc": "Who walks a Volume 2+ Book's pages (keyed by world volume). The Book's own Scribbles (\"world\": its id) fill most of the pool; earlier Books of the same Volume share earlier_share of it; a few Volume 1 guests (a world may override with its own \"guests\") share guest_share and come inked through in grey (guest_ink). count_mult scales every page's count, boss_line_enemy_factor replaces loot's on boss pages and boss_max_alive caps the page while the boss is out. The Last Page and the Daily Page never use this.",
+    "_doc": "Who walks a Volume 2+ Book's pages (keyed by world volume). The Book's own Scribbles (\"world\": its id) fill most of the pool; earlier Books of the same Volume share earlier_share of it; a few Volume 1 guests (a world may override with its own \"guests\") share guest_share_start on the Book's first page, easing to guest_share by its last, and come inked through in grey (guest_ink). count_mult scales every page's count, boss_line_enemy_factor replaces loot's on boss pages and boss_max_alive caps the page while the boss is out. The Last Page and the Daily Page never use this.",
     "2": {
-      "guest_share": 0.22,
+      "guest_share_start": 0.45,
+      "guest_share": 0.2,
       "earlier_share": 0.2,
       "guests": {"basic": 4, "fast": 2, "tanky": 2, "ranged": 2, "shield": 1, "paper": 1},
       "guest_ink": "#56648a",
-      "count_mult": 0.75,
+      "count_mult": 0.7,
       "boss_line_enemy_factor": 0.3,
       "boss_max_alive": 18
     }

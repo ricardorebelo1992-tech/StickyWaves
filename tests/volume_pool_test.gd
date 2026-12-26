@@ -111,11 +111,15 @@ func _pool_tests() -> void:
 		else:
 			bad.append(id)
 	_check(bad.is_empty(), "Book 13's pool is only its own Scribbles and the curated guests %s" % [bad])
-	_check(own >= 0.75 and guests > 0.1 and guests <= 0.25 and is_equal_approx(own + guests, 1.0),
-		"Book 13: mostly its own Scribbles (%.2f), a few guests (%.2f)" % [own, guests])
+	_check(own >= 0.6 and guests > 0.1 and guests < own and is_equal_approx(own + guests, 1.0),
+		"Book 13 Page 5: mostly its own Scribbles (%.2f), some guests (%.2f)" % [own, guests])
+	var late: Dictionary = bf.volume_pool(129, verso)
+	var late_own := float(late.get("smudge_blot", 0.0)) + float(late.get("echo", 0.0)) + float(late.get("backwards_letter", 0.0))
+	_check(late_own >= 0.75 and late_own > own, "by Page 9 it has soaked through: even more its own (%.2f)" % late_own)
 	_check(pool.has("smudge_blot") and pool.has("echo") and pool.has("backwards_letter"), "all of Book 13's own Scribbles by Page 5")
 	var p121: Dictionary = bf.volume_pool(121, verso)
-	_check(p121.has("smudge_blot") and not p121.has("echo") and float(p121["smudge_blot"]) >= 0.75, "Page 1 is mostly Smudge Blots (first_line still counts)")
+	_check(p121.has("smudge_blot") and not p121.has("echo") and float(p121["smudge_blot"]) >= 0.5,
+		"Page 1: Smudge Blots first, more guests while it starts soaking through (first_line still counts)")
 	_check(bf.is_guest("basic", verso) and bf.is_guest("tanky", verso) and not bf.is_guest("echo", verso)
 		and not bf.is_guest("the_mirror", verso) and not bf.is_guest("smudge", verso), "only Volume 1 Scribbles are guests on Book 13")
 	# A later Book of Volume 2 plugs in by data alone: its own Scribbles, a little of Book 13, guests.
@@ -123,12 +127,12 @@ func _pool_tests() -> void:
 	var test_world := {"id": "pool_test_book", "volume": 2, "from_line": 991, "boss": "the_mirror", "theme": "verso"}
 	worlds.append(test_world)
 	_bal.data["enemies"]["pool_test_scribble"] = {"first_line": 991, "weight": 5, "world": "pool_test_book"}
-	pool = bf.volume_pool(995, test_world)
+	pool = bf.volume_pool(999, test_world)
 	var earlier := float(pool.get("smudge_blot", 0.0)) + float(pool.get("echo", 0.0)) + float(pool.get("backwards_letter", 0.0))
 	_check(float(pool.get("pool_test_scribble", 0.0)) >= 0.5 and earlier > 0.1 and earlier <= 0.21,
 		"a later Volume 2 Book: its own Scribbles, then a little of the earlier Books (%.2f)" % earlier)
 	test_world["guests"] = {"fast": 1}
-	pool = bf.volume_pool(995, test_world)
+	pool = bf.volume_pool(999, test_world)
 	_check(pool.has("fast") and not pool.has("basic"), "a Book can pick its own guests")
 	_bal.data["enemies"].erase("pool_test_scribble")
 	worlds.erase(test_world)
