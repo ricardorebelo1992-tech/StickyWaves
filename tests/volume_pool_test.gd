@@ -128,7 +128,11 @@ func _pool_tests() -> void:
 	worlds.append(test_world)
 	_bal.data["enemies"]["pool_test_scribble"] = {"first_line": 991, "weight": 5, "world": "pool_test_book"}
 	pool = bf.volume_pool(999, test_world)
-	var earlier := float(pool.get("smudge_blot", 0.0)) + float(pool.get("echo", 0.0)) + float(pool.get("backwards_letter", 0.0))
+	var earlier := 0.0 # every earlier Volume 2 Book's Scribbles (Book 13, Book 14...)
+	for id: String in pool:
+		var home: Variant = _bal.data["enemies"][id].get("world")
+		if home is String and home != "pool_test_book":
+			earlier += float(pool[id])
 	_check(float(pool.get("pool_test_scribble", 0.0)) >= 0.5 and earlier > 0.1 and earlier <= 0.21,
 		"a later Volume 2 Book: its own Scribbles, then a little of the earlier Books (%.2f)" % earlier)
 	test_world["guests"] = {"fast": 1}

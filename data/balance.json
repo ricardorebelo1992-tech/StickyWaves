@@ -861,7 +861,7 @@
       "ink": "#c4421a"
     },
     "frost_wand": {
-      "damage": 9,
+      "damage": 11,
       "cooldown": 2.0,
       "range": 420,
       "projectile_speed": 300,

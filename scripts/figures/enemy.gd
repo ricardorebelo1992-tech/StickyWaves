@@ -286,6 +286,7 @@ func setup(id: String, line: int) -> void:
 	_tick_fx = 9.0
 	inked = false
 	self_modulate = Color(1, 1, 1, 0.62 if echo_delay > 0.0 else 1.0) # an Echo is only a faded copy
+	_geo_h = -1.0 # body numbers changed: work the hit shape out again
 	pull_radius = float(def.get("pull_radius", 0.0))
 	flicker_on = float(def.get("flicker_on", 0.0))
 	flicker_off = float(def.get("flicker_off", 0.0))
@@ -358,6 +359,11 @@ func _cache_geo() -> void:
 	_geo_w = _width_raw()
 	var seg := body_segment()
 	_geo_bound = maxf(seg[0].distance_to(position), seg[1].distance_to(position)) + _geo_w + 1.0
+	# Parts that move or are set after the cache: a twirling beam reaches its full baton out from
+	# the centre at any angle, and a hopping note rises up to 1.1 heights.
+	_geo_bound = maxf(_geo_bound, _geo_center.length() + baton + _geo_w + 1.0)
+	if body == "note":
+		_geo_bound += height * 1.2
 
 
 ## The body as a capsule: a line from the hips' level down near the feet up to the head,

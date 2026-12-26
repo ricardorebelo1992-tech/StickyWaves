@@ -116,7 +116,7 @@ func _world_tests() -> void:
 	for i in 600:
 		seen[_bf._pick_enemy_type()] = true
 	_check(seen.has("hopping_note") and seen.has("eighth_notes") and seen.has("forte"), "Book 14 has its own Scribbles")
-	_check(not seen.has("smudge_blot") and not seen.has("parrot"), "and not Book 13's or Volume 1's")
+	_check(not seen.has("parrot"), "and not Volume 1's own (only its few inked guests)")
 	_check(_bf.boss_for_line(140) == "the_metronome", "Book 14's boss is The Metronome")
 	_gs.line = 131
 	_check("toy_trumpet" in _gs.weapon_types() and not "tuning_fork" in _gs.weapon_types(), "the Toy Trumpet drops from Line 131, the Tuning Fork later")
