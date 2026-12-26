@@ -81,6 +81,28 @@ func delete_save() -> void:
 	SaveFile.remove(path)
 
 
+## Settings → "Start over": wipes the notebook back to a brand-new game (pages, weapons, Ink,
+## Sketchbook, friends, gems, gear, achievements, Daily and Boss Rush records, goals) and reloads the
+## game from its title. Kept: settings and the Bookshop's bought things (store.json, real money),
+## and the cloud account (whose copy is overwritten with the fresh notebook, so it can't bring the old one back).
+func start_over() -> void:
+	Daily.drop()
+	for file: String in [path, Daily.path, BossRush.path, Goals.path]:
+		SaveFile.remove(file)
+	Sketchbook.from_dict({})
+	Gear.from_dict({})
+	GameState.from_dict({})
+	GameState.start_page()
+	Daily.from_dict({})
+	BossRush.from_dict({})
+	Goals.from_dict({})
+	save_game()
+	if CloudSave.state == CloudSave.State.READY:
+		CloudSave.backup()
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
 ## The whole notebook as one dictionary: what's written to the device, to a save code and to the cloud.
 func snapshot() -> Dictionary:
 	if Daily.active:

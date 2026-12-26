@@ -35,6 +35,7 @@ func _init() -> void:
 	Store.owned_changed.connect(mark_dirty)
 	Store.equipped_changed.connect(mark_dirty)
 	Store.purchased.connect(_on_purchased)
+	Store.restore_finished.connect(_on_restore_finished)
 
 
 var _anim_left := 0.0
@@ -77,6 +78,7 @@ func rebuild() -> void:
 	_shop()
 	_free_rewards()
 	_tip()
+	_restore()
 
 
 # --- sections ------------------------------------------------------------------
@@ -126,7 +128,7 @@ func _wardrobe() -> void:
 			row.add_child(_locked_card(o, slot))
 	var inks := _flow()
 	inks.add_child(_slot_sign("ink"))
-	for k: Dictionary in Store.data.get("inks", []):
+	for k: Dictionary in Store.inks():
 		var id := String(k["id"])
 		if Store.owns(id):
 			inks.add_child(_ink_blob(id, String(k["name"]), String(Store.equipped.get("ink", "black")) == id))
@@ -177,7 +179,7 @@ func _crop_thumb(card: Control, ids: Variant, slot: String, box_h: float, zoom :
 	# The figure's feet sit at tall - max(8, 0.08 h) in the preview; put the part mid-card.
 	thumb.offset_top = box_h * 0.5 + above - (tall - maxf(8.0, h * 0.08))
 	thumb.offset_bottom = thumb.offset_top + tall
-	thumb.wear(ids, "black", Ink.DARK_INK)
+	thumb.wear(ids, "black", Ink.DARK_INK, false)
 	clip.add_child(thumb)
 	return thumb
 
@@ -589,6 +591,32 @@ func _test_stamp() -> void:
 	body.add_child(c)
 
 
+## "Restore purchases": asks the store again for everything this account bought (new phone,
+## reinstall, something went wrong). Google Play expects this to be easy to find.
+var _restore_msg := ""
+
+func _restore() -> void:
+	add_section("Bought before?")
+	var b := make_button("Restore purchases", func() -> void:
+		_restore_msg = "Checking…"
+		mark_dirty()
+		Store.restore_purchases())
+	b.tooltip_text = "Bought something on another phone, or lost it after a reinstall? This brings it back."
+	body.add_child(b)
+	if _restore_msg != "":
+		add_note(_restore_msg, 0.8)
+
+
+func _on_restore_finished(found: int) -> void:
+	if found < 0:
+		_restore_msg = "Test build: nothing here costs money, so there's nothing to restore."
+	elif found == 0:
+		_restore_msg = "Nothing new found: everything you bought is already here."
+	else:
+		_restore_msg = "Restored %d!" % found
+	mark_dirty()
+
+
 # --- buying ----------------------------------------------------------------------
 
 func _buy(product_id: String) -> void:
@@ -617,7 +645,7 @@ func _on_purchased(product_id: String) -> void:
 		text = "Thank you so much! That coffee keeps the pencil moving."
 	elif product_id == "supporter_pack":
 		text = "Thank you for supporting The Last Doodle!"
-	GameState.announce(text)
+	GameState.announce(text, {"kind": "thanks"})
 	mark_dirty()
 
 
@@ -699,7 +727,7 @@ func _thumb(card: Control, outfits: Variant, box_h: float, h: float) -> DoodlePr
 	var thumb := DoodlePreview.new(Vector2(0, box_h), h, 4.0, false)
 	thumb.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	thumb.offset_bottom = box_h
-	thumb.wear(outfits, "black", Ink.DARK_INK)
+	thumb.wear(outfits, "black", Ink.DARK_INK, false)
 	card.add_child(thumb)
 	return thumb
 

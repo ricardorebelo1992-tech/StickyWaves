@@ -113,6 +113,8 @@ func _process(delta: float) -> void:
 		var crossed := _crossed(_t)
 		if crossed > _crossed(_t - delta):
 			Audio.play("tap")
+		if bool(result.get("crown", false)) and _t >= 2.0 and _t - delta < 2.0:
+			Audio.play("crown_win", 0.0) # The Crown Ring pops out.
 
 
 ## How many of the beaten bosses have been crossed out on the result card by time `t`.

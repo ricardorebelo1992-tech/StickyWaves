@@ -623,13 +623,12 @@ func _fx_master(ci: CanvasItem) -> void:
 
 # --- Volume 2: a lost colour comes back ------------------------------------------------------------
 
-## The colours Volume 2's bosses give back (a world's "color").
-const FOUND_COLORS := {"grey": Color("85858f"), "blue": Color("3b6fd1")}
 const SPLASH := 0.6
 
 
+## The colour a Volume 2 Book's boss gives back (see FoundColours).
 static func found_color(w: Dictionary) -> Color:
-	return FOUND_COLORS.get(String(w.get("color", "")), Color("3b6fd1"))
+	return FoundColours.color_of(FoundColours.of_world(w))
 
 
 ## A drop of colour falls onto the page, splashes, and the colour soaks out across the paper.

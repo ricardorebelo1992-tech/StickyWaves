@@ -188,7 +188,7 @@ func award_star(book: int, id: String, track := "") -> bool:
 	for d: Dictionary in star_defs():
 		if d["id"] == id:
 			nm = String(d["name"])
-	GameState.announce("New star: %s! +%d Ink" % [nm, ink_gain])
+	GameState.announce("New star: %s! +%d Ink" % [nm, ink_gain], {"kind": "star", "id": id, "amount": ink_gain})
 	stars_changed.emit()
 	return true
 
@@ -316,7 +316,7 @@ func check_achievements() -> void:
 		achieved.append(a["id"])
 		add_ink(int(a["ink"]))
 		Audio.play("discover")
-		GameState.announce("Achievement: %s! +%d Ink" % [a["name"], int(a["ink"])])
+		GameState.announce("Achievement: %s! +%d Ink" % [a["name"], int(a["ink"])], {"kind": "achievement", "id": String(a["id"]), "amount": int(a["ink"])})
 		achievements_changed.emit()
 
 
