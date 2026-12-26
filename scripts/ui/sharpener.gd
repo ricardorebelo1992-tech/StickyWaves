@@ -67,6 +67,7 @@ func _on_pressed() -> void:
 	if w.is_empty():
 		return
 	Coach.mark("coach_raise")
+	Sketchbook.bump("sharpened_legendary", 1 if Balance.rarity_index(w["rarity"]) >= Balance.rarity_index("legendary") else 0)
 	_w = w
 	_t = 0.0
 	_cheered = false
