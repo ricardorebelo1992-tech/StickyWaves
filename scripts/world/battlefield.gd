@@ -964,6 +964,8 @@ func _drop_loot(e: Enemy) -> void:
 		spawn_ink_drip(e.position + Vector2(0, -e.height * 0.5))
 		GameState.announce("%s beaten! +%d Ink" % [String(Balance.enemy(e.type_id).get("name", "Boss")), ink], {"kind": "ink", "amount": ink})
 		Sketchbook.bump("bosses")
+		if Sketchbook.friend != "":
+			Sketchbook.bump("boss_with_" + Sketchbook.friend) # Achievements for beating a boss with a friend along.
 		GameState.boss_beaten_stars()
 		GameState.boss_story(e.type_id, e.get_global_transform_with_canvas() * (e.body_center() - e.position))
 		Audio.play("boss_beaten", 0.0)

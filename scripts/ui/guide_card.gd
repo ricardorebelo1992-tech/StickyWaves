@@ -73,10 +73,26 @@ static func describe(id: String) -> String:
 		GameState.page_words(first), int(Sketchbook.met[id])]
 
 
+## The track a Scribble's Book is on, so a Volume 2 card gets its own paper (not The Last Page's).
+static func track_of(id: String) -> String:
+	var def := Balance.enemy(id)
+	if def.has("world"):
+		return GameState.TRACK_V2 if Sketchbook.world_volume(def["world"]) == 2 else GameState.TRACK_V1
+	for w: Dictionary in Balance.data.get("worlds", []): # A boss: the Book it's the boss of.
+		if str(w.get("boss", "")) == id and not w.get("endless", false):
+			return GameState.TRACK_V2 if int(w.get("volume", 1)) == 2 else GameState.TRACK_V1
+	return GameState.TRACK_V1
+
+
 ## What a Scribble does, as picture ids for `draw_trait`, most telling first.
 static func traits_of(def: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	var checks := [
+		# Volume 2's tricks first: they're what the card is about.
+		["copies", def.get("copies_ring", false)],
+		["smear", def.has("smear")],
+		["echo", def.has("echo_delay")],
+		["mirror", def.get("mirror_walk", false)],
 		["splits", def.has("splits_into")],
 		["shoots", float(def.get("shot_speed", 0.0)) > 0.0],
 		["shield", def.get("gear", "") == "shield" or int(def.get("armor_hits", 0)) > 0 or def.has("question_shield")],
@@ -146,7 +162,7 @@ func _draw() -> void:
 	var s := Ink.boil_seed(_seed)
 	if _on_book:
 		var line := int(_def.get("guide_line", _def.get("first_line", 1)))
-		BookTheme.draw_page(self, r, BookTheme.of_line(line), 0.5)
+		BookTheme.draw_page(self, r, BookTheme.of_line(line, track_of(type_id)), 0.5)
 		if not known:
 			draw_rect(r, Color(Ink.PAPER, 0.55))
 		Pics.paper(self, r, Color(0, 0, 0, 0), Ink.PLAYER, s, 3.5 if boss else 2.5)
@@ -367,6 +383,40 @@ static func draw_trait(ci: CanvasItem, id: String, c: Vector2, r: float, t: floa
 					body + Vector2(side * r * 0.9, -r * (0.05 + 0.3 * flap))])
 				Ink.stroke(ci, wing, ink, w * 1.2, s + int(side), 0.3)
 			Ink.disc(ci, body, r * 0.2, ink)
+		"smear":
+			# A grey blot sliding along, leaving a wet smear behind it.
+			var x := lerpf(-r * 0.75, r * 0.6, k)
+			var grey := Color("#6e6e72")
+			Ink.line(ci, PackedVector2Array([c + Vector2(-r * 0.85, r * 0.3), c + Vector2(x, r * 0.3)]), Color(grey, 0.45), r * 0.42)
+			Ink.disc(ci, c + Vector2(x, r * 0.05), r * 0.32, grey)
+			Ink.disc(ci, c + Vector2(x + r * 0.2, -r * 0.12), r * 0.14, grey)
+		"echo":
+			# You walk a curve; a faded copy walks it a moment later.
+			var path := func(u: float) -> Vector2:
+				return c + Vector2(lerpf(-r * 0.75, r * 0.75, u), sin(u * TAU) * r * 0.35)
+			for i in 6:
+				Ink.disc(ci, path.call(i / 5.0), r * 0.05, Color(ink, 0.3))
+			Ink.disc(ci, path.call(k), r * 0.2, ink)
+			Ink.disc(ci, path.call(maxf(0.0, k - 0.35)), r * 0.2, Color("#8a8a90", 0.55))
+		"mirror":
+			# A dashed middle line; the letter always stands where your mirror image would be.
+			HintPics._dashes(ci, c + Vector2(0, -r * 0.85), c + Vector2(0, r * 0.85), Color(ink, 0.4), 1.5, 4.0)
+			var y := sin(t * 2.5) * r * 0.45
+			var dx := r * (0.35 + 0.2 * sin(t * 1.7))
+			Ink.disc(ci, c + Vector2(-dx, y), r * 0.18, ink)
+			ci.draw_set_transform(c + Vector2(dx, y), 0.0, Vector2(-1, 1))
+			ci.draw_string(Ink.FONT, Vector2(-r * 0.25, r * 0.28), "R", HORIZONTAL_ALIGNMENT_LEFT, -1, int(r * 0.85), Color("#4f4f58"))
+			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		"copies":
+			# A mirror on the right; your own sword comes flying back out of it, grey.
+			var frame := Rect2(c + Vector2(r * 0.3, -r * 0.7), Vector2(r * 0.5, r * 1.4))
+			ci.draw_rect(frame, Color("#cfd6de"))
+			ci.draw_rect(frame, ink, false, w * 0.7)
+			sword(ci, c + Vector2(-r * 0.55, r * 0.35), r * 0.8, ink, s)
+			var fly := c + Vector2(lerpf(r * 0.45, -r * 0.7, k), lerpf(-r * 0.25, -r * 0.45, k))
+			ci.draw_set_transform(fly, k * TAU, Vector2.ONE)
+			sword(ci, Vector2.ZERO, r * 0.8, Color("#7d7f88"), s + 1)
+			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		"fast":
 			for i in 3:
 				var x := fmod(t * 2.5 + i * 0.33, 1.0)

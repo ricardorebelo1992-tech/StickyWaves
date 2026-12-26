@@ -108,6 +108,9 @@ func _static_checks() -> void:
 func _start_full_run() -> void:
 	# A late player: their own strong weapons, upgrades, a Margin Note and Ink.
 	_sb.check_achievements()
+	for id: String in ["rush_clear", "rush_fast", "rush_flawless"]: # their Ink is checked in achievements_v2_test
+		if not id in _sb.achieved:
+			_sb.achieved.append(id)
 	_sb.ink = 40
 	_sb.ranks = {"damage": 5}
 	_sb.ranks_changed.emit()

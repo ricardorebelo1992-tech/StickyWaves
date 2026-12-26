@@ -18,6 +18,7 @@ var lifted := "" ## The gem being carried right now.
 
 ## `pouch`: Sketchbook.gems. `usable`: can this gem go in now (false fades it).
 func _init(pouch: Dictionary, held_key: String, usable: Callable) -> void:
+	add_to_group("no_hold_info") # press-and-hold here lifts / moves (HoldInfo stays out)
 	held = held_key
 	add_theme_constant_override("separation", 6)
 	var row := HBoxContainer.new()
